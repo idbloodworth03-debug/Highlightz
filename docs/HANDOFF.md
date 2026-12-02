@@ -11719,7 +11719,8 @@ ones.
 | "Huss" v3 | 35.1 s | the meme's sound and rhythm fixed (below) |
 | "Huss" v4 | 35.1 s | 2026-12-02: the huss re-made to match a reference clip the owner sent (below); owner: "still getting it wrong" |
 | "Huss" v5 | 35.1 s | 2026-12-02: the huss rebuilt and fitted to that clip again, far closer (below); the same picture as v4. Owner: "That huss sound is perfect" |
-| "Huss" v6, "The jump" | 44.0 s | 2026-12-02: a new story with a hook, a countdown race and dialogue (below); the final one |
+| "Huss" v6, "The jump" | 44.0 s | 2026-12-02: a new story with a hook, a countdown race and dialogue (below) |
+| "The chest" (v7) | 57.0 s | 2026-12-02: the first ad made under `docs/HOUSE_RULES.md`; "in this town everyone clips", Grandpa's chest, Highlightz (below) |
 
 **What every ad was allowed to claim** (checked against the code and the
 site's own wording each time; hold any new ad to the same):
@@ -11803,9 +11804,8 @@ possible:**
   Same stance: none of the clip's audio is in the ad; only measurements.
 - **House rules (owner, 2026-12-02): every video follows `docs/HOUSE_RULES.md`**
   (saved word for word, with the owner-approved adjustments for Highlightz
-  ads at the top; CLAUDE.md points to it). The next ad, "The chest", is being
-  made under them: script approved 2026-12-02, Tyler's voice now `am_adam`
-  (base speed 1.054), approval stops at the look and the rough cut.
+  ads at the top; CLAUDE.md points to it). "The chest" (below) was the first
+  ad made under them; Tyler's voice is now `am_adam`, base speed 1.045.
 - **The huss is settled (owner, 2026-12-02): "That huss sound is perfect.
   Lets keep that for everything involving the Huss projects moving forward."**
   It is saved in the repo, `promo/huss/` (`huss.py` + `huss_params.json`,
@@ -11856,3 +11856,77 @@ possible:**
   brown) had turned white and pink under the brand and party lights: the fix
   is materials lit from within and kept out of tone mapping, with no
   environment reflection on them. Only his outfit changes in the glow-up.
+
+### "The chest" (v7), 2026-12-02: the first ad made under the house rules
+
+**The owner's brief:** a more appealing, energetic voice for Tyler, and the
+story "in this town everyone clips, and the better you clip the more you're
+cherished; even the dogs clip; then there's me, I suck at clipping, until I
+found my grandpa's old treasure chest in the attic: it was Highlightz; now I'm
+the best clipper in town and get all the girls." Then the house rules, to be
+followed every time.
+
+**Approvals, in order** (each was a real stop):
+1. The voice and the script. Tyler is Kokoro `am_adam` (picked from five
+   auditions), base speed 1.045 (the 30-word test line takes 9.0 s); Mia
+   `af_bella`, Jade `af_heart`. The 31-beat script "The chest" (153 words,
+   57.0 s) was approved as written.
+2. The look: storyboard sheets (the first and last frame of every beat), the
+   floor plans with the cameras, the cast line-up. Owner: "I like everything
+   go ahead".
+3. The rough cut. Owner: "rough cut looks good".
+
+**What is in it:**
+- Biscuit, Tyler's dog, is the non-speaking friend (2M views, "SQUIRRELS
+  MISSED: 0"). Grandma is a cameo, filming from her window.
+- The huss twice (`promo/huss`, unchanged): Tyler at the desk, and the empty
+  room where Highlightz stacks clips. Three chopped breaths sit on the drop at
+  the glow-up. Every one reads "Hush! Hush! Hush!" in speech-to-text on the
+  final mix.
+- The product section shows the real dashboard UI with invented channels: it
+  watches streams live, the trigger score climbs, and Approve leads to
+  "YouTube Shorts AUTO". The end card says "Start free at highlightz.app / No
+  card needed." The claims are the series' usual ones (above).
+
+**QA, as the rules require:**
+- A per-frame layout check: every overlay reports its box, and every face and
+  hand its place on screen. It caught faces in the caption band (beats 6, 11
+  and 20), "[CREAK]." on a face (17), tags on Biscuit's face (2 and 28), hands
+  in the band (3, 15 and 26–27), and the girls standing in front of Tyler
+  (26–27). All were reframed or restaged and re-rendered.
+- Sound checks: fx onsets ≤ 30 ms after their events, lines placed to the
+  sample, SII min 0.84 (mean 0.94), music 15–20 dB under the lines, no
+  clicks, −14.0 LUFS, true peak −1.5 dBTP.
+- Judgement calls were listed in the self-check document delivered with the
+  video.
+
+**How it was built** (the sources are in the session scratchpad, `ep7/` and
+`town/e7/`, which is deleted with the container; ask the owner before saving
+them to `promo/`):
+- `ep.py` is the single source (beats, lines, shots, captions plan). It
+  generates the beat sheet and the scene's `timeline7.js`.
+- The voice lines are measured first:
+  - each line is cleaned to −19.2 LUFS mono;
+  - word times come from sherpa-onnx (zipformer, modified beam search);
+  - faster-whisper is the second reader;
+  - `fitpace.py` fits per-line speeds (cap 1.35) to the words-per-second rule.
+- The scene renders frame-exact per beat, motion-blur sub-frames per beat
+  (heavier only on the huss slams and the spin). This costs 3–17 s a frame on
+  SwiftShader; about 2 h for the whole film.
+- The mix (`sound7.py`): three stems, cues placed from the timeline's own
+  events, a voice-keyed duck, and a true-peak limiter fitted to −14 LUFS.
+
+**Lessons:**
+- Projecting 3D points for overlays (tags, hearts) needs
+  `cam.updateMatrixWorld()` first. The renderer only refreshes the camera
+  when it draws, so a layout pass without a draw (or the last motion-blur
+  sub-frame) reads the previous camera.
+- A `// comment` appended to a long one-line statement silently disables the
+  rest of that line. This happened three times; put comments on their own
+  line.
+- Background shell commands are killed after 2 h. Start long renders and the
+  local web server with `setsid nohup … &`, and re-arm a log monitor every
+  30 min.
+- A tick or click on a huss breath's onset erases the "h" (it reads as
+  "push"). Keep it 30 ms after the onset at 0.15 of the breath level, as the
+  huss README says.
