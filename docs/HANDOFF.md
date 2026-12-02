@@ -11716,7 +11716,8 @@ ones.
 | the same, "brainrot" cut | 59.8 s | owner: "make it funnier think brain rot humor" |
 | "In this town…" | 47.0 s | game story: blocky avatars wear view tags; Tyler (grey 12) finds Highlightz, glows up to a gold 10M |
 | "Huss huss huss" | 34.0 s | the same world re-cut on the viral meme; Tyler in the first person |
-| "Huss" v3 | 35.1 s | the meme's sound and rhythm fixed (below); the final one |
+| "Huss" v3 | 35.1 s | the meme's sound and rhythm fixed (below) |
+| "Huss" v4 | 35.1 s | 2026-12-02: the huss re-made to match a reference clip the owner sent (below); the final one |
 
 **What every ad was allowed to claim** (checked against the code and the
 site's own wording each time; hold any new ad to the same):
@@ -11757,13 +11758,25 @@ possible:**
   lower-pitched young male voice" (Kokoro `am_puck`, speed 0.9), alternating
   with hard cuts to ~0.7 s "huss huss huss" triplets of him grinding. The
   narration never plays over a huss.
-- **The huss is a breath, not a word**: quick (120-180 ms, 60-100 ms gaps),
-  high, breathy, percussive, each one different. Never text-to-speech saying
-  "huss", never the original creator's audio, never one sample repeated.
-  Ours is synthesised breath by breath (shaped noise: an "h" into a hiss
-  through the teeth, a trace of voice ~5 semitones above the narration).
+- **The huss** (v3 brief): quick, high, breathy, percussive, each one
+  different. Never text-to-speech saying "huss", never one sample repeated.
   Every breath lands on something on screen: the arm slams the mouse, the
   scrub stops, a clip pops into the queue.
+- **v4 (2026-12-02): owner sent a 1.7 s screen recording of the original
+  creator's post and said "I need the sound to match this sound exactly".**
+  Measured on it: a triplet of breaths ~193 / 151 / 148 ms long starting
+  0 / 232 / 416 ms (gaps ~40 ms), ~0.4 s before the next; each a ~10 ms "h",
+  a voiced young "hu" (~220 Hz, an "uh" vowel, F2 ~1.7 kHz) gone by 70-90 ms,
+  and a broad 2-16 kHz "sss" peaking 40-70 ms in, ~11 dB under the voice.
+  It has the creator's music bed under it. The ad's huss is a from-scratch
+  sound-alike fitted to those numbers (settings only; none of the clip's
+  audio is used). Measured against the clip: timing exact; voice/hiss peaks
+  within a few ms; balance within ~1-2 dB; spectral distance 6.8 dB against
+  the clip's own 2.8-4.8 dB between its breaths. Speech-to-text hears the
+  clip as "hush" and ours as "ha", the one difference left.
+  **The clip itself was not pasted in: it is the creator's recording, and an
+  ad needs their permission.** The owner was told; if they have it, the real
+  clip can replace the breaths (same onsets).
 - The mix has three layers only: the voice; ONE music track (sparse under the
   talking, out completely under every triplet, silence after "Eleven views",
   one Jersey-club drop at the glow-up with breaths chopped onto its beat, a
