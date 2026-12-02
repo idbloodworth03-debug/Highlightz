@@ -11801,6 +11801,11 @@ possible:**
   frame, so still in sync), and the last triplet's pop is a brighter blip.
   The ad's one sped-up triplet (10.8 s) still reads unreliably in the mix.
   Same stance: none of the clip's audio is in the ad; only measurements.
+- **House rules (owner, 2026-12-02): every video follows `docs/HOUSE_RULES.md`**
+  (saved word for word, with the owner-approved adjustments for Highlightz
+  ads at the top; CLAUDE.md points to it). The next ad, "The chest", is being
+  made under them: script approved 2026-12-02, Tyler's voice now `am_adam`
+  (base speed 1.054), approval stops at the look and the rough cut.
 - **The huss is settled (owner, 2026-12-02): "That huss sound is perfect.
   Lets keep that for everything involving the Huss projects moving forward."**
   It is saved in the repo, `promo/huss/` (`huss.py` + `huss_params.json`,

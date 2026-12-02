@@ -10,6 +10,13 @@ workflow expected before any deploy command, and the current open threads.
 Decisions recorded there were made deliberately with the owner — do not
 relitigate them from scratch.
 
+## Every video follows docs/HOUSE_RULES.md (owner, 2026-12-02)
+
+Before making any video (the Highlightz ads included), read
+`docs/HOUSE_RULES.md` and follow it, with the Highlightz-ad adjustments at its
+top. Its approval stops (story, look, rough cut) are real stops: show the
+work and wait. The huss sound is `promo/huss/`, used unchanged.
+
 ## Always end with the deploy command
 
 The owner asked for this: every reply that pushes a change to prod's branch
