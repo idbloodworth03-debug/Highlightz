@@ -16,7 +16,7 @@ adjustments; everything not listed here applies as written.
   CTA line still loops back into the hook.
 - The narrator's voice is what the owner picked, even where it differs from
   "anxious, deadpan" (A4). For the Huss ads: Tyler is Kokoro `am_adam`, base
-  speed 1.054 (the 30-word test line takes 9.0 s), "more appealing and
+  speed 1.045 (the 30-word test line takes 9.0 s), "more appealing and
   energetic".
 - No lip-sync (C3): printed mouths never move; speakers are shown by caption
   colour and a gesture on the stressed word.
