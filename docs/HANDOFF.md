@@ -11717,7 +11717,8 @@ ones.
 | "In this town…" | 47.0 s | game story: blocky avatars wear view tags; Tyler (grey 12) finds Highlightz, glows up to a gold 10M |
 | "Huss huss huss" | 34.0 s | the same world re-cut on the viral meme; Tyler in the first person |
 | "Huss" v3 | 35.1 s | the meme's sound and rhythm fixed (below) |
-| "Huss" v4 | 35.1 s | 2026-12-02: the huss re-made to match a reference clip the owner sent (below); the final one |
+| "Huss" v4 | 35.1 s | 2026-12-02: the huss re-made to match a reference clip the owner sent (below); owner: "still getting it wrong" |
+| "Huss" v5 | 35.1 s | 2026-12-02: the huss rebuilt and fitted to that clip again, far closer (below); the same picture as v4; the final one |
 
 **What every ad was allowed to claim** (checked against the code and the
 site's own wording each time; hold any new ad to the same):
@@ -11777,6 +11778,28 @@ possible:**
   **The clip itself was not pasted in: it is the creator's recording, and an
   ad needs their permission.** The owner was told; if they have it, the real
   clip can replace the breaths (same onsets).
+- **v5 (2026-12-02): owner: "still getting it wrong ... really work hard to
+  match the sound as perfectly as possible".** v4 had measured the clip with
+  its music still under it and got the voice an octave low. With the music
+  separated out, the clip's breath is: a breathy "h", then a squeaky voice
+  whose pitch arcs up and back (1st 324 -> 454 Hz, 2nd 406 -> 461, 3rd 440 ->
+  480), on a vowel strongest near 0.9 and 1.8 kHz, the 1.8 kHz peak sliding
+  to ~2.2-2.5 kHz as the tongue moves into the "sh"; then the pitch drops
+  (~300 Hz, the 1st ~220) into a faint murmur, and a bright 4-16 kHz hiss
+  that brightens and runs past the voice. Breaths 0 / 237 / 421 ms apart,
+  ~195 / 150 / 157 ms long; 2nd and 3rd ~1.2 dB under the 1st.
+  The new generator makes each breath from scratch (harmonics on the measured
+  pitch arc through a moving vowel, vowel-shaped noise for the "h", noise
+  through a coarse 8-band x 4-moment shape for the hiss), with ~75 settings
+  per breath fitted by CMA-ES to the clip's measurements (log-mel picture,
+  band levels, harmonic strengths). Distance to the clip: v4 ~19, v5 ~7.6,
+  the clip against its own second copy ~6. Speech-to-text hears the clip as
+  "Hush! Hush! Hush!" and v5's breaths as the same, every triplet in the ad.
+  In the mix the clicks and slams under the breaths had made it read "push";
+  they now sit lower (0.2) and land 20 ms after each breath starts (under a
+  frame, so still in sync), and the last triplet's pop is a brighter blip.
+  The ad's one sped-up triplet (10.8 s) still reads unreliably in the mix.
+  Same stance: none of the clip's audio is in the ad; only measurements.
 - The mix has three layers only: the voice; ONE music track (sparse under the
   talking, out completely under every triplet, silence after "Eleven views",
   one Jersey-club drop at the glow-up with breaths chopped onto its beat, a
