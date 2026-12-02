@@ -1,13 +1,13 @@
 # Session handoff — project state & hard-won knowledge
 
 Read this before making changes. `CLAUDE.md` has the binding engineering
-rules; this file is the context behind them. Last updated: **2026-09-22**
-(auto-edit formula now letterboxes + captions + sfx; a drawtext escaping
-bug that took the site down; see the two newest sections at the very
-bottom for what actually happened today — read those FIRST if you are
-new to this handoff).
+rules; this file is the context behind them. Last updated: **2026-12-02**.
+Sections are appended in date order, so **the newest are at the very
+bottom: read those FIRST if you are new to this handoff.** The last code
+change is "Site audit, all five findings fixed (2026-11-24)"; after it the
+only work was marketing videos made outside the repo (the last section).
 
-**Prod release flags as of 2026-09-22 (read from `.env`, not assumed):**
+**Prod release flags as last read, 2026-09-22 — an old reading; later sections changed what is released (YouTube, TikTok, Instagram: see 2026-11-18/19), so run the grep below before relying on any of it:**
 `UPLOADS_ENABLED=true`, `CLIP_IMPORT_ENABLED=true`, `CAPTIONS_ENABLED=true`
 (flipped on 2026-09-22 — see "Formula-path captions" below; it was unset
 from 2026-08-02 until then). So the Clip Editor is live for Pro users,
@@ -11694,3 +11694,87 @@ Owner: "lets run an audit on the site", then "fix all".
 Tests: `tests/test_audit_nov24.py`, the three journal tests in
 `tests/test_funnel.py` rewritten for the new rule. Browser: every screen for
 Pro, Free and staff at 390 and 1440, no console errors, no failed requests.
+
+## The ad series, 2026-11-23 to 12-01 (made outside the repo)
+
+Ten short vertical ads (1080x1920, 30 fps, AAC) for the owner, one after
+another, each delivered as an mp4 in chat. **None of it is in the repo:** the
+sources were built in that session's scratchpad (`ads3/` for the 2D ones,
+`town/` for the 3D ones), which is deleted when the container is reclaimed.
+If an ad has to be changed later, ask the owner for the mp4 and rebuild; or,
+if they want, the sources can be saved into `promo/` like the Duxxion and GTA
+ones.
+
+| ad | length | what it is |
+|---|---|---|
+| "1 lawn chair" | 44.5 s | 200 balloons, six miles up, a jealous pigeon, a landing on an ice cream truck |
+| "The duck" | 47.5 s | a rubber duck takes over a live stream |
+| "The potato mayor" | 41.2 s | deadpan breaking news, nothing to do with streaming ("Soup.") |
+| "1 extension cord" (holiday) | 51.0 s | 40,000 lights on one plug, the whole street dark but his house |
+| "The wild streamer" | 49.2 s | nature documentary: the greatest shot of his life, three viewers, one his mum |
+| "Five things nature does…" | 56.3 s | weird animals countdown, same narrator (owner rejected the hippo and flamingo gags; a penguin that flies and a sloth replaced them) |
+| the same, "brainrot" cut | 59.8 s | owner: "make it funnier think brain rot humor" |
+| "In this town…" | 47.0 s | game story: blocky avatars wear view tags; Tyler (grey 12) finds Highlightz, glows up to a gold 10M |
+| "Huss huss huss" | 34.0 s | the same world re-cut on the viral meme; Tyler in the first person |
+| "Huss" v3 | 35.1 s | the meme's sound and rhythm fixed (below); the final one |
+
+**What every ad was allowed to claim** (checked against the code and the
+site's own wording each time; hold any new ad to the same):
+- Scoring is "a transparent formula, not AI". Never call it AI.
+- Twitch and Kick, watched live; "No card needed"; Free to start.
+- Approve -> Autopilot edits the clip and puts it in the Scheduler, which
+  posts to YouTube Shorts by itself (`approve_clip` -> `src/autopilot/runner.py`).
+  TikTok is never automatic: one press. **YouTube uploads land private until
+  Google's audit and TikTok posts until the Direct Post audit**; the owner was
+  told this with every ad that shows posting.
+- CLIPPER: 50% off the first month of **Pro only**, until Jan 1 (the
+  2026-11-24 sections). **Six of the ten say it** (every 2D one except the
+  lawn chair: "fifty percent off your first month ... with code Clipper.
+  Until January first."), so those six are out of date from Jan 2 and must
+  not run after the sale ends. The lawn chair and the three game-story ads
+  do not mention it.
+- No real streamers or accounts: channels are invented (zane_plays, mia_vibes,
+  blockbuster…). No Twitch, Kick, YouTube or TikTok logos: names in text only.
+
+**How they were made** (so the next one is quick):
+- 2D ads: one HTML canvas page per ad, rendered frame by frame by headless
+  Chromium (Playwright) into ffmpeg. Narration Kokoro TTS (`kokoro-onnx`),
+  word times by faster-whisper for the captions; music and effects
+  synthesised in numpy; the bed ducked under the voice.
+- 3D ads: three.js 0.170 in headless Chromium with SwiftShader
+  (`--use-angle=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist`),
+  3-9 s a frame, so rendered as three chunks in parallel and joined.
+- Dashboard shots are the real app: a local server signed in as a Pro test
+  account, every data request answered by Playwright with staged data, the
+  WebSocket played by the script (`score_update`, `clip_ready`), captured at
+  3x when the screen fills the frame. No real account's data is ever shown.
+- Checks before sending: stills of every shot; speech-to-text over the final
+  mix (every line heard); EBU R128 (about -16 LUFS, no clipping).
+
+**What the owner asked for, by the end (the "huss" ad), in their words where
+possible:**
+- The meme's format: Tyler talks to camera, deadpan, "calm ... slightly
+  lower-pitched young male voice" (Kokoro `am_puck`, speed 0.9), alternating
+  with hard cuts to ~0.7 s "huss huss huss" triplets of him grinding. The
+  narration never plays over a huss.
+- **The huss is a breath, not a word**: quick (120-180 ms, 60-100 ms gaps),
+  high, breathy, percussive, each one different. Never text-to-speech saying
+  "huss", never the original creator's audio, never one sample repeated.
+  Ours is synthesised breath by breath (shaped noise: an "h" into a hiss
+  through the teeth, a trace of voice ~5 semitones above the narration).
+  Every breath lands on something on screen: the arm slams the mouse, the
+  scrub stops, a clip pops into the queue.
+- The mix has three layers only: the voice; ONE music track (sparse under the
+  talking, out completely under every triplet, silence after "Eleven views",
+  one Jersey-club drop at the glow-up with breaths chopped onto its beat, a
+  fade under the end card); five effects (party thump, ding on 12 -> 11,
+  Approve click, whoosh, counter ticks) plus the clicks under the breaths. No
+  ambience, chatter, hiss or glitch, and nothing louder than the voice.
+- Picture: medium shots and close-ups with only a few avatars, so the tags
+  can be read; the product section at most 6 s, on his laptop screen in the
+  room with the UI filling the frame, three moments each held 1 s or more;
+  end card 3 s.
+- **Tyler's look must not drift.** His skin (warm light tan) and hair (short,
+  brown) had turned white and pink under the brand and party lights: the fix
+  is materials lit from within and kept out of tone mapping, with no
+  environment reflection on them. Only his outfit changes in the glow-up.
