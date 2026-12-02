@@ -11718,7 +11718,8 @@ ones.
 | "Huss huss huss" | 34.0 s | the same world re-cut on the viral meme; Tyler in the first person |
 | "Huss" v3 | 35.1 s | the meme's sound and rhythm fixed (below) |
 | "Huss" v4 | 35.1 s | 2026-12-02: the huss re-made to match a reference clip the owner sent (below); owner: "still getting it wrong" |
-| "Huss" v5 | 35.1 s | 2026-12-02: the huss rebuilt and fitted to that clip again, far closer (below); the same picture as v4; the final one |
+| "Huss" v5 | 35.1 s | 2026-12-02: the huss rebuilt and fitted to that clip again, far closer (below); the same picture as v4. Owner: "That huss sound is perfect" |
+| "Huss" v6, "The jump" | 44.0 s | 2026-12-02: a new story with a hook, a countdown race and dialogue (below); the final one |
 
 **What every ad was allowed to claim** (checked against the code and the
 site's own wording each time; hold any new ad to the same):
@@ -11800,6 +11801,42 @@ possible:**
   frame, so still in sync), and the last triplet's pop is a brighter blip.
   The ad's one sped-up triplet (10.8 s) still reads unreliably in the mix.
   Same stance: none of the clip's audio is in the ad; only measurements.
+- **The huss is settled (owner, 2026-12-02): "That huss sound is perfect.
+  Lets keep that for everything involving the Huss projects moving forward."**
+  It is saved in the repo, `promo/huss/` (`huss.py` + `huss_params.json`,
+  with a README). Use it unchanged for every Huss ad; never refit it, never
+  go back to text-to-speech or a sample. Mixing it: a click under a breath at
+  0.15 of it, 30 ms after the breath starts; nothing at all under a breath
+  that has no impact on screen. Before sending, run speech-to-text on every
+  triplet in the final mix (it should read "Hush! Hush! Hush!", as the
+  reference does); a triplet that reads "puss" or "push" gets another seed.
+- **v6 "The jump" (2026-12-02): owner: "This story is really boring though. We
+  need some suspense, a hook in the beginning and some more dialogue involved
+  as well."** Same world, look and cast; a new story in five beats:
+  1. Hook, first second: Tyler, close, at night: "Fifteen seconds till Zane's
+     big jump." A countdown chip ("ZANE'S JUMP IN 0:15") on screen; huss.
+     "Clip it first... and you blow up."
+  2. The rival: "Everyone else is at that party." Rex (5M, gold) on the porch:
+     "Tyler? He still clips by hand." Mia: "Twelve views!" Jade: "Oh, bless
+     him." Tyler: "Rex gets five million views. I get twelve."
+  3. The race, cross-cut, the countdown in real time: huss; Rex, phone out,
+     "Three... two..."; the jump on Tyler's screen ("NO WAY"); Tyler's huss,
+     rewinding by hand; Rex: "Posted. Again." Tyler's tag 12 -> 11: "Eleven
+     views."
+  4. The turn (as before): "Then I found Highlightz." It watches the streams
+     live; catches the moment; "I just hit approve"; YouTube Shorts.
+  5. Payoff: the glow-up drop (12 -> 10M); at the party Mia: "Wait...
+     Tyler?!" Rex: "Who posted that?!" Tyler: "Not me." Back home Highlightz
+     stacks clips (huss): "Highlightz does the hussing now."
+  Voices (Kokoro): Tyler `am_puck` 0.9, Rex `am_michael`, Mia `af_bella`,
+  Jade `af_heart`. Everyone's mouth moves with their own line (an open-mouth
+  version of each painted face, driven by the line's loudness per frame);
+  captions are in the speaker's colour with a name over anyone but Tyler.
+  Sound: a heartbeat under the race, quickening into a riser and a hit on
+  the jump; the party itself at the porch; silence from "Posted. Again."
+  through "Then I found Highlightz"; the drop at the glow-up.
+  Framing lesson: in 9:16 two people side by side do not fit a medium shot.
+  Talk is shot as singles, or as a two-shot staged in depth.
 - The mix has three layers only: the voice; ONE music track (sparse under the
   talking, out completely under every triplet, silence after "Eleven views",
   one Jersey-club drop at the glow-up with breaths chopped onto its beat, a
