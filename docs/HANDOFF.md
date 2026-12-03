@@ -11721,7 +11721,7 @@ ones.
 | "Huss" v5 | 35.1 s | 2026-12-02: the huss rebuilt and fitted to that clip again, far closer (below); the same picture as v4. Owner: "That huss sound is perfect" |
 | "Huss" v6, "The jump" | 44.0 s | 2026-12-02: a new story with a hook, a countdown race and dialogue (below) |
 | "The chest" (v7) | 57.0 s | 2026-12-02: the first ad made under `docs/HOUSE_RULES.md`; "in this town everyone clips", Grandpa's chest, Highlightz (below) |
-| "Maple Street" (v8) | 57.7 s | 2026-12-03: bright daytime, a pastel street of clippers; the famous mailman's secret is Highlightz (below) |
+| "Maple Street" (v8) | 57.7 s | 2026-12-03: bright daytime, a pastel street of clippers; the famous mailman's secret is Highlightz; v2 at real-world scale (below) |
 
 **What every ad was allowed to claim** (checked against the code and the
 site's own wording each time; hold any new ad to the same):
@@ -11993,3 +11993,21 @@ SwiftShader, and 1.5 h more for the re-render of 24 beats after the note.
   passer-by on the sidewalk from someone on the porch.
 - The container restarts every hour or so: check the local web server before
   each render (`curl` it) and restart it with `setsid nohup`.
+
+**v2, after the owner watched v1:** "the scale of everything is messed up,
+people are as big as the houses... the garden gnome is giant and his hat is
+messed up... the people are wayyy bigger than the lemonade stand... things are
+also still too zoomed in". The figures had been built at the house-rules size
+(5.5 units) but the street was built for a person of about 2.5 (doors 3.1,
+walls 6.2). v2 scales every person and the dog to 0.45, rebuilds the props to
+the same scale (gnome knee high, the stand's counter at waist height, chairs,
+grill, car, mailboxes, hammock, table), refits the gnome's hat (a cone seated
+on a band, the face clear), and re-frames every 3D shot wider. The script,
+voices, timings and mix are unchanged; 26 of the 30 beats are re-rendered
+(the four flat screen inserts kept).
+
+**Lesson (v2):** build the figures to the world, not to a number from another
+set. Before the look stop, put a person beside a door, an eave, the main prop
+and a small prop in one still and check the ratios against real life (a door
+is about 1.2 x a person, a gnome about knee high, a counter at the waist).
+The owner sees scale before anything else.
