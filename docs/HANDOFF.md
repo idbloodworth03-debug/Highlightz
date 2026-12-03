@@ -11721,6 +11721,7 @@ ones.
 | "Huss" v5 | 35.1 s | 2026-12-02: the huss rebuilt and fitted to that clip again, far closer (below); the same picture as v4. Owner: "That huss sound is perfect" |
 | "Huss" v6, "The jump" | 44.0 s | 2026-12-02: a new story with a hook, a countdown race and dialogue (below) |
 | "The chest" (v7) | 57.0 s | 2026-12-02: the first ad made under `docs/HOUSE_RULES.md`; "in this town everyone clips", Grandpa's chest, Highlightz (below) |
+| "Maple Street" (v8) | 57.7 s | 2026-12-03: bright daytime, a pastel street of clippers; the famous mailman's secret is Highlightz (below) |
 
 **What every ad was allowed to claim** (checked against the code and the
 site's own wording each time; hold any new ad to the same):
@@ -11930,3 +11931,65 @@ them to `promo/`):
 - A tick or click on a huss breath's onset erases the "h" (it reads as
   "push"). Keep it 30 ms after the onset at 0.15 of the breath level, as the
   huss README says.
+
+### "Maple Street" (v8), 2026-12-03: bright daytime, houses and neighbours
+
+**The owner's brief:** "another video, same type of vibe and situation where
+clipping is praised, but bright and colorful and daytime, and show houses with
+people around. Keep the huss part in there as well."
+
+**Approvals, in order** (each was a real stop):
+1. The script "Maple Street": 30 beats, 157 words. Owner: "perfect getr
+   started". The voices stayed as in "The chest" (Tyler `am_adam` at 1.045,
+   Mia `af_bella`, Jade `af_heart`). Measured, it runs 57.7 s.
+2. The look: storyboard sheets, floor plans with the cameras, the cast line-up
+   (new: the mailman, Mrs. Kim, the lemonade kid, a garden gnome). Owner:
+   "approved, go ahead".
+3. The rough cut. Owner: approved, with a note: "everything is a little too
+   zoomed in and there is a lot of instances where characters are overlapping
+   and it does not look good; fix everything when making the final; otherwise
+   the story is good". The final widened every shot and restaged the ones where
+   anyone stood in front of anyone (below).
+
+**What is in it:** the famous mailman (gold 10M tag, a squirrel clip),
+neighbours filming each other, a lemonade stand that takes views, an ice cream
+truck that plays clips, Mrs. Kim's gnome with a fan club; Tyler (grey 9) on his
+porch; the huss twice (`promo/huss`, unchanged: the porch, then the hammock
+where Highlightz stacks clips by itself, nothing under it); the mailman leaves
+him a box with a laptop running Highlightz; the street's phones buzz and his
+tag rolls 9 -> 10M on the drop. The product beats use the real dashboard UI
+with invented channels; the claims are the series' usual ones (above).
+
+**QA, as the rules require, plus one new check:**
+- The owner's note led to a new per-frame check: each character's on-screen
+  silhouette (its meshes' boxes on a 20 px grid), from which overlaps between
+  characters and characters cut off by the frame edge are measured. It found
+  overlaps in 12 shots and tight framing in 11; after restaging, the largest
+  contact is 9% (two figures standing side by side), nobody stands in front of
+  anyone, and only the two inserts crop their holder.
+- The layout check (captions, tags, faces, hands) passes on every frame.
+- Sound: fx onsets <= 11 ms after their events, lines placed to the sample,
+  SII min 0.80 (mean 0.90; the drop sits ~18.5 dB under its lines), music
+  17.5-19.9 dB under every line, no clicks, -14.0 LUFS, true peak -1.6 dBTP.
+  Both huss triplets read "Hush! Hush! Hush!" in speech-to-text on the final.
+- Judgement calls (in the self-check delivered with the video): beat 17 at
+  2.55 words/s (faster speeds garbled "laptop"); three captions 1 frame late
+  (the 8-frame rule); a saturation lift on the picture for "bright and
+  colorful".
+
+**How it was built:** as "The chest" (sources in the session scratchpad, `ep8/`
+and `town/e8/`, deleted with the container). Daytime needed a sky dome, a
+direct sun with shadows, a soft face key on close shots and a saturation lift
+after tone mapping (ACES greys the sky and pastels). About 2 h to render on
+SwiftShader, and 1.5 h more for the re-render of 24 beats after the note.
+
+**Lessons:**
+- In a 9:16 frame, figures side by side run out of width fast. Stack them in
+  depth (nearer ones lower in frame) or space them out, and measure overlaps
+  per frame instead of judging from a few stills: the owner sees every frame.
+- Frame wider than feels natural on a monitor. Close-ups read as "too zoomed
+  in" on a phone; medium and wide shots carry this series.
+- A high camera from across the street, square on to the house, separates a
+  passer-by on the sidewalk from someone on the porch.
+- The container restarts every hour or so: check the local web server before
+  each render (`curl` it) and restart it with `setsid nohup`.
