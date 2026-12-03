@@ -11721,7 +11721,7 @@ ones.
 | "Huss" v5 | 35.1 s | 2026-12-02: the huss rebuilt and fitted to that clip again, far closer (below); the same picture as v4. Owner: "That huss sound is perfect" |
 | "Huss" v6, "The jump" | 44.0 s | 2026-12-02: a new story with a hook, a countdown race and dialogue (below) |
 | "The chest" (v7) | 57.0 s | 2026-12-02: the first ad made under `docs/HOUSE_RULES.md`; "in this town everyone clips", Grandpa's chest, Highlightz (below) |
-| "Maple Street" (v8) | 57.7 s | 2026-12-03: bright daytime, a pastel street of clippers; the famous mailman's secret is Highlightz; v2 at real-world scale (below) |
+| "Maple Street" (v8) | 57.7 s | 2026-12-03: bright daytime, a pastel street of clippers; the famous mailman's secret is Highlightz; v2 at real-world scale; v3 names the Highlightz.app Pro subscription, 58.9 s (below) |
 
 **What every ad was allowed to claim** (checked against the code and the
 site's own wording each time; hold any new ad to the same):
@@ -12008,6 +12008,25 @@ size reads against a person: he comes to her knee. The script, voices,
 timings and mix are unchanged; 26 of the 30 beats were re-rendered (the four
 flat screen inserts kept). QA as v1: the layout check passes on every frame,
 no two characters overlap anywhere, the sound checks are unchanged.
+
+**v3, the owner's note on v2:** "you need to say a highlightz.app pro
+subscription when you mention it so it makes more sense to people". Beat 17
+now says "Inside: a laptop with a Highlightz dot app Pro subscription." (the
+owner chose this over the shorter "Inside: a Highlightz.app Pro
+subscription", knowing the beat runs 3.27 s, over the 2.7 s pace cap). Pro is
+a real sellable plan (`src/billing/plans.py`). Read at 1.15 like the old line;
+whisper word-perfect. Beat 17 was padded so everything after it moves by
+exactly 38 frames: every other segment was reused unchanged, only beat 17 and
+the end card were re-rendered, and the mix was rebuilt on the new timeline.
+
+**Caption bug found on the way (fixed in v3):** the caption builder turns
+"highlightz dot app" into one chunk (HIGHLIGHTZ.APP) but took the word stamps
+one per spoken word, so every chunk after it in that line popped early: in
+v1/v2 the end card's "ASK THE" came up 25 frames early (on "dot"). The QA
+missed it because it matched each chunk to the nearest stamp of any word. Now
+the stamps are merged the same way, and the QA matches each chunk to its own
+first word. "The chest" (v7) has the same early end-card captions ("BEFORE" on
+"dot", "YOUR DOG DOES" on "app"); not re-done unless the owner asks.
 
 **Lesson (v2):** build the figures to the world, not to a number from another
 set. Before the look stop, put a person beside a door, an eave, the main prop
