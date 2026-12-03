@@ -12002,9 +12002,12 @@ also still too zoomed in". The figures had been built at the house-rules size
 walls 6.2). v2 scales every person and the dog to 0.45, rebuilds the props to
 the same scale (gnome knee high, the stand's counter at waist height, chairs,
 grill, car, mailboxes, hammock, table), refits the gnome's hat (a cone seated
-on a band, the face clear), and re-frames every 3D shot wider. The script,
-voices, timings and mix are unchanged; 26 of the 30 beats are re-rendered
-(the four flat screen inserts kept).
+on a band, the face clear), and re-frames every 3D shot wider (the huss, the
+box and the wink shots twice). Mrs. Kim now stands beside her gnome, so his
+size reads against a person: he comes to her knee. The script, voices,
+timings and mix are unchanged; 26 of the 30 beats were re-rendered (the four
+flat screen inserts kept). QA as v1: the layout check passes on every frame,
+no two characters overlap anywhere, the sound checks are unchanged.
 
 **Lesson (v2):** build the figures to the world, not to a number from another
 set. Before the look stop, put a person beside a door, an eave, the main prop
