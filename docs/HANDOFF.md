@@ -11784,6 +11784,87 @@ is currently being run".
     console errors, and the link goes to sign-in. A 28-character title fits
     whole at 390 and gets an ellipsis at 360.
 
+## Admin Growth tab: the streamer growth hub (2026-12-04)
+
+Owner: "change the growth tab completely in the admin page so we can actually
+monitor growth ... a hub for the streamer we are clipping in the campaign and
+... a tracker for all their socials that we will update manually. This will
+help with testimony and showing people how much they grow from running a
+campaign. Make it cover youtube, instagram, and tiktok and also either their
+twitch or kick ... a lot of benchmarks like average views at the time,
+followers, average likes, everything like this".
+
+- **Tabs:** Growth is now the hub. The old Growth content (invite links,
+  affiliates, referrals, promo codes) is unchanged under a new **Referrals**
+  tab beside it (`panel-referrals`, `tc-referrals`). Nothing was removed.
+- **Who is in it** (`src/campaigns/growth.py`, store
+  `streamer_growth.json`):
+  - Every streamer a campaign names is listed by themselves, matched by
+    stream platform and channel name.
+  - **+ Add streamer** adds one before any campaign names them, so their
+    starting numbers are on record. A campaign that names them later is
+    matched to the same entry.
+  - The profile holds their YouTube, Instagram and TikTok links or handles,
+    notes, and the campaign to compare against (by default the latest one
+    that names them).
+- **Readings, typed in by hand:** one platform per reading and a date. Any
+  of that platform's numbers can be filled in, and "12,400", "12.4K" and
+  "1.2M" are all read correctly.
+  - **YouTube:** subscribers, total views, videos; average views, likes,
+    comments and shares over the last 10 videos; views, watch hours and
+    subscribers gained in the last 28 days.
+  - **Instagram:** followers, following, posts; average reel views and
+    average likes, comments, shares and saves over the last 10 posts;
+    accounts reached and profile visits in the last 30 days.
+  - **TikTok:** followers, following, total likes, videos; average views,
+    likes, comments, shares and saves over the last 10 videos; video views
+    and profile views in the last 28 days.
+  - **Twitch or Kick:** followers, average and peak viewers, average
+    chatters, subscribers; hours streamed, hours watched and streams in the
+    last 30 days.
+  - Readings can be edited and deleted.
+- **Before and after:**
+  - "Before" is the last reading on or before the campaign's start date,
+    or the first reading if none is that early. That case is flagged on the
+    page and in the testimony as not a true baseline.
+  - "Now" is the latest reading. Each number gets its change and
+    percentage.
+  - Engagement rate is (likes + comments) per view, worked out only when
+    both were read. Shares are left out because YouTube and Instagram do
+    not show them publicly.
+  - Each reading is tagged before, during (the grace period counts) or
+    after the campaign.
+- **On the page:**
+  - the before/after table per platform;
+  - **Testimony**: plain sentences built from that table, editable but not
+    saved, with Copy and **Download CSV** (notes are made formula-safe);
+  - per platform, a chart of one number at a time with the campaign shaded
+    (single series, last value labelled, a tooltip per point, rounded grid
+    steps), the readings table, and the add/edit form.
+- **API:** all admin-only. `GET /admin/growth`;
+  `POST /admin/growth/streamers` (create, or update by id);
+  `DELETE /admin/growth/streamers/{id}`;
+  `POST`, `PUT` and `DELETE .../{id}/snapshots[/{snap}]`;
+  `GET .../{id}/growth.csv`.
+- **Realtime:** the admin page re-reads after each save, like the rest of
+  the admin page. No socket events; nothing a non-admin sees changes.
+- **Repository:** no streamer data is committed. Names and numbers live only
+  in the server's store.
+- **Verified:**
+  - `tests/test_growth_hub.py` (30): number parsing and refusals; who is
+    listed; adding and duplicates; accounts and campaign choice; reading
+    validation, editing and deleting; baseline choice and the flag;
+    change and percent; the engagement rule; phases; testimony; CSV formula
+    safety; admin-only on every route; the whole API flow; the page wiring.
+  - The admin script parses in node, and the hub's JS has no backslashes.
+  - The full suite passes (5,453).
+  - Chromium on a throwaway server: entered TikTok and Twitch readings,
+    including "12.4K" and a refused "abc"; the table, testimony, two charts
+    and a tooltip; edited and deleted a reading; the CSV; Referrals still
+    loads. No console errors besides the intended refusal, and no sideways
+    scroll at 390 px. Two fixes came from this run: long dropdowns and the
+    phone-card labels had pushed the page sideways.
+
 ## The ad series, 2026-11-23 to 12-01 (made outside the repo)
 
 Ten short vertical ads (1080x1920, 30 fps, AAC) for the owner, one after
