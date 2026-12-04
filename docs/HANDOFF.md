@@ -11722,6 +11722,7 @@ ones.
 | "Huss" v6, "The jump" | 44.0 s | 2026-12-02: a new story with a hook, a countdown race and dialogue (below) |
 | "The chest" (v7) | 57.0 s | 2026-12-02: the first ad made under `docs/HOUSE_RULES.md`; "in this town everyone clips", Grandpa's chest, Highlightz (below) |
 | "Maple Street" (v8) | 57.7 s | 2026-12-03: bright daytime, a pastel street of clippers; the famous mailman's secret is Highlightz; v2 at real-world scale; v3 names the Highlightz.app Pro subscription, 58.9 s (below) |
+| "Clipping Pays" (v10) | 59.8 s | 2026-12-04: "in this town, clipping pays"; the reveal explains the Campaigns marketplace and announces a real streamer's upcoming campaign (below) |
 
 **What every ad was allowed to claim** (checked against the code and the
 site's own wording each time; hold any new ad to the same):
@@ -12033,3 +12034,91 @@ set. Before the look stop, put a person beside a door, an eave, the main prop
 and a small prop in one still and check the ratios against real life (a door
 is about 1.2 x a person, a gnome about knee high, a counter at the waist).
 The owner sees scale before anything else.
+
+### "Clipping Pays" (v10), 2026-12-04: the Campaigns marketplace
+
+**The owner's brief:** a script that says "in this town, people clip for
+money; the more views you get the more money you get", ends on "oh wait, this
+is just highlightz.app", explains the marketplace (making money by clipping
+streamers), and announces a real streamer's clipping campaign as "soon to be
+announced" with a three-place prize pool. Keep the viral huss and the
+blocky-figure story. The owner sent the streamer's logo and their prize
+amounts, and gave the pronunciation of the name. These stay out of this file
+because the repository is public: the logo, the name and the amounts are in
+the session's working files and in the ad.
+
+**Approvals, in order** (each was a real stop):
+1. The script (30 beats). Owner: "approved", with the pronunciation of the
+   streamer's name.
+2. The look: storyboard sheets, floor plans, the logo card. Owner: "approved".
+3. Rough cut 1. The owner's notes:
+   - "the mailman is floating on his chair"
+   - "grandmas hottub water is brown"
+   - "the laptop goes through the main characters legs"
+   - "when explaining the campaigns talk a tad slower"
+   - "make it say post to tiktok, reals AND shorts"
+   - "some parts of the video the talking speeds up randomly ... I want it to
+     have the same pace the whole time"
+4. Rough cut 2 (all six fixed). Owner: "approved, go ahead and make the
+   final". The final is a byte copy of that file.
+
+**What is in it:**
+- A town where view tags carry cash pills: the mailman retired on a lounger,
+  Grandma in a hot tub, Biscuit's two-story doghouse, and Tyler at 12 views
+  and below zero.
+- The huss twice (`promo/huss`, unchanged).
+- A record-scratch freeze that pulls back into a laptop running Highlightz.
+- The real Campaigns screens: the grid, a campaign page with a pasted link,
+  the leaderboard climbing, the winners. They come from a throwaway local
+  store with invented streamers and clippers.
+- The stream monitor for "Highlightz Pro even catches the moments for you".
+- The streamer's logo slam, the campaign's podium with the prizes, and the
+  end card.
+
+**Marketplace claims, checked against the code:**
+- Streamers fund campaigns, and the budget is the prize pool.
+- Any account can join and enter by pasting the link to its own TikTok,
+  Instagram or YouTube post. Posting from Highlightz is Pro.
+- The top places win.
+
+**Rough cut 1 fixes, and how they were found:**
+- **Floating mailman:** he hovered about 0.5 units above the lounger. The
+  thighs of a seated figure sit at its hip height (2.0 of its own units), not
+  at its origin. A probe now prints world boxes of the parts that must touch:
+  `contact.cjs` reads them through `window.__dbg`.
+- **Brown water:** the water disc sat inside the tub's closed cylinder. The
+  wooden top cap covered it, so the tub looked filled with brown. The water
+  now sits just above the cap, opaque.
+- **Laptop through the legs:** `tylerSit` put the laptop at 2.05 of Tyler's
+  units, inside his thighs (top 2.5). This placement came from ep8 and is the
+  same in "Maple Street". Now it is 2.53.
+- **Pace:** the pace fit had sped some lines up (to 1.35) to keep them inside
+  the 2.8-3.7 words/s window. That is what the owner heard as random
+  speed-ups. Every line is now at its voice's base speed (`vo/speeds.json`
+  empty). The campaign lines get 0.1 s more pause after each one.
+- **Length:** at the slower pace the runtime came to 60.2 s, so both huss
+  beats became 1.6 s (from 2.0) and the scratch freeze 0.85 s (from 1.0). Ten
+  spoken beats now sit outside the words/s window. This is recorded as the
+  owner's call.
+
+**QA:** the layout check passes on every frame. No two characters overlap
+and none is cut off. Sound: 18/18 checks (`qa10.py`); line 17's ka-ching was
+lowered 4 dB so the line clears the clarity floor (SII 0.81). The mix is
+-14.0 LUFS with a true peak of -1.5 dBTP. Both huss triplets read "Hush!
+Hush! Hush!" on the final.
+
+**Lessons:**
+- **Keep one speed per voice.** Fitting each line's words per second by
+  speeding it up reads as the voice randomly speeding up. Fit the runtime
+  with pauses and sound-only beats instead, and list the pace-window misses
+  as judgement calls.
+- **Check contact in numbers before the look stop.** Measure seated figures
+  against their seats, props on laps, and anything inside a closed shape (a
+  closed cylinder's cap hides what is inside it). Do it from world boxes, not
+  from one camera angle.
+- **Never put a `//` comment inside a one-line JS statement.** It comments
+  out the rest of the line: here, a pose and a visibility flag, silently.
+  Comments go on their own line.
+- **Deliver the approved file itself.** x264 re-encodes of the same segments
+  differ from run to run (here PSNR 45 dB), so the final is a byte copy of
+  the approved cut, not a re-encode.
