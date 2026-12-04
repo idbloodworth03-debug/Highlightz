@@ -12,21 +12,18 @@ their stream platform and channel name), and an admin can add one by hand
 before any campaign names them, to record where they started. A profile is
 stored once anything about it is saved.
 
-WHAT IS RECORDED. Snapshots, typed in by an admin from each platform: one per
-platform per date ("measured on"), with any of that platform's numbers
-(METRICS) and a note. Nothing is fetched: the numbers are what the admin saw.
-"12.4K", "1.2M" and "12,400" are all read as numbers.
+WHAT IS RECORDED. Snapshots, typed in by an admin: one per platform per date
+("measured on"), with its followers and average views (METRICS). The page
+sends every platform's two numbers for one date at once (add_readings).
+Nothing is fetched: the numbers are what the admin saw. "12.4K", "1.2M" and
+"12,400" are all read as numbers.
 
 BEFORE AND AFTER. Against the campaign the profile is linked to (the latest
 campaign that names them unless an admin picks another): "before" is the last
 snapshot on or before the campaign's start date, or the first one if none is
 that early (flagged, because it is not a true baseline); "now" is the latest.
-Each number's change and percentage are worked out here, and so is an
-engagement rate for the three social platforms ((likes + comments) per view,
-from the same averages; shares are left out because YouTube and Instagram do
-not show them publicly, and a rate is only worked out when both are there, so
-two readings always compare like with like). The testimony text is built from the
-same comparison.
+Each number's change and percentage are worked out here, and the testimony
+text is built from the same comparison.
 
 STORE. streamer_growth.json beside the campaigns, written atomically. Admins
 only: nothing here is shown outside the admin page.
@@ -57,31 +54,18 @@ STREAM = ("twitch", "kick")
 PLATFORMS = SOCIAL + STREAM
 LABELS = {"youtube": "YouTube", "instagram": "Instagram", "tiktok": "TikTok", "twitch": "Twitch", "kick": "Kick"}
 
-# The benchmarks, per platform, in the order they are shown. Kept to the few
-# that tell the story (owner, 2026-12-04, on the first version's ten or so
-# per platform: "make it a little more simpler ... wayyy too many textboxes").
-# Averages are over their last 10 posts (the form says so), so a later
-# reading compares like with like.
-_SOCIAL_METRICS = [
-    ("followers", "Followers"),
-    ("avg_views", "Average views"),
-    ("avg_likes", "Average likes"),
-    ("avg_comments", "Average comments"),
-]
-_STREAM_METRICS = [
-    ("followers", "Followers"),
-    ("avg_viewers", "Average viewers"),
-    ("peak_viewers", "Peak viewers"),
-]
+# The two numbers per platform (owner, 2026-12-04, after two simpler passes:
+# "just give me 4 simple text boxes - streaming platform, tiktok, youtube and
+# instagram and then the average views and following. Thats all I need").
+# Average views are over their last 10 posts; for Twitch or Kick, the
+# average viewers of a stream.
 METRICS: dict[str, list[tuple[str, str]]] = {
-    "youtube": [("followers", "Subscribers")] + _SOCIAL_METRICS[1:],
-    "instagram": _SOCIAL_METRICS,
-    "tiktok": _SOCIAL_METRICS,
-    "twitch": _STREAM_METRICS,
-    "kick": _STREAM_METRICS,
+    "youtube": [("followers", "Followers"), ("avg_views", "Average views")],
+    "instagram": [("followers", "Followers"), ("avg_views", "Average views")],
+    "tiktok": [("followers", "Followers"), ("avg_views", "Average views")],
+    "twitch": [("followers", "Followers"), ("avg_viewers", "Average viewers")],
+    "kick": [("followers", "Followers"), ("avg_viewers", "Average viewers")],
 }
-# Worked out, never typed: (likes + comments) per view, as a percent.
-ENGAGEMENT = ("engagement", "Engagement rate")
 
 NAME_MAX, ACCOUNT_MAX, NOTES_MAX, NOTE_MAX, SNAPSHOTS_MAX = 60, 200, 4000, 500, 2000
 _NAME_RE = re.compile(r"^[A-Za-z0-9_.]{1,60}$")
@@ -299,6 +283,39 @@ def add_snapshot(sid: str, raw: dict, admin_id: str) -> dict:
     return view(sid)
 
 
+def add_readings(sid: str, raw: dict, admin_id: str) -> dict:
+    """The page's one form: a date and, per platform, the numbers typed in.
+    All are checked before any is saved. A platform already read on that
+    date has its numbers replaced by the ones given (a correction), and a
+    blank box leaves that number as it was."""
+    p = _profile_for_write(sid)
+    if not isinstance(raw, dict):
+        raise GrowthError("Send the numbers as an object.")
+    rows = raw.get("rows") if isinstance(raw.get("rows"), dict) else {}
+    clean = []
+    for plat in list(SOCIAL) + [p.get("stream_platform")]:
+        given = rows.get(plat) if isinstance(rows.get(plat), dict) else {}
+        if not any(str(v or "").strip() for v in given.values()):
+            continue
+        clean.append(_clean_snapshot(p, {"platform": plat, "date": raw.get("date"), "metrics": given}))
+    if not clean:
+        raise GrowthError("Type in at least one number.")
+    now = time.time()
+    for snap in clean:
+        same = next((s for s in p["snapshots"] if s["platform"] == snap["platform"] and s["date"] == snap["date"]), None)
+        if same:
+            same["m"].update(snap["m"])
+            same.update(by=admin_id, at=now)
+        else:
+            if len(p["snapshots"]) >= SNAPSHOTS_MAX:
+                raise GrowthError(f"A streamer can have up to {SNAPSHOTS_MAX} sets of numbers.")
+            p["snapshots"].append({"id": uuid.uuid4().hex[:12], **snap, "by": admin_id, "at": now})
+    p["updated_at"] = now
+    _save()
+    log.info("streamer_growth_readings_added", streamer=sid, platforms=[x["platform"] for x in clean], by=admin_id)
+    return view(sid)
+
+
 def update_snapshot(sid: str, snap_id: str, raw: dict, admin_id: str) -> dict:
     _load()
     p = _rows.get(sid)
@@ -324,24 +341,6 @@ def delete_snapshot(sid: str, snap_id: str) -> dict:
 
 # ── before and after ─────────────────────────────────────────────────────────
 
-def engagement(m: dict) -> float | None:
-    """(likes + comments) per view, as a percent, from the averages; only
-    when all three were read, so two readings compare like with like."""
-    views = m.get("avg_views")
-    if not views or m.get("avg_likes") is None or m.get("avg_comments") is None:
-        return None
-    return round((m["avg_likes"] + m["avg_comments"]) / views * 100, 2)
-
-
-def _values(plat: str, snap: dict) -> dict:
-    v = dict(snap["m"])
-    if plat in SOCIAL:
-        e = engagement(snap["m"])
-        if e is not None:
-            v[ENGAGEMENT[0]] = e
-    return v
-
-
 def phase(day: str, c: dict | None) -> str:
     """before / during / after the campaign, by the day the numbers were read."""
     if not c:
@@ -355,7 +354,8 @@ def compare(p: dict, c: dict | None) -> dict:
     """Per platform: the baseline, the latest, and each number's change."""
     out = {}
     start = _day(c["start_at"]) if c else None
-    for plat in list(SOCIAL) + [p.get("stream_platform")]:
+    # The page's order: their streaming platform, then TikTok, YouTube, Instagram.
+    for plat in [p.get("stream_platform"), "tiktok", "youtube", "instagram"]:
         snaps = sorted((s for s in p.get("snapshots") or [] if s["platform"] == plat),
                        key=lambda s: (s["date"], s["at"]))
         if not snaps:
@@ -363,27 +363,24 @@ def compare(p: dict, c: dict | None) -> dict:
         early = [s for s in snaps if start and s["date"] <= start]
         before = early[-1] if early else snaps[0]
         latest = snaps[-1]
-        b, a = _values(plat, before), _values(plat, latest)
+        b, a = before["m"], latest["m"]
         rows = []
-        for k, label in METRICS[plat] + ([ENGAGEMENT] if plat in SOCIAL else []):
+        for k, label in METRICS[plat]:
             if k not in b and k not in a:
                 continue
             x, y = b.get(k), a.get(k)
             change = round(y - x, 2) if x is not None and y is not None else None
             pct = round(change / x * 100, 1) if change is not None and x else None
-            rows.append({"key": k, "label": label, "before": x, "now": y, "change": change, "pct": pct,
-                         "points": k == ENGAGEMENT[0]})
+            rows.append({"key": k, "label": label, "before": x, "now": y, "change": change, "pct": pct})
         out[plat] = {"before": {"id": before["id"], "date": before["date"]},
                      "now": {"id": latest["id"], "date": latest["date"]},
                      "true_baseline": bool(early), "same": before is latest, "rows": rows}
     return out
 
 
-def _fmt(n: float | None, points: bool = False) -> str:
+def _fmt(n: float | None) -> str:
     if n is None:
         return ""
-    if points:
-        return f"{n:,.2f}".rstrip("0").rstrip(".") + "%"
     return f"{n:,.1f}".rstrip("0").rstrip(".") if n != int(n) else f"{int(n):,}"
 
 
@@ -408,11 +405,9 @@ def testimony(p: dict, c: dict | None, cmp: dict) -> str:
         for r in x["rows"]:
             if r["change"] is None:
                 continue
-            what = r["label"].split(",")[0].lower() if not r["points"] else "engagement rate"
-            moved = _fmt(r["before"], r["points"]) + " to " + _fmt(r["now"], r["points"])
-            if r["points"]:
-                moved += " (" + ("+" if r["change"] >= 0 else "") + _fmt(r["change"]).rstrip("%") + " points)"
-            elif r["pct"] is not None:
+            what = r["label"].lower()
+            moved = _fmt(r["before"]) + " to " + _fmt(r["now"])
+            if r["pct"] is not None:
                 moved += " (" + ("+" if r["pct"] >= 0 else "") + f"{r['pct']:,.1f}".rstrip("0").rstrip(".") + "%)"
             parts.append(what + " " + moved)
         if parts:
@@ -451,8 +446,7 @@ def view(sid: str) -> dict:
         "campaign_id": p.get("campaign_id") or "",
         "campaign": _campaign_brief(c) if c else None,
         "campaigns": [_campaign_brief(x) for x in mine],
-        "snapshots": [{**s, "phase": phase(s["date"], c), "engagement": engagement(s["m"]) if s["platform"] in SOCIAL else None}
-                      for s in snaps],
+        "snapshots": [{**s, "phase": phase(s["date"], c)} for s in snaps],
         "compare": cmp,
         "testimony": testimony(p, c, cmp),
         "stored": sid in _rows, "updated_at": p.get("updated_at") or 0,
@@ -467,7 +461,7 @@ def listing() -> dict:
     rows = [view(i) for i in ids]
     rows.sort(key=lambda r: (-(r["updated_at"] or 0), r["name"].lower()))
     return {"streamers": rows, "labels": LABELS, "social": list(SOCIAL), "stream": list(STREAM),
-            "metrics": {k: [list(x) for x in v] for k, v in METRICS.items()}, "engagement": list(ENGAGEMENT),
+            "metrics": {k: [list(x) for x in v] for k, v in METRICS.items()},
             "campaigns": [_campaign_brief(c) for c in sorted(_campaign_rows(), key=lambda c: -float(c["start_at"]))]}
 
 
@@ -481,11 +475,10 @@ def csv_text(sid: str) -> str:
         for k, label in METRICS[plat]:
             if k not in keys:
                 keys.append(k)
-    w.writerow(["streamer", "platform", "measured on", "campaign phase"] + keys + ["engagement rate %", "note"])
+    w.writerow(["streamer", "platform", "measured on", "campaign phase"] + keys + ["note"])
     for s in v["snapshots"]:
         w.writerow([v["name"], LABELS[s["platform"]], s["date"], s["phase"]]
-                   + [_cell(s["m"].get(k)) for k in keys]
-                   + [_cell(s["engagement"]), _csv_safe(s.get("note") or "")])
+                   + [_cell(s["m"].get(k)) for k in keys] + [_csv_safe(s.get("note") or "")])
     return buf.getvalue()
 
 

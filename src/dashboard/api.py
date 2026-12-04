@@ -11036,6 +11036,17 @@ async def admin_growth_add_snapshot(request: Request, sid: str):
         _growth_error(exc)
 
 
+@app.post("/admin/growth/streamers/{sid}/readings")
+async def admin_growth_add_readings(request: Request, sid: str):
+    """The hub's one form: a date and each platform's followers and average views."""
+    _require_admin(request)
+    from src.campaigns import growth
+    try:
+        return growth.add_readings(sid, await _json_body(request), request.session.get("user_id") or "")
+    except Exception as exc:
+        _growth_error(exc)
+
+
 @app.put("/admin/growth/streamers/{sid}/snapshots/{snap_id}")
 async def admin_growth_update_snapshot(request: Request, sid: str, snap_id: str):
     _require_admin(request)
@@ -18135,7 +18146,13 @@ ADMIN_HTML = """<!DOCTYPE html>
     background:var(--wall);border:1px solid var(--hair-2);font-family:var(--mono);font-size:12px;color:var(--ink);white-space:nowrap}
   .gh-row{display:flex;flex-wrap:wrap;gap:var(--s-3);align-items:end}
   .gh-row label{display:grid;gap:var(--s-1);font-size:12px;color:var(--ink-3);flex:1 1 120px;max-width:220px;min-width:0}
-  .gh-add{margin-top:var(--s-4)}
+  .gh-add{margin-top:var(--s-4);max-width:560px}
+  /* The one form: a row per platform, followers and average views. */
+  .gh-in{width:100%}
+  .gh-in th,.gh-in td{padding:var(--s-1) var(--s-2) var(--s-1) 0;border:none;vertical-align:middle}
+  .gh-in tbody th{white-space:nowrap;padding-right:var(--s-3)}
+  .gh-in input{width:100%;min-width:0}
+  .gh-date{width:auto}
   /* A select is as wide as its longest option (a campaign title, a long
      number name): held to the panel on a phone. */
   #panel-growth select{max-width:100%;min-width:0;text-overflow:ellipsis}
@@ -18303,8 +18320,8 @@ ADMIN_HTML = """<!DOCTYPE html>
   <div class="panel" id="panel-growth">
     <div class="block-head"><h2>Streamer growth</h2></div>
     <p class="lede">
-      Add each streamer's numbers before their campaign, while it runs and after. Each number is
-      compared from the campaign's start to now, and <b>Testimony</b> puts it into words.
+      Add each streamer's followers and average views before their campaign, while it runs and
+      after. Each is compared from the campaign's start to now, and <b>Testimony</b> puts it into words.
     </p>
     <div class="toolbar"><select class="btn" id="gh-pick"><option value="">Loading&hellip;</option></select>
       <button class="btn btn-good" id="gh-new">+ Add streamer</button></div>
@@ -19857,28 +19874,24 @@ document.getElementById('panel-campaigns').addEventListener('click', function(e)
 // "a hub for the streamer we are clipping in the campaign and we have a
 // tracker for all their socials that we will update manually ... so we can
 // really show the streamers how much they grew before and after running the
-// campaign." Kept simple after the first version ("wayyy too many
-// textboxes"): one small Add numbers form for the platform picked, their
-// details folded behind Edit details, and a history (a chart and the
-// readings) only for platforms that have readings. Everything is worked out
-// on the server (src/campaigns/growth.py); this draws it and re-reads after
-// each save.
-let GH = {data: null, sel: '', metric: {}, plat: '', date: '', edit: null, details: false};
+// campaign." Then, twice simpler: "just give me 4 simple text boxes -
+// streaming platform, tiktok, youtube and instagram and then the average
+// views and following. Thats all I need". So: one form, a date and a row per
+// platform with its followers and average views (average viewers for Twitch
+// or Kick), saved together; their links and campaign folded behind Edit
+// details; and below, before and after, the testimony, and per platform a
+// chart and the readings. Worked out on the server (src/campaigns/growth.py);
+// this draws it and re-reads after each save.
+let GH = {data: null, sel: '', metric: {}, date: '', details: false};
 const GH_DAY = 86400000;
 const ghDay = d => new Date(d + 'T00:00:00Z').toLocaleDateString('en-US', {month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC'});
-const ghN = (v, pts) => v == null ? '' : pts ? (Math.round(v * 100) / 100) + '%'
-  : Number(v).toLocaleString('en-US', {maximumFractionDigits: 1});
+const ghN = v => v == null ? '' : Number(v).toLocaleString('en-US', {maximumFractionDigits: 1});
 function ghToday(){
   const d = new Date();
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 }
-function ghPlats(v){ return GH.data.social.concat([v.stream_platform]); }
-function ghLabels(plat){
-  const out = GH.data.metrics[plat].slice();
-  if(GH.data.social.indexOf(plat) >= 0) out.push(GH.data.engagement);
-  return out;
-}
-function ghVal(s, key){ return key === GH.data.engagement[0] ? s.engagement : s.m[key]; }
+// The streaming platform first, as the owner listed them.
+function ghPlats(v){ return [v.stream_platform, 'tiktok', 'youtube', 'instagram']; }
 
 async function loadGrowth(){
   let d;
@@ -19912,50 +19925,52 @@ function ghDetails(v){
     + (v.stored ? '<button class="btn btn-bad" type="button" data-gh-act="delete-profile">Remove from the hub</button>' : '') + '</div></form>';
 }
 
+// The one form: a date, then a row per platform with its two boxes. Picking
+// a date they were already read on fills the boxes with those numbers, so a
+// correction is the same form.
 function ghAddForm(v){
-  const plats = ghPlats(v), e = GH.edit;
-  if(plats.indexOf(GH.plat) < 0) GH.plat = plats[0];
-  const plat = e ? e.platform : GH.plat;
-  const fields = GH.data.metrics[plat].map(function(l){
-    const cur = e && e.m[l[0]] != null ? e.m[l[0]] : '';
-    return '<label>' + esc(l[1]) + '<input class="field" name="' + l[0] + '" value="' + esc(cur) + '" inputmode="decimal" placeholder="12.4K"></label>';
+  const date = GH.date || ghToday();
+  const on = {};
+  v.snapshots.forEach(function(s){ if(s.date === date) on[s.platform] = s.m; });
+  const rows = ghPlats(v).map(function(p){
+    const ms = GH.data.metrics[p], had = on[p] || {};
+    return '<tr><th scope="row">' + esc(GH.data.labels[p]) + '</th>' + ms.map(function(l){
+      return '<td><input class="field" name="' + p + '.' + l[0] + '" value="' + esc(had[l[0]] != null ? had[l[0]] : '') + '" inputmode="decimal"'
+        + ' placeholder="' + esc(l[1]) + '" aria-label="' + esc(GH.data.labels[p] + ' ' + l[1].toLowerCase()) + '"></td>';
+    }).join('') + '</tr>';
   }).join('');
-  return '<form class="cp-form gh-add" id="gh-add" autocomplete="off"><b>' + (e ? esc(GH.data.labels[plat]) + ' numbers from ' + ghDay(e.date) : 'Add numbers') + '</b><div class="gh-row">'
-    + '<label>Platform<select class="btn" name="platform"' + (e ? ' disabled' : '') + '>' + plats.map(function(p){
-        return '<option value="' + p + '"' + (p === plat ? ' selected' : '') + '>' + esc(GH.data.labels[p]) + '</option>'; }).join('') + '</select></label>'
-    + '<label>Date<input class="field" type="date" name="date" value="' + (e ? e.date : (GH.date || ghToday())) + '"></label>' + fields + '</div>'
-    + '<div class="cp-line"><button class="btn btn-good" type="submit">' + (e ? 'Save changes' : 'Save') + '</button>'
-    + (e ? '<button class="btn" type="button" data-gh-act="cancel">Cancel</button>' : '')
-    + '<span class="sub">Averages are over their last 10 posts. Leave out what you do not have.</span></div></form>';
+  return '<form class="cp-form gh-add" id="gh-add" autocomplete="off"><div class="gh-head"><b>Numbers on</b>'
+    + '<input class="field gh-date" type="date" name="date" value="' + date + '"></div>'
+    + '<table class="gh-in"><thead><tr><th></th><th>Followers</th><th>Average views</th></tr></thead><tbody>' + rows + '</tbody></table>'
+    + '<div class="cp-line"><button class="btn btn-good" type="submit">Save</button>'
+    + '<span class="sub">Fill in what you have. 12.4K works. Average views are over their last 10 posts; for '
+    + esc(GH.data.labels[v.stream_platform]) + ', average viewers.</span></div></form>';
 }
 
 function ghCompare(v){
-  const plats = Object.keys(v.compare).filter(function(p){ return !v.compare[p].same; });
-  if(!plats.length) return '<p class="sub">Add numbers from two different dates to see how they grew.</p>';
-  return plats.map(function(plat){
-    const x = v.compare[plat];
-    const rows = x.rows.filter(function(r){ return r.before != null && r.now != null; }).map(function(r){
-      const cls = r.change > 0 ? 'gh-up' : r.change < 0 ? 'gh-down' : '';
-      const sign = r.change > 0 ? '+' : '';
-      return '<tr><td>' + esc(r.label) + '</td><td class="gh-num">' + ghN(r.before, r.points) + '</td><td class="gh-num">' + ghN(r.now, r.points)
-        + '</td><td class="gh-num"><span class="' + cls + '">' + sign + ghN(r.change) + (r.points ? ' pts' : '')
-        + (r.pct != null && !r.points ? ' (' + sign + r.pct + '%)' : '') + '</span></td></tr>';
-    }).join('');
-    return '<div class="tw"><table><thead><tr><th>' + esc(GH.data.labels[plat]) + '</th><th class="gh-num">' + ghDay(x.before.date)
-      + '</th><th class="gh-num">' + ghDay(x.now.date) + '</th><th class="gh-num">Change</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
-      + (x.true_baseline || !v.campaign ? '' : '<p class="gh-note">The first ' + esc(GH.data.labels[plat]) + ' numbers were read after the campaign started.</p>');
-  }).join('');
+  const plats = ghPlats(v).filter(function(p){ return v.compare[p] && !v.compare[p].same; });
+  if(!plats.length) return '<p class="sub">Add numbers on two different dates to see how they grew.</p>';
+  return '<div class="tw"><table><thead><tr><th></th><th></th><th class="gh-num">Before</th><th class="gh-num">Now</th><th class="gh-num">Change</th></tr></thead><tbody>'
+    + plats.map(function(plat){
+      const x = v.compare[plat];
+      return x.rows.filter(function(r){ return r.before != null && r.now != null; }).map(function(r, i){
+        const cls = r.change > 0 ? 'gh-up' : r.change < 0 ? 'gh-down' : '';
+        const sign = r.change > 0 ? '+' : '';
+        return '<tr><td>' + (i ? '' : '<b>' + esc(GH.data.labels[plat]) + '</b><br><span class="sub">' + ghDay(x.before.date) + ' to ' + ghDay(x.now.date) + '</span>') + '</td>'
+          + '<td>' + esc(r.label) + '</td><td class="gh-num">' + ghN(r.before) + '</td><td class="gh-num">' + ghN(r.now) + '</td>'
+          + '<td class="gh-num"><span class="' + cls + '">' + sign + ghN(r.change) + (r.pct != null ? ' (' + sign + r.pct + '%)' : '') + '</span></td></tr>';
+      }).join('');
+    }).join('') + '</tbody></table></div>';
 }
 
 // One number over time, the campaign shaded behind it. A single series: no
 // legend (the select names it), the last value labelled, every reading in
 // the table under it, and a tooltip on each point.
 function ghChart(v, plat, key){
-  const label = (ghLabels(plat).filter(function(x){ return x[0] === key; })[0] || ['', ''])[1];
-  const pts = v.snapshots.filter(function(s){ return s.platform === plat && ghVal(s, key) != null; })
-    .map(function(s){ return {t: Date.parse(s.date + 'T00:00:00Z'), y: ghVal(s, key), d: s.date}; });
+  const label = (GH.data.metrics[plat].filter(function(x){ return x[0] === key; })[0] || ['', ''])[1];
+  const pts = v.snapshots.filter(function(s){ return s.platform === plat && s.m[key] != null; })
+    .map(function(s){ return {t: Date.parse(s.date + 'T00:00:00Z'), y: s.m[key], d: s.date}; });
   if(pts.length < 2) return '';
-  const pct = key === GH.data.engagement[0];
   const W = 640, H = 200, L = 64, R = 56, T = 16, B = 28;
   let t0 = pts[0].t, t1 = pts[pts.length - 1].t;
   const c = v.campaign;
@@ -19979,7 +19994,7 @@ function ghChart(v, plat, key){
   for(let val = y0; val <= y1 + step / 2; val += step){
     const yy = y(val);
     svg += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + yy + '" y2="' + yy + '" stroke="rgba(242,234,247,.085)"/>'
-      + '<text x="' + (L - 8) + '" y="' + (yy + 4) + '" text-anchor="end" class="gh-ax">' + ghN(val, pct) + '</text>';
+      + '<text x="' + (L - 8) + '" y="' + (yy + 4) + '" text-anchor="end" class="gh-ax">' + ghN(val) + '</text>';
   }
   svg += '<text x="' + L + '" y="' + (H - 8) + '" class="gh-ax">' + ghDay(new Date(t0).toISOString().slice(0, 10)) + '</text>'
     + '<text x="' + (W - R) + '" y="' + (H - 8) + '" text-anchor="end" class="gh-ax">' + ghDay(new Date(t1).toISOString().slice(0, 10)) + '</text>';
@@ -19989,10 +20004,10 @@ function ghChart(v, plat, key){
     svg += '<circle cx="' + x(p.t).toFixed(1) + '" cy="' + y(p.y).toFixed(1) + '" r="4" fill="var(--plum)" stroke="var(--void)" stroke-width="2"/>';
   });
   const last = pts[pts.length - 1];
-  svg += '<text x="' + (x(last.t) + 8) + '" y="' + (y(last.y) - 8) + '" class="gh-ax gh-last">' + ghN(last.y, pct) + '</text>';
+  svg += '<text x="' + (x(last.t) + 8) + '" y="' + (y(last.y) - 8) + '" class="gh-ax gh-last">' + ghN(last.y) + '</text>';
   pts.forEach(function(p){
     svg += '<circle cx="' + x(p.t).toFixed(1) + '" cy="' + y(p.y).toFixed(1) + '" r="12" fill="transparent" data-tip="'
-      + esc(ghDay(p.d) + ': ' + ghN(p.y, pct)) + '"/>';
+      + esc(ghDay(p.d) + ': ' + ghN(p.y)) + '"/>';
   });
   return '<div class="gh-chart">' + svg + '</svg><div class="gh-tip"></div></div>';
 }
@@ -20000,18 +20015,18 @@ function ghChart(v, plat, key){
 function ghHistory(v, plat){
   const snaps = v.snapshots.filter(function(s){ return s.platform === plat; });
   if(!snaps.length) return '';
-  const used = ghLabels(plat).filter(function(l){ return snaps.some(function(s){ return ghVal(s, l[0]) != null; }); });
-  const key = used.some(function(l){ return l[0] === GH.metric[plat]; }) ? GH.metric[plat] : used[0][0];
+  const ms = GH.data.metrics[plat];
+  const key = ms.some(function(l){ return l[0] === GH.metric[plat]; }) ? GH.metric[plat] : ms[0][0];
   const chart = ghChart(v, plat, key);
   return '<div class="gh-sec"><div class="gh-head"><h3 class="gh-h3">' + esc(GH.data.labels[plat]) + '</h3>'
-    + (chart ? '<select class="btn" data-gh-metric="' + plat + '">' + used.map(function(l){
+    + (chart ? '<select class="btn" data-gh-metric="' + plat + '">' + ms.map(function(l){
         return '<option value="' + l[0] + '"' + (l[0] === key ? ' selected' : '') + '>' + esc(l[1]) + '</option>'; }).join('') + '</select>' : '')
     + '</div>' + chart
-    + '<div class="tw"><table><thead><tr><th>Date</th>' + used.map(function(l){ return '<th class="gh-num">' + esc(l[1]) + '</th>'; }).join('')
+    + '<div class="tw"><table><thead><tr><th>Date</th>' + ms.map(function(l){ return '<th class="gh-num">' + esc(l[1]) + '</th>'; }).join('')
     + '<th></th></tr></thead><tbody>' + snaps.slice().reverse().map(function(s){
       return '<tr><td style="white-space:nowrap">' + ghDay(s.date) + (s.phase ? ' <span class="sub">' + esc(s.phase) + '</span>' : '') + '</td>'
-        + used.map(function(l){ return '<td class="gh-num">' + ghN(ghVal(s, l[0]), l[0] === GH.data.engagement[0]) + '</td>'; }).join('')
-        + '<td style="white-space:nowrap"><button class="btn" data-gh-act="edit" data-id="' + s.id + '">Edit</button> '
+        + ms.map(function(l){ return '<td class="gh-num">' + ghN(s.m[l[0]]) + '</td>'; }).join('')
+        + '<td style="white-space:nowrap"><button class="btn" data-gh-act="edit" data-date="' + s.date + '">Edit</button> '
         + '<button class="btn btn-bad" data-gh-act="del" data-id="' + s.id + '">Delete</button></td></tr>';
     }).join('') + '</tbody></table></div></div>';
 }
@@ -20022,20 +20037,19 @@ function renderGrowth(){
   if(!v){ wrap.className = 'empty'; wrap.textContent = 'No streamers yet. A campaign that names a streamer adds them here, or press + Add streamer.'; return; }
   wrap.className = '';
   const c = v.campaign;
-  const links = [['stream', v.stream_url, GH.data.labels[v.stream_platform]]].concat(GH.data.social.filter(function(p){ return v.accounts[p]; })
-    .map(function(p){ return [p, v.accounts[p], GH.data.labels[p]]; }));
-  let html = '<div class="gh-head"><h2 class="gh-name">' + esc(v.name) + '</h2>'
-    + links.map(function(l){ return l[1].indexOf('http') === 0 ? '<a class="cp-pill" href="' + esc(l[1]) + '" target="_blank" rel="noopener">' + esc(l[2]) + '</a>'
-        : '<span class="cp-pill" title="' + esc(l[1]) + '">' + esc(l[2]) + ' ' + esc(l[1]) + '</span>'; }).join('')
+  const links = [[v.stream_url, GH.data.labels[v.stream_platform]]].concat(GH.data.social.filter(function(p){ return v.accounts[p]; })
+    .map(function(p){ return [v.accounts[p], GH.data.labels[p]]; }));
+  wrap.innerHTML = '<div class="gh-head"><h2 class="gh-name">' + esc(v.name) + '</h2>'
+    + links.map(function(l){ return l[0].indexOf('http') === 0 ? '<a class="cp-pill" href="' + esc(l[0]) + '" target="_blank" rel="noopener">' + esc(l[1]) + '</a>'
+        : '<span class="cp-pill">' + esc(l[1]) + ' ' + esc(l[0]) + '</span>'; }).join('')
     + '<button class="btn" data-gh-act="details">' + (GH.details ? 'Close details' : 'Edit details') + '</button></div>'
     + '<p class="sub">' + (c ? 'Campaign: <b>' + esc(c.title) + '</b>, ' + fmt(c.start_at) + ' to ' + fmt(c.end_at) : 'No campaign yet: compared from their first numbers.') + '</p>'
     + ghDetails(v) + ghAddForm(v)
     + '<div class="gh-sec"><h3 class="gh-h3">Before and after</h3>' + ghCompare(v) + '</div>'
     + '<div class="gh-sec"><div class="gh-head"><h3 class="gh-h3">Testimony</h3><button class="btn" data-gh-act="copy">Copy</button>'
     + '<a class="btn" href="/admin/growth/streamers/' + encodeURIComponent(v.id) + '/growth.csv">Download CSV</a></div>'
-    + '<textarea class="field gh-testimony" id="gh-testimony" rows="5">' + esc(v.testimony) + '</textarea></div>'
+    + '<textarea class="field gh-testimony" id="gh-testimony" rows="4">' + esc(v.testimony) + '</textarea></div>'
     + ghPlats(v).map(function(p){ return ghHistory(v, p); }).join('');
-  wrap.innerHTML = html;
 }
 
 async function ghSend(url, method, body, done){
@@ -20046,7 +20060,7 @@ async function ghSend(url, method, body, done){
   } catch(e){ toast(e.message, false); return null; }
 }
 
-document.getElementById('gh-pick').addEventListener('change', function(e){ GH.sel = e.target.value; GH.edit = null; GH.details = false; renderGrowth(); });
+document.getElementById('gh-pick').addEventListener('change', function(e){ GH.sel = e.target.value; GH.date = ''; GH.details = false; renderGrowth(); });
 document.getElementById('gh-new').addEventListener('click', function(){
   const box = document.getElementById('gh-newform');
   if(box.innerHTML){ box.innerHTML = ''; return; }
@@ -20073,13 +20087,15 @@ document.getElementById('gh-wrap').addEventListener('submit', async function(e){
     return;
   }
   if(f.id !== 'gh-add') return;
-  const plat = GH.edit ? GH.edit.platform : f.elements.platform.value;
-  const metrics = {};
-  GH.data.metrics[plat].forEach(function(l){ metrics[l[0]] = f.elements[l[0]].value; });
-  const body = {platform: plat, date: f.elements.date.value, metrics: metrics, note: GH.edit ? (GH.edit.note || '') : ''};
-  const base = '/admin/growth/streamers/' + encodeURIComponent(GH.sel) + '/snapshots';
-  const d = GH.edit ? await ghSend(base + '/' + GH.edit.id, 'PUT', body, 'Saved.') : await ghSend(base, 'POST', body, 'Saved.');
-  if(d){ GH.edit = null; GH.date = ''; loadGrowth(); }
+  const v = GH.data.streamers.filter(function(s){ return s.id === GH.sel; })[0];
+  const rows = {};
+  ghPlats(v).forEach(function(p){
+    rows[p] = {};
+    GH.data.metrics[p].forEach(function(l){ rows[p][l[0]] = f.elements[p + '.' + l[0]].value; });
+  });
+  const d = await ghSend('/admin/growth/streamers/' + encodeURIComponent(GH.sel) + '/readings', 'POST',
+    {date: f.elements.date.value, rows: rows}, 'Saved.');
+  if(d){ GH.date = ''; loadGrowth(); }
 });
 document.getElementById('gh-wrap').addEventListener('click', async function(e){
   const b = e.target.closest('[data-gh-act]');
@@ -20087,13 +20103,10 @@ document.getElementById('gh-wrap').addEventListener('click', async function(e){
   const act = b.getAttribute('data-gh-act');
   if(act === 'details'){ GH.details = !GH.details; renderGrowth(); return; }
   if(act === 'edit'){
-    const v = GH.data.streamers.filter(function(s){ return s.id === GH.sel; })[0];
-    GH.edit = v.snapshots.filter(function(s){ return s.id === b.getAttribute('data-id'); })[0] || null;
-    renderGrowth();
+    GH.date = b.getAttribute('data-date'); renderGrowth();
     document.getElementById('gh-add').scrollIntoView({behavior: 'smooth', block: 'center'});
     return;
   }
-  if(act === 'cancel'){ GH.edit = null; renderGrowth(); return; }
   if(act === 'copy'){
     const t = document.getElementById('gh-testimony');
     try { await navigator.clipboard.writeText(t.value); toast('Copied.'); } catch(x){ t.select(); toast('Select and copy it.', false); }
@@ -20114,7 +20127,7 @@ document.getElementById('gh-wrap').addEventListener('click', async function(e){
 document.getElementById('gh-wrap').addEventListener('change', function(e){
   const t = e.target;
   if(t.getAttribute && t.getAttribute('data-gh-metric')){ GH.metric[t.getAttribute('data-gh-metric')] = t.value; renderGrowth(); return; }
-  if(t.name === 'platform' && t.form && t.form.id === 'gh-add'){ GH.plat = t.value; GH.date = t.form.elements.date.value; renderGrowth(); }
+  if(t.name === 'date' && t.form && t.form.id === 'gh-add'){ GH.date = t.value; renderGrowth(); }
 });
 document.getElementById('gh-wrap').addEventListener('mouseover', function(e){
   const dot = e.target.closest('[data-tip]');

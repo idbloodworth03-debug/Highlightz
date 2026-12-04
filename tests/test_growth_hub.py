@@ -12,9 +12,10 @@ What these defend:
      real date, only that platform's numbers; changed and deleted;
   4. before and after: the last reading on or before the campaign's start
      against the latest, flagged when nothing was read that early; the
-     change and percentage; engagement only when likes and comments were
-     both read; the phase of each reading (the grace period counts as during);
-     another campaign can be picked; the testimony text says all of it;
+     change and percentage; the phase of each reading (the grace period
+     counts as during); another campaign can be picked; the testimony text
+     says all of it; the page's one form saves every platform for a date at
+     once, a correction on the same date replacing only what was typed;
   5. the CSV, with notes that can never be a spreadsheet formula;
   6. the API is admins only, and the admin page has the hub under Growth with
      invite links, affiliates, referrals and promo codes kept under Referrals.
@@ -137,7 +138,8 @@ def test_a_reading_is_checked():
            ({"platform": "tiktok", "date": day(NOW + 5 * DAY), "metrics": {"followers": 1}}, "future"),
            ({"platform": "tiktok", "date": day(NOW), "metrics": {"followers": ""}}, "at least one"),
            ({"platform": "tiktok", "date": day(NOW), "metrics": {"avg_viewers": 5}}, "Not a TikTok number"),
-           ({"platform": "youtube", "date": day(NOW), "metrics": {"followers": "lots"}}, "Subscribers")]
+           ({"platform": "tiktok", "date": day(NOW), "metrics": {"avg_likes": 5}}, "Not a TikTok number"),
+           ({"platform": "youtube", "date": day(NOW), "metrics": {"avg_views": "lots"}}, "Average views")]
     for raw, why in bad:
         with pytest.raises(g.GrowthError, match=why):
             g.add_snapshot(SID, raw, "boss")
@@ -160,9 +162,9 @@ def test_a_reading_is_changed_and_deleted():
 def test_before_is_the_last_reading_at_the_start_and_now_the_latest():
     campaign(start=-10 * DAY, end=-3 * DAY)
     read("tiktok", NOW - 20 * DAY, followers=10000)
-    read("tiktok", NOW - 12 * DAY, followers="12.4K", avg_views="3,100", avg_likes=250, avg_comments=20)
+    read("tiktok", NOW - 12 * DAY, followers="12.4K", avg_views="3,100")
     read("tiktok", NOW - 5 * DAY, followers=15000)
-    v = read("tiktok", NOW, followers="18.9K", avg_views="9.8K", avg_likes=900, avg_comments=60)
+    v = read("tiktok", NOW, followers="18.9K", avg_views="9.8K")
     x = v["compare"]["tiktok"]
     assert (x["before"]["date"], x["now"]["date"], x["true_baseline"], x["same"]) == \
         (day(NOW - 12 * DAY), day(NOW), True, False)
@@ -170,7 +172,7 @@ def test_before_is_the_last_reading_at_the_start_and_now_the_latest():
     assert (rows["followers"]["before"], rows["followers"]["now"], rows["followers"]["change"], rows["followers"]["pct"]) == \
         (12400, 18900, 6500, 52.4)
     assert rows["avg_views"]["pct"] == 216.1
-    assert (rows["engagement"]["before"], rows["engagement"]["now"], rows["engagement"]["points"]) == (8.71, 9.8, True)
+    assert list(rows) == ["followers", "avg_views"]
     assert [s["phase"] for s in v["snapshots"]] == ["before", "before", "during", "after"]
 
 
@@ -190,11 +192,27 @@ def test_one_reading_has_nothing_to_compare_yet():
     assert "Add numbers from two different dates" in v["testimony"]
 
 
-def test_engagement_only_when_likes_and_comments_were_both_read():
-    assert g.engagement({"avg_views": 1000, "avg_likes": 80, "avg_comments": 20}) == 10.0
-    assert g.engagement({"avg_views": 1000, "avg_likes": 80}) is None
-    assert g.engagement({"avg_likes": 80, "avg_comments": 20}) is None
-    assert g.engagement({"avg_views": 1000, "avg_likes": 80, "avg_comments": 20, "avg_shares": 999}) == 10.0
+def test_the_one_form_saves_every_platform_for_a_date():
+    campaign()
+    v = g.add_readings(SID, {"date": day(NOW - 12 * DAY), "rows": {
+        "twitch": {"followers": "4,200", "avg_viewers": "85"}, "tiktok": {"followers": "12.4K", "avg_views": "3.1K"},
+        "youtube": {"followers": "", "avg_views": ""}, "instagram": {"followers": "8100"}}}, "boss")
+    got = {s["platform"]: s["m"] for s in v["snapshots"]}
+    assert got == {"twitch": {"followers": 4200, "avg_viewers": 85}, "tiktok": {"followers": 12400, "avg_views": 3100},
+                   "instagram": {"followers": 8100}}, "a blank row became a reading"
+    # A correction on the same date: replaces only what was typed, no new reading.
+    v = g.add_readings(SID, {"date": day(NOW - 12 * DAY), "rows": {"instagram": {"avg_views": "2.2K"}}}, "boss")
+    assert len(v["snapshots"]) == 3
+    assert [s["m"] for s in v["snapshots"] if s["platform"] == "instagram"] == [{"followers": 8100, "avg_views": 2200}]
+    # Nothing saved when one box is wrong, or when nothing was typed.
+    with pytest.raises(g.GrowthError, match="Average views"):
+        g.add_readings(SID, {"date": day(NOW), "rows": {"tiktok": {"followers": "13K"}, "youtube": {"avg_views": "lots"}}}, "boss")
+    with pytest.raises(g.GrowthError, match="at least one"):
+        g.add_readings(SID, {"date": day(NOW), "rows": {"tiktok": {"followers": ""}}}, "boss")
+    assert len(g.view(SID)["snapshots"]) == 3
+    # Only their own streaming platform counts.
+    v = g.add_readings(SID, {"date": day(NOW), "rows": {"kick": {"followers": "1"}, "tiktok": {"followers": "13K"}}}, "boss")
+    assert {s["platform"] for s in v["snapshots"]} == {"twitch", "tiktok", "instagram"}
 
 
 def test_the_grace_period_counts_as_during():
@@ -213,6 +231,7 @@ def test_the_testimony_says_it_plainly():
     assert t.splitlines()[0].startswith("DogStreamer ran a Highlightz clipping campaign, “Clip Cup”, from ")
     assert "TikTok, " in t and "followers 12,400 to 18,900 (+52.4%)" in t and "average views 3,100 to 9,800 (+216.1%)" in t
     assert "Twitch, " in t and "average viewers 85 to 120 (+41.2%)" in t
+    assert t.index("Twitch, ") < t.index("TikTok, "), "not in the page's order"
     assert "—" not in t
 
 
@@ -220,12 +239,13 @@ def test_the_testimony_says_it_plainly():
 
 def test_the_csv_has_every_reading_and_no_formulas():
     campaign()
-    read("tiktok", NOW - DAY, followers=12400, avg_views=3100, avg_likes=250, avg_comments=50)
+    read("tiktok", NOW - DAY, followers=12400, avg_views=3100)
     g.add_snapshot(SID, {"platform": "twitch", "date": day(NOW), "metrics": {"followers": 4200},
                          "note": "=HYPERLINK(\"x\")"}, "boss")
     lines = g.csv_text(SID).strip().splitlines()
     assert lines[0].startswith("streamer,platform,measured on,campaign phase,followers,")
-    assert lines[1].startswith(f"DogStreamer,TikTok,{day(NOW - DAY)},") and ",12400," in lines[1] and ",9.68," in lines[1]
+    assert lines[0] == "streamer,platform,measured on,campaign phase,followers,avg_views,avg_viewers,note"
+    assert lines[1] == f"DogStreamer,TikTok,{day(NOW - DAY)},after,12400,3100,,"
     assert "'=HYPERLINK" in lines[2], "a note opened as a formula"
 
 
@@ -267,11 +287,16 @@ def test_the_whole_flow_through_the_api(client):
     d = c.get("/admin/growth").json()
     assert [s["id"] for s in d["streamers"]] == [SID]
     assert d["social"] == ["youtube", "instagram", "tiktok"] and d["stream"] == ["twitch", "kick"]
-    # Kept to a few numbers each (owner: "wayyy too many textboxes").
-    assert [k for k, _ in d["metrics"]["tiktok"]] == ["followers", "avg_views", "avg_likes", "avg_comments"]
-    assert [k for k, _ in d["metrics"]["youtube"]] == ["followers", "avg_views", "avg_likes", "avg_comments"]
-    assert d["metrics"]["youtube"][0][1] == "Subscribers"
-    assert [k for k, _ in d["metrics"]["kick"]] == ["followers", "avg_viewers", "peak_viewers"]
+    # Followers and average views, nothing else (owner: "just give me 4 simple
+    # text boxes ... and then the average views and following").
+    for plat in ("tiktok", "youtube", "instagram"):
+        assert d["metrics"][plat] == [["followers", "Followers"], ["avg_views", "Average views"]]
+    assert d["metrics"]["kick"] == [["followers", "Followers"], ["avg_viewers", "Average viewers"]]
+    r = c.post(f"/admin/growth/streamers/{SID}/readings",
+               json={"date": day(NOW - 20 * DAY), "rows": {"twitch": {"followers": "4.2K"}, "tiktok": {"avg_views": "3K"}}})
+    assert r.status_code == 200 and len(r.json()["snapshots"]) == 2
+    bad = c.post(f"/admin/growth/streamers/{SID}/readings", json={"date": day(NOW), "rows": {"tiktok": {"followers": "x"}}})
+    assert bad.status_code == 400 and "Followers" in bad.json()["detail"]
     r = c.post("/admin/growth/streamers", json={"id": SID, "accounts": {"tiktok": "@dog"}})
     assert r.status_code == 200 and r.json()["accounts"] == {"tiktok": "@dog"}
     r = c.post(f"/admin/growth/streamers/{SID}/snapshots",
@@ -279,14 +304,14 @@ def test_the_whole_flow_through_the_api(client):
     assert r.status_code == 400 and "is not a number" in r.json()["detail"]
     r = c.post(f"/admin/growth/streamers/{SID}/snapshots",
                json={"platform": "tiktok", "date": day(NOW - 12 * DAY), "metrics": {"followers": "12.4K"}})
-    snap = r.json()["snapshots"][0]["id"]
+    snap = next(s["id"] for s in r.json()["snapshots"] if s["date"] == day(NOW - 12 * DAY))
     r = c.put(f"/admin/growth/streamers/{SID}/snapshots/{snap}",
               json={"platform": "tiktok", "date": day(NOW - 12 * DAY), "metrics": {"followers": "12.5K"}})
-    assert r.json()["snapshots"][0]["m"] == {"followers": 12500}
+    assert [s["m"] for s in r.json()["snapshots"] if s["id"] == snap] == [{"followers": 12500}]
     csv = c.get(f"/admin/growth/streamers/{SID}/growth.csv")
     assert csv.status_code == 200 and csv.headers["content-type"].startswith("text/csv")
     assert 'filename="growth-dogstreamer.csv"' in csv.headers["content-disposition"]
-    assert c.delete(f"/admin/growth/streamers/{SID}/snapshots/{snap}").json()["snapshots"] == []
+    assert snap not in [s["id"] for s in c.delete(f"/admin/growth/streamers/{SID}/snapshots/{snap}").json()["snapshots"]]
     assert c.delete(f"/admin/growth/streamers/{SID}").status_code == 200
     assert c.delete(f"/admin/growth/streamers/{SID}").status_code == 404
 
@@ -299,9 +324,11 @@ def test_the_admin_page_has_the_hub_under_growth_and_referrals_beside_it():
     assert 'data-tab="growth">Growth' in tabs and 'data-tab="referrals">Referrals' in tabs
     hub = html[html.index('id="panel-growth"'):html.index('id="panel-referrals"')]
     assert 'id="gh-wrap"' in hub and 'id="gh-pick"' in hub and 'id="gh-new"' in hub and "Streamer growth" in hub
-    # One small form for whichever platform is picked; details folded away.
+    # One form: a date and a row per platform with two boxes; details folded away.
     assert "function ghAddForm(v)" in html and "GH.details = !GH.details" in html
-    assert html.count('data-gh-form="') == 0
+    assert "function ghPlats(v){ return [v.stream_platform, 'tiktok', 'youtube', 'instagram']; }" in html
+    assert "'<table class=\"gh-in\"><thead><tr><th></th><th>Followers</th><th>Average views</th></tr></thead><tbody>'" in html
+    assert "/readings', 'POST'" in html
     refs = html[html.index('id="panel-referrals"'):html.index('id="panel-clips"')]
     for kept in ("Invite links", "Affiliates", "Referrals", "Promo codes"):
         assert kept in refs, kept
