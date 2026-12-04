@@ -11753,6 +11753,37 @@ necessary changes for this". This makes the entry links of 2026-10-25 (above,
     3 s later with no reload. No console errors, no failed requests, no
     sideways scroll.
 
+## A live campaign named on the landing page (2026-12-04)
+
+Owner, launching a streamer's campaign: "put it on the landing page that it
+is currently being run".
+
+- **The line above the headline:** while a published campaign is live,
+  `_live_campaign_line()` (api.py) fills that line. It reads "Live now",
+  then the campaign's title, then its prize pool (for example "$500 prize
+  pool"), then an arrow, and links to `/login?next=campaigns`. A visitor
+  signs in and lands on the Campaigns tab.
+- **It replaces the streamer pitch:** while a campaign is live, the usual
+  "New Campaigns: get your stream clipped" line is not shown, so there is
+  one campaigns line, not two. The Campaigns block in Pricing is unchanged.
+- **No deploy or restart needed:** the page is rendered per request, so the
+  line shows the moment a campaign is published and live, and goes when its
+  posting closes. With several live, it shows the one closing soonest.
+- **It follows `CAMPAIGNS_ENABLED`** (the clippers' marketplace), not the
+  streamers' request switch.
+- **The title is escaped.** A long title is cut with an ellipsis so the
+  line stays on one line. On a phone the pool is hidden and the letter
+  spacing is tighter, the same rule as the line it replaces.
+- **Verified:**
+  - `tests/test_landing_campaigns.py` (3 new): the live line and its link;
+    no second campaigns line; only a campaign that is published and live now
+    (not drafts, upcoming or ended ones); hidden while the marketplace is
+    closed; escaping; the money format.
+  - The full suite passes (5,423).
+  - Chromium at 390, 360 and 1440 px: one line, no sideways scroll, no
+    console errors, and the link goes to sign-in. A 28-character title fits
+    whole at 390 and gets an ellipsis at 360.
+
 ## The ad series, 2026-11-23 to 12-01 (made outside the repo)
 
 Ten short vertical ads (1080x1920, 30 fps, AAC) for the owner, one after

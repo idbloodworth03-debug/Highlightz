@@ -124,3 +124,65 @@ def test_the_landing_route_serves_it(flags):
     flags()
     html = TestClient(api.app, base_url="https://testserver").get("/").text
     assert 'id="campaigns"' in html and "Get your stream clipped." in html
+
+
+# ── a campaign running now, named above the headline (owner, 2026-12-04:
+#    "put it on the landing page that it is currently being run") ──────────
+
+@pytest.fixture
+def store(tmp_path, monkeypatch):
+    import time
+    from src import campaigns as camp
+    monkeypatch.setattr(camp, "_INDEX", tmp_path / "campaigns.json")
+    monkeypatch.setattr(camp, "_IMAGES", tmp_path / "campaign_images")
+    camp._campaigns.clear()
+    camp._loaded = True
+    now = time.time()
+
+    def make(title="DogzzHouse Clipping Campaign", start=-86400, end=13 * 86400, pool=500, published=True):
+        return camp.create({"title": title, "summary": "s", "rules": "r", "start_at": now + start,
+                            "end_at": now + end, "streamers": [{"name": "streamr", "platform": "twitch"}],
+                            "prize_pool": pool, "payouts": [250, 150, 100] if pool >= 500 else [],
+                            "judging": "top_clip_views", "platforms": ["tiktok"], "published": published})
+    yield make
+    camp._campaigns.clear()
+    camp._loaded = False
+
+
+def _first_screen(html):
+    return html[html.index('id="proof"'):html.index("<h1 ")]
+
+
+def test_a_live_campaign_takes_the_line_above_the_headline(flags, store):
+    store()
+    top = _first_screen(flags())
+    assert '<a class="proof-new proof-live" href="/login?next=campaigns"><b>Live now</b>' in top
+    assert '<span class="proof-live-t">DogzzHouse Clipping Campaign</span>' in top
+    assert '<span class="proof-new-k">$500 prize pool</span>' in top
+    assert 'href="#campaigns"' not in top, "two campaigns lines above the headline"
+    # The block for streamers in Pricing stays.
+    assert 'id="campaigns"' in flags()
+    # Clippers' marketplace open, streamers' requests off: the live line still shows.
+    assert "proof-live" in _first_screen(flags(requests=False))
+
+
+def test_only_a_published_campaign_that_is_live_now(flags, store):
+    store(title="Draft one", published=False)
+    store(title="Soon one", start=86400, end=8 * 86400)
+    store(title="Over one", start=-9 * 86400, end=-3600)
+    top = _first_screen(flags())
+    assert "proof-live" not in top and 'href="#campaigns"' in top, "the usual line, not a live one"
+    store(title="Now one")
+    assert "Now one" in _first_screen(flags())
+    assert "proof-live" not in _first_screen(flags(campaigns=False)), "shown while the marketplace is closed"
+
+
+def test_the_live_line_is_escaped_and_reads_well(flags, store):
+    store(title='<script>alert(1)</script> & "Cup"', pool=1250.5)
+    top = _first_screen(flags())
+    assert "<script>alert(1)" not in top and "&lt;script&gt;alert(1)&lt;/script&gt; &amp; &quot;Cup&quot;" in top
+    assert "$1,250.50 prize pool" in top
+    css = api.render_landing()
+    assert ".proof-live .proof-live-t{flex-shrink:1;min-width:0;overflow:hidden;text-overflow:ellipsis;" in css
+    text = re.sub(r"<[^>]+>", " ", api._live_campaign_line())
+    assert "—" not in text and "&mdash;" not in text

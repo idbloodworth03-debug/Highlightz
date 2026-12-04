@@ -14137,8 +14137,13 @@ LANDING_HTML = """<!DOCTYPE html>
   .proof-new:active{transform:translateY(1px)}
   /* Two announcements (YouTube Shorts above Campaigns): they sit as a pair. */
   .proof-new:has(+ .proof-new){margin-bottom:var(--s-2)}
+  /* A live campaign: its title, cut short with an ellipsis if long, then its
+     pool (which goes on a phone, like the word Campaigns, so it stays one line). */
+  .proof-live > *{flex-shrink:0}
+  .proof-live .proof-live-t{flex-shrink:1;min-width:0;overflow:hidden;text-overflow:ellipsis;
+    white-space:nowrap;color:var(--ink)}
   /* One line on a phone: the word Campaigns goes, the offer stays. */
-  @media(max-width:520px){ .proof-new-k{display:none} }
+  @media(max-width:520px){ .proof-new-k{display:none} .proof-live{letter-spacing:.06em} }
   @media(max-width:360px){ .proof-new{letter-spacing:.06em;padding:var(--s-2) var(--s-3)} }
   .proof-act{margin-top:var(--s-6);display:flex;align-items:center;gap:var(--s-4);flex-wrap:wrap}
   .proof-note{font-family:var(--mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;
@@ -16509,10 +16514,41 @@ def _campaigns_block() -> str:
         + clippers + "</p></div>")
 
 
+def _live_campaign_line() -> str:
+    """A campaign running right now, named in the line above the first
+    headline (owner, 2026-12-04, launching a streamer's campaign: "put it on
+    the landing page that it is currently being run"). Read from the
+    published campaigns on every request, so it is there the moment one goes
+    live and gone when its posting closes, with no deploy. Only while the
+    marketplace is open to clippers; a visitor signs in and lands on the
+    Campaigns tab. With more than one live, the one closing soonest."""
+    if not settings.campaigns_enabled:
+        return ""
+    from src import campaigns as camp
+    try:
+        live = [c for c in camp.listing(include_drafts=False) if c["status"] == "live"]
+    except Exception:
+        log.warning("landing_live_campaign_unreadable", exc_info=True)
+        return ""
+    if not live:
+        return ""
+    c = live[0]
+    pool = float(c.get("prize_pool") or 0)
+    money = ("$" + (f"{pool:,.0f}" if pool == int(pool) else f"{pool:,.2f}")) if pool > 0 else ""
+    return ('<a class="proof-new proof-live" href="/login?next=campaigns"><b>Live now</b>'
+            '<span class="proof-live-t">' + html_escape(c["title"], quote=True) + "</span>"
+            + ('<span class="proof-new-k">' + money + " prize pool</span>" if money else "")
+            + '<span aria-hidden="true">&rarr;</span></a>')
+
+
 def _proof_campaigns() -> str:
     """The one line above the first headline that says campaigns exist,
     leading to the block in Pricing. Same switch as the block, so it never
-    points at nothing."""
+    points at nothing. While a campaign is live, that campaign takes the line
+    instead (_live_campaign_line): one campaigns line, never two."""
+    live = _live_campaign_line()
+    if live:
+        return live
     if not settings.campaign_requests_enabled:
         return ""
     return ('<a class="proof-new" href="#campaigns"><b>New </b><span><span class="proof-new-k">'
