@@ -18120,8 +18120,7 @@ ADMIN_HTML = """<!DOCTYPE html>
   .gh-name{font-size:24px;font-weight:700}
   .gh-h3{font-size:16px;font-weight:700;margin:var(--s-4) 0 var(--s-2)}
   .gh-sec{margin-top:var(--s-6);padding-top:var(--s-4);border-top:1px solid var(--hair)}
-  .gh-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:var(--s-3)}
-  .gh-grid label,.gh-wide{display:grid;gap:var(--s-1);font-size:12px;color:var(--ink-3)}
+  .gh-wide{display:grid;gap:var(--s-1);font-size:12px;color:var(--ink-3);margin-top:var(--s-3)}
   .gh-num{font-family:var(--mono);text-align:right;white-space:nowrap}
   th.gh-num{text-align:right}
   .gh-up{color:var(--good)}
@@ -18134,7 +18133,9 @@ ADMIN_HTML = """<!DOCTYPE html>
   .gh-last{fill:var(--ink);font-weight:600}
   .gh-tip{position:absolute;display:none;pointer-events:none;padding:var(--s-1) var(--s-2);border-radius:4px;
     background:var(--wall);border:1px solid var(--hair-2);font-family:var(--mono);font-size:12px;color:var(--ink);white-space:nowrap}
-  .gh-form{margin-top:var(--s-3)}
+  .gh-row{display:flex;flex-wrap:wrap;gap:var(--s-3);align-items:end}
+  .gh-row label{display:grid;gap:var(--s-1);font-size:12px;color:var(--ink-3);flex:1 1 120px;max-width:220px;min-width:0}
+  .gh-add{margin-top:var(--s-4)}
   /* A select is as wide as its longest option (a campaign title, a long
      number name): held to the panel on a phone. */
   #panel-growth select{max-width:100%;min-width:0;text-overflow:ellipsis}
@@ -18300,15 +18301,10 @@ ADMIN_HTML = """<!DOCTYPE html>
        they grew before and after). src/campaigns/growth.py; drawn by
        loadGrowth() below. ── -->
   <div class="panel" id="panel-growth">
-    <div class="block-head"><h2>Streamer growth</h2><span class="c" id="gh-c"></span></div>
+    <div class="block-head"><h2>Streamer growth</h2></div>
     <p class="lede">
-      One page per streamer we clip in a campaign. Every streamer a campaign names is here by
-      itself; <b>+ Add streamer</b> starts one before any campaign names them, so their starting
-      numbers are on record. Read their numbers off YouTube, Instagram, TikTok and Twitch or Kick
-      and type them in under <b>Add numbers</b>, as often as you like: before the campaign starts,
-      while it runs and after it ends. Each number is compared from the last reading on or before
-      the campaign's start to the latest, and <b>Testimony</b> turns that into sentences to send
-      them or quote.
+      Add each streamer's numbers before their campaign, while it runs and after. Each number is
+      compared from the campaign's start to now, and <b>Testimony</b> puts it into words.
     </p>
     <div class="toolbar"><select class="btn" id="gh-pick"><option value="">Loading&hellip;</option></select>
       <button class="btn btn-good" id="gh-new">+ Add streamer</button></div>
@@ -19861,11 +19857,13 @@ document.getElementById('panel-campaigns').addEventListener('click', function(e)
 // "a hub for the streamer we are clipping in the campaign and we have a
 // tracker for all their socials that we will update manually ... so we can
 // really show the streamers how much they grew before and after running the
-// campaign." One streamer at a time: their accounts and campaign, the before
-// and after table, the testimony text, and per platform a chart, the readings
-// so far and the form to add one. Everything is worked out on the server
-// (src/campaigns/growth.py); this only draws it, and re-reads after each save.
-let GH = {data: null, sel: '', metric: {}, edit: {}};
+// campaign." Kept simple after the first version ("wayyy too many
+// textboxes"): one small Add numbers form for the platform picked, their
+// details folded behind Edit details, and a history (a chart and the
+// readings) only for platforms that have readings. Everything is worked out
+// on the server (src/campaigns/growth.py); this draws it and re-reads after
+// each save.
+let GH = {data: null, sel: '', metric: {}, plat: '', date: '', edit: null, details: false};
 const GH_DAY = 86400000;
 const ghDay = d => new Date(d + 'T00:00:00Z').toLocaleDateString('en-US', {month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC'});
 const ghN = (v, pts) => v == null ? '' : pts ? (Math.round(v * 100) / 100) + '%'
@@ -19887,58 +19885,78 @@ async function loadGrowth(){
   try { d = await api('/admin/growth'); } catch(e){ fail('gh-wrap', 'the growth hub'); return; }
   GH.data = d;
   document.getElementById('tc-growth').textContent = d.streamers.length || '';
-  document.getElementById('gh-c').textContent = d.streamers.length + ' streamer' + (d.streamers.length === 1 ? '' : 's');
   if(!d.streamers.some(function(v){ return v.id === GH.sel; })) GH.sel = d.streamers.length ? d.streamers[0].id : '';
   const pick = document.getElementById('gh-pick');
   pick.innerHTML = d.streamers.length ? d.streamers.map(function(v){
-    return '<option value="' + esc(v.id) + '"' + (v.id === GH.sel ? ' selected' : '') + '>' + esc(v.name) + ' (' + esc(d.labels[v.stream_platform])
-      + (v.campaign ? ', ' + esc(v.campaign.title) : '') + ')</option>';
+    return '<option value="' + esc(v.id) + '"' + (v.id === GH.sel ? ' selected' : '') + '>' + esc(v.name) + '</option>';
   }).join('') : '<option value="">Nobody yet</option>';
   renderGrowth();
 }
 
 function ghCampaignOptions(v){
   const named = v.campaigns.map(function(c){ return c.id; });
-  const opt = function(c){ return '<option value="' + esc(c.id) + '"' + (v.campaign_id === c.id ? ' selected' : '') + '>' + esc(c.title) + ' (' + fmt(c.start_at) + ' to ' + fmt(c.end_at) + ')</option>'; };
+  const opt = function(c){ return '<option value="' + esc(c.id) + '"' + (v.campaign_id === c.id ? ' selected' : '') + '>' + esc(c.title) + '</option>'; };
   return '<option value="">' + (v.campaigns.length ? 'Their latest campaign' : 'No campaign yet') + '</option>'
     + v.campaigns.map(opt).join('')
     + GH.data.campaigns.filter(function(c){ return named.indexOf(c.id) < 0; }).map(opt).join('');
 }
 
+function ghDetails(v){
+  if(!GH.details) return '';
+  return '<form class="cp-form" id="gh-profile" autocomplete="off"><div class="gh-row">'
+    + GH.data.social.map(function(p){ return '<label>' + esc(GH.data.labels[p]) + ' link<input class="field" name="' + p + '" maxlength="200" value="' + esc(v.accounts[p] || '') + '"></label>'; }).join('')
+    + '<label>Compare against<select class="btn" name="campaign_id">' + ghCampaignOptions(v) + '</select></label></div>'
+    + '<label class="gh-wide">Notes<textarea class="field" name="notes" maxlength="4000" rows="2">' + esc(v.notes) + '</textarea></label>'
+    + '<div class="cp-line"><button class="btn btn-good" type="submit">Save</button>'
+    + '<button class="btn" type="button" data-gh-act="details">Close</button>'
+    + (v.stored ? '<button class="btn btn-bad" type="button" data-gh-act="delete-profile">Remove from the hub</button>' : '') + '</div></form>';
+}
+
+function ghAddForm(v){
+  const plats = ghPlats(v), e = GH.edit;
+  if(plats.indexOf(GH.plat) < 0) GH.plat = plats[0];
+  const plat = e ? e.platform : GH.plat;
+  const fields = GH.data.metrics[plat].map(function(l){
+    const cur = e && e.m[l[0]] != null ? e.m[l[0]] : '';
+    return '<label>' + esc(l[1]) + '<input class="field" name="' + l[0] + '" value="' + esc(cur) + '" inputmode="decimal" placeholder="12.4K"></label>';
+  }).join('');
+  return '<form class="cp-form gh-add" id="gh-add" autocomplete="off"><b>' + (e ? esc(GH.data.labels[plat]) + ' numbers from ' + ghDay(e.date) : 'Add numbers') + '</b><div class="gh-row">'
+    + '<label>Platform<select class="btn" name="platform"' + (e ? ' disabled' : '') + '>' + plats.map(function(p){
+        return '<option value="' + p + '"' + (p === plat ? ' selected' : '') + '>' + esc(GH.data.labels[p]) + '</option>'; }).join('') + '</select></label>'
+    + '<label>Date<input class="field" type="date" name="date" value="' + (e ? e.date : (GH.date || ghToday())) + '"></label>' + fields + '</div>'
+    + '<div class="cp-line"><button class="btn btn-good" type="submit">' + (e ? 'Save changes' : 'Save') + '</button>'
+    + (e ? '<button class="btn" type="button" data-gh-act="cancel">Cancel</button>' : '')
+    + '<span class="sub">Averages are over their last 10 posts. Leave out what you do not have.</span></div></form>';
+}
+
 function ghCompare(v){
-  const plats = Object.keys(v.compare);
-  if(!plats.length) return '<p class="sub">No numbers yet. Add their first readings below, ideally before the campaign starts.</p>';
+  const plats = Object.keys(v.compare).filter(function(p){ return !v.compare[p].same; });
+  if(!plats.length) return '<p class="sub">Add numbers from two different dates to see how they grew.</p>';
   return plats.map(function(plat){
     const x = v.compare[plat];
-    const rows = x.rows.map(function(r){
-      let ch = '';
-      if(r.change != null){
-        const cls = r.change > 0 ? 'gh-up' : r.change < 0 ? 'gh-down' : '';
-        const sign = r.change > 0 ? '+' : '';
-        ch = '<span class="' + cls + '">' + sign + ghN(r.change) + (r.points ? ' pts' : '')
-          + (r.pct != null && !r.points ? ' (' + sign + r.pct + '%)' : '') + '</span>';
-      }
-      return '<tr><td>' + esc(r.label) + '</td><td class="gh-num">' + ghN(r.before, r.points) + '</td><td class="gh-num">'
-        + ghN(r.now, r.points) + '</td><td class="gh-num">' + ch + '</td></tr>';
+    const rows = x.rows.filter(function(r){ return r.before != null && r.now != null; }).map(function(r){
+      const cls = r.change > 0 ? 'gh-up' : r.change < 0 ? 'gh-down' : '';
+      const sign = r.change > 0 ? '+' : '';
+      return '<tr><td>' + esc(r.label) + '</td><td class="gh-num">' + ghN(r.before, r.points) + '</td><td class="gh-num">' + ghN(r.now, r.points)
+        + '</td><td class="gh-num"><span class="' + cls + '">' + sign + ghN(r.change) + (r.points ? ' pts' : '')
+        + (r.pct != null && !r.points ? ' (' + sign + r.pct + '%)' : '') + '</span></td></tr>';
     }).join('');
-    return '<h3 class="gh-h3">' + esc(GH.data.labels[plat]) + '</h3>'
-      + (x.true_baseline || !v.campaign ? '' : '<p class="gh-note">These first numbers were read after the campaign started. Add earlier ones if you have them, for a true before.</p>')
-      + (x.same ? '<p class="sub">One reading so far. Add another to see the change.</p>' : '')
-      + '<div class="tw"><table><thead><tr><th>Number</th><th class="gh-num">Before (' + ghDay(x.before.date) + ')</th><th class="gh-num">Now ('
-      + ghDay(x.now.date) + ')</th><th class="gh-num">Change</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+    return '<div class="tw"><table><thead><tr><th>' + esc(GH.data.labels[plat]) + '</th><th class="gh-num">' + ghDay(x.before.date)
+      + '</th><th class="gh-num">' + ghDay(x.now.date) + '</th><th class="gh-num">Change</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
+      + (x.true_baseline || !v.campaign ? '' : '<p class="gh-note">The first ' + esc(GH.data.labels[plat]) + ' numbers were read after the campaign started.</p>');
   }).join('');
 }
 
 // One number over time, the campaign shaded behind it. A single series: no
-// legend (the select names it), the last value labelled, every reading
-// listed in the table beside it, and a tooltip on each point.
+// legend (the select names it), the last value labelled, every reading in
+// the table under it, and a tooltip on each point.
 function ghChart(v, plat, key){
   const label = (ghLabels(plat).filter(function(x){ return x[0] === key; })[0] || ['', ''])[1];
   const pts = v.snapshots.filter(function(s){ return s.platform === plat && ghVal(s, key) != null; })
     .map(function(s){ return {t: Date.parse(s.date + 'T00:00:00Z'), y: ghVal(s, key), d: s.date}; });
-  if(pts.length < 2) return '<p class="sub">Two readings of ' + esc(label.toLowerCase()) + ' make a chart.</p>';
+  if(pts.length < 2) return '';
   const pct = key === GH.data.engagement[0];
-  const W = 640, H = 220, L = 64, R = 56, T = 20, B = 28;
+  const W = 640, H = 200, L = 64, R = 56, T = 16, B = 28;
   let t0 = pts[0].t, t1 = pts[pts.length - 1].t;
   const c = v.campaign;
   if(c){ t0 = Math.min(t0, c.start_at * 1000); t1 = Math.max(t1, c.end_at * 1000); }
@@ -19979,41 +19997,23 @@ function ghChart(v, plat, key){
   return '<div class="gh-chart">' + svg + '</svg><div class="gh-tip"></div></div>';
 }
 
-function ghPlatform(v, plat){
+function ghHistory(v, plat){
   const snaps = v.snapshots.filter(function(s){ return s.platform === plat; });
-  const labels = ghLabels(plat);
-  const used = labels.filter(function(l){ return snaps.some(function(s){ return ghVal(s, l[0]) != null; }); });
-  const key = GH.metric[plat] && used.some(function(l){ return l[0] === GH.metric[plat]; }) ? GH.metric[plat]
-    : (used.length ? used[0][0] : labels[0][0]);
-  const acct = GH.data.social.indexOf(plat) >= 0 ? (v.accounts[plat] || '') : v.stream_url;
-  const editing = GH.edit[plat] ? snaps.filter(function(s){ return s.id === GH.edit[plat]; })[0] : null;
-  let html = '<div class="gh-sec"><div class="gh-head"><h3 class="gh-h3">' + esc(GH.data.labels[plat]) + '</h3>'
-    + (acct ? '<span class="sub">' + (acct.indexOf('http') === 0 ? '<a href="' + esc(acct) + '" target="_blank" rel="noopener">' + esc(acct) + '</a>' : esc(acct)) + '</span>' : '')
-    + '<span class="sub">' + snaps.length + ' reading' + (snaps.length === 1 ? '' : 's') + '</span></div>';
-  if(used.length){
-    html += '<div class="toolbar"><select class="btn" data-gh-metric="' + plat + '">' + used.map(function(l){
-      return '<option value="' + l[0] + '"' + (l[0] === key ? ' selected' : '') + '>' + esc(l[1]) + '</option>'; }).join('') + '</select></div>'
-      + ghChart(v, plat, key);
-    html += '<div class="tw"><table><thead><tr><th>Read on</th><th>Campaign</th>' + used.map(function(l){ return '<th class="gh-num">' + esc(l[1]) + '</th>'; }).join('')
-      + '<th>Note</th><th></th></tr></thead><tbody>' + snaps.slice().reverse().map(function(s){
-        return '<tr><td style="white-space:nowrap">' + ghDay(s.date) + '</td><td class="sub">' + esc(s.phase || '') + '</td>'
-          + used.map(function(l){ return '<td class="gh-num">' + ghN(ghVal(s, l[0]), l[0] === GH.data.engagement[0]) + '</td>'; }).join('')
-          + '<td class="sub">' + esc(s.note || '') + '</td><td style="white-space:nowrap"><button class="btn" data-gh-act="edit" data-plat="' + plat + '" data-id="' + s.id + '">Edit</button> '
-          + '<button class="btn btn-bad" data-gh-act="del" data-id="' + s.id + '">Delete</button></td></tr>';
-      }).join('') + '</tbody></table></div>';
-  }
-  const inputs = GH.data.metrics[plat].map(function(l){
-    const cur = editing && editing.m[l[0]] != null ? editing.m[l[0]] : '';
-    return '<label>' + esc(l[1]) + '<input class="field" name="' + l[0] + '" value="' + esc(cur) + '" inputmode="decimal" placeholder="e.g. 12.4K"></label>';
-  }).join('');
-  html += '<form class="cp-form gh-form" data-gh-form="' + plat + '" autocomplete="off"><b>' + (editing ? 'Change the ' + esc(GH.data.labels[plat]) + ' numbers from ' + ghDay(editing.date)
-      : 'Add ' + esc(GH.data.labels[plat]) + ' numbers') + '</b>'
-    + '<div class="gh-grid"><label>Read on<input class="field" type="date" name="date" value="' + (editing ? editing.date : ghToday()) + '"></label>' + inputs + '</div>'
-    + '<label class="gh-wide">Note (where it came from, anything unusual)<input class="field" name="note" maxlength="500" value="' + esc(editing ? editing.note || '' : '') + '"></label>'
-    + '<div class="cp-line"><button class="btn btn-good" type="submit">' + (editing ? 'Save changes' : 'Add numbers') + '</button>'
-    + (editing ? '<button class="btn" type="button" data-gh-act="cancel" data-plat="' + plat + '">Cancel</button>' : '')
-    + '<span class="sub">Leave out what you do not have. 12400, 12,400 and 12.4K all work.</span></div></form></div>';
-  return html;
+  if(!snaps.length) return '';
+  const used = ghLabels(plat).filter(function(l){ return snaps.some(function(s){ return ghVal(s, l[0]) != null; }); });
+  const key = used.some(function(l){ return l[0] === GH.metric[plat]; }) ? GH.metric[plat] : used[0][0];
+  const chart = ghChart(v, plat, key);
+  return '<div class="gh-sec"><div class="gh-head"><h3 class="gh-h3">' + esc(GH.data.labels[plat]) + '</h3>'
+    + (chart ? '<select class="btn" data-gh-metric="' + plat + '">' + used.map(function(l){
+        return '<option value="' + l[0] + '"' + (l[0] === key ? ' selected' : '') + '>' + esc(l[1]) + '</option>'; }).join('') + '</select>' : '')
+    + '</div>' + chart
+    + '<div class="tw"><table><thead><tr><th>Date</th>' + used.map(function(l){ return '<th class="gh-num">' + esc(l[1]) + '</th>'; }).join('')
+    + '<th></th></tr></thead><tbody>' + snaps.slice().reverse().map(function(s){
+      return '<tr><td style="white-space:nowrap">' + ghDay(s.date) + (s.phase ? ' <span class="sub">' + esc(s.phase) + '</span>' : '') + '</td>'
+        + used.map(function(l){ return '<td class="gh-num">' + ghN(ghVal(s, l[0]), l[0] === GH.data.engagement[0]) + '</td>'; }).join('')
+        + '<td style="white-space:nowrap"><button class="btn" data-gh-act="edit" data-id="' + s.id + '">Edit</button> '
+        + '<button class="btn btn-bad" data-gh-act="del" data-id="' + s.id + '">Delete</button></td></tr>';
+    }).join('') + '</tbody></table></div></div>';
 }
 
 function renderGrowth(){
@@ -20022,22 +20022,19 @@ function renderGrowth(){
   if(!v){ wrap.className = 'empty'; wrap.textContent = 'No streamers yet. A campaign that names a streamer adds them here, or press + Add streamer.'; return; }
   wrap.className = '';
   const c = v.campaign;
-  let html = '<div class="gh-head"><h2 class="gh-name">' + esc(v.name) + '</h2><span class="cp-pill">' + esc(GH.data.labels[v.stream_platform]) + '</span>'
-    + '<a class="sub" href="' + esc(v.stream_url) + '" target="_blank" rel="noopener">' + esc(v.stream_url) + '</a></div>'
-    + '<p class="lede">' + (c ? 'Compared against <b>' + esc(c.title) + '</b>, ' + fmt(c.start_at) + ' to ' + fmt(c.end_at) + ' (' + esc(c.status) + '). Before is the last reading on or before the start; now is the latest.'
-      : 'No campaign names them yet, so each number is compared from their first reading to the latest.') + '</p>';
-  html += '<form class="cp-form" id="gh-profile" autocomplete="off"><b>Their accounts</b><div class="gh-grid">'
-    + GH.data.social.map(function(p){ return '<label>' + esc(GH.data.labels[p]) + ' (link or @handle)<input class="field" name="' + p + '" maxlength="200" value="' + esc(v.accounts[p] || '') + '"></label>'; }).join('')
-    + '<label>Compare against<select class="btn" name="campaign_id">' + ghCampaignOptions(v) + '</select></label></div>'
-    + '<label class="gh-wide">Notes<textarea class="field" name="notes" maxlength="4000" rows="3">' + esc(v.notes) + '</textarea></label>'
-    + '<div class="cp-line"><button class="btn btn-good" type="submit">Save</button>'
-    + (v.stored ? '<button class="btn btn-bad" type="button" data-gh-act="delete-profile">Remove from the hub</button>' : '') + '</div></form>';
-  html += '<div class="gh-sec"><h3 class="gh-h3">Before and after</h3>' + ghCompare(v) + '</div>';
-  html += '<div class="gh-sec"><div class="gh-head"><h3 class="gh-h3">Testimony</h3><button class="btn" data-gh-act="copy">Copy</button>'
+  const links = [['stream', v.stream_url, GH.data.labels[v.stream_platform]]].concat(GH.data.social.filter(function(p){ return v.accounts[p]; })
+    .map(function(p){ return [p, v.accounts[p], GH.data.labels[p]]; }));
+  let html = '<div class="gh-head"><h2 class="gh-name">' + esc(v.name) + '</h2>'
+    + links.map(function(l){ return l[1].indexOf('http') === 0 ? '<a class="cp-pill" href="' + esc(l[1]) + '" target="_blank" rel="noopener">' + esc(l[2]) + '</a>'
+        : '<span class="cp-pill" title="' + esc(l[1]) + '">' + esc(l[2]) + ' ' + esc(l[1]) + '</span>'; }).join('')
+    + '<button class="btn" data-gh-act="details">' + (GH.details ? 'Close details' : 'Edit details') + '</button></div>'
+    + '<p class="sub">' + (c ? 'Campaign: <b>' + esc(c.title) + '</b>, ' + fmt(c.start_at) + ' to ' + fmt(c.end_at) : 'No campaign yet: compared from their first numbers.') + '</p>'
+    + ghDetails(v) + ghAddForm(v)
+    + '<div class="gh-sec"><h3 class="gh-h3">Before and after</h3>' + ghCompare(v) + '</div>'
+    + '<div class="gh-sec"><div class="gh-head"><h3 class="gh-h3">Testimony</h3><button class="btn" data-gh-act="copy">Copy</button>'
     + '<a class="btn" href="/admin/growth/streamers/' + encodeURIComponent(v.id) + '/growth.csv">Download CSV</a></div>'
-    + '<textarea class="field gh-testimony" id="gh-testimony" rows="6">' + esc(v.testimony) + '</textarea>'
-    + '<span class="sub">Built from the table above. Edit it before you send it if you like; it is not saved.</span></div>';
-  html += ghPlats(v).map(function(p){ return ghPlatform(v, p); }).join('');
+    + '<textarea class="field gh-testimony" id="gh-testimony" rows="5">' + esc(v.testimony) + '</textarea></div>'
+    + ghPlats(v).map(function(p){ return ghHistory(v, p); }).join('');
   wrap.innerHTML = html;
 }
 
@@ -20049,13 +20046,12 @@ async function ghSend(url, method, body, done){
   } catch(e){ toast(e.message, false); return null; }
 }
 
-document.getElementById('gh-pick').addEventListener('change', function(e){ GH.sel = e.target.value; GH.edit = {}; renderGrowth(); });
+document.getElementById('gh-pick').addEventListener('change', function(e){ GH.sel = e.target.value; GH.edit = null; GH.details = false; renderGrowth(); });
 document.getElementById('gh-new').addEventListener('click', function(){
   const box = document.getElementById('gh-newform');
   if(box.innerHTML){ box.innerHTML = ''; return; }
-  box.innerHTML = '<form class="cp-form" id="gh-newf" autocomplete="off"><b>Add a streamer</b>'
-    + '<span class="sub">For someone no campaign names yet, so their numbers from before are on record. A campaign that names them later is matched by the same channel.</span>'
-    + '<div class="gh-grid"><label>Streams on<select class="btn" name="stream_platform"><option value="twitch">Twitch</option><option value="kick">Kick</option></select></label>'
+  box.innerHTML = '<form class="cp-form" id="gh-newf" autocomplete="off"><div class="gh-row">'
+    + '<label>Streams on<select class="btn" name="stream_platform"><option value="twitch">Twitch</option><option value="kick">Kick</option></select></label>'
     + '<label>Channel name<input class="field" name="name" maxlength="60" placeholder="as in their channel link"></label></div>'
     + '<div class="cp-line"><button class="btn btn-good" type="submit">Add</button></div></form>';
 });
@@ -20073,25 +20069,31 @@ document.getElementById('gh-wrap').addEventListener('submit', async function(e){
     GH.data.social.forEach(function(p){ accounts[p] = f.elements[p].value; });
     const d = await ghSend('/admin/growth/streamers', 'POST', {id: GH.sel, accounts: accounts,
       campaign_id: f.elements.campaign_id.value, notes: f.elements.notes.value}, 'Saved.');
-    if(d) loadGrowth();
+    if(d){ GH.details = false; loadGrowth(); }
     return;
   }
-  const plat = f.getAttribute('data-gh-form');
-  if(!plat) return;
+  if(f.id !== 'gh-add') return;
+  const plat = GH.edit ? GH.edit.platform : f.elements.platform.value;
   const metrics = {};
   GH.data.metrics[plat].forEach(function(l){ metrics[l[0]] = f.elements[l[0]].value; });
-  const body = {platform: plat, date: f.elements.date.value, metrics: metrics, note: f.elements.note.value};
+  const body = {platform: plat, date: f.elements.date.value, metrics: metrics, note: GH.edit ? (GH.edit.note || '') : ''};
   const base = '/admin/growth/streamers/' + encodeURIComponent(GH.sel) + '/snapshots';
-  const d = GH.edit[plat] ? await ghSend(base + '/' + GH.edit[plat], 'PUT', body, 'Saved.')
-                          : await ghSend(base, 'POST', body, 'Added.');
-  if(d){ delete GH.edit[plat]; loadGrowth(); }
+  const d = GH.edit ? await ghSend(base + '/' + GH.edit.id, 'PUT', body, 'Saved.') : await ghSend(base, 'POST', body, 'Saved.');
+  if(d){ GH.edit = null; GH.date = ''; loadGrowth(); }
 });
 document.getElementById('gh-wrap').addEventListener('click', async function(e){
   const b = e.target.closest('[data-gh-act]');
   if(!b) return;
   const act = b.getAttribute('data-gh-act');
-  if(act === 'edit'){ GH.edit[b.getAttribute('data-plat')] = b.getAttribute('data-id'); renderGrowth(); return; }
-  if(act === 'cancel'){ delete GH.edit[b.getAttribute('data-plat')]; renderGrowth(); return; }
+  if(act === 'details'){ GH.details = !GH.details; renderGrowth(); return; }
+  if(act === 'edit'){
+    const v = GH.data.streamers.filter(function(s){ return s.id === GH.sel; })[0];
+    GH.edit = v.snapshots.filter(function(s){ return s.id === b.getAttribute('data-id'); })[0] || null;
+    renderGrowth();
+    document.getElementById('gh-add').scrollIntoView({behavior: 'smooth', block: 'center'});
+    return;
+  }
+  if(act === 'cancel'){ GH.edit = null; renderGrowth(); return; }
   if(act === 'copy'){
     const t = document.getElementById('gh-testimony');
     try { await navigator.clipboard.writeText(t.value); toast('Copied.'); } catch(x){ t.select(); toast('Select and copy it.', false); }
@@ -20105,14 +20107,14 @@ document.getElementById('gh-wrap').addEventListener('click', async function(e){
   }
   if(act === 'delete-profile'){
     if(!confirm('Remove this streamer from the hub, with every number recorded for them? A campaign that names them will list them again, empty.')) return;
-    try { await apiJson('/admin/growth/streamers/' + encodeURIComponent(GH.sel), 'DELETE', {}); toast('Removed.'); GH.sel = ''; loadGrowth(); }
+    try { await apiJson('/admin/growth/streamers/' + encodeURIComponent(GH.sel), 'DELETE', {}); toast('Removed.'); GH.sel = ''; GH.details = false; loadGrowth(); }
     catch(x){ toast(x.message, false); }
   }
 });
 document.getElementById('gh-wrap').addEventListener('change', function(e){
-  const plat = e.target.getAttribute && e.target.getAttribute('data-gh-metric');
-  if(!plat) return;
-  GH.metric[plat] = e.target.value; renderGrowth();
+  const t = e.target;
+  if(t.getAttribute && t.getAttribute('data-gh-metric')){ GH.metric[t.getAttribute('data-gh-metric')] = t.value; renderGrowth(); return; }
+  if(t.name === 'platform' && t.form && t.form.id === 'gh-add'){ GH.plat = t.value; GH.date = t.form.elements.date.value; renderGrowth(); }
 });
 document.getElementById('gh-wrap').addEventListener('mouseover', function(e){
   const dot = e.target.closest('[data-tip]');

@@ -11807,22 +11807,19 @@ followers, average likes, everything like this".
   - The profile holds their YouTube, Instagram and TikTok links or handles,
     notes, and the campaign to compare against (by default the latest one
     that names them).
-- **Readings, typed in by hand:** one platform per reading and a date. Any
-  of that platform's numbers can be filled in, and "12,400", "12.4K" and
-  "1.2M" are all read correctly.
-  - **YouTube:** subscribers, total views, videos; average views, likes,
-    comments and shares over the last 10 videos; views, watch hours and
-    subscribers gained in the last 28 days.
-  - **Instagram:** followers, following, posts; average reel views and
-    average likes, comments, shares and saves over the last 10 posts;
-    accounts reached and profile visits in the last 30 days.
-  - **TikTok:** followers, following, total likes, videos; average views,
-    likes, comments, shares and saves over the last 10 videos; video views
-    and profile views in the last 28 days.
-  - **Twitch or Kick:** followers, average and peak viewers, average
-    chatters, subscribers; hours streamed, hours watched and streams in the
-    last 30 days.
-  - Readings can be edited and deleted.
+- **Readings, typed in by hand:** one platform per reading and a date.
+  "12,400", "12.4K" and "1.2M" are all read correctly. Readings can be
+  edited and deleted.
+  - **YouTube, Instagram and TikTok:** followers (subscribers on YouTube),
+    and average views, likes and comments over the last 10 posts.
+  - **Twitch or Kick:** followers, average viewers and peak viewers.
+  - **Simplified the same day.** The first version had 7 to 11 numbers per
+    platform and a form per platform. The owner said: "make it a little more
+    simpler there is too much going on wayyy too many textboxes". Now there
+    is one "Add numbers" form, with a platform picker, the date, and that
+    platform's 3 or 4 numbers on one row. Links, campaign choice and notes
+    sit behind **Edit details**. A platform's chart and readings only show
+    once it has readings.
 - **Before and after:**
   - "Before" is the last reading on or before the campaign's start date,
     or the first reading if none is that early. That case is flagged on the
@@ -11834,13 +11831,16 @@ followers, average likes, everything like this".
     not show them publicly.
   - Each reading is tagged before, during (the grace period counts) or
     after the campaign.
-- **On the page:**
-  - the before/after table per platform;
+- **On the page**, from the top:
+  - the streamer's links and **Edit details**;
+  - **Add numbers**;
+  - the before/after table per platform (only platforms with two dates);
   - **Testimony**: plain sentences built from that table, editable but not
     saved, with Copy and **Download CSV** (notes are made formula-safe);
-  - per platform, a chart of one number at a time with the campaign shaded
-    (single series, last value labelled, a tooltip per point, rounded grid
-    steps), the readings table, and the add/edit form.
+  - per platform that has readings, a chart of one number at a time with
+    the campaign shaded (single series, last value labelled, a tooltip per
+    point, rounded grid steps) and the readings with Edit and Delete. Edit
+    loads the reading into the Add numbers form.
 - **API:** all admin-only. `GET /admin/growth`;
   `POST /admin/growth/streamers` (create, or update by id);
   `DELETE /admin/growth/streamers/{id}`;

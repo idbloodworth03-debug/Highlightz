@@ -57,62 +57,31 @@ STREAM = ("twitch", "kick")
 PLATFORMS = SOCIAL + STREAM
 LABELS = {"youtube": "YouTube", "instagram": "Instagram", "tiktok": "TikTok", "twitch": "Twitch", "kick": "Kick"}
 
-# The benchmarks, per platform, in the order they are shown. Averages are over
-# the most recent posts (the label says how many), so a later snapshot compares
-# like with like.
+# The benchmarks, per platform, in the order they are shown. Kept to the few
+# that tell the story (owner, 2026-12-04, on the first version's ten or so
+# per platform: "make it a little more simpler ... wayyy too many textboxes").
+# Averages are over their last 10 posts (the form says so), so a later
+# reading compares like with like.
+_SOCIAL_METRICS = [
+    ("followers", "Followers"),
+    ("avg_views", "Average views"),
+    ("avg_likes", "Average likes"),
+    ("avg_comments", "Average comments"),
+]
 _STREAM_METRICS = [
     ("followers", "Followers"),
     ("avg_viewers", "Average viewers"),
     ("peak_viewers", "Peak viewers"),
-    ("avg_chatters", "Average chatters"),
-    ("subs", "Subscribers"),
-    ("hours_streamed_30d", "Hours streamed, last 30 days"),
-    ("hours_watched_30d", "Hours watched, last 30 days"),
-    ("streams_30d", "Streams, last 30 days"),
 ]
 METRICS: dict[str, list[tuple[str, str]]] = {
-    "youtube": [
-        ("followers", "Subscribers"),
-        ("total_views", "Total channel views"),
-        ("posts", "Videos"),
-        ("avg_views", "Average views, last 10 videos"),
-        ("avg_likes", "Average likes, last 10 videos"),
-        ("avg_comments", "Average comments, last 10 videos"),
-        ("avg_shares", "Average shares, last 10 videos"),
-        ("views_28d", "Views, last 28 days"),
-        ("watch_hours_28d", "Watch time hours, last 28 days"),
-        ("subs_gained_28d", "Subscribers gained, last 28 days"),
-    ],
-    "instagram": [
-        ("followers", "Followers"),
-        ("following", "Following"),
-        ("posts", "Posts"),
-        ("avg_views", "Average reel views, last 10 reels"),
-        ("avg_likes", "Average likes, last 10 posts"),
-        ("avg_comments", "Average comments, last 10 posts"),
-        ("avg_shares", "Average shares, last 10 posts"),
-        ("avg_saves", "Average saves, last 10 posts"),
-        ("reach_30d", "Accounts reached, last 30 days"),
-        ("profile_visits_30d", "Profile visits, last 30 days"),
-    ],
-    "tiktok": [
-        ("followers", "Followers"),
-        ("following", "Following"),
-        ("total_likes", "Total likes"),
-        ("posts", "Videos"),
-        ("avg_views", "Average views, last 10 videos"),
-        ("avg_likes", "Average likes, last 10 videos"),
-        ("avg_comments", "Average comments, last 10 videos"),
-        ("avg_shares", "Average shares, last 10 videos"),
-        ("avg_saves", "Average saves, last 10 videos"),
-        ("views_28d", "Video views, last 28 days"),
-        ("profile_views_28d", "Profile views, last 28 days"),
-    ],
+    "youtube": [("followers", "Subscribers")] + _SOCIAL_METRICS[1:],
+    "instagram": _SOCIAL_METRICS,
+    "tiktok": _SOCIAL_METRICS,
     "twitch": _STREAM_METRICS,
     "kick": _STREAM_METRICS,
 }
 # Worked out, never typed: (likes + comments) per view, as a percent.
-ENGAGEMENT = ("engagement", "Engagement rate (likes and comments per view)")
+ENGAGEMENT = ("engagement", "Engagement rate")
 
 NAME_MAX, ACCOUNT_MAX, NOTES_MAX, NOTE_MAX, SNAPSHOTS_MAX = 60, 200, 4000, 500, 2000
 _NAME_RE = re.compile(r"^[A-Za-z0-9_.]{1,60}$")

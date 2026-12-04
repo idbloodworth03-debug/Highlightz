@@ -267,7 +267,11 @@ def test_the_whole_flow_through_the_api(client):
     d = c.get("/admin/growth").json()
     assert [s["id"] for s in d["streamers"]] == [SID]
     assert d["social"] == ["youtube", "instagram", "tiktok"] and d["stream"] == ["twitch", "kick"]
-    assert [k for k, _ in d["metrics"]["tiktok"]][:3] == ["followers", "following", "total_likes"]
+    # Kept to a few numbers each (owner: "wayyy too many textboxes").
+    assert [k for k, _ in d["metrics"]["tiktok"]] == ["followers", "avg_views", "avg_likes", "avg_comments"]
+    assert [k for k, _ in d["metrics"]["youtube"]] == ["followers", "avg_views", "avg_likes", "avg_comments"]
+    assert d["metrics"]["youtube"][0][1] == "Subscribers"
+    assert [k for k, _ in d["metrics"]["kick"]] == ["followers", "avg_viewers", "peak_viewers"]
     r = c.post("/admin/growth/streamers", json={"id": SID, "accounts": {"tiktok": "@dog"}})
     assert r.status_code == 200 and r.json()["accounts"] == {"tiktok": "@dog"}
     r = c.post(f"/admin/growth/streamers/{SID}/snapshots",
@@ -295,6 +299,9 @@ def test_the_admin_page_has_the_hub_under_growth_and_referrals_beside_it():
     assert 'data-tab="growth">Growth' in tabs and 'data-tab="referrals">Referrals' in tabs
     hub = html[html.index('id="panel-growth"'):html.index('id="panel-referrals"')]
     assert 'id="gh-wrap"' in hub and 'id="gh-pick"' in hub and 'id="gh-new"' in hub and "Streamer growth" in hub
+    # One small form for whichever platform is picked; details folded away.
+    assert "function ghAddForm(v)" in html and "GH.details = !GH.details" in html
+    assert html.count('data-gh-form="') == 0
     refs = html[html.index('id="panel-referrals"'):html.index('id="panel-clips"')]
     for kept in ("Invite links", "Affiliates", "Referrals", "Promo codes"):
         assert kept in refs, kept
