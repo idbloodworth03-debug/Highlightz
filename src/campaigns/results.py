@@ -15,7 +15,11 @@ TikTok needs the video.list permission and Instagram views the insights one,
 both app reviews). An entry nobody has counted yet scores nothing.
 
 WHAT COUNTS. An entry counts when it was posted, on a platform the campaign
-names, inside its dates, and has not been disqualified. A clipper's score
+names, inside its dates, and has not been disqualified. On a campaign where
+every clip needs its link (campaigns.links_required), it also needs its link
+added on the campaign page: a post made from Highlightz waits as "link not
+added" until its clipper adds that post's link, which then takes its place
+(and any counts typed for it). A clipper's score
 follows the campaign's judging rule:
   top_clip_views     the views of their best clip
   best_n_views       the views of their best N clips, added up
@@ -74,7 +78,10 @@ PAYOUT_METHODS = {"paypal": "PayPal", "venmo": "Venmo", "cashapp": "Cash App",
                   "bank": "Bank transfer", "other": "Other"}
 MAX_COUNT = 10 ** 12
 NOTE_MAX, PAYEE_MAX, REF_MAX = 300, 200, 200
-LINK_MAX = 20                  # entry links per clipper per campaign (src/campaigns/links.py)
+# Entry links per clipper per campaign (src/campaigns/links.py). 50 since every
+# clip needs its link (2026-12-04): posts made from Highlightz, once uncapped,
+# now come in by their links too (it was 20).
+LINK_MAX = 50
 
 _results: dict[str, dict] = {}
 _loaded = False
@@ -158,6 +165,9 @@ def record_entry(item, platform: str) -> None:
 # a "link:" key, dated when it was added (it can only be added while the
 # campaign is live, so it is inside the dates), and counted and judged the
 # same way. The API checks the campaign is live and that they joined it.
+# Where every clip needs its link (campaigns.links_required), the link of the
+# clipper's own post made from Highlightz may be added too: it replaces that
+# post's entry, and takes any counts already typed for it.
 
 def add_link_entry(c: dict, user_id: str, url: str) -> dict:
     from src.campaigns import links
@@ -172,14 +182,25 @@ def add_link_entry(c: dict, user_id: str, url: str) -> dict:
     if _peek(c["id"]).get("confirmed_at"):
         raise ResultsError("The winners are confirmed, so no more entries can be added.")
     ents = entries(c)
-    if post_key in {links.key_of(e["url"]) for e in ents}:
+    replaces = None
+    for e in ents:
+        if links.key_of(e["url"]) != post_key:
+            continue
+        if camp.links_required(c) and e["source"] == "highlightz" and e["user_id"] == user_id:
+            replaces = e
+            continue
         raise ResultsError("That post is already an entry in this campaign.")
     if sum(1 for e in ents if e["user_id"] == user_id and e["source"] == "link") >= LINK_MAX:
         raise ResultsError(f"You can add up to {LINK_MAX} links to one campaign. Remove one to add another.")
     rec = _rec(c["id"])
     key = "link:" + uuid.uuid4().hex[:12]
+    # The link of their post made from Highlightz keeps that post's time (ties
+    # go to whoever posted first, and an out-of-dates post stays out of them).
+    at = replaces["posted_at"] if replaces and replaces["posted_at"] else time.time()
     rec["entries"][key] = {"item_id": "", "user_id": user_id, "platform": platform, "url": clean,
-                           "remote_id": post_key, "at": time.time(), "source": "link"}
+                           "remote_id": post_key, "at": at, "source": "link"}
+    if replaces and (rec.get("stats") or {}).get(replaces["key"]):
+        rec["stats"][key] = dict(rec["stats"][replaces["key"]])
     _save()
     return {"key": key, **rec["entries"][key]}
 
@@ -214,7 +235,7 @@ def _computed(c: dict) -> dict:
     from src.publish import schedule as sched
     _load()
     key = (_gen, sched.generation(), user_store.version(), c.get("start_at"), c.get("end_at"),
-           tuple(c.get("platforms") or ()), c.get("judging"), c.get("judging_n"))
+           tuple(c.get("platforms") or ()), c.get("judging"), c.get("judging_n"), camp.links_required(c))
     m = _memo.get(c["id"])
     if m is None or m["key"] != key:
         ents = _build_entries(c)
@@ -254,10 +275,21 @@ def _build_entries(c: dict) -> list[dict]:
                 continue
             found.append((key, it.id, it.user_id, plat, r))
     names = user_store.display_names({uid for _k, _i, uid, _p, _r in found})
+    # Every clip needs its link: the posts whose links their clippers added.
+    # A post made from Highlightz whose link was added is entered by that link.
+    need_link = camp.links_required(c)
+    linked = set()
+    if need_link:
+        from src.campaigns import links
+        linked = {(uid, links.key_of(r.get("url") or "")) for key, _i, uid, _p, r in found
+                  if key.startswith("link:")}
     out = []
     for key, item_id, uid, plat, r in found:
         if uid not in names:
             continue                # the account is gone, and its entries with it
+        no_link = need_link and not key.startswith("link:")
+        if no_link and r.get("url") and (uid, links.key_of(r["url"])) in linked:
+            continue                # entered by its link instead
         s = stats.get(key) or {}
         posted = r.get("status") == sched.R_POSTED
         at = float(r.get("at") or 0) if posted else 0.0
@@ -266,6 +298,7 @@ def _build_entries(c: dict) -> list[dict]:
         dq = bool(s.get("disqualified"))
         why = ("not posted" if not posted else "posted outside the campaign dates" if not in_dates
                else "platform not in this campaign" if not on_platform
+               else "link not added" if no_link
                else "disqualified" + (": " + s["reason"] if s.get("reason") else "") if dq else "")
         out.append({
             "key": key, "item_id": item_id, "user_id": uid, "name": names[uid],
@@ -274,7 +307,7 @@ def _build_entries(c: dict) -> list[dict]:
             "views": s.get("views"), "likes": s.get("likes"), "comments": s.get("comments"),
             "counted": s.get("views") is not None, "counted_at": s.get("at", 0),
             "disqualified": dq, "reason": s.get("reason", ""),
-            "eligible": not why, "why_not": why,
+            "eligible": not why, "why_not": why, "needs_link": no_link,
         })
     out.sort(key=lambda e: (e["posted_at"] or float("inf"), e["key"]))
     return out
@@ -569,6 +602,7 @@ def board(c: dict, viewer_id: str, top: int = 10) -> dict:
              "posted_at": e["posted_at"], "counted": e["counted"],
              "views": e["views"] if e["counted"] else None, "eligible": e["eligible"],
              "why_not": "disqualified" if e["disqualified"] else e["why_not"],
+             "needs_link": e["needs_link"],
              "removable": e["source"] == "link" and not confirmed}
             for e in entries(c) if e["user_id"] == viewer_id]
     return {

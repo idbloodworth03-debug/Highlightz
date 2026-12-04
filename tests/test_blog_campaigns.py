@@ -121,9 +121,11 @@ def test_the_streamer_part_follows_its_own_switch(flags):
 def test_it_is_honest_about_entering_and_results(flags):
     flags(uploads=True)
     text = _text(H.render_article(SLUG))
-    assert "Highlightz on Pro, or anywhere else and added by its link" in text
-    assert "Add its link on the campaign page and it is an entry too." in text
-    assert "it has to be your own post, made while the campaign runs" in text
+    assert "anywhere, or from Highlightz on Pro, then added by its link on the campaign page" in text
+    # Every clip needs its link to count (owner, 2026-12-04).
+    assert "Every clip needs its link added on the campaign page to count" in text
+    assert "A clip without its link does not count" in text
+    assert "It has to be your own post, made while the campaign runs" in text
     assert "We do not promise any number of entries or views." in text
     assert "guarantee" not in text.lower()
     flags(uploads=False)

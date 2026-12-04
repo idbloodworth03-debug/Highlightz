@@ -90,12 +90,13 @@ def test_the_fee_and_range_come_from_the_settings(flags):
 def test_the_clippers_half_follows_the_marketplace_switch(flags):
     block = _block(flags(campaigns=True))
     assert 'href="/login?next=campaigns"' in block and "Clippers play for the pool" in block
-    assert "post it yourself and add its link, or post it straight from Highlightz on Pro" in block
+    assert ("post each clip, yourself or straight from Highlightz on Pro, and add its link: "
+            "a clip counts once its link is there") in block
     block = _block(flags(campaigns=False))
     assert "next=campaigns" not in block and "Clippers play" not in block
     assert 'href="/promote"' in block
     held = _block(flags(uploads=False))
-    assert "then post it yourself and add its link." in held
+    assert "then post each clip yourself and add its link: a clip counts once its link is there." in held
 
 
 def test_browse_the_campaigns_signs_in_and_lands_on_campaigns(monkeypatch):

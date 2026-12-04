@@ -11695,6 +11695,64 @@ Tests: `tests/test_audit_nov24.py`, the three journal tests in
 `tests/test_funnel.py` rewritten for the new rule. Browser: every screen for
 Pro, Free and staff at 390 and 1440, no console errors, no failed requests.
 
+## Every clip needs its link to count (2026-12-04)
+
+Owner, launching a streamer's campaign: "make it in the rules also that every
+clip needs to have a link submitted in order for it to count. Make all the
+necessary changes for this". This makes the entry links of 2026-10-25 (above,
+"dont make it forced") required, at the owner's word.
+
+- **A setting per campaign, `links_required`** (`src/campaigns/__init__.py`).
+  - It is on for every campaign made from now on, including one made from a
+    streamer's request.
+  - Admin -> Campaigns -> Edit has a box for it, ticked by default.
+  - An edit that does not send the field keeps the campaign's value.
+  - A campaign stored before the field existed has it on only if it starts
+    on or after `LINKS_RULE_FROM` (2026-12-04 00:00 UTC). A campaign that is
+    already running keeps the rules its clippers entered under.
+- **Counting** (`src/campaigns/results.py`).
+  - A post made from Highlightz waits as "link not added". It is on no
+    leaderboard until its clipper adds that post's link.
+  - The added link replaces the post's entry. It keeps the post's time (for
+    tie-breaks and the dates) and any counts already typed for it.
+  - Nobody else can enter that post. Taking the link back leaves the post
+    waiting again.
+  - A post made anywhere else counts by its link, as before.
+  - Campaigns with the rule off are unchanged.
+  - `LINK_MAX` went from 20 to 50, because every clip now comes in by a link.
+- **What clippers see** (`aurora_html.py`; `static/dashboard.js` rebuilt).
+  - **Rules:** the rule is shown first, above the campaign's own rules.
+  - **"Post it here" box:** the rule is shown, before joining too.
+  - **Your entries:** headed "Add the link to every clip", with the rule
+    under the field. A post from Highlightz says "Add its link to count" and
+    has one button, "Add its link", which sends that post's own link.
+  - **Posting banner and empty leaderboard:** both say to add the link.
+  - **Admin Results** shows "link not added".
+- **Public copy:** the AI brief (`/llms.txt`), the landing card and the
+  campaigns guide all say a clip counts once its link is added. The guide has
+  an "Its link" row, and "Where Highlightz fits" says the same.
+  `CAMPAIGNS_CHECKED` is now 4 December 2026. The Terms already say an
+  entrant must follow the campaign's rules, so they are unchanged.
+- **Realtime:** no new events.
+  - Adding a link sends `campaigns_changed` to the clipper at once, and to
+    everyone moments later (`_campaigns_changed_soon`).
+  - An admin save sends `campaigns_changed`, and `links_required` rides in
+    the `/campaigns` listing (already in `refetchAll`).
+- **Verified:**
+  - `tests/test_campaign_links_required.py` (15): the setting and its
+    defaults, a request's campaign, counting, replacing, refusing someone
+    else's post, take-back, campaigns with the rule off, the API with its
+    broadcasts, the admin save, the pages and the compiled bundle.
+  - Older campaign tests pin the rule off where they test a post from
+    Highlightz entering by itself.
+  - The full suite passes (5,420) and the JSX parses.
+  - Browser (Chromium, a throwaway server, phone width, two clippers): the
+    rule showed in Rules and in the side box; a Pro clipper's post from
+    Highlightz waited with "Add its link"; one press turned it into a
+    counting entry. The other clipper's open leaderboard showed them about
+    3 s later with no reload. No console errors, no failed requests, no
+    sideways scroll.
+
 ## The ad series, 2026-11-23 to 12-01 (made outside the repo)
 
 Ten short vertical ads (1080x1920, 30 fps, AAC) for the owner, one after

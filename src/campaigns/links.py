@@ -5,8 +5,11 @@ the winners ... But dont make it forced").
 A clipper who joined a campaign can enter a post they made themselves,
 outside Highlightz, by pasting its link on the campaign page. It is then an
 entry like a post made from Highlightz: counted by an admin from the post,
-on the same leaderboard, judged by the same rules. Optional: posting from
-Highlightz (Pro) still enters by itself, and nobody has to add a link.
+on the same leaderboard, judged by the same rules. Optional at first: posting
+from Highlightz (Pro) entered by itself. Since 2026-12-04 (owner: "every clip
+needs to have a link submitted in order for it to count") a campaign with
+`links_required`, every new one, counts a clip only once its link is added
+here, a post made from Highlightz included (src/campaigns/results.py).
 
 This module only reads a link: the platform it is on, a clean copy of it
 (no tracking query), and a key that is the same however the link was copied

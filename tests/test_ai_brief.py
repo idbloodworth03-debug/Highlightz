@@ -74,8 +74,8 @@ def test_the_brief_tells_a_clipper_how_to_join_enter_and_get_paid(flags):
     camp = flat(section(b, "## Highlightz Campaigns"))
     for said in ("Free to join, on any plan, the Free plan included",
                  "open the Campaigns tab and join one",
-                 "Post it anywhere and add its link on the campaign page (any plan)",
-                 "or post it straight from Highlightz (Pro)",
+                 "Post it anywhere, or straight from Highlightz (Pro), then add its link "
+                 "on the campaign page (any plan): a clip counts once its link is there",
                  "A tie goes to whoever posted first",
                  "PayPal, Venmo, Cash App"):
         assert said in camp, f"the campaigns section lost: {said!r}"
@@ -124,8 +124,9 @@ def test_each_half_follows_its_own_switch(flags):
 def test_entering_says_what_posting_from_highlightz_needs(flags):
     flags(uploads=False)
     camp = flat(section(brief(), "## Highlightz Campaigns"))
-    assert "posting straight from Highlightz opens on Pro" in camp
-    assert "or post it straight from Highlightz (Pro)" not in camp
+    assert "Posting straight from Highlightz opens on Pro" in camp
+    assert "or straight from Highlightz (Pro)" not in camp
+    assert "a clip counts once its link is there" in camp
 
 
 def test_the_full_copy_carries_the_campaigns_guide(flags):
@@ -138,7 +139,8 @@ def test_the_full_copy_carries_the_campaigns_guide(flags):
             assert f"### {val}" in f, f"guide section missing: {val}"
     camp = flat(section(f, f"## {art.title}"))
     assert "Joining is free, on any plan, the Free plan included" in camp
-    assert "Posted from: Highlightz on Pro, or anywhere else and added by its link" in camp
+    assert "Posted from: anywhere, or from Highlightz on Pro, then added by its link on the campaign page" in camp
+    assert "Its link: Added under Your entries on the campaign page. A clip without its link does not count" in camp
     assert _fee_text() in camp
     # A file read on its own: its links have to work outside the site.
     assert "](/" not in camp and "(https://highlightz.app/promote)" in camp
@@ -197,7 +199,7 @@ def test_no_page_says_only_a_streamer_funds_the_pool(flags):
     # The same line in every guide's "Where Highlightz fits" also said an
     # entry had to be posted from Highlightz (Pro) and never that joining is
     # free.
-    assert "anywhere else with its link added" in fits and "Joining is free on any plan" in fits
+    assert "is an entry once you add its link" in fits and "Joining is free on any plan" in fits
 
 
 # ── 2. the signals, described rather than named ─────────────────────────────

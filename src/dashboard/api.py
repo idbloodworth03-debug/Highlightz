@@ -12804,10 +12804,13 @@ def _llms_campaigns() -> str:
            "campaigns, its first one included) and is split into places. Clippers",
            "clip the streams and post the clips, and the best entries win the pool.", ""]
     if camp_on:
-        posting = ("Post it anywhere and add its link on the campaign page (any plan),\n"
-                   "  or post it straight from Highlightz (Pro)." if settings.uploads_enabled else
-                   "Post it anywhere and add its link on the campaign page (any plan);\n"
-                   "  posting straight from Highlightz opens on Pro.")
+        # Every clip needs its link added to count (owner, 2026-12-04).
+        posting = ("Post it anywhere, or straight from Highlightz (Pro), then add its\n"
+                   "  link on the campaign page (any plan): a clip counts once its link is\n"
+                   "  there." if settings.uploads_enabled else
+                   "Post it anywhere, then add its link on the campaign page (any plan):\n"
+                   "  a clip counts once its link is there. Posting straight from Highlightz\n"
+                   "  opens on Pro.")
         out += [
             "For clippers:", "",
             "- Free to join, on any plan, the Free plan included. Sign in, open the",
@@ -16476,10 +16479,13 @@ def _campaigns_block() -> str:
          "the best clips as they come in, then who won."),
     ]
     if settings.campaigns_enabled:
-        # Two ways in: post it anywhere and add its link (any account), or
-        # post it straight from Highlightz (Pro, while posting is open).
-        posting = ("post it yourself and add its link, or post it straight from Highlightz on Pro"
-                   if settings.uploads_enabled else "post it yourself and add its link")
+        # Post it anywhere (any account) or straight from Highlightz (Pro,
+        # while posting is open), and add its link: every clip needs its link
+        # to count (owner, 2026-12-04).
+        posting = ("post each clip, yourself or straight from Highlightz on Pro, and add its link: "
+                   "a clip counts once its link is there"
+                   if settings.uploads_enabled else
+                   "post each clip yourself and add its link: a clip counts once its link is there")
         cards.append(("Clippers play for the pool",
                       "Free on any plan. Join a campaign, clip the streams it names, then " + posting
                       + ". A live leaderboard shows where you stand. The pool comes from the "
@@ -19134,6 +19140,7 @@ function openCampaignEditor(c){
     + '<div class="cp-sec"><label>Caption template (filled in when someone posts; the hashtags and mentions are added if missing)</label><textarea class="field" name="caption_template" maxlength="2200" placeholder="{title} | clipped from {streamer}">' + esc(c.caption_template || '') + '</textarea>'
       + '<span class="sub">{title} = the clip title &middot; {streamer} = the channel it came from</span></div>'
     + '<div class="cp-sec"><label>Rules (shown in full on the campaign page)</label><textarea class="field cp-rules" name="rules" maxlength="20000" placeholder="Paste the official rules here. Line breaks are kept.">' + esc(c.rules || '') + '</textarea></div>'
+    + '<div class="cp-checks"><label><input type="checkbox" name="links_required"' + (c.links_required === false ? '' : ' checked') + '> Every clip needs its link added on the campaign page to count, posts from Highlightz too (shown as the first rule)</label></div>'
     + '<div class="cp-checks"><label><input type="checkbox" name="published"' + (c.published ? ' checked' : '') + '> Show in the marketplace (off = draft, admins only)</label></div>'
     + '<div class="cp-err" id="cp-err"></div>'
     + '<div class="cp-line"><button class="btn btn-good" type="submit" id="cp-save">' + (CP_EDIT ? 'Save changes' : 'Create campaign') + '</button>'
@@ -19176,6 +19183,7 @@ function cpCollect(){
     platforms: Array.prototype.filter.call(f.querySelectorAll('input[name=plat]'), function(i){ return i.checked; }).map(function(i){ return i.value; }),
     hashtags: v('hashtags'), mentions: v('mentions'), caption_template: f.elements.caption_template.value,
     published: f.elements.published.checked,
+    links_required: f.elements.links_required.checked,
   };
 }
 

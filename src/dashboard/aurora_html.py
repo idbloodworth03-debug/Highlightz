@@ -903,6 +903,8 @@ a.cmp-chip:hover{border-color:var(--hair-2)}
 .cmp-sec h3{margin:0;font-size:16px;font-weight:800;display:block}
 .cmp-rules,.cmp-pre{white-space:pre-wrap;overflow-wrap:anywhere}
 .cmp-rules{font-size:14px;line-height:1.7;color:var(--fg-2);padding:24px;border-radius:16px;border:1px solid var(--hair);background:rgba(0,0,0,.2)}
+.cmp-rule-key{margin:0;font-size:14px;line-height:1.6;color:var(--fg-2);padding:16px 24px;border-radius:16px;border:1px solid rgba(196,137,228,.4);background:var(--grad-soft)}
+.cmp-rule-key b{color:var(--fg)}
 .cmp-side{display:flex;flex-direction:column;gap:16px;position:sticky;top:0}
 .cmp-box{display:flex;flex-direction:column;gap:12px;padding:24px;border-radius:24px;border:1px solid var(--hair);background:rgba(255,255,255,.03)}
 .cmp-box p{margin:0;font-size:14px;line-height:1.5}
@@ -11729,7 +11731,8 @@ function CampaignBoard({ c }) {
         {b.updated_at > 0 && ' Counts updated ' + campAgo(b.updated_at) + '.'}</p>
       {c.status === 'upcoming' ? <p className="cmp-muted">The leaderboard opens when the campaign starts.</p>
         : b.rows.length === 0 ? <p className="cmp-muted">{c.status === 'live'
-            ? 'No entries yet. Post a clip for this campaign and you are on the board.'
+            ? (c.links_required ? 'No entries yet. Post a clip for this campaign, add its link under Your entries, and you are on the board.'
+              : 'No entries yet. Post a clip for this campaign and you are on the board.')
             : c.status === 'counting' ? 'Posting closed with no entries.' : 'This campaign ended with no entries.'}</p>
         : <ol className="cmp-rows">
             {b.rows.map(r => row(r, r.rank))}
@@ -11887,7 +11890,11 @@ function CampaignJoinedCount({ c }) {
 // While the campaign is live, anyone who joined, free accounts included, can
 // enter a post they made themselves by pasting its link. Optional: posting
 // from Highlightz enters by itself. Their own links only; the leaderboard
-// shows nobody else's.
+// shows nobody else's. EXCEPT where every clip needs its link (owner,
+// 2026-12-04: "every clip needs to have a link submitted in order for it to
+// count"; c.links_required): then every clip is entered here, and a post made
+// from Highlightz waits as "Add its link to count", with a button that adds
+// that post's own link.
 const campShortUrl = u => String(u || '').replace(/^https?:[/][/](www[.])?/, '').slice(0, 56);
 function CampaignMyEntries({ c, flash, onRefresh }) {
   const mine = (c.board && c.board.mine) || [];
@@ -11905,6 +11912,7 @@ function CampaignMyEntries({ c, flash, onRefresh }) {
     if (!res.ok) throw new Error(typeof d.detail === 'string' ? d.detail : 'That did not work. Try again.');
     return d;
   };
+  const need = !!c.links_required;
   const add = async e => {
     e.preventDefault();
     setBusy(true);
@@ -11916,6 +11924,16 @@ function CampaignMyEntries({ c, flash, onRefresh }) {
     } catch (x) { setErr(String(x.message || x)); }
     setBusy(false);
   };
+  const addOwn = async en => {
+    setBusy(true);
+    try {
+      await send('POST', '/campaigns/' + c.id + '/entries', {url: en.url});
+      flash('Link added. This clip counts now.');
+      onRefresh();
+    } catch (x) { flash(String(x.message || x)); }
+    setBusy(false);
+  };
+  const waiting = e => e.needs_link && e.why_not === 'link not added';
   const remove = async key => {
     if (!window.confirm('Remove this entry? It stops counting.')) return;
     try {
@@ -11924,7 +11942,8 @@ function CampaignMyEntries({ c, flash, onRefresh }) {
       onRefresh();
     } catch (x) { flash(String(x.message || x)); }
   };
-  const state = e => !e.eligible ? 'Not counting: ' + e.why_not
+  const state = e => waiting(e) ? 'Add its link to count'
+    : !e.eligible ? 'Not counting: ' + e.why_not
     : e.counted ? campNum(e.views) + ' views' : 'Not counted yet';
   return (
     <section className="cmp-sec">
@@ -11939,17 +11958,20 @@ function CampaignMyEntries({ c, flash, onRefresh }) {
               </span>
               <span className={'cmp-mine-s' + (!e.eligible ? ' off' : e.counted ? '' : ' wait')}>{state(e)}</span>
               {e.removable && <button className="rd-btn sm" onClick={() => remove(e.key)}>Remove</button>}
+              {live && waiting(e) && e.url && <button className="rd-btn sm grad" disabled={busy} onClick={() => addOwn(e)}>Add its link</button>}
             </li>)}
           </ul>
-        : <p className="cmp-muted">{live ? 'No entries yet.' : 'You had no entries in this campaign.'}</p>}
+        : <p className="cmp-muted">{live ? (need ? 'No entries yet. Add the link to every clip you post.' : 'No entries yet.')
+            : 'You had no entries in this campaign.'}</p>}
       {live && <form className="cmp-add" onSubmit={add}>
-        <span className="cmp-k">Posted it yourself? Add the link</span>
+        <span className="cmp-k">{need ? 'Add the link to every clip' : 'Posted it yourself? Add the link'}</span>
         <div className="cmp-add-row">
           <input className="ed-in" value={url} onChange={e => setUrl(e.target.value)} maxLength={400} inputMode="url"
             placeholder={'Link to your ' + where + ' post'} aria-label="Link to your post"/>
           <button className="rd-btn grad" disabled={busy || url.trim().length < 8}>{busy ? 'Adding…' : 'Add entry'}</button>
         </div>
-        <small>Optional. It has to be your own post, made while this campaign runs{tags.length ? ', with ' + tags.join(' ') + ' in the caption' : ''}.
+        <small>{need ? 'Every clip needs its link added here to count, clips posted from Highlightz included. ' : 'Optional. '}It has to be
+          your own post, made while this campaign runs{tags.length ? ', with ' + tags.join(' ') + ' in the caption' : ''}.
           Highlightz counts its views from the post.</small>
         {err && <small className="bad">{err}</small>}
       </form>}
@@ -12011,6 +12033,8 @@ function CampaignPage({ c, onBack, onPostFor, canPost, postingOpen, flash, onRef
           </section>}
           {!locked && <section className="cmp-sec">
             <h3>Rules</h3>
+            {c.links_required && <p className="cmp-rule-key"><b>Every clip needs its link added under Your entries to count.</b> A clip
+              without its link does not count, even one posted from Highlightz.</p>}
             {c.rules ? <div className="cmp-rules">{c.rules}</div>
                      : <p className="cmp-muted">The full rules have not been posted yet.</p>}
           </section>}
@@ -12041,13 +12065,16 @@ function CampaignPage({ c, onBack, onPostFor, canPost, postingOpen, flash, onRef
             {tags.length > 0 && <><span className="cmp-k">Your caption must include</span>
               <div className="cmp-streamers">{tags.map(t => <span key={t} className="cmp-chip tag">{t}</span>)}</div></>}
             {c.caption_template && <><span className="cmp-k">Suggested caption</span><p className="cmp-muted cmp-pre">{c.caption_template}</p></>}
+            {c.links_required && (c.status === 'live' || c.status === 'upcoming') &&
+              <p className="cmp-muted"><b>Every clip needs its link</b> added {locked ? 'on this page, once you join,' : 'under Your entries'} to count.</p>}
             {c.status === 'live' && canPost && postable.length > 0 && !locked &&
               <button className="rd-btn grad" onClick={() => onPostFor(c.id)}><Icon name="upload" size={14}/>Post a clip for this campaign</button>}
             {/* Two ways in: post it yourself and add the link (anyone who
                 joined), or post it from Highlightz (Pro). */}
             {c.status === 'live' && !canPost && !locked && (postingOpen
-              ? <><p className="cmp-muted">Post your clip yourself and add its link under Your entries, or post it
-                    straight from Highlightz with Pro.</p>
+              ? <><p className="cmp-muted">{c.links_required
+                    ? 'Post your clip yourself and add its link under Your entries, or post it from Highlightz with Pro and add its link the same way.'
+                    : 'Post your clip yourself and add its link under Your entries, or post it straight from Highlightz with Pro.'}</p>
                   <a className="rd-btn sm" href="/billing/paywall" style={{textDecoration:'none'}}>See plans</a></>
               : <p className="cmp-muted">Post your clip yourself and add its link under Your entries.</p>)}
             {c.status === 'upcoming' && <p className="cmp-muted">Entries open {campDate(c.start_at)}.</p>}
@@ -12115,7 +12142,8 @@ function CampaignPostBanner({ c, onDone }) {
   return (
     <div className="cmp-banner">
       <Icon name="trophy" size={16}/>
-      <span>Posting for <b>{c.title}</b>. Press <b>Post</b> on any clip: its caption and required tags are filled in.</span>
+      <span>Posting for <b>{c.title}</b>. Press <b>Post</b> on any clip: its caption and required tags are filled in.
+        {c.links_required ? ' Then add its link on the campaign page: every clip needs its link to count.' : ''}</span>
       <button className="rd-btn sm" onClick={onDone}>Done</button>
     </div>
   );

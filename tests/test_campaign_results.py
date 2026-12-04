@@ -48,7 +48,10 @@ def campaign(**kw):
     base = {"title": "Clip Cup", "summary": "s", "rules": "r", "start_at": NOW - 10 * 86400,
             "end_at": NOW - 86400, "streamers": [{"name": "streamr", "platform": "twitch"}],
             "prize_pool": 600, "payouts": [300, 200, 100], "judging": "top_clip_views", "judging_n": 2,
-            "platforms": ["tiktok", "youtube"], "published": True}
+            "platforms": ["tiktok", "youtube"], "published": True,
+            # A post from Highlightz enters by itself here; every-clip-needs-its-link
+            # campaigns are tested in test_campaign_links_required.py.
+            "links_required": False}
     base.update(kw)
     return camp.create(base)
 
@@ -634,7 +637,10 @@ def test_the_streamer_hears_about_winners_and_the_refund(client, monkeypatch):
         "agree": True, "contact_email": "s@example.com"})
     creq.approve(r["id"], "boss")
     r, c = creq.publish(r["id"], payment="stripe", amount_cents=31500)
-    camp.update(c["id"], {**c, "start_at": NOW - 8 * 86400, "end_at": NOW - 3600})
+    # Made from a request, so every clip needs its link; this one counts the
+    # post from Highlightz by itself (the link rule: test_campaign_links_required).
+    assert c["links_required"] is True
+    camp.update(c["id"], {**c, "start_at": NOW - 8 * 86400, "end_at": NOW - 3600, "links_required": False})
     c = camp.get(c["id"])
     k = post(c, "ann", at=NOW - 2 * 86400)
     client.login("boss").post(f"/admin/campaigns/{c['id']}/stats", json={"rows": [{"key": k, "views": 777}]})

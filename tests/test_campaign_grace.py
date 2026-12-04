@@ -48,7 +48,10 @@ def form(**kw):
             "end_at": NOW + 6 * DAY, "views_until": NOW + 9 * DAY,
             "streamers": [{"name": "duxxion", "platform": "twitch"}], "prize_pool": 500,
             "payouts": [250, 150, 100], "judging": "top_clip_views", "platforms": ["tiktok", "instagram"],
-            "hashtags": "#duxxion", "published": True}
+            "hashtags": "#duxxion", "published": True,
+            # A post from Highlightz enters by itself here; every-clip-needs-its-link
+            # campaigns are tested in test_campaign_links_required.py.
+            "links_required": False}
     base.update(kw)
     return base
 

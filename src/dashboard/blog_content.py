@@ -382,12 +382,13 @@ def highlightz_points() -> tuple:
                     "download the file and post it yourself."))
     if _campaigns_on():
         # Not only streamers fund them (the first is Highlightz's own money),
-        # and a post made anywhere enters by its link (owner, 2026-10-27).
+        # and a post made anywhere enters by its link (owner, 2026-10-27),
+        # which every clip needs to count (owner, 2026-12-04).
         pts.append(("Campaigns with prize pools",
                     "Highlightz runs campaigns with prize pools, put up by a streamer or "
                     "by Highlightz itself. Joining is free on any plan, and a clip you post "
-                    "for one, from Highlightz or anywhere else with its link added, is an "
-                    "entry, ranked on a live leaderboard. "
+                    "for one, from Highlightz or anywhere else, is an entry once you add its "
+                    "link, ranked on a live leaderboard. "
                     "[How campaigns work](/blog/" + CAMPAIGNS_SLUG + ")."))
     return tuple(pts)
 
@@ -734,7 +735,7 @@ ARTICLES = (
 # are never typed here: rule 5 above, for a feature behind a switch.
 
 CAMPAIGNS_SLUG = "highlightz-campaigns"
-CAMPAIGNS_CHECKED = "27 October 2026"
+CAMPAIGNS_CHECKED = "4 December 2026"
 CAMPAIGNS_PUBLISHED = "2026-10-25"
 
 
@@ -749,12 +750,14 @@ def _requests_on() -> bool:
 
 
 def _entry_posting() -> str:
-    """How an entry is made: posted from Highlightz on Pro, or posted anywhere
-    and added by its link on the campaign page (owner, 2026-10-25); only the
-    second while posting from Highlightz is held back."""
+    """How an entry is made: posted anywhere, or from Highlightz on Pro, and
+    then added by its link on the campaign page (owner, 2026-10-25; since
+    2026-12-04 every clip needs its link to count, one posted from Highlightz
+    included)."""
     from config.settings import settings
-    return ("Highlightz on Pro, or anywhere else and added by its link" if settings.uploads_enabled
-            else "anywhere, then added by its link (posting from Highlightz opens on Pro)")
+    return ("anywhere, or from Highlightz on Pro, then added by its link on the campaign page"
+            if settings.uploads_enabled
+            else "anywhere, then added by its link on the campaign page (posting from Highlightz opens on Pro)")
 
 
 def campaigns_article() -> Article | None:
@@ -775,12 +778,15 @@ def campaigns_article() -> Article | None:
         ("req", (("Posted from", _entry_posting()),
                  ("When", "While the campaign is live, between its start and its end"),
                  ("Where", "A platform the campaign names"),
+                 ("Its link", "Added under Your entries on the campaign page. A clip without "
+                              "its link does not count"),
                  ("Caption", "Every hashtag and mention the campaign asks for, filled in for you "
                              "when you post from Highlightz"),
                  ("Counted", "Its views, and its likes and comments where the campaign uses them, read from the post"))),
-        ("p", "Posted it somewhere else yourself? Add its link on the campaign page and "
-              "it is an entry too. Either way it has to be your own post, made while the "
-              "campaign runs, and Highlightz counts it from the post itself."),
+        ("p", "Every clip needs its link added on the campaign page to count, wherever it "
+              "was posted, a clip posted from Highlightz included. It has to be your own "
+              "post, made while the campaign runs, and Highlightz counts it from the post "
+              "itself."),
         ("h", "How the winners are picked"),
         ("list", ("Most views on a single clip.",
                   "Most views across your best few clips, added up.",

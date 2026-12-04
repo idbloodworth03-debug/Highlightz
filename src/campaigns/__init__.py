@@ -57,6 +57,15 @@ GRACE_MAX_DAYS = 30
 # (src/campaigns/joins.py), each with what stands in for it until then. The
 # leaderboard ("board") is held back too.
 JOIN_TO_SEE = {"rules": "", "hashtags": [], "mentions": [], "caption_template": ""}
+# EVERY CLIP NEEDS ITS LINK (owner, 2026-12-04, launching a streamer's
+# campaign: "make it in the rules also that every clip needs to have a link
+# submitted in order for it to count"). With `links_required` on, a clip counts
+# only once the clipper has added its link on the campaign page, a post made
+# from Highlightz included (src/campaigns/results.py). On for every campaign
+# made from now on (the admin form can turn it off). A campaign stored before
+# the field existed has it on only if it starts on or after LINKS_RULE_FROM, so
+# a campaign already running keeps the rules its clippers entered under.
+LINKS_RULE_FROM = 1796342400.0          # 2026-12-04 00:00 UTC
 IMAGE_MAX = 5 * 1024 * 1024
 _IMAGE_TYPES = {b"\x89PNG\r\n\x1a\n": "png", b"\xff\xd8\xff": "jpg"}
 _ID_RE = re.compile(r"^[a-f0-9]{32}$")
@@ -191,6 +200,14 @@ def _streamers(v) -> list[dict]:
     return out
 
 
+def links_required(c: dict) -> bool:
+    """Whether every clip needs its link added on the campaign page to count."""
+    v = c.get("links_required")
+    if v is None:
+        return float(c.get("start_at") or 0) >= LINKS_RULE_FROM
+    return bool(v)
+
+
 def clean(raw: dict, existing: dict | None = None) -> dict:
     """A whole campaign from the admin form, validated. Raises CampaignError."""
     if not isinstance(raw, dict):
@@ -221,6 +238,7 @@ def clean(raw: dict, existing: dict | None = None) -> dict:
     if not platforms:
         raise CampaignError("Pick at least one platform clips can be posted to.")
     now = time.time()
+    lr = raw.get("links_required")
     return {
         "id": (existing or {}).get("id") or uuid.uuid4().hex,
         "title": title,
@@ -237,6 +255,9 @@ def clean(raw: dict, existing: dict | None = None) -> dict:
         "mentions": _handles(raw.get("mentions")),
         "caption_template": _text(raw.get("caption_template"), CAPTION_MAX),
         "published": bool(raw.get("published")),
+        # Sent by the admin form; a form that does not send it (a streamer's
+        # request becoming a campaign) keeps what the campaign had, or on.
+        "links_required": bool(lr) if lr is not None else (links_required(existing) if existing else True),
         # The streamer's request it was made from (src/campaigns/requests.py),
         # kept through admin edits, which do not send it.
         "request_id": (existing or {}).get("request_id") or _text(raw.get("request_id"), 32),
@@ -272,6 +293,7 @@ def judging_text(c: dict) -> str:
 def public(c: dict, now: float | None = None) -> dict:
     d = {k: v for k, v in c.items() if k != "image"}
     d["views_until"] = c.get("views_until") or 0      # campaigns made before grace periods have none
+    d["links_required"] = links_required(c)
     d["status"] = status_of(c, now)
     d["judging_text"] = judging_text(c)
     d["winners"] = len(c.get("payouts") or [])
