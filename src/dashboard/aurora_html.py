@@ -11962,6 +11962,7 @@ function CampaignMyEntries({ c, flash, onRefresh }) {
             </li>)}
           </ul>
         : <p className="cmp-muted">{live ? (need ? 'No entries yet. Add the link to every clip you post.' : 'No entries yet.')
+            : c.status === 'upcoming' ? 'No entries yet. Entries open when the campaign starts.'
             : 'You had no entries in this campaign.'}</p>}
       {live && <form className="cmp-add" onSubmit={add}>
         <span className="cmp-k">{need ? 'Add the link to every clip' : 'Posted it yourself? Add the link'}</span>
