@@ -11895,6 +11895,7 @@ ones.
 | "The chest" (v7) | 57.0 s | 2026-12-02: the first ad made under `docs/HOUSE_RULES.md`; "in this town everyone clips", Grandpa's chest, Highlightz (below) |
 | "Maple Street" (v8) | 57.7 s | 2026-12-03: bright daytime, a pastel street of clippers; the famous mailman's secret is Highlightz; v2 at real-world scale; v3 names the Highlightz.app Pro subscription, 58.9 s (below) |
 | "Clipping Pays" (v10) | 59.8 s | 2026-12-04: "in this town, clipping pays"; the reveal explains the Campaigns marketplace and announces a real streamer's upcoming campaign (below) |
+| "The Heist" (v11) | 58.8 s | 2026-12-05: a heist parody for that streamer's live campaign: the "heist" is the campaign's own steps, and the hard part is adding every clip's link (below) |
 
 **What every ad was allowed to claim** (checked against the code and the
 site's own wording each time; hold any new ad to the same):
@@ -12294,3 +12295,82 @@ Hush! Hush!" on the final.
 - **Deliver the approved file itself.** x264 re-encodes of the same segments
   differ from run to run (here PSNR 45 dB), so the final is a byte copy of
   the approved cut, not a re-encode.
+
+### "The Heist" (v11), 2026-12-05: a heist parody for a live campaign
+
+**The brief:** "lets start on another video to promote the campaign like I
+made before": the featured streamer's clipping campaign, now live (the same
+streamer as "Clipping Pays"; the name, logo and amounts stay out of this
+file, as before). The first script ("My Dog Is Winning") got "different
+script". This one: Tyler plans a heist on the campaign's prize pool, and the
+heist turns out to be the campaign's own steps.
+
+**Approvals, in order** (each was a real stop):
+1. The script (30 beats, 152 words). Owner: "approved lets get started".
+2. The look: storyboard sheets, the app screens, the floor plan. Owner:
+   "approved, make the rough cut".
+3. Rough cut 1. Owner: "This video is great just make sure we mention its on
+   highlightz.app at the beginning people dont know that". Line 2 now ends
+   "on highlightz dot app", with the caption HIGHLIGHTZ.APP and a
+   Highlightz.app badge popping under the prize on the map.
+4. Rough cut 2. Owner: "approved, finish it and push".
+
+**What is in it:** Tyler's garage at night as the crew's headquarters (one
+hanging lamp, a table with a map, a pinboard with red string), Mia, Jade
+and Biscuit (sunglasses, never talks). The hook: they are stealing the
+prize pool, "Legally." The plan is the campaign: join (free, no card),
+clip the streams, post to TikTok, Reels or Shorts with the two hashtags,
+then "the hard part": add every clip's link under Your entries. Most views
+on one clip wins; Mia goes first; Biscuit wants half. The huss twice
+(`promo/huss`, unchanged): Mia clipping, then the crew pasting links. The
+real campaign page and leaderboard, from a throwaway local store with
+invented clippers. 58.8 s.
+
+**Claims, checked against the code and the campaign page:** joining is
+free with no card; posts go on TikTok, Instagram Reels or YouTube Shorts
+with the campaign's hashtags; a clip counts only once its link is added
+under Your entries (the first rule on the page); the winners are the most
+views on a single clip.
+
+**QA after the approval found layout faults, and the final fixes them.**
+The layout check had not been run on either rough cut. Run on rough cut 2
+it found: captions below the safe zone in beats 2 and 10 (the scene had
+set them at y 1420 and 1470; now 1360, as the rules say under a
+mid-screen document); a name tag and the post pills reaching x 964-1000
+(their clamps used 1000, not 920); hands on the table and two faces in the
+caption band (the camera aimed 1.5-3° lower in seven shots, and the
+Biscuit close-up framed a little wider); the bag tags and the LIVE logo
+overlapping on one cut. Fifteen beats were re-rendered. The story, the
+voices and the mix did not change. The final is therefore not a byte copy
+of the approved cut; the owner was told.
+
+**Judgement calls left in** (in the self-check): the highlight rings
+around four full-width app cards run past x 80-920, because the app
+screen fills the frame; one hand near the edge for 5 frames in the
+slow-motion walk; three captions 2-3 frames late, held back by the
+8-frame rule; the crew staged around one table, partly behind one
+another, as approved.
+
+**Checker changes worth keeping:**
+- `layout_check.py` skips a hand that is hidden behind something. A ray
+  from the camera to the hand (`hidden()` in the scene) found Mia's hand
+  "in the caption band" behind a money bag, where nobody can see it.
+- A part of another overlay (the LIVE pill on the logo) is declared with
+  `of: 'logo'` and not counted as an overlap.
+- Frame numbers in the checks use the scene's rounding
+  (`int(x + .5)`), not Python's `round()`, which rounds 1048.5 down to
+  1048 and made the assembler refuse two beats.
+
+**Lessons:**
+- **Run the layout check before every rough cut, not after the approval.**
+  "Clipping Pays" did, and its approved cut was the final. Here the checks
+  came after the approval, so the final had to differ from what the owner
+  approved.
+- **Clamp overlays to the safe zone, not to the frame.** Every overlay
+  helper should clamp its right edge at x 920, which is where the
+  platform buttons begin.
+- **A set must sit well inside the sky dome.** The garage first stood at x
+  500, where the dome (radius 500) cut through it as a dashed white line;
+  it now stands at x 260.
+- **Over-the-shoulder shots of blocky figures get blocked** by shoulders
+  and hats. Shots at a figure's eyes (its head hidden) read better.
