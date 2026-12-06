@@ -11896,6 +11896,7 @@ ones.
 | "Maple Street" (v8) | 57.7 s | 2026-12-03: bright daytime, a pastel street of clippers; the famous mailman's secret is Highlightz; v2 at real-world scale; v3 names the Highlightz.app Pro subscription, 58.9 s (below) |
 | "Clipping Pays" (v10) | 59.8 s | 2026-12-04: "in this town, clipping pays"; the reveal explains the Campaigns marketplace and announces a real streamer's upcoming campaign (below) |
 | "The Heist" (v11) | 58.8 s | 2026-12-05: a heist parody for that streamer's live campaign: the "heist" is the campaign's own steps, and the hard part is adding every clip's link (below) |
+| "The Montage" (v12) | 58.1 s | 2026-12-06: a training-montage parody for the same campaign, announced but not yet open: the drills are the campaign's steps, "start training before the 14th" (below) |
 
 **What every ad was allowed to claim** (checked against the code and the
 site's own wording each time; hold any new ad to the same):
@@ -12374,3 +12375,56 @@ another, as approved.
   it now stands at x 260.
 - **Over-the-shoulder shots of blocky figures get blocked** by shoulders
   and hats. Shots at a figure's eyes (its head hidden) read better.
+
+### "The Montage" (v12), 2026-12-06: a training montage before a campaign opens
+
+**The brief:** "Start working on a new one going forward just know its
+announced but the campaign starts the 14th and also we added one more
+hashtag #clippedbyhighlightz but you dont have to use all of them just one
+of them." The same streamer's campaign as "The Heist" (name, logo and
+amounts stay out of this file, as before). Three ideas went to the owner;
+they picked "Training montage". Approvals, each a real stop: the script
+("approved, any one hashtag works"), the look ("approved, make the rough
+cut and fix the app bug"), the rough cut ("approved, finish it and push").
+
+**What is in it:** Tyler's garage turned into a gym at dawn (whiteboard,
+trophy shelf, wall calendar, tear-off pad, a little treadmill, skipping
+rope), Tyler as coach with a whistle and clipboard, Mia with a sweatband
+round her hat, Jade, and Biscuit in a red sweatband, there for the snacks. The drills are the campaign: join (free,
+no card), clip fast, post to TikTok, Reels or Shorts with one hashtag
+(#clippedbyhighlightz, typed out by the scene), and drill four, "the hard
+one": every clip's link under Your entries. The huss twice (`promo/huss`,
+unchanged): Mia speed-clipping, then the calendar tearing to the 14th. A
+montage groove in E major at 124 BPM with two scripted dead stops. The app
+screens from a throwaway local store, shown at 80% so every highlight ring
+stays in the safe zone. 58.1 s.
+
+**Claims, checked against the code and the campaign as set up:** posting
+opens on the 14th; joining is free with no card; any one of the three
+hashtags is enough; a clip counts only once its link is added under Your
+entries; the most views on a single clip wins. The upload text says to post
+the ad before the 14th: after that, "posting opens December fourteenth" is
+out of date.
+
+**The final is the approved rough cut, byte for byte.** The lesson from "The
+Heist" held: the per-frame layout check ran on every frame before the
+render (and found clutter in five shots, fixed before rendering), and the
+sound QA ran on the rough cut before it was sent. That QA found three
+captions 1-3 frames late, each behind a short chunk held up for 8 frames;
+they were re-split (MIA CUTS / THE CLIPS, AND IF WE / LOSE?) or allowed to
+pop on the cut frame, and three beats re-rendered, before the owner saw it.
+
+**An app bug found while making it, fixed the same day:** a joined user of
+an upcoming campaign saw "You had no entries in this campaign." under Your
+entries. It now says "No entries yet. Entries open when the campaign
+starts." (`CampaignMyEntries` in `aurora_html.py`).
+
+**Lessons:**
+- **A caption chunk of one or two short words** ("MIA", "AND IF") cannot
+  stay up 8 frames before the next word starts, so the next chunk pops late.
+  Write caption plans with at least two syllables of runway per chunk, or
+  let a beat's first chunk pop on the cut frame (`gen_js.py` now does).
+- **A camera behind a closed door sees the door.** Every inside shot keeps
+  its camera in front of the garage door's plane (z 4.4 or less here).
+- **Show full-width app screens at 80%** (`UIK = .8`): the rings around their
+  cards then fit inside x 80-920, which "The Heist" left as a judgement call.
