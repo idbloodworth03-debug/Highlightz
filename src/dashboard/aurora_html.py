@@ -3273,7 +3273,7 @@ function RdClip({ clip, onApprove, onReject, onDelete, onOpen, onEdit, onPost, l
         {/* Keyed on both sources: thumbFallback edits the element directly,
             so a frame that becomes available later needs a fresh element. */}
         {thumb
-          ? <img key={thumb + '|' + pic} src={hiResThumb(thumb)} data-orig={hiResThumb(thumb)!==thumb?thumb:''}
+          ? <img key={thumb + '|' + pic} src={hiResThumb(thumb)} loading="lazy" decoding="async" data-orig={hiResThumb(thumb)!==thumb?thumb:''}
               data-local={pic && pic!==thumb ? pic : ''} alt="" onError={e=>thumbFallback(e, clip.channel)} style={{position:'absolute',inset:0,width:'100%',height:'100%',objectFit:'cover'}}/>
           : <div className="rd-thumb" style={{background:thumbFor(clip.channel)}}/>}
         <div className="rd-play"><span className="ring"><Icon name="play" size={20}/></span></div>
@@ -5604,6 +5604,27 @@ function LibraryScreen({ clips, onOpen, onDelete, onEdit, onPost, onGoReview, ba
   // otherwise hiding them reads as "my clips vanished" rather than "they are one
   // tab over waiting on you".
   const pendingCount = all.filter(c=>c.status==='pending').length;
+  // A page at a time (2026-12-07). With a library of several thousand clips
+  // this screen built every card at once (on a test library: about 165,000
+  // elements and 3,000 picture downloads in four seconds), enough to crash a
+  // browser tab. The first 60 cards are drawn; more are added as the end of
+  // the grid scrolls near (and by the button). A new sort or filter starts
+  // again at the top; a clip arriving over the socket does not, so scrolling
+  // is never thrown back.
+  const PAGE = 60;
+  const [shown, setShown] = useState(PAGE);
+  const viewKey = effChan + '|' + effKind + '|' + sortBy + '|' + sortDir;
+  useEffect(() => { setShown(PAGE); }, [viewKey]);
+  const moreRef = useRef(null);
+  const hasMore = clipsArr.length > shown;
+  useEffect(() => {
+    const el = moreRef.current;
+    if (!el || !hasMore || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) setShown(n => n + PAGE); },
+                                        { rootMargin: '1200px 0px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [hasMore, shown]);
   return (
     <div className="rd-scroll">
       {banner}
@@ -5637,8 +5658,11 @@ function LibraryScreen({ clips, onOpen, onDelete, onEdit, onPost, onGoReview, ba
       {clipsArr.length===0
         ? <div className="rd-grid-empty"><div className="ic"><Icon name="film" size={42}/></div><div className="big">{edits.length ? 'No approved clips yet' : 'Nothing here yet'}</div><div>{pendingCount>0?'Approve a clip in Clip Review and it is archived here.':'Clips you approve are archived in the library.'}</div></div>
         : <div className="rd-grid" style={{overflow:'visible',paddingRight:0}}>
-            {clipsArr.map(c=><RdClip key={c.id} clip={c} onOpen={onOpen} onDelete={onDelete} onEdit={onEdit} onPost={onPost} libraryMode/>)}
+            {clipsArr.slice(0, shown).map(c=><RdClip key={c.id} clip={c} onOpen={onOpen} onDelete={onDelete} onEdit={onEdit} onPost={onPost} libraryMode/>)}
           </div>}
+      {hasMore && <div ref={moreRef} style={{display:'flex',justifyContent:'center',padding:'16px 0 24px'}}>
+        <button className="rd-btn sm" onClick={()=>setShown(n=>n+PAGE)}>Show more ({(clipsArr.length - shown).toLocaleString()} more)</button>
+      </div>}
     </div>
   );
 }

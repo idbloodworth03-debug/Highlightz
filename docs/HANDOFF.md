@@ -11695,6 +11695,29 @@ Tests: `tests/test_audit_nov24.py`, the three journal tests in
 `tests/test_funnel.py` rewritten for the new rule. Browser: every screen for
 Pro, Free and staff at 390 and 1440, no console errors, no failed requests.
 
+## The Clip Library drew every clip at once (2026-12-07)
+
+A customer with a very large library reported the web app crashing. The cause
+(confirmed on prod by the owner's read, figures kept in the chat): the Clip
+Library drew every approved clip at once. On a throwaway server with a test
+library of several thousand clips (Chromium, 1440 wide) that was about 165,000
+elements, 98 MB of script memory, about 3,000 picture requests in four seconds
+and 3.8 s to the first card; Safari, and a phone above all, gives out before
+that.
+
+**Fix.** The grid draws 60 cards (`PAGE` in `LibraryScreen`) and adds 60 more
+as its end scrolls within 1,200 px (an IntersectionObserver), or on "Show more
+(N more)". A new sort, streamer or kind filter starts again at the top; a clip
+arriving over the socket does not move the page. Card pictures are
+`loading="lazy" decoding="async"` (Review's cards too). After, on the same test
+library: 60 cards, about 2,900 elements, 11 MB, 40 picture requests, 0.5 s;
+scrolling and the button add 60 at a time. Tests:
+`tests/test_library_paging.py`; the full suite passes (5,457).
+
+**Not changed:** the app still downloads every clip record (`GET /clips`, all
+statuses) on load and on every reconnect, several MB for a library this size.
+Paging that on the server is the next step if such libraries become common.
+
 ## Clips do not have to come from Highlightz (2026-12-07)
 
 Owner: "lets change the rules of the site so that you do not have to use only
