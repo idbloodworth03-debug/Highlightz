@@ -11695,6 +11695,43 @@ Tests: `tests/test_audit_nov24.py`, the three journal tests in
 `tests/test_funnel.py` rewritten for the new rule. Browser: every screen for
 Pro, Free and staff at 390 and 1440, no console errors, no failed requests.
 
+## YouTube's required lines in the Terms and Privacy Policy (2026-12-07)
+
+Found while filling in the YouTube API Services audit form ("Audit and Quota
+Extension Form"), whose auditors check the API client's legal pages against
+the YouTube API Services Developer Policies (III.A). Neither page mentioned
+YouTube. Added:
+- **Terms, Section 8** (`id="youtube"`): the Service uses YouTube API
+  Services; connecting a channel or using the YouTube features binds the user
+  to the YouTube Terms of Service (linked), with links to our Privacy Policy
+  and Google's.
+- **Privacy Policy, 6b** (`id="youtube"`): uses YouTube API Services; YouTube
+  Terms and Google Privacy Policy linked; what is accessed (channel name and
+  ID; uploads with the user's title and description; nothing else read,
+  changed or deleted; no analytics), stored (tokens, channel name and ID, each
+  uploaded video's ID and link), used and shared (only to post and show the
+  result; not sold; shared with Google only); cookies (none added); removing
+  access (Disconnect revokes with Google and deletes tokens and channel at
+  once; Google's security settings page linked; posted links stay in the
+  Scheduler until removed or the account is deleted).
+- All three legal documents re-dated December 7, 2026 (they move together;
+  `test_all_three_documents_are_dated_together`).
+
+`tests/test_youtube_policy_lines.py` holds the lines and checks the claims
+against the code (the two API calls, Disconnect revoking and deleting).
+
+**Not done, worth knowing for the audit:** if a user revokes access from
+Google's side instead of pressing Disconnect, the stored tokens stay until our
+next use of them fails and the connection is marked for reconnecting. YouTube's
+policy asks for stored data to be deleted within 7 days of a revocation. If the
+auditors raise it, the fix is to delete a YouTube connection whose refresh is
+refused (`refresh` raises with `reauth=True`) instead of keeping it.
+
+**Where the audits stand (2026-12-07):** TikTok's Direct Post audit is
+submitted. Google's consent-screen verification is submitted (both YouTube
+scopes added on Data Access, with the demo video unlisted on YouTube). The
+YouTube API Services audit form is being filled in.
+
 ## Post the same clip as often as you like; Post now shows in the Scheduler (2026-12-07)
 
 Owner: "make it so I can post the same clip as many times as I would like in

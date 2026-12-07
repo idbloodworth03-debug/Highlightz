@@ -17355,7 +17355,7 @@ TOS_HTML = """<!DOCTYPE html>
 <main class="legal">
   <div class="k">Legal</div>
   <h1>Terms of Service</h1>
-  <p class="meta">Effective date: November 24, 2026 &nbsp;|&nbsp; ANTI Technology LLC</p>
+  <p class="meta">Effective date: December 7, 2026 &nbsp;|&nbsp; ANTI Technology LLC</p>
 
   <p>Please read these Terms of Service ("Terms") carefully before using Highlightz ("Service"), operated by ANTI Technology LLC ("we," "us," or "our"). By accessing or using the Service you agree to be bound by these Terms. If you do not agree, do not use the Service.</p>
 
@@ -17429,6 +17429,8 @@ TOS_HTML = """<!DOCTYPE html>
   <h2>8. Third-Party Services</h2>
   <p>The Service integrates with two third-party platforms: Twitch (authentication and clip creation) and Stripe (payments). Your use of those platforms is governed by their respective terms, including the <a href="https://www.twitch.tv/p/legal/terms-of-service/">Twitch Terms of Service</a>, the <a href="https://legal.twitch.com/legal/developer-agreement/">Twitch Developer Services Agreement</a>, and the <a href="https://stripe.com/legal/ssa">Stripe Services Agreement</a>. We are not responsible for the availability, accuracy, or practices of any third-party service.</p>
 
+  <p id="youtube"><strong>YouTube.</strong> The Service uses YouTube API Services to post clips to a YouTube channel you connect. By connecting a YouTube channel or using the Service's YouTube features, you agree to be bound by the <a href="https://www.youtube.com/t/terms">YouTube Terms of Service</a>. How we handle the information YouTube gives us is set out in our <a href="/privacy#youtube">Privacy Policy</a>, and Google's own handling of it in the <a href="https://policies.google.com/privacy">Google Privacy Policy</a>.</p>
+
   <h2>9. Data and Privacy</h2>
   <p>We collect and process information necessary to operate the Service, including your Twitch account information and access tokens (stored in encrypted form), your Kick account identity if you sign in with Kick (no Kick token is kept), payment information (processed by Stripe — we do not store card details), clip metadata such as clip links and trigger scores, a short sample of public chat messages captured alongside each clip, the video files described in Section 1 and any video you upload to or export from the Clip Editor, and the tokens for any posting account you connect in the Scheduler. We do not sell your personal data to third parties. By using the Service you consent to this processing, as further described in our <a href="/privacy">Privacy Policy</a>.</p>
 
@@ -17480,7 +17482,7 @@ PRIVACY_HTML = """<!DOCTYPE html>
 <main class="legal">
   <div class="k">Legal</div>
   <h1>Privacy Policy</h1>
-  <p class="meta">Effective date: November 24, 2026 &nbsp;|&nbsp; ANTI Technology LLC</p>
+  <p class="meta">Effective date: December 7, 2026 &nbsp;|&nbsp; ANTI Technology LLC</p>
 
   <p>This Privacy Policy describes how ANTI Technology LLC ("we," "us," or "our") collects, uses, and shares information when you use Highlightz ("Service"). By using the Service you agree to the practices described here.</p>
 
@@ -17540,6 +17542,16 @@ PRIVACY_HTML = """<!DOCTYPE html>
 
   <h2>6a. Clips and Streamer Content</h2>
   <p>Twitch clips you create through the Service are created with your Twitch account and are hosted by Twitch, not by us. The video file of each moment — recorded from the live broadcast, or fetched from Twitch at your request, and on Kick<!--FILEONLY_PRIVACY--> the only form the clip takes — is held under your account as described in Section 1, is available only to you, and leaves our servers only when you edit and download it or post it to an account you connected. You are solely responsible for the clips you create, for any recording made at your direction, and for how you share or distribute either, including where the broadcaster is somebody other than yourself. See Section 5 of our <a href="/tos">Terms of Service</a> for details on your responsibilities.</p>
+
+  <h2 id="youtube">6b. YouTube API Services</h2>
+  <p>Highlightz uses YouTube API Services to post your clips to a YouTube channel you connect. By connecting YouTube you also agree to the <a href="https://www.youtube.com/t/terms">YouTube Terms of Service</a>, and Google's use of your information is governed by the <a href="https://policies.google.com/privacy">Google Privacy Policy</a>.</p>
+  <ul>
+    <li><strong>What we access.</strong> Through the YouTube Data API we read the name and ID of the channel you connected, to show you where your posts will go, and we upload the clips you post, with the title and description you wrote. We do not read, change or delete any other video on your channel, and we do not collect viewing or analytics data from YouTube.</li>
+    <li><strong>What we store.</strong> The authorization tokens Google gives us, the connected channel's name and ID, and the ID and link of each video we uploaded for you, so you can open it from Highlightz.</li>
+    <li><strong>How we use and share it.</strong> Only to post the clips you choose, when you press Post, schedule a post, or switch on Autopilot, and to show you the result. We do not sell it, and we do not share it with anyone except Google, to whom the upload itself goes.</li>
+    <li><strong>Cookies.</strong> Our use of cookies is described in our <a href="/cookies">Cookie Policy</a>; the YouTube features add none.</li>
+    <li><strong>Removing our access.</strong> Disconnect YouTube in Settings at any time: that revokes our access with Google and deletes the stored tokens and channel details at once. You can also remove Highlightz from your Google Account at <a href="https://security.google.com/settings/security/permissions">Google's security settings page</a>. Links to videos already posted stay in your Scheduler until you remove them there, or until you delete your account.</li>
+  </ul>
 
   <h2>7. Children</h2>
   <p>The Service is not directed at persons under 18 years of age. We do not knowingly collect personal data from minors. If you believe a minor has provided us with data, contact us and we will delete it promptly.</p>
@@ -17620,7 +17632,7 @@ COOKIES_HTML = """<!DOCTYPE html>
 <main class="legal">
   <div class="k">Legal</div>
   <h1>Cookie Policy</h1>
-  <p class="meta">Effective date: November 24, 2026 &nbsp;|&nbsp; ANTI Technology LLC</p>
+  <p class="meta">Effective date: December 7, 2026 &nbsp;|&nbsp; ANTI Technology LLC</p>
 
   <p>This Cookie Policy explains how Highlightz uses cookies and similar technologies. By using the Service you consent to the use of cookies as described here.</p>
 
