@@ -4637,6 +4637,24 @@ async def get_upload_thumbs(request: Request, upload_id: str):
     return {"thumbs": await upload_thumbs.strip(path)}
 
 
+@app.get("/uploads/auto-edits")
+async def list_upload_auto_edits(request: Request):
+    """Every Auto Edit job of this account's uploads since the server started:
+    {"jobs": {upload_id: job}}. The Clip Editor list reads it on open and on
+    every reconnect and follows `upload_auto_edit` in between, so a render
+    keeps showing after the editor is closed. Empty for anyone the feature is
+    not open to (it is admin-only while tested), never an error: the list
+    asks for everyone."""
+    from src.uploads import library as upload_lib
+    from src.auth import users as _users
+    uid = _current_user_id(request)
+    _require_upload_access(uid)
+    if not (_users.get_by_id(uid) or {}).get("is_admin"):
+        return {"jobs": {}}
+    return {"jobs": {k: v for k, v in list(_upload_edits.items())
+                     if upload_lib.get(k, uid)}}
+
+
 @app.get("/uploads/{upload_id}/auto-edit")
 async def get_upload_auto_edit(request: Request, upload_id: str):
     """The Auto Edit job for this upload, or {} if none is running or done
@@ -4692,6 +4710,18 @@ async def _run_upload_auto_edit(upload_id: str, uid: str, filename: str, path: P
     from src.uploads import library as upload_lib
     stem = re.sub(r"\.(mp4|mov|webm)$", "", filename or "clip", flags=re.I)
     rec = {"id": upload_id, "channel": stem, "hook": hook}
+
+    async def on_stage(name: str) -> None:
+        # Which step it is on ("captions", then "render"), so the Clip Editor
+        # list can say what is happening after the editor is closed (owner,
+        # 2026-12-07: "you cannot see the progress ... when you close it").
+        cur = _upload_edits.get(upload_id) or {}
+        if cur.get("status") != "rendering":
+            return
+        cur = {**cur, "stage": name}
+        _upload_edits[upload_id] = cur
+        await broadcast({"event": "upload_auto_edit", "upload_id": upload_id, "job": cur},
+                        user_id=uid)
     try:
         dst = Path(settings.local_storage_path) / "autoedit" / f"u-{upload_id}.mp4"
         from src.auth import users as _users
@@ -4699,6 +4729,7 @@ async def _run_upload_auto_edit(upload_id: str, uid: str, filename: str, path: P
         plan = await auto_edit.make_from(path, rec, dst, captions=captions and cfg["edit_captions"],
                                          template=cfg["edit_template"],
                                          title=stem[:60] if cfg["edit_title"] else "",
+                                         on_stage=on_stage,
                                          language=_language.for_user_id(uid))
         name = runner._safe_name(stem + "-auto-edit") + "-9x16.mp4"
         new_up = await runner.save_render(uid, rec, dst, name=name)
@@ -5258,7 +5289,29 @@ async def delete_clip_endpoint(request: Request, clip_id: str):
         user_id=uid, kind="delete", label="Deleted 1 clip",
         clips=[clip], held_files=_hold_files([clip])), on_drop=_drop_undo_entry)
     await broadcast({"event": "clip_removed", "clip_id": clip_id}, user_id=uid)
+    await _drop_editor_copy(uid, clip)
     _reviewed(uid)                  # a clip dealt with, whichever button did it
+
+
+async def _drop_editor_copy(uid: str, clip: dict) -> None:
+    """Take a deleted clip's copy out of the Clip Editor too (owner,
+    2026-12-07: "clips stay in the editor despite removing them from the clip
+    library"). Only the plain copy made for editing (`source == "clip"`):
+    exports made from it are the user's work and stay. Kept, too, while any
+    post in the Scheduler uses it: a queued or posted card needs its video.
+    Undo brings the clip back; Edit makes a fresh copy if it is wanted."""
+    from src.uploads import library as upload_lib
+    from src.publish import schedule as sched
+    up_id = clip.get("editor_upload_id") or ""
+    up = upload_lib.get(up_id, uid) if up_id else None
+    if not up or up.source != "clip":
+        return
+    if any(i.upload_id == up_id for i in sched.for_user(uid)):
+        return
+    if not upload_lib.delete(up_id, uid):
+        return
+    await broadcast({"event": "upload_removed", "upload_id": up_id,
+                     "quota": upload_lib.quota(uid)}, user_id=uid)
 
 
 @app.post("/clips/clear-pending")

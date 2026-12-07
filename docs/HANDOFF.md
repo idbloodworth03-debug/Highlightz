@@ -11695,6 +11695,32 @@ Tests: `tests/test_audit_nov24.py`, the three journal tests in
 `tests/test_funnel.py` rewritten for the new rule. Browser: every screen for
 Pro, Free and staff at 390 and 1440, no console errors, no failed requests.
 
+## The Clip Editor follows the Clip Library (2026-12-07)
+
+Owner: "clips stay in the editor despite removing them from the clip library.
+You also cannot see the progress of a clip being edited when you close it even
+though it says it is going on in the background."
+
+- **Deleting a clip takes its editor copy.** Every approved clip is copied
+  into the Clip Editor (`library_copy_if_approved`, linked by
+  `editor_upload_id`), and `DELETE /clips/{id}` never removed that copy.
+  `_drop_editor_copy` now deletes it and broadcasts `upload_removed` (the
+  editor list's existing handler). Only a `source == "clip"` copy; exports
+  (`render`) stay; a copy any Scheduler item uses stays, so a queued or posted
+  card keeps its video. Undo brings the clip back; Edit makes a fresh copy.
+- **An Auto Edit shows after the editor is closed.** The job (in memory,
+  admin-only while tested) now carries `stage` ("captions", then "render")
+  from `make_from`'s `on_stage`, broadcast on each step. `GET
+  /uploads/auto-edits` lists the account's jobs ({} for accounts without the
+  feature). `UploadScreen` reads it on open and on every reconnect
+  (`hz_refetch`) and follows `upload_auto_edit`; each card shows
+  `AutoEditLine`: "Auto-editing: writing captions / rendering the video ·
+  started 2:14 PM", then "Auto-edit ready" or "Auto-edit failed: why". The
+  editor's own note names the step too. There is no percentage: the render
+  reports steps, not progress within one.
+
+Tests: `tests/test_editor_follows_the_library.py` (7). Full suite 5,480.
+
 ## YouTube's required lines in the Terms and Privacy Policy (2026-12-07)
 
 Found while filling in the YouTube API Services audit form ("Audit and Quota

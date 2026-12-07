@@ -1405,6 +1405,11 @@ a.cmp-chip:hover{border-color:var(--hair-2)}
 .rd-edits-h .rd-btn{margin-left:auto}
 .rd-edit .um{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
 .rd-edit .um .edp-tag{margin-left:0}
+.ae-line{margin-top:8px;font-size:12px;line-height:1.4;color:var(--fg-2);display:flex;align-items:center;gap:8px}
+.ae-line.ok{color:var(--ok, #4ade80)}
+.ae-line.bad{color:var(--danger)}
+.ae-dot{width:8px;height:8px;border-radius:50%;background:var(--acc);flex-shrink:0;animation:aePulse 1.2s ease-in-out infinite}
+@keyframes aePulse{0%,100%{opacity:.35}50%{opacity:1}}
 .edp-tag.ok{background:var(--live-soft);color:var(--live);text-decoration:none}
 .edp-tag.bad{background:var(--danger-soft);color:var(--danger)}
 .edp-tag.wait{background:var(--pending-soft);color:var(--pending)}
@@ -9288,7 +9293,7 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
               </button>
               {!rendering && !aeErr && (!aeJob || aeJob.status !== 'failed') &&
                 <div className="ed-note">Made on our server from the whole video — a few minutes. It lands in your library; nothing is posted.</div>}
-              {rendering && <div className="ed-note">Rendering on the server, started {new Date((aeJob.at || Date.now()/1000) * 1000).toLocaleTimeString()}. You can close this; it lands in your library on its own.</div>}
+              {rendering && <div className="ed-note">Rendering on the server{aeJob.stage && AE_STAGE[aeJob.stage] ? ' (' + AE_STAGE[aeJob.stage] + ')' : ''}, started {new Date((aeJob.at || Date.now()/1000) * 1000).toLocaleTimeString()}. You can close this; the Clip Editor list shows how it is going, and it lands there on its own.</div>}
               {aeErr && <div className="ed-warn">{aeErr}</div>}
               {aeJob && aeJob.status === 'failed' && <div className="ed-warn">{aeJob.error || 'That render failed.'}</div>}
               {aeJob && aeJob.status === 'ready' && aeJob.result && <div className="ed-row" style={{alignItems:'flex-start'}}>
@@ -10873,6 +10878,22 @@ function ScheduleScreen({ me, queue = [], clips = {}, platforms = [], connection
   );
 }
 
+// One line on a Clip Editor card while its Auto Edit renders on the server,
+// and once it has finished or failed (owner, 2026-12-07: you could not see the
+// progress of an edit after closing the editor).
+const AE_STAGE = { captions: 'writing captions', render: 'rendering the video' };
+function AutoEditLine({ job }) {
+  if (!job || !job.status) return null;
+  const at = job.at ? new Date(job.at * 1000).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'}) : '';
+  if (job.status === 'rendering')
+    return <div className="ae-line working"><span className="ae-dot"/>Auto-editing: {AE_STAGE[job.stage] || 'getting ready'}{at ? ' · started ' + at : ''}</div>;
+  if (job.status === 'ready')
+    return <div className="ae-line ok">Auto-edit ready{at ? ' at ' + at : ''}. It is the Edited clip in this list.</div>;
+  if (job.status === 'failed')
+    return <div className="ae-line bad" title={job.error || ''}>Auto-edit failed{job.error ? ': ' + job.error : ''}</div>;
+  return null;
+}
+
 function UploadScreen({ me, uploadsOn = true, importOn = false, captionsOn = false, platforms = [],
                         openUpload = null, onOpened = null, autopilot = null, onOpenAutopilot = null }) {
   const [uploads, setUploads] = useState([]);
@@ -10922,6 +10943,21 @@ function UploadScreen({ me, uploadsOn = true, importOn = false, captionsOn = fal
     onOpened && onOpened();
   },[openUpload]);
 
+  // Auto Edit renders, so one that keeps going after the editor is closed
+  // still shows on its card (owner, 2026-12-07). Read on open and on every
+  // reconnect (hz_refetch); followed live over upload_auto_edit in between.
+  const [aeJobs, setAeJobs] = useState({});    // upload id -> {status, stage, at, error}
+  useEffect(()=>{
+    let gone = false;
+    const loadJobs = ()=>{
+      fetch('/uploads/auto-edits').then(r=>r.ok?r.json():null)
+        .then(d=>{ if(!gone && d) setAeJobs(d.jobs || {}); }).catch(()=>{});
+    };
+    loadJobs();
+    window.addEventListener('hz_refetch', loadJobs);
+    return ()=>{ gone = true; window.removeEventListener('hz_refetch', loadJobs); };
+  },[]);
+
   // Live updates from the user's OTHER tabs — upload on your laptop, see it
   // appear on your phone without a refresh.
   useEffect(()=>{
@@ -10933,7 +10969,10 @@ function UploadScreen({ me, uploadsOn = true, importOn = false, captionsOn = fal
           if(m.quota) setQuota(m.quota);
         } else if(m.event==='upload_removed'){
           setUploads(p=>p.filter(u=>u.id!==m.upload_id));
+          setAeJobs(p=>{ if(!p[m.upload_id]) return p; const n = {...p}; delete n[m.upload_id]; return n; });
           if(m.quota) setQuota(m.quota);
+        } else if(m.event==='upload_auto_edit' && m.upload_id){
+          setAeJobs(p=>({...p, [m.upload_id]: m.job || {}}));
         }
       }catch{}
     };
@@ -11145,6 +11184,7 @@ function UploadScreen({ me, uploadsOn = true, importOn = false, captionsOn = fal
                         {u.source==='render' && <span className="edp-tag">Edited</span>}
                         {u.source==='clip' && <span className="edp-tag">From a clip</span>}
                       </div>
+                      <AutoEditLine job={aeJobs[u.id]}/>
                     </div>
                     <button className="rd-btn grad sm" onClick={()=>setEditing(u)} title="Open in the editor">
                       Edit
