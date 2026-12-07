@@ -234,12 +234,16 @@ def test_the_scheduler_offers_clips_that_never_saw_the_editor():
     assert "JSON.stringify({clip_id: c.id})" in h, "the picker still posts an upload id"
 
 
-def test_a_clip_already_in_the_queue_is_not_offered_twice():
-    """Adding it again would copy the same bytes a second time and leave two
-    cards in the queue that nothing distinguishes."""
+def test_a_clip_already_in_the_queue_is_offered_again():
+    """Owner, 2026-12-07: "make it so I can post the same clip as many times as
+    I would like in the scheduler". The picker used to hide a clip already in
+    the queue. The server reuses the clip's existing copy, so adding it again
+    makes a second card, not a second copy of the video."""
     from src.dashboard.aurora_html import DASHBOARD_HTML as h
-    assert "const queued = new Set((items || []).map(i => i.upload_id).filter(Boolean));" in h
-    assert "!(c.editor_upload_id && queued.has(c.editor_upload_id))" in h
+    picker = h[h.index("function AddClipPicker("):]
+    picker = picker[:picker.index("\nfunction ")]
+    assert "queued.has(" not in picker
+    assert ".filter(c => (c.file_state === 'ready' || c.fetchable))" in picker
 
 
 def test_the_button_is_outside_the_tray_that_hides_itself():

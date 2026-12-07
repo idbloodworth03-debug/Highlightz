@@ -93,7 +93,8 @@ def test_the_server_takes_an_upload_id_and_reuses_that_clips_card():
     from src.dashboard import api
     src = inspect.getsource(api.publish_post_now)
     assert 'up = upload_lib.get(str(body.get("upload_id") or ""), uid)' in src
-    assert "existing = next((i for i in sched.for_user(uid) if i.upload_id == up.id" in src
+    assert "mine = [i for i in sched.for_user(uid) if i.upload_id == up.id]" in src
+    assert "existing = next((i for i in mine" in src
 
 
 def test_a_switched_off_button_looks_switched_off():

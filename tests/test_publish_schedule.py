@@ -97,6 +97,23 @@ def test_the_queue_is_capped_per_user():
         sched.MAX_PER_USER = monkey
 
 
+def test_posted_cards_do_not_count_towards_the_queue_cap():
+    """Posted history is not a queue: someone who posts a lot is never
+    stopped by what already went out (owner, 2026-12-07)."""
+    monkey = sched.MAX_PER_USER
+    try:
+        sched.MAX_PER_USER = 2
+        for _ in range(2):
+            it = _add()
+            sched.mark_result(it.id, it.user_id, "tiktok", sched.R_POSTED, url="https://t/1")
+            sched.get(it.id, it.user_id).status = sched.POSTED
+        _add(); _add()
+        with pytest.raises(ValueError):
+            _add()
+    finally:
+        sched.MAX_PER_USER = monkey
+
+
 def test_an_over_long_caption_is_refused_before_it_is_stored():
     with pytest.raises(ValueError):
         _add(caption="x" * (sched.CAPTION_MAX + 1))

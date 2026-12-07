@@ -9711,14 +9711,11 @@ function AddClipPicker({ clips, items, onClose, mode = 'add', onPick = null }) {
   const [err, setErr]   = useState('');
   const [q, setQ]       = useState('');
 
-  // Already in the queue, so offering it again would make a second copy of
-  // the same bytes and a second card that nothing distinguishes.
-  // Post now is the opposite question: a clip that is ALREADY queued is the
-  // one you might want to post right away, so nothing is filtered out there.
-  const queued = new Set((items || []).map(i => i.upload_id).filter(Boolean));
+  // Every clip, queued before or not (owner, 2026-12-07: "make it so I can
+  // post the same clip as many times as I would like in the scheduler"). It
+  // used to hide a clip that was already in the queue.
   const all = Object.values(clips || {})
-    .filter(c => (c.file_state === 'ready' || c.fetchable)
-                 && (mode === 'now' || !(c.editor_upload_id && queued.has(c.editor_upload_id))))
+    .filter(c => (c.file_state === 'ready' || c.fetchable))
     .sort((a, b) => (b.created_at || 0) - (a.created_at || 0));
   const needle = q.trim().toLowerCase();
   const list = needle
@@ -10751,7 +10748,16 @@ function ScheduleScreen({ me, queue = [], clips = {}, platforms = [], connection
 
   const items = queue || [];
   const inbox = items.filter(i=>!i.due_at && (i.status === 'pending' || i.status === 'failed'));
-  const scheduled = items.filter(i=>i.due_at > 0);
+  // A clip posted straight away (Post now, from the Clip Library or here) has
+  // no time slot, so it used to vanish from this screen once it went out
+  // (owner, 2026-12-07). It sits on the week at the moment it was posted:
+  // its last result's time, or when it was sent while it is still posting.
+  // Display only: its chip cannot be dragged (posting and posted never can).
+  const wentOutAt = i => Math.max(i.created_at || 0,
+    ...Object.values(i.results || {}).map(r => (r && r.at) || 0));
+  const scheduled = items
+    .filter(i => i.due_at > 0 || i.status === 'posting' || i.status === 'posted')
+    .map(i => i.due_at > 0 ? i : {...i, due_at: wentOutAt(i)});
   // Derived from the queue, not copied: a result arriving over the socket
   // updates the open drawer in place.
   const openItem = items.find(i=>i.id === openId) || null;

@@ -169,7 +169,11 @@ def add(user_id: str, upload_id: str, filename: str, caption: str,
         raise ValueError("Pick a time for this post.")
     if len(caption) > CAPTION_MAX:
         raise ValueError(f"Caption is longer than {CAPTION_MAX} characters.")
-    mine = [i for i in _items.values() if i.user_id == user_id]
+    # Only posts still to go count (owner, 2026-12-07: "make it so I can post
+    # the same clip as many times as I would like"). A posted or skipped card
+    # is history; counting it would stop someone who posts a lot for good.
+    mine = [i for i in _items.values() if i.user_id == user_id
+            and i.status in (PENDING, POSTING, FAILED)]
     if len(mine) >= MAX_PER_USER:
         raise ValueError(
             f"You already have {MAX_PER_USER} posts queued — clear some first.")

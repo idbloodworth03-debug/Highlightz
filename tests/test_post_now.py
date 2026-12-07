@@ -166,13 +166,32 @@ def test_a_card_for_the_same_platform_is_reused_not_duplicated(env):
     assert ("schedule_updated", "pro") in env.sent
 
 
-def test_a_platform_that_already_took_it_is_not_posted_to_twice(env):
+def test_a_clip_already_posted_can_be_posted_again_on_a_new_card(env):
+    """Owner, 2026-12-07: "make it so I can post the same clip as many times as
+    I would like". The card that went out stays as it was, with its link."""
     _conn("pro", "tiktok")
     it = sched.add("pro", env.upload.id, "clip.mp4", "x", ["tiktok"])
     sched.mark_result(it.id, "pro", "tiktok", sched.R_POSTED, url="https://t/1")
     r = _post(env, ["tiktok"])
-    assert r.status_code == 409 and "TikTok" in r.json()["detail"]
-    assert env.started == []
+    assert r.status_code == 202
+    assert env.started == [["tiktok"]]
+    items = sched.for_user("pro")
+    assert len(items) == 2
+    assert sched.get(it.id, "pro").results["tiktok"]["url"] == "https://t/1"
+    assert ("schedule_added", "pro") in env.sent
+
+
+def test_a_double_press_while_it_is_going_out_is_not_a_second_post(env):
+    from src.publish import poster
+    _conn("pro", "tiktok")
+    it = sched.add("pro", env.upload.id, "clip.mp4", "x", ["tiktok"])
+    sched.get(it.id, "pro").status = sched.POSTING
+    poster._inflight.add(it.id)
+    try:
+        r = _post(env, ["tiktok"])
+        assert r.status_code == 409 and env.started == []
+    finally:
+        poster._inflight.discard(it.id)
 
 
 def test_it_needs_a_plan_with_the_scheduler(env):
@@ -336,3 +355,15 @@ def test_the_dialog_follows_tiktoks_direct_post_rules():
     assert "Music Usage Confirmation" in dlg and "Branded Content Policy" in dlg
     assert "consent: true" in dlg
     assert "TikTok can take a few minutes to process" in dlg
+
+
+def test_the_scheduler_offers_every_clip_and_shows_clips_posted_straight_away():
+    """Owner, 2026-12-07: the Scheduler's clip picker hid a clip already in the
+    queue, and a clip posted straight from the Clip Library never showed in the
+    Scheduler (it has no time slot). It now sits on the week when it went out."""
+    page = _page()
+    picker = _fn(page, "AddClipPicker")
+    assert "queued.has(" not in picker
+    screen = _fn(page, "ScheduleScreen")
+    assert "i.status === 'posting' || i.status === 'posted'" in screen
+    assert "{...i, due_at: wentOutAt(i)}" in screen

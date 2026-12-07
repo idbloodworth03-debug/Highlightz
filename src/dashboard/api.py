@@ -9014,21 +9014,25 @@ async def publish_post_now(request: Request):
     if not up:
         raise HTTPException(status_code=404, detail="Clip not found")
 
-    # REUSE ONLY WHEN IT CANNOT POST SOMEWHERE THE USER DID NOT TICK. The poster
-    # posts every connected platform on an item, so reusing a card that is
-    # scheduled for YouTube tomorrow would send it to YouTube now too. That
-    # clip gets its own card instead.
-    existing = next((i for i in sched.for_user(uid) if i.upload_id == up.id
+    # A double press is not a second post: while this clip is going out to one
+    # of these platforms, another press is refused.
+    mine = [i for i in sched.for_user(uid) if i.upload_id == up.id]
+    if any(i.status == sched.POSTING and i.id in poster._inflight
+           and any(p in i.platforms for p in targets) for i in mine):
+        raise HTTPException(status_code=409, detail="Already posting.")
+
+    # REUSE ONLY A CARD THAT IS STILL WAITING, AND ONLY WHEN IT CANNOT POST
+    # SOMEWHERE THE USER DID NOT TICK. The poster posts every connected platform
+    # on an item, so reusing a card scheduled for YouTube tomorrow would send it
+    # to YouTube now too. A card that already went out to one of these
+    # platforms is history: posting the clip again makes a new card, so the
+    # same clip can be posted as many times as the person likes (owner,
+    # 2026-12-07), each post with its own result and link.
+    existing = next((i for i in mine
+                     if i.status in (sched.PENDING, sched.FAILED)
+                     and not any(p in i.posted_on() for p in targets)
                      and all(p in targets or p in i.posted_on() for p in i.platforms)), None)
     if existing is not None:
-        if existing.status == sched.POSTING and existing.id in poster._inflight:
-            raise HTTPException(status_code=409, detail="Already posting.")
-        already = existing.posted_on()
-        if all(p in already for p in targets):
-            raise HTTPException(
-                status_code=409,
-                detail="Already posted to " + ", ".join(plat.BY_ID[p].label for p in targets)
-                       + ". Remove that post in the Scheduler first to post it again.")
         item = sched.update(existing.id, uid, caption=caption, options=plat_opts,
                             platforms=list(dict.fromkeys(targets + list(existing.platforms))),
                             campaign_id=campaign_id or None)

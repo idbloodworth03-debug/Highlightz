@@ -11695,6 +11695,42 @@ Tests: `tests/test_audit_nov24.py`, the three journal tests in
 `tests/test_funnel.py` rewritten for the new rule. Browser: every screen for
 Pro, Free and staff at 390 and 1440, no console errors, no failed requests.
 
+## Post the same clip as often as you like; Post now shows in the Scheduler (2026-12-07)
+
+Owner: "make it so I can post the same clip as many times as I would like in
+the scheduler and anywhere else. Also the clip is not showing up on the
+scheduler when I post it straight from the clip library".
+
+**Why it never showed:** `ScheduleScreen` listed two things only: cards with
+a time (`due_at > 0`, the week) and unscheduled cards still pending or failed
+(the tray). A Post now card has no time, so the moment it went to `posting`
+it matched neither. It now sits on the week at the moment it went out (its
+last result's `at`, or `created_at` while posting); display only, and its
+chip cannot be dragged (posting and posted never could). No server change for
+this: the card was always created and broadcast (`schedule_added`).
+
+**Posting again:**
+- `POST /publish/post-now` no longer answers 409 "Already posted to ...".
+  It reuses a card only if it is still pending or failed, has not gone out to
+  any platform asked for, and would not post anywhere unticked; otherwise it
+  makes a NEW card, so each post keeps its own result and link. A press while
+  the same clip is going out to one of those platforms is still a 409
+  ("Already posting."), so a double press is not a double post.
+- The Scheduler's clip picker (`AddClipPicker`) no longer hides clips already
+  in the queue. The server reuses the clip's existing copy, so this adds a
+  card, not a second copy of the video.
+- The 200-card cap (`schedule.MAX_PER_USER`) counts only cards still to go
+  (pending, posting, failed). Posted history no longer counts, so it is not
+  a lifetime limit; it is also never pruned, so the file grows with use.
+- Unchanged on purpose: a single card never posts to a platform twice
+  (`reset_for_retry` keeps successes), Autopilot still queues each clip once,
+  and TikTok is still never posted without the person's press.
+
+Tests: `tests/test_post_now.py` (posting again makes a new card; a double
+press is refused; the Scheduler shows posted-now cards and offers every clip),
+`tests/test_publish_schedule.py` (posted cards do not count toward the cap),
+two source-pinning tests updated. Full suite passes (5,460); JSX compiled.
+
 ## The Clip Library drew every clip at once (2026-12-07)
 
 A customer with a very large library reported the web app crashing. The cause
