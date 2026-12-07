@@ -17909,14 +17909,18 @@ ADMIN_HTML = """<!DOCTYPE html>
   .cell .v{font-family:var(--sans);font-weight:800;font-variant-numeric:tabular-nums;
     font-size:clamp(28px,2.6vw,36px);letter-spacing:-.04em;line-height:1;color:#fff}
   .cell.hot .v{color:var(--ember)}
-  .cell.warn .v{color:#f5b942}
+  .yt-line{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--s-2);margin-top:var(--s-3);
+    font-size:14px;color:var(--ink-2)}
+  .yt-line b{font-family:var(--sans);font-weight:800;font-size:20px;color:#fff;font-variant-numeric:tabular-nums}
+  .yt-line.warn b{color:#f5b942}
+  .yt-line.hot b{color:var(--ember)}
   .cell .k{margin-top:var(--s-3)}
   .cell .s{font-size:12px;color:var(--ink-2);margin-top:var(--s-1);line-height:1.5;min-height:3em}
   .cell .s.ov-full{color:var(--bad);font-weight:600}
   /* The Users tile's breakdown: a label and its number to a row, in two named
      groups side by side, instead of one sentence that wrapped over four
      lines. It carries two lists, so it is the wide tile of the strip. */
-  #rail{grid-template-columns:2fr repeat(6,minmax(0,1fr))}
+  #rail{grid-template-columns:2fr repeat(5,minmax(0,1fr))}
   .ov-list{margin-top:var(--s-3);font-size:12px;color:var(--ink-2)}
   .ov-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 var(--s-5)}
   .ov-wide{grid-column:1 / -1;margin-top:var(--s-3)}
@@ -18289,8 +18293,13 @@ ADMIN_HTML = """<!DOCTYPE html>
     <div class="cell hot"><div class="v" id="ov-clips">&mdash;</div><div class="k">Clips caught</div><div class="s" id="ov-clips-s"></div></div>
     <div class="cell"><div class="v" id="ov-keep">&mdash;</div><div class="k">Keep rate</div><div class="s" id="ov-keep-s"></div></div>
     <div class="cell"><div class="v" id="ov-live">&mdash;</div><div class="k">Live now</div><div class="s" id="ov-live-s"></div></div>
-    <div class="cell" id="ov-yt-cell"><div class="v" id="ov-yt">&mdash;</div><div class="k">YouTube uploads today</div><div class="s" id="ov-yt-s"></div></div>
   </div>
+
+  <!-- YouTube uploads today against the 100-a-day limit (owner, 2026-12-07).
+       Its own line, not a seventh tile: seven made every column too narrow
+       for six-digit figures, which ran into each other. -->
+  <div class="yt-line" id="ov-yt-cell"><span class="k">YouTube uploads today</span>
+    <b id="ov-yt">&mdash;</b> <span id="ov-yt-s"></span></div>
 
   <!-- WHO joined in the sign-up row picked in the Users tile (owner,
        2026-11-16: "view new users that sign up today"). Hidden until a row is

@@ -1026,8 +1026,9 @@ def test_a_joined_row_is_a_button_that_lists_who():
 
 def test_the_users_tile_is_the_wide_one_and_takes_a_row_on_a_phone():
     css = _admin_css()
-    # Six beside it since the YouTube uploads tile joined (2026-12-07).
-    assert "#rail{grid-template-columns:2fr repeat(6,minmax(0,1fr))}" in css
+    # Five beside it: the YouTube uploads count is a line of its own, because a
+    # seventh tile made six-digit figures run into each other (2026-12-07).
+    assert "#rail{grid-template-columns:2fr repeat(5,minmax(0,1fr))}" in css
     assert ".rail,#rail{grid-template-columns:repeat(3,minmax(0,1fr))}" in css
     assert "#rail .cell:first-child{grid-column:1 / -1}" in css
     # The Active users strip shares .rail and .cell and must keep its own layout.

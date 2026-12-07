@@ -11705,7 +11705,9 @@ upload when YouTube accepts the videos.insert request (the call the 100-a-day
 bucket charges, so a session whose bytes then fail still counts), and a
 refusal when YouTube answers that the quota is used up (one stuck post retries
 every 15 minutes, so it can show several). Counting never breaks a post.
-`/admin/overview` carries `youtube` and the tile "YouTube uploads today" shows
+`/admin/overview` carries `youtube`, shown as a line of its own under the
+tiles (`.yt-line`; a seventh tile made six-digit figures run into each other,
+owner's screenshot): "YouTube uploads today" shows
 the count, "of 100 a day · N left · resets at midnight Pacific, in Xh Ym ·
 yesterday N", and refusals if any; amber from 80, red at 100; re-read with the
 tiles every 30 s. The count starts from this deploy: earlier uploads today
