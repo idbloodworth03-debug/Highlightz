@@ -12045,8 +12045,10 @@ site's own wording each time; hold any new ad to the same):
 - Twitch and Kick, watched live; "No card needed"; Free to start.
 - Approve -> Autopilot edits the clip and puts it in the Scheduler, which
   posts to YouTube Shorts by itself (`approve_clip` -> `src/autopilot/runner.py`).
-  TikTok is never automatic: one press. **YouTube uploads land private until
-  Google's audit and TikTok posts until the Direct Post audit**; the owner was
+  TikTok is never automatic: one press. **YouTube uploads go out public since
+  2026-12-07** (Google: public uploads need no audit; `YOUTUBE_AUDITED=true`
+  on prod, confirmed by the owner's test post). **TikTok posts land private
+  until the Direct Post audit**; the owner was
   told this with every ad that shows posting.
 - CLIPPER: 50% off the first month of **Pro only**, until Jan 1 (the
   2026-11-24 sections). **Six of the ten say it** (every 2D one except the
