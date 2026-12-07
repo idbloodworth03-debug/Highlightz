@@ -11727,10 +11727,27 @@ policy asks for stored data to be deleted within 7 days of a revocation. If the
 auditors raise it, the fix is to delete a YouTube connection whose refresh is
 refused (`refresh` raises with `reauth=True`) instead of keeping it.
 
-**Where the audits stand (2026-12-07):** TikTok's Direct Post audit is
-submitted. Google's consent-screen verification is submitted (both YouTube
-scopes added on Data Access, with the demo video unlisted on YouTube). The
-YouTube API Services audit form is being filled in.
+**Where the audits stand (2026-12-07): all three are submitted.**
+- TikTok Direct Post audit (App ID and answers in `docs/tiktok-submission.md`;
+  demo video recorded by the owner, titled and trimmed).
+- Google consent-screen verification: both YouTube scopes added on Data
+  Access with their justification; the demo video is unlisted on the owner's
+  YouTube. Publishing status was already "In production"; the 100-user cap
+  counts for the project's lifetime until this passes.
+- YouTube API Services audit ("Audit and Quota Extension Form"), as ANTI
+  Technology LLC, use case "Video Uploading & Account Management", endpoints
+  **videos.insert and channels.list only**, 160,000 units a day asked for
+  videos.insert (100 uploads at 1,600). Evidence: the live Privacy Policy's
+  6b section, the home page's footer link, the Terms as a PDF, OAuth and
+  upload screenshots, an architecture and a user-flow diagram, the screencast.
+
+**A commitment made on the form:** any new YouTube use (another endpoint,
+reading stats, comments, playlists...) must be reported to YouTube and
+approved BEFORE it ships. Flag it to the owner before building one.
+
+**When approvals arrive:** TikTok's -> `TIKTOK_AUDITED=true`; YouTube's
+API audit -> `YOUTUBE_AUDITED=true` (both in prod `.env`, then restart), each
+only on that platform's own approval email.
 
 ## Post the same clip as often as you like; Post now shows in the Scheduler (2026-12-07)
 
