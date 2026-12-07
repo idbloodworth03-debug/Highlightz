@@ -14,6 +14,7 @@ candidates back to back on a clip you actually have and prints what each one
 produced and what each one cost.
 
     python -m src.maintenance.caption_model_test <upload_id_or_filename_fragment>
+    python -m src.maintenance.caption_model_test latest --models=base.en,distil-small.en,small.en --beams=5
     python -m src.maintenance.caption_model_test <fragment> --models=tiny.en,base.en
     python -m src.maintenance.caption_model_test <fragment> --beams=1,5
     python -m src.maintenance.caption_model_test <fragment> --prompt="Live gameplay commentary from a Twitch stream."
@@ -45,9 +46,25 @@ from src.captions import transcribe as cap
 DEFAULT_MODELS = ("tiny.en", "base.en")
 
 
+_VIDEO = (".mp4", ".mov", ".webm", ".mkv", ".m4v")
+
+
+def _latest() -> Path | None:
+    """The newest video in the uploads store: the clip most recently brought
+    into the editor, which is where captions are made. `latest` lets the
+    owner run this without typing a clip's name (2026-12-07: a command that
+    needs editing gets pasted unedited)."""
+    root = Path(settings.local_storage_path) / "uploads"
+    vids = [p for p in root.glob("*/*") if p.is_file() and p.suffix.lower() in _VIDEO
+            and not p.name.endswith((".caption.wav", ".modeltest.wav"))]
+    return max(vids, key=lambda p: p.stat().st_mtime, default=None)
+
+
 def _find(fragment: str) -> Path | None:
     """Locate an upload by id or filename fragment — same lookup the VAD tool
-    uses, so both take the same argument."""
+    uses, so both take the same argument. `latest` is the newest upload."""
+    if fragment == "latest":
+        return _latest()
     root = Path(settings.local_storage_path) / "uploads"
     for p in sorted(root.glob("*/*")):
         if p.suffix == ".json" or p.name.endswith(".wav"):
