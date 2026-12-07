@@ -11745,6 +11745,19 @@ refused (`refresh` raises with `reauth=True`) instead of keeping it.
 reading stats, comments, playlists...) must be reported to YouTube and
 approved BEFORE it ships. Flag it to the owner before building one.
 
+**Google's answer to the YouTube form (same day, from YouTube API Quota):**
+"100 uploads/day included by default: Video uploads (videos.insert) cost 1
+unit per upload in a separate 100/day bucket, not the old 1,600 units/upload.
+No audit needed for public uploads: check your code for privacyStatus private
+and change it to public." So the private lock in these notes is out of date,
+and so is the 1,600-unit figure. `scripts/youtube_public.py on` sets
+`YOUTUBE_AUDITED=true` in prod `.env` (keeps 640 root:highlightz, restarts,
+reads it back; refuses with NOTHING WAS CHANGED): uploads ask for public and
+the "private until Google finishes reviewing" sentence leaves every page. If
+YouTube still answers that a video is not public, the Scheduler card says so.
+Withdraw the form (reply "Withdraw") only after a public upload is seen to
+work. The consent-screen verification is a separate review and still stands.
+
 **When approvals arrive:** TikTok's -> `TIKTOK_AUDITED=true`; YouTube's
 API audit -> `YOUTUBE_AUDITED=true` (both in prod `.env`, then restart), each
 only on that platform's own approval email.
