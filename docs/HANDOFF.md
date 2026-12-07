@@ -11695,6 +11695,21 @@ Tests: `tests/test_audit_nov24.py`, the three journal tests in
 `tests/test_funnel.py` rewritten for the new rule. Browser: every screen for
 Pro, Free and staff at 390 and 1440, no console errors, no failed requests.
 
+## Clips do not have to come from Highlightz (2026-12-07)
+
+Owner: "lets change the rules of the site so that you do not have to use only
+clips from highlightz and you can clip manually if you would like to for the
+campaigns". Nothing in the code or the Terms limited where a clip came from:
+an entry is a post added by its link, made any way. The site just never said
+so. Now it does, in two places:
+- The campaign page's Rules start with "Clip it however you like": a clip made
+  with Highlightz or by hand (Twitch's Clip button, a screen recording, any
+  editor) counts the same, as long as it follows the rules. Shown on every
+  campaign, above the link rule and the campaign's own rules.
+- The streamer FAQ on `/promote` gains "Do clippers have to use Highlightz to
+  make their clips?" (No; every entry is added by its link.)
+Static copy only, so nothing new to broadcast.
+
 ## Every clip needs its link to count (2026-12-04)
 
 Owner, launching a streamer's campaign: "make it in the rules also that every

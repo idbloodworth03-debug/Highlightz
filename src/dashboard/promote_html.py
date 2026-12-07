@@ -165,6 +165,10 @@ def _faq() -> list[tuple[str, str]]:
          "it starts to the day it ends, with your picture, dates, rules, prizes and "
          "posting requirements. A clipper posting from Highlightz gets your "
          "hashtags, tags and caption filled in for them."),
+        ("Do clippers have to use Highlightz to make their clips?",
+         "No. A clip made with Highlightz or by hand (Twitch's Clip button, a screen "
+         "recording, any editor) counts the same, as long as it follows your rules. "
+         "Every entry is added by its link on the campaign page."),
         ("Who owns the clips?",
          "Your streams stay yours. Running a campaign gives the clippers taking part "
          "permission to clip your streams and post those clips for it, on the "

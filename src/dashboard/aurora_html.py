@@ -12034,6 +12034,9 @@ function CampaignPage({ c, onBack, onPostFor, canPost, postingOpen, flash, onRef
           </section>}
           {!locked && <section className="cmp-sec">
             <h3>Rules</h3>
+            {/* Owner, 2026-12-07: clips do not have to come from Highlightz. */}
+            <p className="cmp-rule-key"><b>Clip it however you like.</b> A clip made with Highlightz or by hand
+              (Twitch's Clip button, a screen recording, any editor) counts the same, as long as it follows the rules.</p>
             {c.links_required && <p className="cmp-rule-key"><b>Every clip needs its link added under Your entries to count.</b> A clip
               without its link does not count, even one posted from Highlightz.</p>}
             {c.rules ? <div className="cmp-rules">{c.rules}</div>
