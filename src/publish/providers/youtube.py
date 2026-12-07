@@ -128,6 +128,10 @@ class YouTube:
             json=body)
         if not r.ok:
             self._raise(r)
+        # YouTube accepted the videos.insert call: that is what its 100-a-day
+        # bucket charges (src/publish/youtube_quota.py, the Admin tile).
+        from src.publish import youtube_quota
+        youtube_quota.record("upload")
         location = r.headers.get("location") or r.headers.get("Location")
         if not location:
             raise ProviderError("YouTube did not open an upload session.", retryable=True)
@@ -155,6 +159,8 @@ class YouTube:
             raise ProviderError("Your YouTube connection has expired. Connect it again.",
                                 reauth=True)
         if reason in ("quotaExceeded", "dailyLimitExceeded", "rateLimitExceeded"):
+            from src.publish import youtube_quota
+            youtube_quota.record("refused")
             raise ProviderError("YouTube's daily upload quota for Highlightz is used up. "
                                 "It resets at midnight Pacific time; the post will be "
                                 "retried then.", retryable=True)

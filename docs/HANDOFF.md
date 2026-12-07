@@ -11695,6 +11695,23 @@ Tests: `tests/test_audit_nov24.py`, the three journal tests in
 `tests/test_funnel.py` rewritten for the new rule. Browser: every screen for
 Pro, Free and staff at 390 and 1440, no console errors, no failed requests.
 
+## YouTube uploads today, on the Admin page (2026-12-07)
+
+Owner: "add a daily counter to track youtube uploads to the admin tab so I can
+make sure we dont go over the 100". `src/publish/youtube_quota.py` keeps a
+tally per Pacific day (YouTube's quotas reset at midnight Pacific) in
+`<storage>/youtube_uploads.json`, the last 35 days. The uploader counts an
+upload when YouTube accepts the videos.insert request (the call the 100-a-day
+bucket charges, so a session whose bytes then fail still counts), and a
+refusal when YouTube answers that the quota is used up (one stuck post retries
+every 15 minutes, so it can show several). Counting never breaks a post.
+`/admin/overview` carries `youtube` and the tile "YouTube uploads today" shows
+the count, "of 100 a day · N left · resets at midnight Pacific, in Xh Ym ·
+yesterday N", and refusals if any; amber from 80, red at 100; re-read with the
+tiles every 30 s. The count starts from this deploy: earlier uploads today
+are not in it. Tests: `tests/test_youtube_upload_tally.py`; a conftest fixture
+keeps tests out of the real tally.
+
 ## The Clip Editor follows the Clip Library (2026-12-07)
 
 Owner: "clips stay in the editor despite removing them from the clip library.

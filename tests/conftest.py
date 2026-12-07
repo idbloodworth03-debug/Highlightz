@@ -31,3 +31,12 @@ def _forget_shared_ledger_scans():
     stream_stats.forget_scans()
     yield
     stream_stats.forget_scans()
+
+
+@pytest.fixture(autouse=True)
+def _isolate_youtube_tally(tmp_path, monkeypatch):
+    """The Admin tile's YouTube upload tally (src/publish/youtube_quota.py) is
+    a file under clips/; a test that posts to a fake YouTube must not add to
+    the real one."""
+    from src.publish import youtube_quota
+    monkeypatch.setattr(youtube_quota, "_INDEX", tmp_path / "youtube_uploads.json")

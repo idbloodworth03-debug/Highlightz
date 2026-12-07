@@ -10637,7 +10637,11 @@ async def admin_overview(request: Request, tz: str = ""):
     reviewed = kept + rejected
 
     stored = list(_clips.values())
+    from src.publish import youtube_quota
     return {
+        # YouTube uploads today against the app's 100-a-day bucket (owner,
+        # 2026-12-07), on YouTube's own Pacific day.
+        "youtube": youtube_quota.today(),
         "users": {
             "total": len(customers), "admins": len(users) - len(customers),
             "paying": paying, "trialing": trialing, "by_plan": by_plan,
@@ -17905,13 +17909,14 @@ ADMIN_HTML = """<!DOCTYPE html>
   .cell .v{font-family:var(--sans);font-weight:800;font-variant-numeric:tabular-nums;
     font-size:clamp(28px,2.6vw,36px);letter-spacing:-.04em;line-height:1;color:#fff}
   .cell.hot .v{color:var(--ember)}
+  .cell.warn .v{color:#f5b942}
   .cell .k{margin-top:var(--s-3)}
   .cell .s{font-size:12px;color:var(--ink-2);margin-top:var(--s-1);line-height:1.5;min-height:3em}
   .cell .s.ov-full{color:var(--bad);font-weight:600}
   /* The Users tile's breakdown: a label and its number to a row, in two named
      groups side by side, instead of one sentence that wrapped over four
      lines. It carries two lists, so it is the wide tile of the strip. */
-  #rail{grid-template-columns:2fr repeat(5,minmax(0,1fr))}
+  #rail{grid-template-columns:2fr repeat(6,minmax(0,1fr))}
   .ov-list{margin-top:var(--s-3);font-size:12px;color:var(--ink-2)}
   .ov-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 var(--s-5)}
   .ov-wide{grid-column:1 / -1;margin-top:var(--s-3)}
@@ -18284,6 +18289,7 @@ ADMIN_HTML = """<!DOCTYPE html>
     <div class="cell hot"><div class="v" id="ov-clips">&mdash;</div><div class="k">Clips caught</div><div class="s" id="ov-clips-s"></div></div>
     <div class="cell"><div class="v" id="ov-keep">&mdash;</div><div class="k">Keep rate</div><div class="s" id="ov-keep-s"></div></div>
     <div class="cell"><div class="v" id="ov-live">&mdash;</div><div class="k">Live now</div><div class="s" id="ov-live-s"></div></div>
+    <div class="cell" id="ov-yt-cell"><div class="v" id="ov-yt">&mdash;</div><div class="k">YouTube uploads today</div><div class="s" id="ov-yt-s"></div></div>
   </div>
 
   <!-- WHO joined in the sign-up row picked in the Users tile (owner,
@@ -20493,6 +20499,20 @@ async function loadOverview(){
   set('ov-keep-s', n0(c.kept) + ' kept of ' + n0(c.kept + c.rejected) + ' reviewed · ' + n0(c.expired) + ' aged out'
     + (c.video_gone ? ' · ' + n0(c.video_gone) + ' Kick removed, video gone' : ''));
   set('ov-live', n0(s.live));
+  // YouTube uploads today against the 100-a-day bucket (owner, 2026-12-07).
+  // Amber from 80, red at the limit; re-read with the tiles every 30 s.
+  const yt = d.youtube || {};
+  if(yt.limit){
+    set('ov-yt', n0(yt.uploads));
+    const left = Math.max(0, (yt.resets_at || 0) - Date.now() / 1000);
+    const hrs = Math.floor(left / 3600), mins = Math.floor((left % 3600) / 60);
+    set('ov-yt-s', 'of ' + n0(yt.limit) + ' a day · ' + n0(Math.max(0, yt.limit - yt.uploads)) + ' left · resets at midnight Pacific, in '
+      + hrs + 'h ' + mins + 'm · yesterday ' + n0(yt.yesterday)
+      + (yt.refused ? ' · ' + n0(yt.refused) + ' refused by YouTube for quota today' : ''));
+    const cell = document.getElementById('ov-yt-cell');
+    if(cell){ cell.classList.toggle('warn', yt.uploads >= yt.limit * 0.8 && yt.uploads < yt.limit);
+              cell.classList.toggle('hot', yt.uploads >= yt.limit); }
+  }
   // "33/44 streams monitored" (owner, 2026-11-04). Monitored and max are the
   // numbers the add-channel check uses, so at full this line and the 503 a
   // customer sees agree. Paused channels are named, not counted.
