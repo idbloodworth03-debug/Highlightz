@@ -163,12 +163,16 @@ def test_the_plan_numbers_match_what_billing_enforces():
     # resolved to pro — a table where two columns had to stay identical, and
     # where a change to free would have gone unnoticed because free was not in
     # it at all.
+    from src.billing.plans import highlights_text
     for label, key in (("Channels at once", "max_streams"),
-                       ("Clips held for review", "max_pending"),
-                       ("Highlight clips", "max_suggested")):
+                       ("Clips held for review", "max_pending")):
         assert rows[label] == tuple(
             str(PLAN_LIMITS[p][key]) for p in ("free", "pro", "studio")), \
             f"the {label} row drifted from PLAN_LIMITS"
+    # A number, or "Unlimited" (Pro and Studio since 2026-12-08).
+    assert rows["Highlight clips"] == tuple(
+        highlights_text(PLAN_LIMITS[p]) for p in ("free", "pro", "studio")), \
+        "the Highlight clips row drifted from PLAN_LIMITS"
 
 
 def test_the_plans_table_advertises_the_free_tier_that_exists():

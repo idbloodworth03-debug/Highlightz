@@ -11695,6 +11695,17 @@ Tests: `tests/test_audit_nov24.py`, the three journal tests in
 `tests/test_funnel.py` rewritten for the new rule. Browser: every screen for
 Pro, Free and staff at 390 and 1440, no console errors, no failed requests.
 
+## Pro (and Studio) get unlimited Highlight clips (2026-12-08)
+
+Owner: "let pro get unlimited highlight clips from now on". `max_suggested`
+is `UNLIMITED_PENDING` on Pro and on Studio (Studio is everything in Pro and
+more, so it cannot have fewer); Free keeps 5. `plans.highlights_text` prints
+"Unlimited" (never the sentinel) on the pricing columns, FAQ, llms, tutorial
+and compare. What still bounds them: the per-channel hourly cap in
+`suggested_clips.py` (MAX_PER_HOUR). Never loop to a plan's limit: a test that
+filled Pro's budget one clip at a time ran the container out of memory.
+Tests: `tests/test_pro_unlimited_highlights.py`.
+
 ## Landing: Highlight clips from Kick; YouTube Shorts "fully live" (2026-12-08)
 
 Owner: "fix the highlightz clip description on the landing page since you can

@@ -671,7 +671,8 @@ def test_the_faq_explains_highlight_clips_and_reads_its_numbers_from_the_plans()
     for tell in ("viewer", "audience", "crowd", "clipped", "settl", "views", "cluster",
                  "popular", "shar", "twitch's clips api", "helix"):
         assert tell not in low, f"the Highlight answers give the mechanism away: {tell!r}"
-    f, p, s = (PLAN_LIMITS[k]["max_suggested"] for k in ("free", "pro", "studio"))
+    from src.billing.plans import highlights_text
+    f, p, s = (highlights_text(PLAN_LIMITS[k]).lower() for k in ("free", "pro", "studio"))
     assert f"<b>{f}</b> on Free, <b>{p}</b> on Pro, <b>{s}</b> on Studio" in hi
     # The rest of the important facts, each one a question a visitor asks.
     for q in ("Can I clip channels I don't own?", "Do I have to leave anything running?",

@@ -146,6 +146,14 @@ async def test_paid_tiers_do_not_evict(store, uid):
     """They have room for both and never need the trade. Eviction there would
     be destroying a clip somebody is paying to keep."""
     cap = plans.PLAN_LIMITS[PEOPLE[uid]["plan"]]["max_suggested"]
+    if cap >= plans.UNLIMITED_PENDING:
+        # Unlimited Highlight clips (Pro, 2026-12-08): never full, so a new
+        # one simply lands and nothing is taken to make room. (Filling a
+        # billion first is not a test, it is an out-of-memory.)
+        _put(uid, "t_keep", score=10.0, ts=NOW - 10_000)
+        await api.notify_clip_ready(_new(uid, "hot", suggested=True))
+        assert "t_keep" in api._clips and "hot" in api._clips
+        return
     _fill(uid, cap, suggested=True)
     _put(uid, "t_keep", score=10.0, ts=NOW - 10_000)
     await api.notify_clip_ready(_new(uid, "hot", suggested=True))

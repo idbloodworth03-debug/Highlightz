@@ -13206,10 +13206,10 @@ and editors who follow several channels at once and cannot watch them all.{camp_
   {f['max_pending']}-clip review queue, {f['max_suggested']} Highlight clips,
   {keeps(f)}.
 - Pro — ${pro['price']}/month, the most popular plan. {pro['max_streams']} channels at once,
-  {pro['max_pending']}-clip queue, {pro['max_suggested']} Highlight clips,
+  {pro['max_pending']}-clip queue, {_hl_count(pro)} Highlight clips,
   {_pro_extra}
 - Studio — {_plan_price_text('studio')}. Everything in Pro, with {sd['max_streams']} channels at
-  once, a {sd['max_pending']}-clip queue and {sd['max_suggested']} Highlight clips, plus:
+  once, a {sd['max_pending']}-clip queue and {_hl_count(sd)} Highlight clips, plus:
   front of the line when the server is busy (its channels go live first and
   its clips are cut first), clip videos kept the full {settings.clip_file_max_age_days} days, no fee on the
   campaigns it runs, and direct support.
@@ -13331,7 +13331,7 @@ async def llms_full_txt():
     w(f"| Price | $0, no card, {_free_time('long')} | {_plan_price_text('pro')} | {_plan_price_text('studio')} |")
     w(f"| Channels at once | {f['max_streams']} | {pro['max_streams']} | {sd['max_streams']} |")
     w(f"| Clips held for review | {f['max_pending']} | {pro['max_pending']} | {sd['max_pending']} |")
-    w(f"| Highlight clips | {f['max_suggested']} | {pro['max_suggested']} | {sd['max_suggested']} |")
+    w(f"| Highlight clips | {_hl_text(f)} | {_hl_text(pro)} | {_hl_text(sd)} |")
     w(f"| Clips kept per week | {week(f)} | {week(pro)} | {week(sd)} |")
     w(f"| VOD Scanner | {yn(f, 'vod')} | {yn(pro, 'vod')} | {yn(sd, 'vod')} |")
     w(f"| Clip Editor | {_released('uploads', f)} | {_released('uploads', pro)} | {_released('uploads', sd)} |")
@@ -16412,6 +16412,18 @@ def _proof_youtube() -> str:
             '<span aria-hidden="true">&rarr;</span></a>')
 
 
+def _hl_text(limits: dict) -> str:
+    """"5", or "Unlimited" (Pro and Studio since 2026-12-08)."""
+    from src.billing.plans import highlights_text
+    return highlights_text(limits)
+
+
+def _hl_count(limits: dict) -> str:
+    """The same in a sentence: "5", or "unlimited"."""
+    t = _hl_text(limits)
+    return t.lower() if t == "Unlimited" else t
+
+
 def _kick_highlights() -> bool:
     """Do Highlight clips come from Kick too? Kick Highlights run only while
     clips can be fetched (stream_worker._record_kick_clips), so the pages
@@ -16515,7 +16527,7 @@ def _pricing() -> str:
                                   if limits.get("meters_watching") else "Unlimited"))]
               if _free_metered() else []),
             ("Clips held for review", str(limits["max_pending"])),
-            ("Highlight clips", str(limits["max_suggested"])),
+            ("Highlight clips", _hl_text(limits)),
             ("Clips kept per week", week(limits)),
             ("VOD Scanner", "Yes" if limits["vod"] else "No"),
             # SOON, NOT YES, while the release flag is down. A plan table is a
@@ -16999,8 +17011,8 @@ def _faq() -> str:
          "And they can never take more than half of the review queue, so a Highlight clip is never "
          "the reason a clip the formula caught did not land."),
         ("How many Highlight clips do I get?",
-         f"They have their own budget on top of the review queue: <b>{free['max_suggested']}</b> on "
-         f"Free, <b>{pro['max_suggested']}</b> on Pro, <b>{sd['max_suggested']}</b> on Studio. "
+         f"They have their own budget on top of the review queue: <b>{_hl_text(free)}</b> on "
+         f"Free, <b>{_hl_text(pro).lower()}</b> on Pro, <b>{_hl_text(sd).lower()}</b> on Studio. "
          "Approve one and it is kept like any other clip; the Clip Library files them under their "
          "own Highlights row."),
     ]

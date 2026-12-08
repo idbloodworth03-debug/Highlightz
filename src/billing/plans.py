@@ -107,6 +107,13 @@ UNLIMITED_PENDING = 1_000_000_000
 
 _SUGGESTED = "max_suggested"
 
+
+def highlights_text(limits: dict) -> str:
+    """A plan's Highlight clip budget as the pages print it: a number, or
+    "Unlimited" (Pro and Studio since 2026-12-08), never the sentinel."""
+    n = int(limits.get(_SUGGESTED, 0) or 0)
+    return "Unlimited" if n >= UNLIMITED_PENDING else str(n)
+
 # ── The weekly library allowance ──────────────────────────────────────────────
 # max_pending caps the REVIEW QUEUE — how many undecided clips may be waiting.
 # This caps the LIBRARY — how many clips you may KEEP in a rolling seven days.
@@ -212,13 +219,17 @@ PLAN_LIMITS: dict[str, dict] = {
                 **_STANDARD},
     # Pro is the tier with no ceiling on what you keep, which is most of why
     # somebody moves up from Starter.
+    # Unlimited Highlight clips (owner, 2026-12-08: "let pro get unlimited
+    # highlight clips from now on"); the per-channel hourly cap in
+    # suggested_clips.py still bounds how fast they can arrive.
     "pro":     {"label": "Pro", "price": 25, "max_streams": 10,
-                "max_pending": 200, _SUGGESTED: 75, _LIB_WEEK: UNLIMITED_PENDING,
+                "max_pending": 200, _SUGGESTED: UNLIMITED_PENDING, _LIB_WEEK: UNLIMITED_PENDING,
                 "vod": True, "uploads": True, _HL_PRIORITY: False, _IDLE_PAUSE: False,
                 **{**_STANDARD, _AHEAD: True}},
     # Everything in Pro and more of it, plus the four above.
+    # Unlimited too: Studio is everything in Pro and more, never less.
     "studio":  {"label": "Studio", "price": 250, "max_streams": 30,
-                "max_pending": 1000, _SUGGESTED: 200, _LIB_WEEK: UNLIMITED_PENDING,
+                "max_pending": 1000, _SUGGESTED: UNLIMITED_PENDING, _LIB_WEEK: UNLIMITED_PENDING,
                 "vod": True, "uploads": True, _HL_PRIORITY: False, _IDLE_PAUSE: False,
                 _PRIORITY: True, _KEEP_FILES: True, _NO_CAMPAIGN_FEE: True, _SUPPORT: True,
                 _AHEAD: True},

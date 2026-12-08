@@ -337,7 +337,8 @@ def test_each_column_quotes_its_real_limits():
     for plan, key in (("Pro", "pro"), ("Studio", "studio")):
         lim = PLAN_LIMITS[key]
         assert _plan_fact(html, plan, "Clips held for review") == str(lim["max_pending"])
-        assert _plan_fact(html, plan, "Highlight clips") == str(lim["max_suggested"])
+        from src.billing.plans import highlights_text
+        assert _plan_fact(html, plan, "Highlight clips") == highlights_text(lim)
         assert str(lim["max_streams"]) in _plan_fact(html, plan, "Channels at once")
         assert f"${lim['price']}" in html
 

@@ -460,7 +460,7 @@ def _week(limits: dict) -> str:
 
 
 def _plan_rows() -> tuple[tuple[str, ...], ...]:
-    from src.billing.plans import PLAN_LIMITS, price_text
+    from src.billing.plans import PLAN_LIMITS, highlights_text, price_text
     free = PLAN_LIMITS["free"]
     pro, studio = PLAN_LIMITS["pro"], PLAN_LIMITS["studio"]
     yn = lambda p, k: "Yes" if p.get(k) else "No"      # noqa: E731
@@ -472,8 +472,8 @@ def _plan_rows() -> tuple[tuple[str, ...], ...]:
          str(pro["max_streams"]), str(studio["max_streams"])),
         ("Clips held for review",  str(free["max_pending"]),
          str(pro["max_pending"]), str(studio["max_pending"])),
-        ("Highlight clips",        str(free["max_suggested"]),
-         str(pro["max_suggested"]), str(studio["max_suggested"])),
+        ("Highlight clips",        highlights_text(free),
+         highlights_text(pro), highlights_text(studio)),
         # The sentinel is a number; printed raw it would read "1000000000".
         ("Clips kept per week",    _week(free), _week(pro), _week(studio)),
         ("VOD Scanner",            yn(free, "vod"), yn(pro, "vod"), yn(studio, "vod")),
