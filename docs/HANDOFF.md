@@ -11695,6 +11695,63 @@ Tests: `tests/test_audit_nov24.py`, the three journal tests in
 `tests/test_funnel.py` rewritten for the new rule. Browser: every screen for
 Pro, Free and staff at 390 and 1440, no console errors, no failed requests.
 
+## Blog: the money guide got the clipping tips; Reach added; /compare caught up (2026-12-08)
+
+Owner: "add a clipping tips part in the blog. Make this combined with the how
+to make money part ... find some other sites you can use to make money
+clipping and mention ours as a place to earn at ... Reach ... Also update the
+compare page as well", with the tips to cover: the hook, the blurred
+background, captions (each with a screenshot from our editor), covers, the
+caption and hashtags, how each app's algorithm works, when to post, how many,
+and the tools (our editor, CapCut, DaVinci Resolve, the apps' own).
+
+- **`/blog/how-clippers-make-money`** (same URL, so links and search keep
+  working) is now "How to make money clipping in 2026: where to get paid, and
+  clips that get views". Order: where to get paid (Highlightz Campaigns first
+  while campaigns are open, then Reach, Content Rewards, Vyro, Clipify,
+  Ssemble, Vues, and Clipping.net / Promote.fun / Elev8or as newer ones), the
+  pay chart and the four routes as before, then the tips: open on a hook,
+  blurred background, captions, cover/caption/hashtags, how TikTok / Shorts /
+  Reels decide, when to post (Buffer, Sprout Social, Metricool), how many, and
+  what to edit with. Checked and `dateModified` 8 December 2026.
+- **Editor lines are `("shipped", block, block)`** (new block kind in
+  `blog_html._block`): the Clip Editor is described and pictured only while
+  `compare_content._shipped()` is true, the blog's rule 5.
+- **The three screenshots** (`static/blog/editor-hook.webp`,
+  `editor-blur-bars.webp`, `editor-captions.webp`) are the real editor, signed
+  in as an ordinary Pro user, with footage made for them: a made-up game and a
+  cartoon streamer ("nova"), so nobody's real stream is shown. Captions were
+  supplied to the page for the shot. To redo them, the same way: a local
+  server, any clip uploaded, Playwright on the editor at 1440x900, scale 2.
+  `SHOTS` entries are now (path under static/, alt, width, height).
+- **Reach** is Reach Clipping (reachclipping.com), a sixth platform profile,
+  fit Strong (mostly streamer pools: Kai Cenat, Lacy, Clix, Silky, YourRAGE),
+  10% kept from payouts, runs on Content Rewards' system. Not ReachCat
+  (reach.cat), a different company; the profile says so. **"Whop Content
+  Rewards" is now "Content Rewards"** (its own company since 2025, own app at
+  contentrewards.com since August 2026; 10% creator fee per its Creator Terms).
+  Slug stays `whop`. Profiles carry their own `checked` date now.
+- **Sources:** as before, the dev box cannot open these sites, so facts came
+  through search on 8 December 2026: platforms' own pages where search showed
+  their text, otherwise independent guides. Every claim is linked on the page.
+  Re-check Reach's pages before any big push.
+- **/compare:** the headline and the FAQ said "Pro is $25" as literals. They
+  are now worked out from the real price ($15 on production: "Pro is $15.
+  Eklipse Premium is $24.99. And Pro watches channels that are not yours"), our
+  Pro and Studio cards say "Down from $25/mo" / "Down from $250/yr", the
+  channel cell is the plans' 10-30 (it said "3-10"), Eklipse's free plan is
+  "preview only since June 2026" (its own blog), Opus Clip's yearly price is
+  left to their page (two figures reported), the editor row names the hook,
+  Blur Bars and Cam + Game, VODs are Twitch and Kick, and "where they beat us"
+  no longer says we give no edit once the editor is out. Opus and Eklipse cards
+  show "checked 8 December 2026".
+
+Tests: `tests/test_blog_tips.py` (new), `tests/test_blog.py` (six platforms,
+pictures by path and shape), three new checks in `tests/test_compare.py`,
+`tests/test_studio_yearly.py` reads the FAQ through its function. Browser: the
+guide, the platform guide, /blog and /compare at 1440 and phone width, no
+sideways scroll, every picture loads.
+
 ## The Clip Editor has a hook again, for every style (2026-12-08)
 
 Owner: "the hook part is gone in the editor. I want people to be able to

@@ -88,9 +88,10 @@ def test_the_llm_brief_lists_the_blog():
 
 # ── transparency ─────────────────────────────────────────────────────────────
 
-def test_there_are_five_platforms_with_unique_slugs_and_honest_fits():
-    assert len(B.PLATFORMS) == 5
-    assert len({p.slug for p in B.PLATFORMS}) == 5
+def test_there_are_six_platforms_with_unique_slugs_and_honest_fits():
+    # Six since Reach joined (owner, 2026-12-08).
+    assert len(B.PLATFORMS) == 6
+    assert len({p.slug for p in B.PLATFORMS}) == 6
     for p in B.PLATFORMS:
         assert p.fit in B.FITS, p.slug
         assert p.fit_why and p.tip and p.summary and p.who_posts and p.pay, p.slug
@@ -112,7 +113,7 @@ def test_every_platform_renders_its_requirements_and_dated_sources(p):
     body = sec.group(1)
     for k in B.REQ_FIELDS:
         assert ">" + k + "<" in body, f"{p.slug}: '{k}' missing from the page"
-    assert "Checked " + B.CHECKED_ON in body
+    assert "Checked " + p.checked in body
     assert len(p.sources) >= 3, f"{p.slug} rests on too few sources"
     for s in p.sources:
         assert s.url.startswith("https://")
@@ -201,9 +202,12 @@ def test_the_highlight_mechanism_is_never_described():
 
 def test_every_picture_is_a_shipped_product_screen():
     from src.dashboard.api import _STATIC_DIR
-    for file, alt in B.SHOTS.values():
-        assert (_STATIC_DIR / "landing" / file).is_file(), file
+    for path, alt, w, h in B.SHOTS.values():
+        assert (_STATIC_DIR / path).is_file(), path
         assert alt
+        from PIL import Image
+        with Image.open(_STATIC_DIR / path) as im:
+            assert abs(im.width / im.height - w / h) < 0.01, f"{path} is not {w}x{h} in shape"
     for html in _all_pages():
         for img in re.findall(r'<img [^>]*src="(/static/[^"]+)"', html):
             assert (_STATIC_DIR / img[len("/static/"):]).is_file(), img
@@ -215,7 +219,7 @@ def test_a_missing_logo_falls_back_to_a_tile_not_a_broken_image(monkeypatch, tmp
     assert html.count('class="logo mono"') == len(B.PLATFORMS)
     (tmp_path / "whop.svg").write_text("<svg xmlns='http://www.w3.org/2000/svg'/>")
     html = H.render_index()
-    assert '<img src="/static/blog/logos/whop.svg" alt="Whop Content Rewards logo"' in html
+    assert '<img src="/static/blog/logos/whop.svg" alt="Content Rewards logo"' in html
     assert html.count('class="logo mono"') == len(B.PLATFORMS) - 1
 
 

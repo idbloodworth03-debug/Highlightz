@@ -39,6 +39,8 @@ from src.billing import watch_hours as _wh
 PRICES_CONFIRMED = True
 
 CHECKED_ON = "16 August 2026"
+# Opus Clip's tiers and Eklipse's free plan were checked again on this day.
+RECHECKED_ON = "8 December 2026"
 
 
 @dataclass(frozen=True)
@@ -60,6 +62,14 @@ class Product:
 
 
 # ── the three products ───────────────────────────────────────────────────────
+
+def _down_from(plan: str) -> str:
+    """ "Down from $25/mo. " while the plan sells below its old price (the
+    struck-through price everywhere else on the site), else nothing."""
+    from src.billing.plans import was_text
+    was = was_text(plan, "short")
+    return f"Down from {was}. " if was else ""
+
 
 def _our_plans() -> tuple[Plan, ...]:
     """Our own three tiers, read from PLAN_LIMITS.
@@ -95,9 +105,11 @@ def _our_plans() -> tuple[Plan, ...]:
              f"{free['max_suggested']} Highlight clips, {keeps(free)}. "
              "No card, " + _wh.public_words("long") + "."),
         Plan("Pro", _price_text("pro", "short"),
+             _down_from("pro") +
              f"{chans(pro)}, {pro['max_pending']}-clip queue, {keeps(pro)}, "
-             "VOD Scanner."),
+             "VOD Scanner, Clip Editor."),
         Plan("Studio", _price_text("studio", "short"),
+             _down_from("studio") +
              f"{chans(sd)}, {sd['max_pending']}-clip queue, everything in Pro, "
              "front of the line, no campaign fee."),
     )
@@ -115,13 +127,16 @@ OPUS = Product(
     name="Opus Clip",
     tagline="Upload a finished video and it cuts clips out of it.",
     source_url="https://www.opus.pro/pricing",
+    checked_on=RECHECKED_ON,
     plans=(
         Plan("Free", "$0",
              "60 credits a month. Watermarked, files deleted after 3 days."),
         Plan("Starter", "$15/mo",
-             "150 credits a month. No scheduler, no B-roll. 29-day storage."),
+             "150 credits a month, billed monthly only. No scheduler, no B-roll."),
+        # The yearly price was reported two ways in December 2026 ($174 and
+        # $233.16), so it is left to their page rather than guessed.
         Plan("Pro", "$29/mo",
-             "300 credits a month, or $174/yr. Full editor, 2 seats."),
+             "300 credits a month; less billed yearly. Full editor, 2 seats."),
     ),
 )
 
@@ -129,9 +144,12 @@ EKLIPSE = Product(
     name="Eklipse",
     tagline="Generates highlights from your stream after it has ended.",
     source_url="https://eklipse.gg/pricing/",
+    checked_on=RECHECKED_ON,
     plans=(
+        # Eklipse ended its free clipping plan in June 2026 (its own blog,
+        # "Is Eklipse Free?"): a free account previews, it does not export.
         Plan("Free", "$0",
-             "15 highlights per stream, 720p, 14-day storage."),
+             "Preview only since June 2026: see the clips from a recent stream, no export or download."),
         Plan("Premium", "$24.99/mo",
              "$27.99 in the mobile apps. $179.99/yr. 90-day storage."),
         Plan("Add-ons", "from $18.99",
@@ -222,23 +240,58 @@ def _yt_private() -> str:
 # ── the argument ─────────────────────────────────────────────────────────────
 
 HERO_TITLE = "Highlightz vs Opus Clip vs Eklipse"
+def _words_for(n: int) -> str:
+    return {1: "one", 2: "two", 3: "three", 5: "five", 10: "ten", 20: "twenty",
+            30: "thirty"}.get(n, str(n))
+
+
+def _pro_streams() -> int:
+    from src.billing.plans import PLAN_LIMITS
+    return PLAN_LIMITS["pro"]["max_streams"]
+
+
+def _pro_price() -> float:
+    from src.billing.plans import PLAN_LIMITS
+    return PLAN_LIMITS["pro"]["price"]
+
+
 HERO_LEAD = (
     "Both of them are built around your own content — video you upload, or the "
-    "account you connect. We watch channels, ten at once, and they do not have "
-    "to be yours. If you clip for other people that is the whole story.")
+    "account you connect. We watch channels, " + _words_for(_pro_streams()) + " at once "
+    "on Pro, and they do not have to be yours. If you clip for other people that is "
+    "the whole story.")
 
 # The headline argument, stated once, in numbers. This is the part that holds
 # up regardless of whose price moved by a few dollars, because it is about the
 # SHAPE of the pricing rather than the amount.
+def _math_title() -> str:
+    """Pro against Eklipse Premium, at whatever Pro costs. It said "Pro is
+    $25" as a literal and went on saying it after Pro moved to $15."""
+    p = _pro_price()
+    if p < 24.99:
+        return f"Pro is ${p:g}. Eklipse Premium is $24.99. And Pro watches channels that are not yours"
+    return f"Eklipse Premium is $24.99. Pro is ${p:g}. The difference is what it watches"
+
+
+def _math_lead() -> str:
+    p, n = _pro_price(), _words_for(_pro_streams())
+    if p < 24.99:
+        head = (f"Pro costs less than either: ${p:g} a month"
+                + (" (" + _down_from("pro").strip().rstrip(".").lower() + ")" if _down_from("pro") else "")
+                + f", against $24.99 for Eklipse Premium and $29 for Opus Clip Pro. ")
+    else:
+        head = "At the top tier these cost the same to within a penny. "
+    return (head + "Eklipse clips the stream on your own connected account; Opus Clip "
+            "cuts up video you upload. Both are built around your content. Pro "
+            f"monitors {n} channels at once, and they do not have to be yours — which "
+            "is the entire job if you clip for other people.")
+
+
 THE_MATH = {
     "kicker": "The number that matters",
-    "title": "Eklipse Premium is $24.99. Pro is $25. The difference is what it watches",
+    "title": _math_title(),
     "body": (
-        "At the top tier these cost the same to within a penny. Eklipse clips "
-        "the stream on your own connected account; Opus Clip cuts up video you "
-        "upload. Both are built around your content. Pro monitors ten channels "
-        "at once, and they do not have to be yours — which is the entire job if "
-        "you clip for other people.\n\n"
+        _math_lead() + "\n\n"
         "Opus prices the other axis: Pro is 300 credits a month and one credit "
         "is one minute of source video. That is five hours — one long stream, "
         "and the month is spent. Someone going live four nights a week produces "
@@ -253,6 +306,17 @@ THE_MATH = {
 }
 
 
+def _studio_streams() -> int:
+    from src.billing.plans import PLAN_LIMITS
+    return PLAN_LIMITS["studio"]["max_streams"]
+
+
+def _range_streams() -> str:
+    """The matrix cell: the paid plans' channel counts. It said "3–10" as a
+    literal long after the plans became 10 and 30."""
+    return f"{_pro_streams()}–{_studio_streams()}"
+
+
 # Rows describe what each product is FOR. Values: True, False, or a string.
 FEATURES = (
     ("Catches the moment while the stream is still live",
@@ -261,9 +325,10 @@ FEATURES = (
      "stream recording afterwards. We are watching the live feed."),
 
     ("Monitors several channels at the same time",
-     "3–10", False, False,
+     _range_streams(), False, False,
      "The clipper's actual job. Elsewhere you feed in one video at a time; "
-     "here you point it at ten channels and leave."),
+     "here you point it at " + _words_for(_pro_streams()) + " channels on Pro, or "
+     + _words_for(_studio_streams()) + " on Studio, and leave."),
 
     ("Priced by channel, with nothing to run out of",
      True, False, False,
@@ -306,8 +371,9 @@ FEATURES = (
      "rendered frame by frame in the browser from the clip Highlightz already "
      "caught. It is not open to accounts yet, so this row is not a tick."
      if not _shipped() else
-     "All three. Ours is the Clip Editor: five vertical templates, transitions, "
-     "a title and burned-in captions, rendered frame by frame in the browser "
+     "All three. Ours is the Clip Editor: vertical styles including Blur Bars "
+     "and Cam + Game, a hook you pick that plays first, a title, transitions, "
+     "sound effects and burned-in captions, made frame by frame in the browser "
      "from the clip Highlightz already caught."),
 
     # Shorts and Reels only (2026-09-30): Highlightz never posts to TikTok by
@@ -341,15 +407,17 @@ FEATURES = (
 
     ("Works on any uploaded video, not just live streams",
      "VOD only", True, True,
-     "We scan Twitch VODs, but we are not a general video tool — feed us a "
-     "podcast export and we are the wrong product."),
+     "We scan Twitch and Kick VODs for moments, but we are not a general "
+     "video tool — feed us a podcast export to find clips in and we are the "
+     "wrong product."),
 
     ("Unwatermarked on the free plan",
      True, False, False,
      "Not generosity on our part. The clip is a Twitch clip made through "
      "Twitch's own API and the file we keep is the broadcast as sent, so there "
      "is nothing of ours in the picture to stamp a logo onto, on any plan. "
-     "Their free tiers render video, which is where a watermark can live and does."),
+     "Opus Clip's free tier watermarks what it exports, and Eklipse's free plan "
+     "no longer exports at all."),
 )
 
 # ── after the subscription: the credits ──────────────────────────────────────
@@ -381,9 +449,9 @@ def _credit_rows() -> tuple[tuple[str, str, str, str], ...]:
           f"Free watches {f} {'channel' if f == 1 else 'channels'} for "
           f"{_wh.public_words('short')}." if _wh.allowance_s() else
           f"Every second of every channel you watch: {f} on Free, {p} on Pro, {s} on Studio."),
-         "60 credits a month on Free, 150 on Starter, 300 on Pro (3,600 a year "
-         "if paid annually).",
-         "30 minutes a month on Free, 600 a month on Premium (7,200 a year on "
+         "60 credits a month on Free, 150 on Starter, 300 on Pro.",
+         "Free previews and cannot export (since June 2026, checked "
+         + RECHECKED_ON + "); 600 minutes a month on Premium (7,200 a year on "
          "the annual plan)."),
         ("When it runs out",
          "It does not run out.",
@@ -427,6 +495,8 @@ CREDITS = {
          "https://eklipse.gg/help/how-does-the-pricing-for-pro-edits-work/"),
         ("Eklipse: VIP Pass FAQ",
          "https://eklipse.gg/help/eklipse-loyalty-pass/"),
+        ("Eklipse: Is Eklipse free? What's free and paid in 2026",
+         "https://blog.eklipse.gg/eklipse-news-and-guide/is-eklipse-free-pricing-and-features-explained.html"),
     ),
 }
 
@@ -437,9 +507,14 @@ THEY_DO_BETTER = {
     "kicker": "Where they beat us",
     "title": "If this is what you need, buy theirs",
     "points": (
-        ("You want a finished vertical video, not a clip.",
-         "Opus Clip and Eklipse reframe to 9:16, burn in captions and hand you "
-         "something ready to post. We give you the moment; the edit is yours."),
+        (("You want a finished vertical video, not a clip.",
+          "Opus Clip and Eklipse reframe to 9:16, burn in captions and hand you "
+          "something ready to post. We give you the moment; the edit is yours.")
+         if not _shipped() else
+         ("You want the edit decided for you.",
+          "Opus Clip and Eklipse choose the cut, the framing and the captions "
+          "automatically. Our Clip Editor writes the captions for you, but the "
+          "cut, the hook and the style are your choices.")),
         ("Your source is uploads, not live streams.",
          "Podcasts, recorded interviews, a folder of MP4s — that is squarely "
          "their product and not ours."),
@@ -483,15 +558,29 @@ CLOSER = {
                  "free with no card and " + _wh.public_words("long") + "."),
 }
 
+def _cheaper_answer() -> str:
+    """Worked out from Pro's real price. It said "our first paid plan is Pro
+    at $25" as a literal and went on saying it at $15."""
+    p = _pro_price()
+    vs_opus = ("the same as" if p == 15 else "less than" if p < 15 else "more than")
+    if p < 24.99:
+        lead = ("Level at the bottom and cheaper above it" if p == 15 else
+                "Yes, from the first paid plan up" if p < 15 else "Cheaper than most of it")
+        head = (f"{lead}: Pro is {_price_text('pro', 'words')}, {vs_opus} Opus Clip's "
+                "cheapest paid tier at $15, and less than Eklipse Premium at $24.99 or "
+                "Opus Clip Pro at $29. ")
+    else:
+        head = (f"Not at the bottom: our first paid plan is Pro at ${p:g}, against $15 for "
+                "Opus Clip's cheapest paid tier and $24.99 for Eklipse Premium. Against "
+                "Opus Pro at $29 it is cheaper, against Eklipse it is a wash. ")
+    return (head + "Then the question is what you get for it: they clip your account, "
+            f"Pro watches {_words_for(_pro_streams())} channels that do not have to be "
+            "yours. Studio, at " + _price_text("studio", "words") + ", is for clipping "
+            + _words_for(_studio_streams()) + " channels at once with the front of the line.")
+
+
 FAQ = (
-    ("Is this cheaper than Opus Clip or Eklipse?",
-     "Not at the bottom: our first paid plan is Pro at $25, against $15 for "
-     "Opus Clip's cheapest paid tier and $24.99 for Eklipse Premium. Against "
-     "Opus Pro at $29 it is cheaper, against Eklipse it is a wash, so the "
-     "question becomes what you get for it: they clip your account, Pro "
-     "watches ten channels that do not have to be yours. Studio, at "
-     + _price_text("studio", "words") + ", is "
-     "for clipping thirty channels at once with the front of the line."),
+    ("Is this cheaper than Opus Clip or Eklipse?", _cheaper_answer()),
     ("What happens when the credits run out on Opus Clip or Eklipse?",
      "The tool stops until the next cycle or the next purchase. On Opus Clip "
      "credits are not sold on their own: you buy your plan again for another "

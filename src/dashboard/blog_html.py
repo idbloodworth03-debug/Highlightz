@@ -93,8 +93,9 @@ _CSS = BASE_CSS + """
   .post:hover h3{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px}
   .post:hover .go{color:var(--paper-ink)}
 
-  /* The five platforms at a glance: logo, name, fit, one line. */
-  .glance{margin-top:var(--s-6);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:var(--s-5)}
+  /* The six platforms at a glance: logo, name, fit, one line. Three to a
+     row, so six make two even rows (five-up left one alone). */
+  .glance{margin-top:var(--s-6);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s-5)}
   .gl{display:flex;flex-direction:column;gap:var(--s-3);padding-top:var(--s-4);border-top:2px solid var(--paper-ink);min-width:0}
   .gl.strong{border-top-color:var(--ember)}
   .gl b{font-family:var(--sans);font-weight:800;font-size:18px;letter-spacing:-.02em;line-height:1.2;color:var(--paper-ink)}
@@ -388,7 +389,7 @@ def _platform(p: "B.Platform") -> str:
         + "".join("<li>" + _inline(w) + "</li>" for w in p.watch_outs) + "</ul>"
         '<div class="fitbox"><div class="plain"><h4>How Highlightz fits</h4><p>' + _inline(p.fit_why)
         + "</p></div><div><h4>Our suggestion</h4><p>" + _inline(p.tip) + "</p></div></div>"
-        '<p class="psrc">Checked ' + escape(B.CHECKED_ON) + ". Sources: "
+        '<p class="psrc">Checked ' + escape(p.checked) + ". Sources: "
         + _sources_inline(p.sources) + ".</p>"
         "</section>"
     )
@@ -440,9 +441,9 @@ def _chart() -> str:
 
 
 def _shot(key: str) -> str:
-    file, alt = B.SHOTS[key]
-    return ('<figure class="tm blog-shot"><div class="tm-box" style="--tm-w:1200;--tm-h:750">'
-            '<img class="tm-i" src="/static/landing/' + escape(file) + '" width="1200" height="750" '
+    path, alt, w, h = B.SHOTS[key]
+    return ('<figure class="tm blog-shot"><div class="tm-box" style="--tm-w:' + str(w) + ";--tm-h:" + str(h) + '">'
+            '<img class="tm-i" src="/static/' + escape(path) + '" width="' + str(w) + '" height="' + str(h) + '" '
             'loading="lazy" decoding="async" alt="' + escape(alt) + '"></div>'
             '<figcaption class="tm-cap">' + escape(alt) + ".</figcaption></figure>")
 
@@ -472,6 +473,11 @@ def _block(b: tuple) -> str:
         return _shot(b[1])
     if kind == "note":
         return '<p class="note">' + _inline(b[1]) + "</p>"
+    if kind == "shipped":
+        # ("shipped", block if the Clip Editor is out, block if not): the
+        # editor is only described, or pictured, once accounts can open it.
+        pick = b[1] if B._shipped() else b[2]
+        return _block(pick) if pick else ""
     raise ValueError("unknown blog block: " + repr(kind))
 
 
@@ -481,7 +487,14 @@ def _anchor(text: str) -> str:
 
 def _words(a: "B.Article") -> int:
     n = len(a.lead.split())
+    blocks = []
     for b in a.blocks:
+        if b[0] == "shipped":
+            b = b[1] if B._shipped() else b[2]
+            if not b:
+                continue
+        blocks.append(b)
+    for b in blocks:
         if b[0] in ("p", "h", "note"):
             n += len(b[1].split())
         elif b[0] == "list":
@@ -629,7 +642,7 @@ def _post_rows(articles) -> str:
 def _posting(a: "B.Article") -> dict:
     return {"@type": "BlogPosting", "headline": a.title, "description": a.description,
             "url": _SITE + "/blog/" + a.slug, "datePublished": a.published,
-            "dateModified": a.published, "author": _org(), "publisher": _org(),
+            "dateModified": a.modified or a.published, "author": _org(), "publisher": _org(),
             "image": _SITE + "/static/og-card-v6.png"}
 
 
@@ -647,7 +660,7 @@ def render_index() -> str:
     <div class="k">Blog</div>
     <h1 class="disp">""" + escape(B.INDEX_TITLE) + """</h1>
     <p class="lead">""" + escape(B.INDEX_LEAD) + """</p>
-    <div class="meta">Every figure checked """ + escape(B.CHECKED_ON) + """ &middot; No paid or affiliate links</div>
+    <div class="meta">Every figure dated and sourced &middot; No paid or affiliate links</div>
   </div>
 </header>
 
@@ -661,7 +674,7 @@ def render_index() -> str:
 
 <section class="blog-sec" id="platforms">
   <div class="wrap">
-    <div class="k">The five platforms</div>
+    <div class="k">The six platforms</div>
     <h2 class="disp">Where clippers get paid, and how well Highlightz fits</h2>
     <p class="sub">""" + escape(B.PLATFORMS_INTRO) + """</p>
     """ + _glance("/blog/clipping-platforms") + """

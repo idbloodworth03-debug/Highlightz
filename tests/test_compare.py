@@ -388,3 +388,33 @@ def test_the_plan_table_says_yes_once_released():
     for feature in ("Clip Editor", "Scheduler", "Autopilot"):
         row = next(l for l in txt.splitlines() if l.startswith(f"| {feature} |"))
         assert "Yes" in row, f"/llms-full.txt hides a released {feature}: {row}"
+
+
+# ── 2026-12-08: the price and the counts are worked out, not typed ─────────────
+
+def test_the_headline_and_the_faq_follow_pros_real_price(monkeypatch):
+    """The headline said "Pro is $25" and the FAQ "our first paid plan is Pro
+    at $25" as literals, and went on saying it after Pro moved to $15."""
+    from src.billing.plans import PLAN_LIMITS
+    monkeypatch.setitem(PLAN_LIMITS["pro"], "price", 15)
+    assert C._math_title().startswith("Pro is $15.")
+    assert "Pro costs less than either: $15 a month" in C._math_lead()
+    assert "Pro is $15 a month, the same as Opus Clip's cheapest paid tier" in C._cheaper_answer()
+    monkeypatch.setitem(PLAN_LIMITS["pro"], "price", 25)
+    assert "Pro is $25" in C._math_title()
+    assert "Not at the bottom: our first paid plan is Pro at $25" in C._cheaper_answer()
+
+
+def test_channel_counts_on_the_page_are_the_plans(monkeypatch):
+    from src.billing.plans import PLAN_LIMITS
+    row = next(r for r in C.FEATURES if r[0] == "Monitors several channels at the same time")
+    assert row[1] == f"{PLAN_LIMITS['pro']['max_streams']}–{PLAN_LIMITS['studio']['max_streams']}"
+    assert "3–10" not in row[1]
+
+
+def test_eklipse_free_is_described_as_it_is_now():
+    """Eklipse ended its free clipping plan in June 2026: a free account
+    previews and cannot export. The card said "15 highlights per stream"."""
+    free = next(p for p in C.EKLIPSE.plans if p.name == "Free")
+    assert "Preview only" in free.note and "15 highlights" not in free.note
+    assert C.EKLIPSE.checked_on == C.RECHECKED_ON

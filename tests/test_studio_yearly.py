@@ -87,8 +87,9 @@ def test_every_page_says_a_year_for_studio_and_a_month_for_pro(yearly):
     # is already read: checked at the builder and in the source.
     from src.dashboard import compare_content
     assert [p.price for p in compare_content._our_plans()][1:] == ["$25/mo", "$250/yr"]
-    assert '"watches ten channels that do not have to be yours. Studio, at "\n     + _price_text("studio", "words")' \
-        in pathlib.Path(compare_content.__file__).read_text()
+    # The FAQ answer is worked out by a function since 2026-12-08 (it typed
+    # "Pro at $25"), so it is called rather than read from the source.
+    assert "Studio, at $250 a year, is for clipping" in compare_content._cheaper_answer()
     for page in (pricing, api._tos_plans(), api._paywall_plans()):
         assert "$250/month" not in page and "$250 a month" not in page
 
