@@ -1640,6 +1640,18 @@ body.hz-player .vod-hl-badge,body.hz-player .vod-hl-badge::before,body.hz-player
 .ed-hd i::after{content:'';position:absolute;top:50%;left:50%;width:2px;height:16px;transform:translate(-50%,-50%);background:rgba(0,0,0,.55);border-radius:1px}
 .ed-ph{position:absolute;top:0;bottom:0;width:16px;margin-left:-8px;z-index:3;cursor:ew-resize;display:grid;place-items:center}
 .ed-ph b{display:block;width:2px;height:100%;background:#fff;box-shadow:0 0 6px #fff;pointer-events:none}
+/* THE HOOK, on the strip (owner, 2026-09-24; back for every style 2026-12-08).
+   A pink box over the thumbnails: drag it onto the moment, drag its right
+   edge for the length. Under the trim handles and the playhead (z-index 1),
+   so a hook that sits on the in-point never hides the handle. */
+.ed-hook{position:absolute;top:0;bottom:0;z-index:1;cursor:grab;box-sizing:border-box;border-radius:8px;
+  border:3px solid #f943ff;background:rgba(249,67,255,.22);
+  box-shadow:0 0 0 1px rgba(0,0,0,.45),0 0 18px rgba(249,67,255,.7)}
+.ed-hook:active{cursor:grabbing}
+.ed-hook b{position:absolute;top:4px;left:4px;font-size:12px;font-weight:800;letter-spacing:.06em;line-height:1.5;
+  padding:0 8px;border-radius:999px;background:var(--grad);color:#fff;pointer-events:none;white-space:nowrap}
+.ed-hook i{position:absolute;top:0;bottom:0;right:-4px;width:12px;cursor:ew-resize;display:grid;place-items:center}
+.ed-hook i::after{content:'';width:4px;height:24px;border-radius:2px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.5)}
 .ed-choice{display:grid;gap:8px}
 .ed-ch{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;padding:12px;border-radius:12px;
   border:1px solid var(--hair);background:rgba(255,255,255,.04);color:var(--fg-2);cursor:pointer}
@@ -7324,12 +7336,13 @@ function _reportExportAudio(stage, e) {
   } catch (x) {}
 }
 
-// The clip's own sound for the cut, encoded OFFLINE: fetch the source, decode
-// it, render just [inPt, outPt] to 48 kHz through an OfflineAudioContext, and
+// The clip's own sound for the edit, encoded OFFLINE: fetch the source,
+// decode it, render each piece of the edit (the hook, then the cut — see
+// editSegments) at its place to 48 kHz through an OfflineAudioContext, and
 // feed that to an AudioEncoder in 1024-frame pieces. Nothing here is real
 // time, so it cannot drift against the picture or stall behind it. A source
 // we cannot fetch (cross-origin) exports silent, as the recorder path did.
-async function _encodeAudioOffline(sup, srcUrl, inPt, outPt, sfx) {
+async function _encodeAudioOffline(sup, srcUrl, segs, sfx) {
   let decoded = null;
   try {
     const ab = await (await fetch(srcUrl)).arrayBuffer();
@@ -7340,17 +7353,28 @@ async function _encodeAudioOffline(sup, srcUrl, inPt, outPt, sfx) {
   const haveSfx = !!(sfx && sfx.length);
   if (!decoded && !haveSfx) return null;
   const sr = 48000, ch = decoded ? Math.min(2, decoded.numberOfChannels) : 2;
-  const secs = Math.max(0.05, outPt - inPt);
-  const len = Math.ceil(secs * sr);
+  const len = Math.ceil(Math.max(0.05, editLength(segs)) * sr);
   const off = new OfflineAudioContext(ch, len, sr);
   if (decoded) {
-    const src = off.createBufferSource();
-    src.buffer = decoded; src.connect(off.destination);
-    src.start(0, Math.max(0, inPt), secs);
+    // One source per piece, started at the piece's place in the finished
+    // video. With a hook each piece gets a 10 ms ramp at both ends, so the
+    // join is a cut, not a click; a single piece plays exactly as before.
+    segs.forEach(s => {
+      const secs = Math.max(0.05, s.b - s.a);
+      const src = off.createBufferSource();
+      src.buffer = decoded;
+      if (segs.length > 1) {
+        const g = off.createGain();
+        g.gain.setValueAtTime(0, s.at); g.gain.linearRampToValueAtTime(1, s.at + 0.01);
+        g.gain.setValueAtTime(1, s.at + secs - 0.01); g.gain.linearRampToValueAtTime(0, s.at + secs);
+        src.connect(g); g.connect(off.destination);
+      } else src.connect(off.destination);
+      src.start(s.at, Math.max(0, s.a), secs);
+    });
   }
   // The sound effects go into the SAME offline render as the clip's own
   // audio, at the same offsets the preview scheduled them at. The context
-  // starts at 0 = the cut's start, so base is 0.
+  // starts at 0 = the finished video's start, so base is 0.
   if (haveSfx) scheduleSfx(off, off.destination, sfx, 0);
   const pcm = await off.startRendering();
   const chunks = [];
@@ -7374,11 +7398,12 @@ async function _encodeAudioOffline(sup, srcUrl, inPt, outPt, sfx) {
 
 // Every frame, at its own time. See the block comment above.
 //   v, c    the editor's video and canvas (canvas already at outW x outH)
-//   paint   (t) => paints the canvas for media time t
+//   paint   (t, seg) => paints the canvas for media time t inside piece seg
+//   segs    the pieces in play order (editSegments): the hook, then the cut
 //   onPct   progress 0..99
 //   cancel  a ref; true aborts
-async function exportFrameAccurate(sup, { v, c, paint, inPt, outPt, outW, outH, fps, hd, srcUrl, onPct, cancel, sfx }) {
-  const audio = await _encodeAudioOffline(sup, srcUrl, inPt, outPt, sfx).catch(e => { _reportExportAudio('encode', e); return null; });
+async function exportFrameAccurate(sup, { v, c, paint, segs, outW, outH, fps, hd, srcUrl, onPct, cancel, sfx }) {
+  const audio = await _encodeAudioOffline(sup, srcUrl, segs, sfx).catch(e => { _reportExportAudio('encode', e); return null; });
   if (cancel.current) return null;
   const muxer = _makeMuxer(sup, outW, outH, fps, audio);
   if (audio) for (const [chunk, meta] of audio.chunks) muxer.addAudioChunk(chunk, sup.mux === 'mp4' ? aacExportMeta(meta) : meta);
@@ -7393,79 +7418,93 @@ async function exportFrameAccurate(sup, { v, c, paint, inPt, outPt, outW, outH, 
   if (sup.mux === 'mp4') cfg.avc = { format: 'avc' };
   enc.configure(cfg);
 
-  // Park at the in-point. Assigning the current time fires no 'seeked'.
-  v.pause();
-  if (Math.abs(v.currentTime - inPt) > 0.01) {
-    v.currentTime = inPt;
-    await new Promise(res => { const h = () => { v.removeEventListener('seeked', h); res(); };
-                               v.addEventListener('seeked', h); setTimeout(h, 3000); });
-  }
-  const span = Math.max(0.1, outPt - inPt);
+  const total = Math.max(0.1, editLength(segs));
   const frameDur = Math.round(1e6 / fps);
-  let n = 0, lastTs = -1, lastPresented = null, lastFrameAt = Date.now();
+  let n = 0, lastTs = -1;
   v.playbackRate = 1;
 
-  await new Promise((res, rej) => {
-    let finished = false;
-    const done = (e) => { if (finished) return; finished = true; e ? rej(e) : res(); };
-    const onFrame = (_now, md) => {
-      if (finished) return;
-      if (cancel.current) return done();
-      if (encErr) return done(encErr);
-      lastFrameAt = Date.now();
-      const mt = md.mediaTime;
-      if (mt >= outPt - 1e-4) return done();
-      // The ELEMENT skipped a frame (it decodes on its own clock and a busy
-      // tab can fall behind). Slow it down AND go back for what it skipped:
-      // seek to the last frame that was encoded, so the skipped ones are
-      // presented again on the slower pass. The `ts > lastTs` guard below
-      // makes the re-presented frames harmless, and the timestamps stay
-      // media time, so the file is identical to a pass that never skipped.
-      // Measured without the seek-back: 5 frames lost in the first 100 ms
-      // while the rate ramped 1 -> 0.5 -> 0.25, then none. This closes that.
-      if (lastPresented !== null && md.presentedFrames - lastPresented > 1) {
-        if (v.playbackRate > 0.25) v.playbackRate = v.playbackRate / 2;
-        if (lastTs >= 0) {
-          lastPresented = null;              // the seek re-presents; not a skip
-          v.currentTime = inPt + lastTs / 1e6;
-          v.requestVideoFrameCallback(onFrame);
-          return;
+  // THE PIECES IN PLAY ORDER. Each is played through and encoded on its own,
+  // its frames stamped at the piece's place in the finished video (`base`),
+  // so the file is one continuous timeline while the element jumps between
+  // the hook and the cut. Without a hook there is one piece, the cut, at 0.
+  for (const seg of segs) {
+    if (cancel.current || encErr) break;
+    const inPt = seg.a, outPt = seg.b, base = Math.round(seg.at * 1e6);
+    let lastPresented = null, lastFrameAt = Date.now(), first = true;
+    // Park at the piece's start. Assigning the current time fires no 'seeked'.
+    v.pause();
+    if (Math.abs(v.currentTime - inPt) > 0.01) {
+      v.currentTime = inPt;
+      await new Promise(res => { const h = () => { v.removeEventListener('seeked', h); res(); };
+                                 v.addEventListener('seeked', h); setTimeout(h, 3000); });
+    }
+
+    let onEnded = null;
+    await new Promise((res, rej) => {
+      let finished = false;
+      const done = (e) => { if (finished) return; finished = true; e ? rej(e) : res(); };
+      const onFrame = (_now, md) => {
+        if (finished) return;
+        if (cancel.current) return done();
+        if (encErr) return done(encErr);
+        lastFrameAt = Date.now();
+        const mt = md.mediaTime;
+        if (mt >= outPt - 1e-4) return done();
+        // The ELEMENT skipped a frame (it decodes on its own clock and a busy
+        // tab can fall behind). Slow it down AND go back for what it skipped:
+        // seek to the last frame that was encoded, so the skipped ones are
+        // presented again on the slower pass. The `ts > lastTs` guard below
+        // makes the re-presented frames harmless, and the timestamps stay
+        // media time, so the file is identical to a pass that never skipped.
+        // Measured without the seek-back: 5 frames lost in the first 100 ms
+        // while the rate ramped 1 -> 0.5 -> 0.25, then none. This closes that.
+        if (lastPresented !== null && md.presentedFrames - lastPresented > 1) {
+          if (v.playbackRate > 0.25) v.playbackRate = v.playbackRate / 2;
+          if (lastTs >= base) {
+            lastPresented = null;              // the seek re-presents; not a skip
+            v.currentTime = inPt + (lastTs - base) / 1e6;
+            v.requestVideoFrameCallback(onFrame);
+            return;
+          }
         }
-      }
-      lastPresented = md.presentedFrames;
-      if (mt >= inPt - 1e-4) {
-        const ts = Math.round((mt - inPt) * 1e6);
-        if (ts > lastTs) {                 // a re-presented frame after a pause
-          paint(mt);
-          const frame = new VideoFrame(c, { timestamp: ts, duration: frameDur });
-          try { enc.encode(frame, { keyFrame: n % (fps * 2) === 0 }); } finally { frame.close(); }
-          n++; lastTs = ts;
+        lastPresented = md.presentedFrames;
+        if (mt >= inPt - 1e-4) {
+          const ts = base + Math.round((mt - inPt) * 1e6);
+          if (ts > lastTs) {                 // a re-presented frame after a pause
+            paint(mt, seg);
+            const frame = new VideoFrame(c, { timestamp: ts, duration: frameDur });
+            // A keyframe opens every piece, so the join is a clean cut.
+            try { enc.encode(frame, { keyFrame: first || n % (fps * 2) === 0 }); } finally { frame.close(); }
+            n++; lastTs = ts; first = false;
+          }
         }
-      }
-      onPct(Math.min(99, ((mt - inPt) / span) * 100));
-      // Backpressure: the encoder is behind. Hold the picture until it has
-      // caught up — that is the whole difference from the recorder path,
-      // which would have thrown these frames away.
-      if (enc.encodeQueueSize > 6 && !v.paused) {
-        v.pause();
-        (async () => {
-          while (enc.encodeQueueSize > 2 && !finished && !cancel.current) await new Promise(r => setTimeout(r, 15));
-          if (!finished && !cancel.current) v.play().catch(e => done(e));
-        })();
-      }
+        onPct(Math.min(99, ((seg.at + mt - inPt) / total) * 100));
+        // Backpressure: the encoder is behind. Hold the picture until it has
+        // caught up — that is the whole difference from the recorder path,
+        // which would have thrown these frames away.
+        if (enc.encodeQueueSize > 6 && !v.paused) {
+          v.pause();
+          (async () => {
+            while (enc.encodeQueueSize > 2 && !finished && !cancel.current) await new Promise(r => setTimeout(r, 15));
+            if (!finished && !cancel.current) v.play().catch(e => done(e));
+          })();
+        }
+        v.requestVideoFrameCallback(onFrame);
+      };
+      onEnded = () => done();
+      v.addEventListener('ended', onEnded, { once: true });
       v.requestVideoFrameCallback(onFrame);
-    };
-    v.addEventListener('ended', () => done(), { once: true });
-    v.requestVideoFrameCallback(onFrame);
-    // A stall guard on real time, like the recorder's: no frame for 10s is
-    // stuck, not slow.
-    const guard = setInterval(() => {
-      if (finished) return clearInterval(guard);
-      if (Date.now() - lastFrameAt > 10000) { clearInterval(guard); done(new Error('Playback stalled during the export. Try again, or trim a shorter section.')); }
-    }, 1000);
-    v.play().catch(e => done(e));
-  });
-  v.pause();
+      // A stall guard on real time, like the recorder's: no frame for 10s is
+      // stuck, not slow.
+      const guard = setInterval(() => {
+        if (finished) return clearInterval(guard);
+        if (Date.now() - lastFrameAt > 10000) { clearInterval(guard); done(new Error('Playback stalled during the export. Try again, or trim a shorter section.')); }
+      }, 1000);
+      v.play().catch(e => done(e));
+    });
+    if (onEnded) v.removeEventListener('ended', onEnded);
+    v.pause();
+  }
   v.playbackRate = 1;
   if (cancel.current) { try { enc.close(); } catch (e) {} return null; }
   await enc.flush();
@@ -7541,8 +7580,10 @@ const RATIOS = [
 ];
 
 function edTime(s) {
-  s = Math.max(0, s || 0);
-  return `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}.${String(Math.floor((s % 1) * 10))}`;
+  // Counted in whole tenths, with a hair of slack: 22.4 % 1 is
+  // 0.3999999999999986 in floating point, and flooring that printed 22.3.
+  const d = Math.floor(Math.max(0, s || 0) * 10 + 1e-6);
+  return `${Math.floor(d / 600)}:${String(Math.floor(d / 10) % 60).padStart(2, '0')}.${d % 10}`;
 }
 
 /* Draw one frame of the edit. Single source of truth for how the output looks —
@@ -7683,7 +7724,7 @@ const TEMPLATES = [
   // becomes "Make auto-edit". The knobs below only make the PREVIEW look like
   // the result (blurred frame, no browser effects); the server renders it.
   { id: 'auto', name: 'Auto Edit', server: true,
-    desc: 'Our auto-edit, fully automatic: your Auto Edit template (the suggested one unless you changed it), with captions. Nothing to pick.',
+    desc: 'Our auto-edit, fully automatic: your Auto Edit template (the suggested one unless you changed it), with captions. Set a hook below if you want it to open on one moment.',
     tab: 'frame',
     set: { ratio: '9:16', layout: 'single', fill: 'blur', zoom: 1, offX: 0, offY: 0,
            capPos: 'low', capHi: true, capUpper: true, capWord: true, capSize: 0.05,
@@ -7801,13 +7842,26 @@ function scheduleSfx(ctx, dest, plan, base) {
     try { f(ctx, dest, Math.max(ctx.currentTime || 0, base + p.at), p.gain == null ? 0.6 : p.gain); } catch (e) {}
   });
 }
-// The editor's two choices as a plan: one sound where the cut starts, one
-// landing just before it ends.
-function sfxPlanFor(span, sfxIn, sfxOut, gain) {
+// The editor's choices as a plan, in seconds of the finished video: one sound
+// where it starts, a whoosh across the join when it opens on a hook (the
+// server's Auto Edit does the same: "slide + whoosh"), one landing just
+// before it ends. `span` is the cut; `hookLen` the hook in front of it.
+function sfxPlanFor(span, sfxIn, sfxOut, gain, hookLen = 0) {
   const plan = [];
   if (sfxIn && sfxIn !== 'none') plan.push({ kind: sfxIn, at: 0, gain });
-  if (sfxOut && sfxOut !== 'none') plan.push({ kind: sfxOut, at: Math.max(0, span - 0.35), gain });
+  if (hookLen > 0) plan.push({ kind: 'whoosh', at: Math.max(0, hookLen - 0.15), gain });
+  if (sfxOut && sfxOut !== 'none') plan.push({ kind: sfxOut, at: Math.max(0, hookLen + span - 0.35), gain });
   return plan;
+}
+
+// The plan's sounds that belong to piece i (`at` inside it; the last piece
+// takes everything to the end). The preview and the recorder schedule each
+// piece's sounds as that piece starts: the jump between pieces is a seek
+// whose length nobody knows in advance. The offline export needs none of
+// this — it has the whole plan on one clock.
+function sfxWithin(plan, segs, i) {
+  const s = segs[i], end = s.at + (s.b - s.a), last = i === segs.length - 1;
+  return (plan || []).filter(p => p.at >= s.at - 1e-6 && (last || p.at < end));
 }
 
 function drawCaption(ctx, cue, o) {
@@ -8153,6 +8207,74 @@ function outputSize(ratio, vw, vh, light = false) {
   return { w: Math.round(w / 2) * 2, h: Math.round(h / 2) * 2, hd };
 }
 
+/* ── The hook ────────────────────────────────────────────────────────────────
+   Owner, 2026-12-08: "I want people to be able to select a moment during the
+   video they can show in the beginning to grab the viewers attention make it
+   so they can set a hook and have it played at the beginning." (The editor
+   had one for Auto Edit only, removed 2026-09-28; this one is every style's.)
+
+   The finished video is PIECES played back to back: the hook (5-10s from
+   anywhere in the clip), then the cut [inPt, outPt]. A piece is
+   {a, b, at, hook}: its span in the source and where it starts in the
+   finished video. The preview, both exporters, the sound effects and every
+   length shown read these, so they cannot disagree about what plays when.
+   5-10s is the server's own rule (src/autopilot/plan.py HOOK_MIN_S /
+   HOOK_MAX_S), so the same hook goes to Auto Edit unchanged. */
+const HOOK_MIN = 5, HOOK_MAX = 10, HOOK_LENS = [5, 8, 10];
+
+// The hook as a window that can be played, or null. A clip shorter than
+// HOOK_MIN has none; a hook longer than the clip is cut to the clip.
+function hookWindow(hook, dur) {
+  if (!hook || !(dur >= HOOK_MIN)) return null;
+  const len = Math.max(HOOK_MIN, Math.min(HOOK_MAX, +hook.len || HOOK_MIN, dur));
+  const start = Math.max(0, Math.min(dur - len, +hook.start || 0));
+  return { start, end: start + len, len };
+}
+
+function editSegments(inPt, outPt, hw) {
+  const segs = [];
+  if (hw) segs.push({ a: hw.start, b: hw.end, at: 0, hook: true });
+  segs.push({ a: inPt, b: Math.max(inPt + 0.1, outPt), at: hw ? hw.len : 0, hook: false });
+  return segs;
+}
+
+function editLength(segs) {
+  const s = segs[segs.length - 1];
+  return s.at + (s.b - s.a);
+}
+
+// The piece a phase names: 'hook' is the first when there is one; anything
+// else is the cut, always the last.
+function segIndex(segs, phase) {
+  return (phase === 'hook' && segs[0].hook) ? 0 : segs.length - 1;
+}
+
+// Where Play starts: -1 means from the top. The piece that was playing if
+// the playhead is still in it, else whichever piece holds the playhead (the
+// cut first: a hook is usually a moment from inside it). Parked on the cut's
+// first frame with a hook in front of it is the top too — the editor sits
+// there after opening, a trim or an export, and Play there means "play the
+// video", which opens on the hook.
+function pickSeg(segs, t, cur) {
+  const last = segs.length - 1;
+  const inside = i => i >= 0 && i <= last && t >= segs[i].a - 0.02 && t < segs[i].b - 0.02;
+  if (last > 0 && Math.abs(t - segs[last].a) < 0.05 && !(cur === 0 && inside(0))) return -1;
+  if (inside(cur)) return cur;
+  for (let i = last; i >= 0; i--) if (inside(i)) return i;
+  return -1;
+}
+
+// How a piece is painted. The hook opens the video, so it takes the opening
+// transition and the title's rise, and has no ending: the cut follows
+// straight on. The cut after a hook opens on a zoom punch with its title
+// already up — the same video carrying on, not a second start. Without a
+// hook the cut is painted exactly as it always was.
+function segLook(seg, hooked, transIn, textAnim) {
+  if (seg.hook) return { inPt: seg.a, outPt: null, transIn, textAnim };
+  if (hooked) return { inPt: seg.a, outPt: seg.b, transIn: 'zoom', textAnim: false };
+  return { inPt: seg.a, outPt: seg.b, transIn, textAnim };
+}
+
 /* ── Timeline ────────────────────────────────────────────────────────────────
    One pointer model for everything on the strip: press on a handle drags that
    cut point, press on the playhead scrubs, press anywhere else jumps there and
@@ -8161,9 +8283,10 @@ function outputSize(ratio, vw, vh, light = false) {
    a drag — positions are written straight to the DOM from the pointer events
    and React catches up when the pointer lifts. */
 function EdTimeline({ dur, inPt, outPt, thumbs, headRef, disabled, onIn, onOut, onSeek, onDragState,
-                      whole = false }) {
+                      whole = false, hook = null, onHook, onHookLen, onHookDone }) {
   const ref = useRef(null);
   const drag = useRef(null);
+  const grab = useRef(0);        // where on the hook box the finger took hold
   const pct = (t) => (dur ? Math.max(0, Math.min(1, t / dur)) * 100 : 0);
   const timeAt = (clientX) => {
     const r = ref.current.getBoundingClientRect();
@@ -8173,6 +8296,7 @@ function EdTimeline({ dur, inPt, outPt, thumbs, headRef, disabled, onIn, onOut, 
     if (disabled || !dur) return;
     const kind = e.target.dataset.h || 'seek';
     drag.current = kind;
+    if (kind === 'hook' && hook) grab.current = timeAt(e.clientX) - hook.start;
     try { e.currentTarget.setPointerCapture(e.pointerId); } catch (x) {}
     onDragState(true);
     move(e);
@@ -8183,13 +8307,25 @@ function EdTimeline({ dur, inPt, outPt, thumbs, headRef, disabled, onIn, onOut, 
     const t = timeAt(e.clientX);
     if (drag.current === 'in') onIn(t);
     else if (drag.current === 'out') onOut(t);
+    else if (drag.current === 'hook' && hook) {
+      // Move the box, keeping the finger where it took hold; the preview
+      // follows the box's first frame so you see what the video opens on.
+      const s = Math.max(0, Math.min(dur - hook.len, t - grab.current));
+      onHook(s); onSeek(s);
+    }
+    else if (drag.current === 'hooklen' && hook) {
+      onHookLen(Math.max(HOOK_MIN, Math.min(HOOK_MAX, dur - hook.start, t - hook.start)));
+    }
     else onSeek(t);
   };
   const up = (e) => {
     if (!drag.current) return;
+    const was = drag.current;
     drag.current = null;
     try { e.currentTarget.releasePointerCapture(e.pointerId); } catch (x) {}
     onDragState(false);
+    // Let go of the hook and it plays, so checking it takes no extra step.
+    if ((was === 'hook' || was === 'hooklen') && onHookDone) onHookDone();
   };
   return (
     <div className={'ed-tl' + (disabled ? ' off' : '')} ref={ref}
@@ -8206,7 +8342,10 @@ function EdTimeline({ dur, inPt, outPt, thumbs, headRef, disabled, onIn, onOut, 
         <div className="ed-hd l" data-h="in" style={{left: pct(inPt) + '%'}} title="Drag to set the start"><i data-h="in"/></div>
         <div className="ed-hd r" data-h="out" style={{left: pct(outPt) + '%'}} title="Drag to set the end"><i data-h="out"/></div>
       </>}
-
+      {hook && <div className="ed-hook" data-h="hook" title="Drag onto the moment the video should open on"
+          style={{left: pct(hook.start) + '%', width: (pct(hook.start + hook.len) - pct(hook.start)) + '%'}}>
+        <b>HOOK</b><i data-h="hooklen" title="Drag to make the hook longer or shorter"/>
+      </div>}
       <div className="ed-ph" ref={headRef} data-h="head" style={{left: 0}}><b data-h="head"/></div>
     </div>
   );
@@ -8249,6 +8388,12 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
   const [sfxOut, setSfxOut]     = useState('none');
   const [sfxGain, setSfxGain]   = useState(0.6);
   const sfxCtxRef = useRef(null);   // preview sound when the clip's own graph is unavailable
+  // THE HOOK: {start, len} in source seconds, or null (see hookWindow). Not
+  // part of any style, so switching styles keeps it.
+  const [hook, setHook]         = useState(null);
+  // Which piece the preview is playing, 'hook' or 'main'. A ref: the paint
+  // loop flips it at the join, sixty times a second is no job for state.
+  const phaseRef = useRef('main');
   const [playing, setPlay]  = useState(false);
   const [busy, setBusy]     = useState(false);
   const [pct, setPct]       = useState(0);
@@ -8313,22 +8458,28 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
   const out = outputSize(ratio, srcDims[0], srcDims[1], LIGHT_EXPORT);
   const outW = out.w, outH = out.h;
 
-  const opts = () => ({ w: outW, h: outH, zoom, offX, offY, text, textSize, textPos,
-    fill, layout, capSize, capPos, capHighlight: capHi, capUpper, capWord,
-    // Transitions are functions of where `t` sits inside the cut.
-    inPt, outPt, transIn, transOut, textAnim, capPop: true,
-    t: videoRef.current ? videoRef.current.currentTime : 0,
-    caption: capOn ? activeCaption(caps, videoRef.current ? videoRef.current.currentTime : 0) : null });
+  const hw = hookWindow(hook, dur);
+  const segs = editSegments(inPt, outPt, hw);
 
-  // The sound plan for this cut, and how the PREVIEW plays it: scheduled on
+  const opts = () => ({ w: outW, h: outH, zoom, offX, offY, text, textSize, textPos,
+    fill, layout, capSize, capPos, capHighlight: capHi, capUpper, capWord, transOut, capPop: true,
+    t: videoRef.current ? videoRef.current.currentTime : 0,
+    caption: capOn ? activeCaption(caps, videoRef.current ? videoRef.current.currentTime : 0) : null,
+    // Transitions are functions of where `t` sits inside the piece playing:
+    // the hook, or the cut (segLook).
+    ...segLook(segs[segIndex(segs, phaseRef.current)], segs.length > 1, transIn, textAnim) });
+
+  // The sound plan for this edit, and how the PREVIEW plays it: scheduled on
   // the clip's own audio graph (so it mixes with the clip and is what a
   // recorder export records), or on a spare context when the clip's audio
-  // cannot be routed. `fromMediaTime` is where playback is right now, so the
-  // plan lands at the right offsets whether play started at the in-point or
-  // mid-cut; sounds already behind that point are simply not scheduled.
-  const sfxPlan = sfxPlanFor(Math.max(0.1, outPt - inPt), sfxIn, sfxOut, sfxGain);
-  const fireSfx = (fromMediaTime) => {
-    const plan = latest.current.sfx;
+  // cannot be routed. `i` is the piece playing and `fromMediaTime` where in
+  // it playback is right now, so the plan lands at the right offsets whether
+  // play started at the top or mid-cut; sounds already behind that point are
+  // simply not scheduled, and the next piece's wait until it starts.
+  const sfxPlan = sfxPlanFor(Math.max(0.1, outPt - inPt), sfxIn, sfxOut, sfxGain, hw ? hw.len : 0);
+  const fireSfx = (i, fromMediaTime) => {
+    const L = latest.current, seg = L.segs && L.segs[i];
+    const plan = seg ? sfxWithin(L.sfx, L.segs, i) : null;
     if (!plan || !plan.length) return;
     const v = videoRef.current;
     const g = v ? audioGraph(v, clip.url) : null;
@@ -8341,15 +8492,15 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
       ctx = sfxCtxRef.current; dest = ctx.destination;
     }
     if (ctx.state === 'suspended') ctx.resume().catch(() => {});
-    const base = ctx.currentTime - (fromMediaTime - latest.current.inPt);
+    const base = ctx.currentTime - (seg.at + Math.max(0, fromMediaTime - seg.a));
     scheduleSfx(ctx, dest, plan.filter(p => base + p.at >= ctx.currentTime - 0.02), base);
   };
 
-  latest.current = { opts, dur, inPt, outPt, playing, busy, outW, outH, layout, zoom, sfx: sfxPlan, fireSfx, tpl };
+  latest.current = { opts, dur, inPt, outPt, playing, busy, outW, outH, layout, zoom, sfx: sfxPlan, fireSfx, tpl, segs };
   // Anything that changes the picture marks the frame dirty. Cheaper than
   // diffing: the loop paints once and clears it.
   useEffect(() => { dirtyRef.current = true; },
-    [outW, outH, zoom, offX, offY, text, textSize, textPos, fill, layout, capSize, capPos, capHi, capUpper, capWord, capOn, caps, inPt, outPt]);
+    [outW, outH, zoom, offX, offY, text, textSize, textPos, fill, layout, capSize, capPos, capHi, capUpper, capWord, capOn, caps, inPt, outPt, hook]);
 
   // The caption and title faces must be resident before the first paint and
   // before an export starts, or the first frames go out in the fallback font.
@@ -8443,8 +8594,12 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
     setAeErr('');
     aeSent.current = Date.now();
     try{
+      // The hook, when one is set: the server opens the edit on it (5-10s,
+      // the same rule hookWindow keeps). Nothing set, nothing sent.
+      const hk = latest.current.segs[0].hook ? latest.current.segs[0] : null;
       const r = await fetch('/uploads/'+clip.id+'/auto-edit', {method:'POST',
-        headers:{'Content-Type':'application/json'}, body: JSON.stringify({captions: true})});
+        headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({captions: true, hook: hk ? {start: hk.a, end: hk.b} : null})});
       if (r.ok) setAeJob(await r.json());
       else { let d = 'Could not start the auto-edit'; try{ d = (await r.json()).detail || d; }catch{} setAeErr(d); }
     }catch{ setAeErr('Could not reach the server'); }
@@ -8532,12 +8687,19 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
           const s = edTime(t);
           if (clockRef.current.textContent !== s) clockRef.current.textContent = s;
         }
-        // Preview loops inside the cut. Checking a trim means watching the
-        // ends, and a preview that stops dead at the out-point makes you
-        // press play again for every look.
-        if (L.playing && !L.busy && t >= L.outPt - 0.02) {
-          v.currentTime = L.inPt;
-          if (L.fireSfx) L.fireSfx(L.inPt);         // the loop restarts the sounds too
+        // Preview plays the edit as it will export: the hook, then the cut,
+        // then round again. Checking a trim means watching the ends, and a
+        // preview that stops dead at the out-point makes you press play
+        // again for every look. Without a hook it loops inside the cut.
+        if (L.playing && !L.busy && L.segs) {
+          const i = segIndex(L.segs, phaseRef.current), s = L.segs[i];
+          if (t >= s.b - 0.02) {
+            const nx = (i + 1) % L.segs.length;
+            phaseRef.current = L.segs[nx].hook ? 'hook' : 'main';
+            v.currentTime = L.segs[nx].a;
+            if (v.paused) v.play().catch(() => {});   // a piece that ran to the file's end stopped it
+            if (L.fireSfx) L.fireSfx(nx, L.segs[nx].a);   // each piece starts its own sounds
+          }
         }
       }
       rafRef.current = requestAnimationFrame(draw);
@@ -8616,13 +8778,40 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
   const play = () => {
     const v = videoRef.current;
     if (!v) return;
-    const L = latest.current;
-    if (v.currentTime < L.inPt || v.currentTime >= L.outPt - 0.02) v.currentTime = L.inPt;
+    const L = latest.current, segs = L.segs;
+    // Carry on in the piece under the playhead, or play the edit from the
+    // top: the hook when there is one, else the in-point (pickSeg).
+    let i = pickSeg(segs, v.currentTime, segIndex(segs, phaseRef.current));
+    if (i < 0) { i = 0; v.currentTime = segs[0].a; }
+    phaseRef.current = segs[i].hook ? 'hook' : 'main';
     v.play().catch(() => {});
-    if (L.fireSfx) L.fireSfx(v.currentTime);
+    if (L.fireSfx) L.fireSfx(i, v.currentTime);
     setPlay(true);
   };
   const togglePlay = () => { if (busy) return; latest.current.playing ? pause() : play(); };
+
+  // ── The hook's controls ──
+  // Drop the hook at what is on screen, a second early so the build-up is in
+  // it (people press a beat after they see the moment). Playback carries on.
+  const hookHere = () => {
+    const v = videoRef.current, L = latest.current;
+    if (!v || L.busy || !(L.dur >= HOOK_MIN)) return;
+    setHook(h => {
+      const len = Math.min(h ? h.len : 8, L.dur);
+      return { start: Math.round(Math.max(0, Math.min(L.dur - len, v.currentTime - 1)) * 10) / 10, len };
+    });
+  };
+  // Play the finished video from the top: the hook, then the cut.
+  const playHook = () => {
+    const v = videoRef.current, L = latest.current;
+    if (!v || L.busy) return;
+    phaseRef.current = L.segs[0].hook ? 'hook' : 'main';
+    v.currentTime = L.segs[0].a;
+    play();
+  };
+  const setHookLen = (n) => setHook(h => h
+    ? { start: Math.max(0, Math.min(h.start, (latest.current.dur || n) - n)), len: n } : h);
+  const clearHook = () => { setHook(null); phaseRef.current = 'main'; };
 
   const setInAt = (t) => {
     const L = latest.current;
@@ -8664,6 +8853,7 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
       else if (e.key === 'ArrowRight') { e.preventDefault(); step(e.shiftKey ? 1 : 1 / 30); }
       else if (e.key === 'i' || e.key === 'I') { if (v) setInAt(v.currentTime); }
       else if (e.key === 'o' || e.key === 'O') { if (v) setOutAt(v.currentTime); }
+      else if (e.key === 'h' || e.key === 'H') hookHere();
       else if (e.key === 'Home') { e.preventDefault(); seek(L.inPt); }
       else if (e.key === 'End')  { e.preventDefault(); seek(L.outPt - 0.05); }
     };
@@ -8841,11 +9031,15 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
     rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
     const finished = new Promise(res => { rec.onstop = res; });
 
-    // Seek to the in-point. Assigning the CURRENT time fires no 'seeked' event
-    // in most browsers, so waiting unconditionally would hang forever on a
-    // clip whose playhead is already parked there.
-    if (Math.abs(v.currentTime - inPt) > 0.01) {
-      v.currentTime = inPt;
+    // The pieces of the edit (the hook, then the cut). The paint loop draws
+    // the piece phaseRef names, so it is set before each one plays.
+    const segs = latest.current.segs, total = Math.max(0.1, editLength(segs));
+    phaseRef.current = segs[0].hook ? 'hook' : 'main';
+    // Seek to the first piece's start. Assigning the CURRENT time fires no
+    // 'seeked' event in most browsers, so waiting unconditionally would hang
+    // forever on a clip whose playhead is already parked there.
+    if (Math.abs(v.currentTime - segs[0].a) > 0.01) {
+      v.currentTime = segs[0].a;
       await waitFor(v, 'seeked', 3000);
     }
     dirtyRef.current = true;
@@ -8857,30 +9051,45 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
     // time it was driven.
     await new Promise(r => setTimeout(r, 150));
 
-    await v.play().catch(() => {});
-    // Sound effects into the recorded track, at the cut's offsets. Only
-    // possible when the clip's audio graph exists — it is the graph's `dest`
-    // the recorder is listening to. (The frame-accurate path renders them
-    // offline and needs none of this.)
-    if (g) scheduleSfx(g.ctx, g.sfx, latest.current.sfx, g.ctx.currentTime - (v.currentTime - inPt));
-    const span = Math.max(0.1, outPt - inPt);
-    const started = Date.now();
     let stalled = false;
-    await new Promise(res => {
-      const tick = () => {
-        if (cancelRef.current) return res();
-        // A minimum wall-clock floor guarantees at least one timeslice lands
-        // even for a very short trim.
-        const enough = Date.now() - started >= 400;
-        if (enough && (v.currentTime >= outPt || v.ended)) return res();
-        // Real time plus a margin: playback that has not reached the out
-        // point well after it should have is stuck, not slow.
-        if (Date.now() - started > span * 1000 + 6000) { stalled = true; return res(); }
-        setPct(Math.min(99, ((v.currentTime - inPt) / span) * 100));
-        setTimeout(tick, 100);
-      };
-      tick();
-    });
+    for (let k = 0; k < segs.length && !cancelRef.current && !stalled; k++) {
+      const seg = segs[k], inPt = seg.a, outPt = seg.b;
+      if (k > 0) {
+        // Between pieces the recorder is PAUSED, so the seek to the next one is
+        // not in the file: the hook ends and the cut starts on the next frame.
+        try { rec.pause(); } catch (e) {}
+        v.pause();
+        phaseRef.current = seg.hook ? 'hook' : 'main';
+        v.currentTime = inPt;
+        await waitFor(v, 'seeked', 3000);
+        dirtyRef.current = true;
+        await new Promise(r => setTimeout(r, 80));   // the paint loop draws the new piece first
+        try { rec.resume(); } catch (e) {}
+      }
+      await v.play().catch(() => {});
+      // Sound effects into the recorded track, at this piece's offsets. Only
+      // possible when the clip's audio graph exists — it is the graph's `dest`
+      // the recorder is listening to. (The frame-accurate path renders them
+      // offline and needs none of this.)
+      if (g) scheduleSfx(g.ctx, g.sfx, sfxWithin(latest.current.sfx, segs, k), g.ctx.currentTime - (seg.at + v.currentTime - inPt));
+      const span = Math.max(0.1, outPt - inPt);
+      const started = Date.now();
+      await new Promise(res => {
+        const tick = () => {
+          if (cancelRef.current) return res();
+          // A minimum wall-clock floor guarantees at least one timeslice lands
+          // even for a very short trim.
+          const enough = Date.now() - started >= 400;
+          if (enough && (v.currentTime >= outPt || v.ended)) return res();
+          // Real time plus a margin: playback that has not reached the out
+          // point well after it should have is stuck, not slow.
+          if (Date.now() - started > span * 1000 + 6000) { stalled = true; return res(); }
+          setPct(Math.min(99, ((seg.at + v.currentTime - inPt) / total) * 100));
+          setTimeout(tick, 100);
+        };
+        tick();
+      });
+    }
     v.pause();
     // Flush whatever is buffered before stopping; some builds only emit the
     // tail on request.
@@ -8931,10 +9140,13 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
       if (faSup) {
         // Paint for an EXACT media time, not whatever currentTime reads on
         // this tick: the frame being encoded is the one rVFC just presented.
-        const paintAt = (t) => paintFrame(c.getContext('2d'), v,
-          { ...opts(), t, caption: capOn ? activeCaption(caps, t) : null });
+        // And for the piece it belongs to: the hook and the cut are painted
+        // differently at their starts (segLook).
+        const paintAt = (t, seg) => paintFrame(c.getContext('2d'), v,
+          { ...opts(), t, caption: capOn ? activeCaption(caps, t) : null,
+            ...segLook(seg, segs.length > 1, transIn, textAnim) });
         result = await exportFrameAccurate(faSup, {
-          v, c, paint: paintAt, inPt, outPt, outW, outH, fps: out.hd ? 60 : 30, hd: out.hd,
+          v, c, paint: paintAt, segs, outW, outH, fps: out.hd ? 60 : 30, hd: out.hd,
           srcUrl: clip.url, onPct: setPct, cancel: cancelRef, sfx: latest.current.sfx });
       } else {
         result = await exportRecorder();
@@ -8977,7 +9189,7 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
           await fetch('/publish/schedule', { method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ upload_id: saved.id, caption: '', platforms: [],
-                                   due_at: 0, duration_s: clipSecs, ratio, fmt: ext }) });
+                                   due_at: 0, duration_s: editSecs, ratio, fmt: ext }) });
         }
         setDone((schedulerOn ? 'Exported and added to your Scheduler.'
                              : 'Exported and saved to your Clip Editor library.')
@@ -9000,16 +9212,19 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
       setBusy(false); setPlay(false);
       latest.current.busy = false;
       dirtyRef.current = true;
+      phaseRef.current = 'main';
       seek(latest.current.inPt);
     }
   };
 
   const clipSecs = Math.max(0, outPt - inPt);
+  // The finished video's length: the cut plus the hook in front of it.
+  const editSecs = clipSecs + (hw ? hw.len : 0);
   const recType = pickRecorderType();
   // Frame-accurate where the browser can, the recorder where it cannot; the
   // button is live if either path exists.
   const canExport = (!!faSup || !!recType) && dur > 0;
-  const eta = Math.max(1, Math.round(clipSecs));
+  const eta = Math.max(1, Math.round(editSecs));
   const fmtOut = faSup ? (faSup.ext === 'mp4' ? 'MP4' : 'WebM') : (recType.includes('mp4') ? 'MP4' : 'WebM');
   const framed = zoom !== 1 || offX !== 0 || offY !== 0;
   const shape = RATIOS.find(r => r[0] === ratio) || RATIOS[0];
@@ -9063,16 +9278,20 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
             <EdTimeline dur={dur} inPt={inPt} outPt={outPt} thumbs={thumbs} headRef={headRef}
               disabled={busy || !!(aeJob && aeJob.status === 'rendering' && tpl === 'auto')}
               onIn={setInAt} onOut={setOutAt} onSeek={t=>seek(t)} onDragState={onDragState}
-              whole={tpl === 'auto'}/>
+              whole={tpl === 'auto'}
+              hook={hw ? {start: hw.start, len: hw.len} : null}
+              onHook={s0=>setHook(h=>h ? {...h, start: Math.round(s0 * 10) / 10} : h)}
+              onHookLen={n=>setHook(h=>h ? {...h, len: Math.round(n * 2) / 2} : h)}
+              onHookDone={playHook}/>
 
             {tpl === 'auto'
               ? <div className="ed-tlinfo">
                   <span><i>Whole clip</i> {edTime(dur)}</span>
-                  <span className="mid">Edited automatically</span>
+                  <span className="mid">{hw ? 'Opens on the hook' : 'Edited automatically'}</span>
                 </div>
               : <div className="ed-tlinfo">
                   <span><i>Start</i> {edTime(inPt)}</span>
-                  <span className="mid"><i>Cut</i> {clipSecs.toFixed(1)}s</span>
+                  <span className="mid"><i>Cut</i> {clipSecs.toFixed(1)}s{hw ? ' + ' + hw.len.toFixed(1) + 's hook' : ''}</span>
                   <span><i>End</i> {edTime(outPt)}</span>
                 </div>}
             </div>
@@ -9105,6 +9324,44 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
                 ))}
               </div>
               {tpl && <div className="ed-note">{(TEMPLATES.find(t => t.id === tpl) || {}).desc}</div>}
+            </div>
+
+            {/* THE HOOK (owner, 2026-12-08): a few seconds from anywhere in
+                the clip, played FIRST to grab attention, then the clip.
+                Every style has it, Auto Edit included. Watch, press Hook
+                here at the moment, check it with Play hook; the pink box on
+                the timeline moves it and its right edge sets the length. */}
+            <div className="ed-quick">
+              <div className="ed-sec-t">Hook</div>
+              {!hw && dur >= HOOK_MIN && <div className="ed-note">
+                Open on the best moment to grab attention, then the clip plays. Play the video and
+                press <b>Hook here</b> when it happens.
+              </div>}
+              {dur > 0 && dur < HOOK_MIN && <div className="ed-note">This clip is too short for a hook.</div>}
+              <div className="ed-row">
+                <button className={'rd-btn sm ed-wide' + (hw ? '' : ' grad')} disabled={busy || !(dur >= HOOK_MIN)}
+                  onClick={hookHere} title="Hook here (H)">
+                  <Icon name="zap" size={13}/>&nbsp;{hw ? 'Move hook here' : 'Hook here'}
+                </button>
+                {hw && <button className="rd-btn sm grad ed-wide" disabled={busy} onClick={playHook}>
+                  <Icon name="play" size={13}/>&nbsp;Play hook
+                </button>}
+              </div>
+              {hw && <>
+                <div className="ed-row">
+                  <span className="ed-note" style={{flex:1,fontVariantNumeric:'tabular-nums'}}>
+                    {edTime(hw.start)} – {edTime(hw.end)} plays first
+                  </span>
+                  <button className="rd-btn sm" disabled={busy} onClick={clearHook}>Remove</button>
+                </div>
+                <div className="ed-seg ed-seg-sm">
+                  {HOOK_LENS.filter(n => n <= dur).map(n => (
+                    <button key={n} className={Math.abs(hw.len - n) < 0.05 ? 'on' : ''} disabled={busy}
+                      onClick={()=>setHookLen(n)}>{n}s</button>
+                  ))}
+                </div>
+                <div className="ed-note">Drag the pink box under the video to move it, its right edge to change the length.</div>
+              </>}
             </div>
 
             {tpl === 'auto' ? <AutoEditSide/> : <>
@@ -9350,13 +9607,14 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
         <div className="ed-foot">
           {tpl === 'auto' ? (()=>{
             const rendering = !!(aeJob && aeJob.status === 'rendering');
-            const secs = Math.min(dur || 0, 170);
+            // The server's join overlaps the hook and the clip by half a second.
+            const secs = Math.min(dur || 0, 170) + (hw ? hw.len - 0.5 : 0);
             return <>
               <button className="rd-btn grad ed-export" onClick={makeAutoEdit} disabled={rendering || !dur}>
                 <Icon name="sparkles" size={14}/>&nbsp;{rendering ? 'Rendering…' : 'Make auto-edit · 9:16 · ' + secs.toFixed(1) + 's'}
               </button>
               {!rendering && !aeErr && (!aeJob || aeJob.status !== 'failed') &&
-                <div className="ed-note">Made on our server from the whole video — a few minutes. It lands in your library; nothing is posted.</div>}
+                <div className="ed-note">Made on our server from the whole video{hw ? ', opening on your hook' : ''} — a few minutes. It lands in your library; nothing is posted.</div>}
               {rendering && <div className="ed-note">Rendering on the server{aeJob.stage && AE_STAGE[aeJob.stage] ? ' (' + AE_STAGE[aeJob.stage] + ')' : ''}, started {new Date((aeJob.at || Date.now()/1000) * 1000).toLocaleTimeString()}. You can close this; the Clip Editor list shows how it is going, and it lands there on its own.</div>}
               {aeErr && <div className="ed-warn">{aeErr}</div>}
               {aeJob && aeJob.status === 'failed' && <div className="ed-warn">{aeJob.error || 'That render failed.'}</div>}
@@ -9375,13 +9633,13 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
           {busy && <div className="ed-grp">
             <div className="ed-prog"><i style={{transform:'scaleX(' + (pct/100) + ')'}}/></div>
             <div className="ed-row">
-              <span className="ed-note" style={{flex:1}}>Rendering {edTime(Math.min(clipSecs, clipSecs*pct/100))} of {edTime(clipSecs)}</span>
+              <span className="ed-note" style={{flex:1}}>Rendering {edTime(Math.min(editSecs, editSecs*pct/100))} of {edTime(editSecs)}</span>
               <button className="rd-btn sm danger" onClick={()=>{cancelRef.current=true;}}>Cancel</button>
             </div>
           </div>}
 
           {!busy && <button className="rd-btn grad ed-export" onClick={runExport} disabled={!canExport}>
-            <Icon name="download" size={14}/>&nbsp;Export · {shape[2]} {ratio} · {clipSecs.toFixed(1)}s
+            <Icon name="download" size={14}/>&nbsp;Export · {shape[2]} {ratio} · {editSecs.toFixed(1)}s
           </button>}
 
           {!canExport && dur > 0 &&

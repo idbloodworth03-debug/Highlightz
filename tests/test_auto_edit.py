@@ -464,20 +464,22 @@ def test_the_editor_follows_the_job_live_and_after_a_reconnect():
     assert "autoEditOn={!!(me && me.is_admin)}" in page
 
 
-def test_the_editors_auto_edit_has_no_hook_picker():
-    """Owner, 2026-09-28: "remove the hook part from the current suggested
-    auto editor tab because I want it to be fully auto after a user accepts a
-    clip." No pink box on the timeline, no Hook here / Play hook, no choice of
-    how it starts; the Auto Edit side panel asks for nothing."""
+def test_the_editors_auto_edit_sends_the_hook_when_one_is_set():
+    """Owner, 2026-09-28, removed the hook picker ("I want it to be fully auto
+    after a user accepts a clip"); owner, 2026-12-08, asked for it back in the
+    editor: "make it so they can set a hook and have it played at the
+    beginning." So the editor has a hook for EVERY style (tests/
+    test_editor_hook.py), and Auto Edit sends it to the server when one is
+    set — nothing when none is, so one press still makes the edit.
+    Autopilot and the clip popup stay fully automatic: no picker there."""
     from src.dashboard.aurora_html import DASHBOARD_HTML as page
-    tl = page[page.index("function EdTimeline("):page.index("function ClipEditor(")]
-    assert "ed-hook" not in tl and "hooklen" not in tl and "onHook" not in tl
     a = page.index("function ClipEditor(")
     ed = page[a:page.index("/* ── Scheduler", a)]
-    for gone in ("hookOn", "hookStart", "hookLen", "chooseHook", "hookHere", "playHook", "hookStop"):
-        assert gone not in ed, f"{gone} is still in the editor"
     assert "whole={tpl === 'auto'}" in ed, "trim handles still shown for Auto Edit"
+    assert "body: JSON.stringify({captions: true, hook: hk ? {start: hk.a, end: hk.b} : null})" in ed
+    # The side panel says nothing has to be picked; the hook is optional.
     side = page[page.index("function AutoEditSide("):page.index("function capWrap(")]
     for gone in ("Start with a hook", "Just the clip", "Hook here", "Play hook"):
         assert gone not in side
-    assert "body: JSON.stringify({captions: true})" in ed, "the editor still sends a hook"
+    panel = page[page.index("function AutoEditPanel("):page.index("function AutoEditPanel(") + 4000]
+    assert "/hook'" not in panel and "Hook here" not in panel, "the clip popup grew a picker again"

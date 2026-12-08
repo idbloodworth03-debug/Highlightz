@@ -902,14 +902,16 @@ def test_no_frame_is_ever_dropped_on_purpose():
     assert "enc.encodeQueueSize > 6 && !v.paused" in fa and "v.pause();" in fa
     assert "md.presentedFrames - lastPresented > 1" in fa
     assert "v.playbackRate = v.playbackRate / 2" in fa
-    assert "v.currentTime = inPt + lastTs / 1e6;" in fa, "an element skip is not recovered"
+    # Per piece since the hook (2026-12-08): `base` is the piece's place in
+    # the finished video, so the seek-back lands inside the same piece.
+    assert "v.currentTime = inPt + (lastTs - base) / 1e6;" in fa, "an element skip is not recovered"
     assert "if (ts > lastTs)" in fa, "re-presented frames would be encoded twice"
 
 
 def test_frames_carry_media_time_not_wall_time():
     """That is what makes a slower pass produce the same file."""
     fa = _fa()
-    assert "const ts = Math.round((mt - inPt) * 1e6);" in fa
+    assert "const ts = base + Math.round((mt - inPt) * 1e6);" in fa
     assert "new VideoFrame(c, { timestamp: ts" in fa
 
 
@@ -1048,7 +1050,7 @@ def test_the_export_mixes_the_sound_effects_into_the_offline_render():
     a = SRC[SRC.index("async function _encodeAudioOffline("):SRC.index("async function exportFrameAccurate(")]
     assert "scheduleSfx(off, off.destination, sfx, 0)" in a
     assert "if (!decoded && !haveSfx) return null;" in a
-    assert "_encodeAudioOffline(sup, srcUrl, inPt, outPt, sfx)" in SRC
+    assert "_encodeAudioOffline(sup, srcUrl, segs, sfx)" in SRC
 
 
 def test_the_recorder_export_and_the_preview_share_the_live_graph():
@@ -1056,9 +1058,11 @@ def test_the_recorder_export_and_the_preview_share_the_live_graph():
     assert "sfx.connect(monitor); sfx.connect(dest);" in g, \
         "effects would be heard but not recorded, or recorded but not heard"
     rec = SRC[SRC.index("const exportRecorder = async () => {"):SRC.index("const runExport = async () => {")]
-    assert "scheduleSfx(g.ctx, g.sfx, latest.current.sfx" in rec
-    assert "if (L.fireSfx) L.fireSfx(v.currentTime);" in SRC, "play() does not start the sounds"
-    assert "if (L.fireSfx) L.fireSfx(L.inPt);" in SRC, "the preview loop does not restart the sounds"
+    # Piece by piece since the hook (2026-12-08): each piece schedules its
+    # own sounds as it starts, because the jump between pieces is a seek.
+    assert "scheduleSfx(g.ctx, g.sfx, sfxWithin(latest.current.sfx, segs, k)" in rec
+    assert "if (L.fireSfx) L.fireSfx(i, v.currentTime);" in SRC, "play() does not start the sounds"
+    assert "if (L.fireSfx) L.fireSfx(nx, L.segs[nx].a);" in SRC, "the preview loop does not restart the sounds"
 
 
 def test_the_frame_accurate_export_receives_the_plan():

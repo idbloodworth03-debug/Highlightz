@@ -11695,6 +11695,44 @@ Tests: `tests/test_audit_nov24.py`, the three journal tests in
 `tests/test_funnel.py` rewritten for the new rule. Browser: every screen for
 Pro, Free and staff at 390 and 1440, no console errors, no failed requests.
 
+## The Clip Editor has a hook again, for every style (2026-12-08)
+
+Owner: "the hook part is gone in the editor. I want people to be able to
+select a moment during the video they can show in the beginning to grab the
+viewers attention make it so they can set a hook and have it played at the
+beginning." (The 2026-09-28 removal was of the Auto Edit-only picker; the
+owner has now asked for it back. Autopilot and the clip popup stay fully
+automatic: no picker there.)
+
+- **What the user does:** in the editor's side panel, under Style, the
+  **Hook** section: play the video, press **Hook here** (or `H`) at the
+  moment. The hook lands a second early so the build-up is in it, 8 s long
+  by default (5 / 8 / 10 s buttons). A pink HOOK box appears on the timeline:
+  drag it to move it, drag its right edge to change the length. **Play hook**
+  plays the finished video from the top. **Remove** takes it away.
+- **What the video is:** the hook first, then the cut (in-point to
+  out-point), as pieces played back to back (`editSegments` in
+  `aurora_html.py`). The hook can come from anywhere in the clip. At the join
+  the cut opens on a zoom punch with a whoosh, its title already up. The
+  preview plays it the same way and loops hook, cut, hook.
+- **Export:** both paths render the pieces. The fast (WebCodecs) path encodes
+  each piece with its frames stamped at the piece's place in the file, with a
+  keyframe at the join; the audio is rendered offline per piece. The recorder
+  fallback pauses the recorder across the seek. The Export button, the
+  progress and the Scheduler's length include the hook.
+- **Auto Edit style:** sends the hook (`{start, end}`, 5-10 s, the server's
+  own rule in `src/autopilot/plan.py`) with "Make auto-edit"; nothing is sent
+  when none is set, so one press still makes the edit.
+- Also fixed: editor times printed one tenth low for some values (22.4 showed
+  as 22.3, floating point in `edTime`).
+
+Verified in Chromium against a local server, with a source whose colour
+encodes its time: hook 14.4-22.4 s and cut 2-9 s exported to 15.0 s with the
+hook's frames first and the cut's after the join, sound on both sides. The
+recorder fallback gave the same order, and Auto Edit posted the hook. Tests:
+`tests/test_editor_hook.py` (runs the piece helpers in node);
+`tests/test_auto_edit.py`'s old "no hook picker" test now pins the new rule.
+
 ## Kick VODs can be scanned (2026-12-08)
 
 Owner: "can we make it so you can scan kick vods". Probed from production
