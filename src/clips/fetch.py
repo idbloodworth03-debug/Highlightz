@@ -13,6 +13,13 @@ existed permanently stuck. That decision and its reasoning are recorded in
 docs/HANDOFF.md; do not quietly restore the old constraint, and do not quietly
 widen this one either.
 
+KICK, SINCE 2026-12-08. A Kick Highlight (a viewer's clip on Kick, see
+`kick.recent_clips`) has no embed, so it plays here only once its video is on
+our disk. Its video is an HLS playlist on clips.kick.com, and ffmpeg copies it
+to an MP4 without re-encoding (checked from production that day: 31 s, 1080p,
+31 MB). Same slot, same dedupe, same `.part`-then-rename, same caps, same
+switch, and the same opt-out check, against Kick's list.
+
 HOW, AND WHY THIS WAY. The thumbnail-to-MP4 rewrite every blog post describes
 is dead; `src/maintenance/probe_clip_media.py` proved that against prod in
 July. What works is Twitch's playback-token GraphQL call, which is what every
@@ -84,6 +91,33 @@ def clip_url(slug: str) -> str | None:
     return f"https://clips.twitch.tv/{slug}"
 
 
+def kick_source(clip: dict) -> str | None:
+    """A Kick Highlight's video playlist, if it is one we will hand to ffmpeg:
+    exactly the clips.kick.com shape, and a Kick clip id beside it."""
+    from src.ingestion.platform import kick
+    if clip.get("platform") != "kick":
+        return None
+    url = clip.get("kick_video_url") or ""
+    if not kick.clip_video_ok(url) or not kick.CLIP_ID_RE.match(clip.get("kick_clip_id") or ""):
+        return None
+    return url
+
+
+def source_args(clip: dict) -> tuple[str, str | None]:
+    """What fetch() takes for this clip: (slug, kick_url)."""
+    if clip.get("platform") == "kick":
+        return clip.get("kick_clip_id") or "", kick_source(clip)
+    return clip.get("twitch_clip_id") or "", None
+
+
+async def fetch_clip(clip: dict):
+    """fetch() for a clip record, whichever platform it came from."""
+    slug, kick_url = source_args(clip)
+    if clip.get("platform") == "kick":
+        return await fetch(clip.get("id") or "", slug, kick_url=kick_url or "")
+    return await fetch(clip.get("id") or "", slug)
+
+
 def fetchable(clip: dict) -> bool:
     """Whether this clip COULD be fetched: the feature is on, it is a Twitch
     clip, it carries a usable slug, and the broadcaster has not opted out.
@@ -99,6 +133,15 @@ def fetchable(clip: dict) -> bool:
     from src.auth import optout
     if not enabled():
         return False
+    if clip.get("platform") == "kick":
+        # A Kick Highlight. A Kick clip Highlightz cut itself has no
+        # playlist and is not fetchable: there is nowhere to fetch it from.
+        if kick_source(clip) is None:
+            return False
+        try:
+            return not optout.is_opted_out(clip.get("channel") or "", "kick")
+        except Exception:
+            return False
     if (clip.get("platform") or "twitch") != "twitch":
         return False
     if clip_url(clip.get("twitch_clip_id") or "") is None:
@@ -117,22 +160,45 @@ def in_flight(clip_id: str) -> bool:
     return clip_id in _inflight
 
 
-async def fetch(clip_id: str, slug: str):
+async def fetch(clip_id: str, slug: str, kick_url: str | None = None):
     """Fetch one clip. Returns the file path. Raises FetchDisabled or
     FetchFailed. A concurrent call for the same clip joins the download that
-    is already running and gets the same result."""
+    is already running and gets the same result. With `kick_url` it is a Kick
+    Highlight, copied from that playlist by ffmpeg; otherwise Twitch."""
     if not enabled():
         raise FetchDisabled("clip fetching is switched off")
     task = _inflight.get(clip_id)
     if task is None:
-        task = asyncio.create_task(_run(clip_id, slug), name=f"fetch-{clip_id}")
+        task = asyncio.create_task(_run(clip_id, slug, kick_url), name=f"fetch-{clip_id}")
         _inflight[clip_id] = task
         task.add_done_callback(lambda _t: _inflight.pop(clip_id, None))
     return await task
 
 
-async def _run(clip_id: str, slug: str):
-    url = clip_url(slug)
+def _argv(url: str, part, kick: bool) -> list[str]:
+    """The download command. One argv, never a shell string, and the URL has
+    passed a shape check before it gets here."""
+    if kick:
+        # Copy, never encode: what Kick encoded is what is kept, and an
+        # encoder here would fight the audio meters for the one core.
+        return [settings.ffmpeg_path, "-nostdin", "-v", "error", "-y",
+                "-i", url, "-c", "copy", "-movflags", "+faststart",
+                "-f", "mp4", str(part)]
+    return [settings.streamlink_path,
+            "--loglevel", "warning",
+            "--force",                 # overwrite a stale .part
+            "-o", str(part),
+            url,
+            "best"]
+
+
+async def _run(clip_id: str, slug: str, kick_url: str | None = None):
+    from src.ingestion.platform import kick
+    if kick_url is not None:
+        url = kick_url if kick.clip_video_ok(kick_url) else None
+    else:
+        url = clip_url(slug)
+    tool = "ffmpeg" if kick_url is not None else "streamlink"
     out = clip_files.path_for(clip_id)
     if url is None or out is None:
         raise FetchFailed("not a fetchable clip")
@@ -154,12 +220,7 @@ async def _run(clip_id: str, slug: str):
         proc = None
         try:
             proc = await asyncio.create_subprocess_exec(
-                settings.streamlink_path,
-                "--loglevel", "warning",
-                "--force",                 # overwrite a stale .part
-                "-o", str(part),
-                url,
-                "best",
+                *_argv(url, part, kick_url is not None),
                 stdout=asyncio.subprocess.DEVNULL,
                 stderr=asyncio.subprocess.PIPE,
             )
@@ -179,13 +240,13 @@ async def _run(clip_id: str, slug: str):
 
             tail = (err or b"").decode(errors="replace")[-300:].strip()
             if proc.returncode != 0:
-                raise FetchFailed(f"streamlink exited {proc.returncode}: {tail}")
+                raise FetchFailed(f"{tool} exited {proc.returncode}: {tail}")
             try:
                 size = part.stat().st_size
             except OSError:
                 size = 0
             if size == 0:
-                raise FetchFailed(f"streamlink wrote nothing: {tail}")
+                raise FetchFailed(f"{tool} wrote nothing: {tail}")
             if size > settings.clip_fetch_max_mb * MB:
                 raise FetchFailed(f"file is {size // MB} MB, over the "
                                   f"{settings.clip_fetch_max_mb} MB ceiling")

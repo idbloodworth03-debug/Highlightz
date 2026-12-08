@@ -516,7 +516,8 @@ def test_edit_is_offered_for_a_fetchable_clip():
 def test_the_modal_offers_the_fetch_too():
     modal = _modal()
     assert "clip.fetchable" in modal and "hz_fetch_clip" in modal
-    assert "Getting the video from Twitch" in modal
+    # Names where it comes from: Twitch, or Kick for a Kick Highlight (2026-12-08).
+    assert "Getting the video from {outName}" in modal
 
 
 def test_app_owns_the_fetch_and_the_download_that_follows():

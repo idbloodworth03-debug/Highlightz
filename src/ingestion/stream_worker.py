@@ -603,8 +603,12 @@ class StreamWorker:
         """
         from src.trigger import viewer_clips, suggested_clips
         chan = self._config.channel
-        # Twitch only: viewer clips come from Helix, and a Kick channel with
-        # the same name would be looked up as a Twitch user of that name.
+        if self._config.platform_name == "kick":
+            await self._record_kick_clips()
+            return
+        # Twitch from here on: viewer clips come from Helix, and a Kick
+        # channel with the same name would be looked up as a Twitch user of
+        # that name.
         if self._config.platform_name != "twitch":
             return
         # Gate is shared across every worker on this channel: five users
@@ -629,6 +633,48 @@ class StreamWorker:
         # Outside the try above so a poll failure does not skip suggestions
         # that ripened on an EARLIER poll — the buffer holds them, and a single
         # failed Helix call should not strand a moment the crowd already picked.
+        try:
+            await self._land_suggestions(buf)
+        except Exception as exc:
+            log.debug("suggested_clip_failed", channel=chan, error=str(exc))
+
+    async def _record_kick_clips(self) -> None:
+        """Kick Highlights: what viewers clipped on this Kick channel.
+
+        The Twitch path above, minus the learning half. Same shared poll gate
+        (under its own key, so a Twitch channel of the same name keeps its
+        own clock), same buffer rules under a Kick-only key, same landing.
+        Nothing here is ours on Kick to exclude: Kick has no clips API, so
+        Highlightz never makes a Kick clip, and the creator/slug sets are empty.
+
+        Only while clips can be fetched. A Kick clip has no embed: it plays,
+        edits and posts only once its video is on our disk, so with fetching
+        off (or the broadcaster opted out) a Highlight would be a picture
+        that does nothing, and none is offered.
+        """
+        from src.trigger import viewer_clips, suggested_clips
+        from src.clips import fetch as clip_fetch
+        chan = self._config.channel
+        key = "kick:" + chan
+        if not clip_fetch.enabled() or not viewer_clips.due(key):
+            return
+        viewer_clips.mark_polled(key)
+        try:
+            from src.auth import optout
+            if optout.is_opted_out(chan, "kick"):
+                return
+        except Exception:
+            return
+        buf = suggested_clips.buffer_for(chan, platform="kick")
+        try:
+            from src.ingestion.platform import kick
+            rows = await kick.recent_clips(chan)
+            if rows:
+                buf.offer(rows, set(), set())
+        except Exception as exc:
+            log.debug("kick_viewer_clips_failed", channel=chan, error=str(exc))
+        # Outside the try, as on Twitch: a failed poll must not strand a
+        # moment that ripened on an earlier one.
         try:
             await self._land_suggestions(buf)
         except Exception as exc:
@@ -666,7 +712,9 @@ class StreamWorker:
         # smaller correct change: ripening a moment is genuinely shared work
         # and should happen once, while DELIVERY is per-user and already has
         # per-user rules — dismissals and budget — inside _land_for_user.
-        watchers = await host.watchers_of(self._config.channel)
+        # On this platform only: a Kick channel and a Twitch channel can share
+        # a name, and one's Highlights are not the other's.
+        watchers = await host.watchers_of(self._config.channel, self._config.platform_name)
         if self._config.user_id and self._config.user_id not in watchers:
             # Our own user always counts, even if the registry has not caught
             # up. Losing this worker's suggestions to a bookkeeping lag would
@@ -955,6 +1003,11 @@ async def _land_for_user(ripe, uid: str, info, platform_name: str) -> None:
             log.info("suggested_clip_skipped_budget", channel=s.channel,
                      user_id=uid, waiting=used, suggestion_cap=room)
             break
+        # A KICK HIGHLIGHT HAS NO EMBED. The buffer carried the clip's HLS
+        # playlist in its embed slot; it becomes `kick_video_url`, which the
+        # fetcher downloads (src/clips/fetch.py), and the clip links to the
+        # channel page. An m3u8 in embed_url would be put in an iframe.
+        kick = platform_name == "kick"
         meta = ClipMetadata(
             channel=s.channel,
             platform=platform_name,
@@ -972,9 +1025,12 @@ async def _land_for_user(ripe, uid: str, info, platform_name: str) -> None:
             clip_title=s.title,
             duration_seconds=s.duration or 30.0,
             user_id=uid,
-            twitch_clip_id=s.slug,
-            twitch_url=s.url,
-            embed_url=s.embed_url,
+            twitch_clip_id="" if kick else s.slug,
+            twitch_url="" if kick else s.url,
+            embed_url="" if kick else s.embed_url,
+            kick_clip_id=s.slug if kick else "",
+            kick_video_url=s.embed_url if kick else "",
+            platform_url=s.url if kick else "",
             thumbnail_url=s.thumbnail_url,
             # Zero, and deliberately: no score was consulted to get here.
             trigger_score=0.0,

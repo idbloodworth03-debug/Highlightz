@@ -136,6 +136,9 @@ def test_what_the_code_stores_on_a_clip_is_what_the_policy_describes():
         # switch is on (api._FILEONLY_FIELDS); never set while it is off.
         # tests/test_twitch_file_fallback.py holds both directions.
         "file_only", "fallback_reason",
+        # A Highlight from Kick: the clip's Kick id and its video's address
+        # on Kick, disclosed in the clip-metadata bullet (2026-12-08).
+        "kick_clip_id", "kick_video_url",
     }
     actual = {f.name for f in dataclasses.fields(ClipMetadata)}
     undisclosed = actual - covered

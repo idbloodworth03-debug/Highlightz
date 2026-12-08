@@ -192,7 +192,7 @@ def test_the_stream_worker_goes_through_the_seam_for_everything():
     src = pathlib.Path("src/ingestion/stream_worker.py").read_text()
     assert "dashboard_api" not in src and "_api." not in src
     for call in ("host.release_live_slot(self._stream_key)", "await host.acquire_live_slot(_sk)",
-                 "await host.watchers_of(self._config.channel)", "await host.suggestion_room(uid)",
+                 "await host.watchers_of(self._config.channel, self._config.platform_name)", "await host.suggestion_room(uid)",
                  "await host.on_clip_file_ready(clip_id)", "await host.notify_clip_ready(meta.to_dict())"):
         assert src.count(call) == 1, call
     assert src.count("await host.broadcast(") == 6

@@ -89,10 +89,14 @@ def release_live_slot(stream_key: str) -> None:
     _api().release_live_slot(stream_key)
 
 
-async def watchers_of(channel: str) -> list[str]:
+async def watchers_of(channel: str, platform: str | None = None) -> list[str]:
     if _remote is not None:
-        return list(await _remote.watchers_of(channel))
-    return _api().watchers_of(channel)
+        if platform is None:
+            return list(await _remote.watchers_of(channel))
+        return list(await _remote.watchers_of(channel, platform))
+    if platform is None:
+        return _api().watchers_of(channel)
+    return _api().watchers_of(channel, platform)
 
 
 async def suggestion_room(uid: str) -> tuple[int, int]:

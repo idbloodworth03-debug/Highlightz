@@ -30,6 +30,11 @@ class ClipMetadata:
     # Where the clip CAME FROM when there is no platform-hosted clip to link
     # to: on Kick this is the channel page. The card's "Open on Kick" link.
     platform_url: str = ""
+    # A KICK HIGHLIGHT: a viewer's clip on Kick (src/ingestion/platform/kick.py,
+    # recent_clips). Kick hosts it but offers no embed, so it plays here only
+    # once its video is fetched from this HLS playlist (src/clips/fetch.py).
+    kick_clip_id: str = ""
+    kick_video_url: str = ""
     # THE CLIP IS ONLY THE FILE Highlightz cut from live capture: there is no
     # platform-hosted clip behind it. Every Kick clip is this by nature (and
     # does not set the flag: its platform says so). On Twitch it is set when
@@ -90,4 +95,8 @@ class ClipMetadata:
             "suggested": self.suggested,
             "clipper_count": self.clipper_count,
             "suggested_views": self.suggested_views,
+            # Only on a Kick Highlight, so no other clip record changes shape.
+            **({"kick_clip_id": self.kick_clip_id,
+                "kick_video_url": self.kick_video_url}
+               if (self.kick_clip_id or self.kick_video_url) else {}),
         }

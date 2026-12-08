@@ -521,18 +521,18 @@ def test_the_terms_and_the_privacy_policy_say_it_only_while_it_is_true():
     assert "Where Twitch does not create the clip" in on_tos
     assert "no clip is created on Twitch in that case" in on_tos
     assert "restricted or switched off clipping on their channel" in on_tos
-    assert "and on Kick (and on Twitch, where Twitch does not create the clip) the only form the clip takes" in on_priv
+    assert "caught on Kick (and on Twitch, where Twitch does not create the clip) the only form the clip takes" in on_priv
     # And the list of what a clip stores names the two fields the record gained.
     assert "we record that it is, and which reason Twitch gave" in on_priv
     assert "that clip is not hosted by Twitch" in on_priv
     assert "which reason Twitch gave" not in off_priv
     assert "Where Twitch does not create the clip" not in off_tos
-    assert "and on Kick the only form the clip takes" in off_priv
+    assert "caught on Kick the only form the clip takes" in off_priv
     for page in (on_tos, on_priv, off_tos, off_priv, dash.TOS_HTML, dash.PRIVACY_HTML):
         assert "FILEONLY" not in page, "a placeholder was served"
     # Served as the switch stands (off in this test run).
     assert "Where Twitch does not create the clip" not in dash.TOS_HTML
-    assert "and on Kick the only form the clip takes" in dash.PRIVACY_HTML
+    assert "caught on Kick the only form the clip takes" in dash.PRIVACY_HTML
 
 
 def test_no_new_event_was_invented_for_it():

@@ -11695,6 +11695,47 @@ Tests: `tests/test_audit_nov24.py`, the three journal tests in
 `tests/test_funnel.py` rewritten for the new rule. Browser: every screen for
 Pro, Free and staff at 390 and 1440, no console errors, no failed requests.
 
+## Kick Highlights: what viewers clip on Kick, in Clip Review (2026-12-08)
+
+Owner: "is there a way to see what other people are clipping on kick like how
+we have highlight clips on twitch". Checked from production before building:
+`https://kick.com/api/v2/channels/<slug>/clips` (the site's endpoint, the same
+door `search_channels` and `top_streams` use, with `_BROWSER_HEADERS`)
+answered HTTP 200 on four channels, twenty clips each, newest first with no
+parameters; each clip's `video_url` is an HLS playlist on `clips.kick.com`,
+and ffmpeg `-c copy` turned one into a 31 s 1080p MP4 on the server. Kick has
+no official clips API: this endpoint can change or close without notice, the
+same risk the add-stream suggestions already carry.
+
+- **Poll** (`stream_worker._record_kick_clips`): every 90 s per Kick channel
+  under its own gate key `kick:<slug>` (`viewer_clips.mark_polled`), only
+  while `CLIP_FETCH_ENABLED` is on and the broadcaster has not opted out on
+  Kick. `kick.recent_clips` shape-checks every row (clip id, a
+  `clips.kick.com/.../*.m3u8` URL and nothing else, a UTC time; private clips
+  and other channels' clips dropped) and hands Helix-shaped rows to the same
+  `SuggestionBuffer`, under its own key (`buffer_for(chan, platform="kick")`),
+  so ripening, clustering, the hourly cap, dismissals and budgets are
+  Twitch's. No learning record is written for Kick.
+- **Watchers per platform.** `watchers_of(channel, platform)` now filters by
+  platform (missing = Twitch), through `host`, `remote` and the ingest
+  handler. This also stops a Twitch Highlight landing for somebody watching a
+  same-named Kick channel, which it could before.
+- **The clip** is `platform: kick, suggested: true` with `kick_clip_id` and
+  `kick_video_url` (the playlist), `platform_url` the channel page, and NO
+  `embed_url`/`twitch_*` (an m3u8 in an iframe would be a broken player).
+  Kick's clip page URL is not linked: it was never confirmed to open.
+- **Video**: `src/clips/fetch.py` copies the playlist with ffmpeg (no
+  encoder), through the same slot, dedupe, `.part` rename, caps and switch as
+  Twitch, and checks Kick's opt-out list. A new Kick Highlight is fetched at
+  once (`_fetch_when_capture_misses` skips the capture wait: nothing captures
+  a viewer's clip). Opening one without its video asks for it again; the modal
+  says "Getting the video from Kick" and offers "Get it from Kick" after a
+  failure. The videoless-Kick sweep leaves a fetchable Highlight alone.
+- **Terms and Privacy** now say a Kick viewer clip's video is retrieved from
+  Kick; all three legal pages re-dated December 8, 2026.
+
+Tests: `tests/test_kick_highlights.py`.
+
 ## YouTube uploads today, on the Admin page (2026-12-07)
 
 Owner: "add a daily counter to track youtube uploads to the admin tab so I can

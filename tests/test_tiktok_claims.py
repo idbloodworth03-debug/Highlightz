@@ -57,6 +57,7 @@ def test_the_privacy_policy_says_how_tiktok_posting_works():
     assert "the picture is not stored" in p
     # Re-dated with the Terms and the Cookie Policy when campaigns were added
     # (2026-10-23), and again when the Cookie Policy stopped a visitor's
-    # cookie (2026-11-24), and again for YouTube's required lines (2026-12-07);
-    # the TikTok wording above is unchanged.
-    assert "Effective date: December 7, 2026" in p
+    # cookie (2026-11-24), again for YouTube's required lines (2026-12-07),
+    # and again for Kick Highlights (2026-12-08); the TikTok wording above is
+    # unchanged.
+    assert "Effective date: December 8, 2026" in p

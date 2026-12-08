@@ -271,8 +271,10 @@ class Ingest:
         if self._owns(index, _channel_of(stream_key)):
             api.release_live_slot(stream_key)
 
-    def h_watchers(self, index: int, channel: str) -> list[str]:
-        return list(api.watchers_of(channel))
+    def h_watchers(self, index: int, channel: str, platform: str | None = None) -> list[str]:
+        if platform is None:
+            return list(api.watchers_of(channel))
+        return list(api.watchers_of(channel, platform))
 
     def h_room(self, index: int, uid: str) -> list[int]:
         used, room = api.suggestion_room(uid)

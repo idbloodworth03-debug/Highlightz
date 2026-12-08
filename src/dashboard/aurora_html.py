@@ -3241,14 +3241,14 @@ function RdClip({ clip, onApprove, onReject, onDelete, onOpen, onEdit, onPost, l
     <span className="rd-btn sm rd-dl-wait" title="Highlightz is cutting the video for this clip"
        style={{cursor:'default'}}><Icon name="download" size={13}/>Preparing</span>
   ) : fileState === 'fetching' ? (
-    <span className="rd-btn sm rd-dl-wait" title="Getting the video from Twitch"
+    <span className="rd-btn sm rd-dl-wait" title={'Getting the video from ' + outName}
        style={{cursor:'default'}}><Icon name="download" size={13}/>Fetching</span>
   ) : clip.fetchable ? (
     // No file, but one can be had: the same Download button, and pressing it
     // fetches the clip from Twitch. Sent up to App over the in-page event
     // channel rather than threaded through five render sites as a prop — App
     // owns the clip state, the request and the download that follows.
-    <button className="rd-btn sm" title="Download this clip as an MP4 (fetched from Twitch)"
+    <button className="rd-btn sm" title={'Download this clip as an MP4 (fetched from ' + outName + ')'}
        onClick={e=>{e.stopPropagation();window.dispatchEvent(new CustomEvent('hz_fetch_clip',{detail:{id:clip.id,download:true}}))}}>
       <Icon name="download" size={13}/>Download</button>
   ) : null;
@@ -4075,6 +4075,20 @@ function ClipModal({ clip, onClose, onApprove, onReject, onEdit, onPost, isAdmin
   // always mounted and renders null when there is no clip, so a hook below the
   // return would run on some renders and not others.
   usePlayerOpen(!!clip);
+  // A KICK HIGHLIGHT PLAYS ONLY FROM OUR COPY. It is a viewer's clip on Kick,
+  // and Kick offers no player to embed, so opening one whose video is not on
+  // our disk (the first fetch failed, or the file was cleared to make room)
+  // asks for it. Once per opening: after a failure the "Get it from Kick"
+  // button below is the retry, not a loop. Above the early return, as hooks
+  // must be.
+  const askedFetch = useRef('');
+  useEffect(()=>{
+    if(!clip){ askedFetch.current = ''; return; }
+    if(clip.platform!=='kick' || !clip.suggested || clip.has_file || !clip.fetchable) return;
+    if(clip.file_state==='fetching' || askedFetch.current===clip.id) return;
+    askedFetch.current = clip.id;
+    window.dispatchEvent(new CustomEvent('hz_fetch_clip',{detail:{id:clip.id}}));
+  },[clip&&clip.id, clip&&clip.has_file, clip&&clip.fetchable, clip&&clip.file_state]);
   if (!clip) return null;
   const score = Math.round(clip.score||clip.trigger_score||0);  // VOD clips carry 'score'; both are 0-100
   const dur = fmtDur(clip.duration_seconds);
@@ -4158,8 +4172,17 @@ function ClipModal({ clip, onClose, onApprove, onReject, onEdit, onPost, isAdmin
             local file. A Kick clip is a file Highlightz cut and plays right
             here, mature flag or not — "plays on Twitch" under a Kick clip
             was a real bug report (2026-09-15). */}
-        {fileOnly && !fileSrc && <div style={{display:'flex',alignItems:'center',justifyContent:'center',gap:12,padding:'8px 12px',fontSize:12,background:clip.file_state === 'pending' ? (kick ? 'rgba(83,252,24,.08)' : 'rgba(99,102,241,.10)') : 'rgba(255,255,255,.05)',borderBottom:'1px solid rgba(255,255,255,.06)'}}>
-          {clip.file_state === 'pending'
+        {fileOnly && !fileSrc && <div style={{display:'flex',alignItems:'center',justifyContent:'center',flexWrap:'wrap',gap:12,padding:'8px 12px',fontSize:12,background:(clip.file_state === 'pending' || (kick && sug)) ? (kick ? 'rgba(83,252,24,.08)' : 'rgba(99,102,241,.10)') : 'rgba(255,255,255,.05)',borderBottom:'1px solid rgba(255,255,255,.06)'}}>
+          {/* A Kick Highlight is a viewer's clip that Kick hosts: its video is
+              fetched, never cut, so none of the lines below are true of it. */}
+          {kick && sug
+            ? ((clip.file_state === 'fetching' || clip.file_state === 'pending')
+              ? <span style={{color:'var(--fg-3)'}}><b style={{color:'var(--fg)'}}>Getting the video from Kick.</b> A viewer clipped this on Kick. It plays here in a few seconds, no need to refresh.</span>
+              : clip.fetchable
+              ? <><span style={{color:'var(--fg-3)'}}><b style={{color:'var(--fg)'}}>The video isn't here yet.</b> A viewer clipped this on Kick.</span>
+                  <button className="rd-btn sm" onClick={()=>window.dispatchEvent(new CustomEvent('hz_fetch_clip',{detail:{id:clip.id}}))}>Get it from Kick</button></>
+              : <span style={{color:'var(--fg-3)'}}><b style={{color:'var(--fg)'}}>No video for this clip.</b> A viewer clipped this on Kick, and Highlightz can't get its video right now.</span>)
+            : clip.file_state === 'pending'
             ? <span style={{color:'var(--fg-3)'}}><b style={{color:'var(--fg)'}}>Cutting the video now.</b> It plays here the moment it lands, usually within a minute or two. No need to refresh.</span>
             : kick
             ? <span style={{color:'var(--fg-3)'}}><b style={{color:'var(--fg)'}}>No video for this clip.</b> A Kick clip exists only as the file Highlightz recorded, so it is not on Kick either.</span>
@@ -4179,7 +4202,7 @@ function ClipModal({ clip, onClose, onApprove, onReject, onEdit, onPost, isAdmin
           {twHref && <a href={twHref} target="_blank" rel="noopener" style={{color:'var(--acc)',textDecoration:'none',fontWeight:600}}>Watch on Twitch ↗</a>}
         </div>}
         {fileSrc && clip.platform === 'kick' && <div style={{display:'flex',alignItems:'center',justifyContent:'center',gap:12,padding:'8px 12px',fontSize:12,background:'rgba(83,252,24,.08)',borderBottom:'1px solid rgba(255,255,255,.06)'}}>
-          <span style={{color:'var(--fg-3)'}}>Captured by Highlightz from the live broadcast.</span>
+          <span style={{color:'var(--fg-3)'}}>{sug ? 'A viewer clipped this on Kick. It downloads, edits and posts like any clip.' : 'Captured by Highlightz from the live broadcast.'}</span>
           {outHref && <a href={outHref} target="_blank" rel="noopener" style={{color:'#53fc18',textDecoration:'none',fontWeight:600}}>Open channel on Kick ↗</a>}
         </div>}
         {fileSrc && !kick && clip.file_only && <div style={{display:'flex',alignItems:'center',justifyContent:'center',flexWrap:'wrap',gap:12,padding:'8px 12px',fontSize:12,background:'rgba(99,102,241,.10)',borderBottom:'1px solid rgba(255,255,255,.06)'}}>
@@ -4274,7 +4297,7 @@ function ClipModal({ clip, onClose, onApprove, onReject, onEdit, onPost, isAdmin
                     the video a few seconds after the moment ends. This turns into a
                     download button on its own — no need to reload.</div>
                 : clip.file_state === 'fetching'
-                ? <div className="rd-dl-note"><b>Getting the video from Twitch…</b> A few
+                ? <div className="rd-dl-note"><b>Getting the video from {outName}…</b> A few
                     seconds. The download starts by itself when it lands.</div>
                 : clip.has_file
                 ? <a href={'/clips/'+clip.id+'/file?download=1'} download
@@ -4291,7 +4314,7 @@ function ClipModal({ clip, onClose, onApprove, onReject, onEdit, onPost, isAdmin
                       onClick={()=>window.dispatchEvent(new CustomEvent('hz_fetch_clip',{detail:{id:clip.id,download:true}}))}>
                       <Icon name="download" size={14}/>Download clip</button>
                     <div className="rd-dl-note" style={{marginTop:8}}>Highlightz fetches
-                      this one from Twitch when you ask — a few seconds, then it downloads.</div>
+                      this one from {outName} when you ask — a few seconds, then it downloads.</div>
                   </>
                 : <div className="rd-dl-note">
                     {clip.file_state === 'off'

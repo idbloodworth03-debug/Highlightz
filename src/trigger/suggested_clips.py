@@ -387,10 +387,14 @@ def _best_of(cluster: list[dict]) -> dict:
 _buffers: dict[str, SuggestionBuffer] = {}
 
 
-def buffer_for(channel: str) -> SuggestionBuffer:
-    buf = _buffers.get(channel)
+def buffer_for(channel: str, platform: str = "twitch") -> SuggestionBuffer:
+    """The channel's buffer. A Kick channel's is its own, keyed apart from a
+    Twitch channel of the same name, so the two streams' clips never share
+    a cap, a cluster or a destination."""
+    key = channel if platform == "twitch" else f"{platform}:{channel}"
+    buf = _buffers.get(key)
     if buf is None:
-        buf = _buffers[channel] = SuggestionBuffer(channel)
+        buf = _buffers[key] = SuggestionBuffer(channel)
     return buf
 
 

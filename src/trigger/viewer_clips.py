@@ -82,6 +82,12 @@ def due(channel: str, now: float | None = None) -> bool:
     return now - _last_poll.get(channel, 0.0) >= POLL_INTERVAL
 
 
+def mark_polled(channel: str, now: float | None = None) -> None:
+    """Start the channel's clock without the Helix poll (the Kick path, which
+    has its own request and no learning record)."""
+    _last_poll[channel] = time.time() if now is None else now
+
+
 def _pseudonym(creator_id) -> str:
     """A one-way code for a clipper's Twitch id: stable, so the same person
     counts once across polls, and not reversible into the id or the name."""

@@ -27,6 +27,7 @@ scores it from audio and viewer count and says so in the log
 from __future__ import annotations
 
 import json
+import re
 import time
 from pathlib import Path
 
@@ -435,3 +436,91 @@ async def top_streams() -> list[dict]:
     except Exception as exc:
         log.info("kick_site_livestreams_failed", error=str(exc))
     return []
+
+
+# ── viewers' clips: Kick Highlights ──────────────────────────────────────────
+#
+# What other people clipped on a Kick channel, for the same Highlights the
+# Twitch side has had since August (src/trigger/suggested_clips.py). Kick has
+# no clips API, so this is the site's own endpoint, the same door
+# search_channels and top_streams already use, with the same headers. Checked
+# from production on 2026-12-08: HTTP 200 on four channels, twenty clips each,
+# newest first with no parameters, and every clip's video_url an HLS playlist
+# on clips.kick.com that ffmpeg copies to an MP4 unchanged (src/clips/fetch.py).
+#
+# Every value that leaves this function has passed a shape check, because two
+# of them go further: the clip id becomes a file name's neighbour in logs and
+# dismissals, and the video URL becomes an ffmpeg argument.
+
+KICK_SITE_CLIPS = "https://kick.com/api/v2/channels/{slug}/clips"
+CLIP_ID_RE = re.compile(r"^clip_[A-Za-z0-9]{10,40}$")
+CLIP_VIDEO_RE = re.compile(
+    r"^https://clips\.kick\.com/clips/[A-Za-z0-9_-]{1,16}/clip_[A-Za-z0-9]{10,40}"
+    r"/[A-Za-z0-9_-]{1,40}\.m3u8$")
+_KICK_TS_RE = re.compile(r"^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.\d+)?(?:Z|\+00:00)$")
+_SLUG_OK_RE = re.compile(r"^[A-Za-z0-9_-]{1,60}$")
+
+
+def clip_video_ok(url: str) -> bool:
+    """Is this the shape of a Kick clip's video, and nothing else?"""
+    return bool(url) and bool(CLIP_VIDEO_RE.match(url))
+
+
+def _clip_ts(raw) -> str:
+    """Kick's time ("2026-12-08T02:15:36.091074Z") in the shape the Twitch
+    rows use ("2026-12-08T02:15:36Z"), so the suggestion buffer reads both
+    the same way. Anything that is not UTC is refused rather than guessed."""
+    m = _KICK_TS_RE.match(str(raw or "").strip())
+    return (m.group(1) + "Z") if m else ""
+
+
+def _clip_row(c: dict, slug: str) -> dict | None:
+    """One Kick clip as the row the suggestion buffer takes (Helix's names)."""
+    cid = str(c.get("id") or "")
+    video = str(c.get("video_url") or c.get("clip_url") or "")
+    ts = _clip_ts(c.get("created_at"))
+    if not CLIP_ID_RE.match(cid) or not clip_video_ok(video) or not ts:
+        return None
+    # A clip its maker kept private is not offered to anybody else.
+    if "private" in str(c.get("privacy") or "").lower():
+        return None
+    ch = c.get("channel") if isinstance(c.get("channel"), dict) else {}
+    if ch.get("slug") and str(ch["slug"]).lower() != slug:
+        return None
+    creator = c.get("creator") if isinstance(c.get("creator"), dict) else {}
+    thumb = str(c.get("thumbnail_url") or "")
+    return {
+        "id": cid,
+        "creator_id": str(creator.get("id") or ""),
+        "created_at": ts,
+        "title": str(c.get("title") or ""),
+        # No clip page is linked: the clip plays in Highlightz once its video
+        # is fetched, and the channel page is the one Kick URL we know opens.
+        "url": f"https://kick.com/{slug}",
+        # Carried in the buffer's embed slot; it is the playlist the fetcher
+        # downloads, never an iframe (stream_worker._land_for_user says so).
+        "embed_url": video,
+        "thumbnail_url": thumb if thumb.startswith("https://") else "",
+        "duration": float(c.get("duration") or 30.0),
+        "view_count": int(c.get("views") or c.get("view_count") or 0),
+    }
+
+
+async def recent_clips(slug: str) -> list[dict] | None:
+    """A Kick channel's newest viewer clips, as suggestion-buffer rows.
+    None when Kick could not be asked or did not answer usefully, [] when it
+    answered with nothing."""
+    slug = (slug or "").strip().lower()
+    if not _SLUG_OK_RE.match(slug):
+        return None
+    status, body = await _client()._get_json(KICK_SITE_CLIPS.format(slug=slug),
+                                             headers=_BROWSER_HEADERS)
+    if status != 200 or not isinstance(body, dict):
+        log.info("kick_clips_unusable", channel=slug, status=status)
+        return None
+    raw = body.get("clips")
+    if isinstance(raw, dict):
+        raw = raw.get("data")
+    if not isinstance(raw, list):
+        return None
+    return [r for r in (_clip_row(c, slug) for c in raw if isinstance(c, dict)) if r]

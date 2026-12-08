@@ -69,9 +69,10 @@ class Remote:
     def release_live_slot(self, stream_key: str) -> None:
         self._link.cast("release_live_slot", stream_key)
 
-    async def watchers_of(self, channel: str) -> list[str]:
+    async def watchers_of(self, channel: str, platform: str | None = None) -> list[str]:
+        args = (channel,) if platform is None else (channel, platform)
         try:
-            return list(await self._link.call("watchers_of", channel) or [])
+            return list(await self._link.call("watchers_of", *args) or [])
         except _NO_ANSWER as exc:
             log.warning("ingest_no_answer", asked="watchers_of", error=str(exc)[:160])
             return []
