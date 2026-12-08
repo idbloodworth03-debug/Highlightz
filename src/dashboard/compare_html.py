@@ -46,7 +46,18 @@ _CSS = BASE_CSS + """
   .cmp-cards{padding:var(--s-9) 0 var(--s-8)}
   .cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(24px,3vw,48px);align-items:start}
   .card{display:flex;flex-direction:column;min-width:0;border-top:2px solid var(--paper-ink);padding-top:var(--s-5)}
-  .card.ours{border-top-color:var(--ember)}
+  .card.ours{border-top-color:var(--ember);position:relative}
+  /* OURS, CIRCLED (owner, 2026-12-08: "circle highlightz as the best option
+     on the top where it compares all 3"). A marker ring drawn OUTSIDE the
+     card's box, so the three columns keep sharing their rows, slightly
+     askew the way a pen would draw it, and a badge sitting on the ring. */
+  .card.ours::before{content:'';position:absolute;inset:-26px -20px -20px;border:3px solid var(--ember);
+    border-radius:34px;transform:rotate(-.8deg);pointer-events:none;
+    box-shadow:0 22px 48px -30px rgba(247,167,69,.7)}
+  .card.ours .best{position:absolute;top:-44px;right:-4px;z-index:1;transform:rotate(2deg);
+    font-family:var(--mono);font-weight:600;font-size:12px;letter-spacing:.1em;text-transform:uppercase;
+    background:var(--ember);color:#000;padding:4px 12px;border-radius:999px;white-space:nowrap;
+    box-shadow:0 6px 16px -8px rgba(0,0,0,.45)}
   .card h3{font-family:var(--sans);font-weight:800;font-size:clamp(28px,3vw,40px);letter-spacing:-.035em;
     line-height:1;color:var(--paper-ink);margin:0}
   .card .tag{margin-top:var(--s-3);color:var(--paper-ink-2);font-size:15px;line-height:1.5;min-height:48px}
@@ -146,6 +157,16 @@ _CSS = BASE_CSS + """
 
   .cmp-faq{padding-bottom:var(--s-9)}
 
+  /* Why Highlightz: right under the cards, numbered reasons on hairlines,
+     two to a row, the number in the ember. */
+  .why-us .lead{margin:var(--s-4) 0 0;font-size:17px;line-height:1.55;color:var(--paper-ink-2);max-width:var(--measure)}
+  .wgrid{margin-top:var(--s-6);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:clamp(24px,4vw,64px)}
+  .wpt{display:grid;grid-template-columns:40px minmax(0,1fr);gap:var(--s-3);padding:var(--s-5) 0;
+    border-top:1px solid var(--paper-hair)}
+  .wpt .n{font-family:var(--mono);font-weight:600;font-size:14px;color:var(--ember);padding-top:4px}
+  .wpt b{display:block;font-size:18px;line-height:1.3;color:var(--paper-ink);margin-bottom:var(--s-2)}
+  .wpt span{color:var(--paper-ink-2);font-size:15px;line-height:1.55}
+
   /* The close: black, one line, one button. */
   .closer{background:#000;color:var(--white);padding:var(--s-9) 0}
   .closer h2{font-size:clamp(32px,4.6vw,64px);max-width:14ch;color:var(--white)}
@@ -157,6 +178,9 @@ _CSS = BASE_CSS + """
   @media (max-width:900px){
     .cmp-hero h1{font-size:clamp(36px,9vw,56px)}
     .cards{grid-template-columns:minmax(0,1fr);gap:var(--s-7)}
+    .card.ours::before{inset:-22px -12px -14px;border-radius:26px}
+    .card.ours .best{right:-2px}
+    .wgrid{grid-template-columns:minmax(0,1fr)}
     .card{display:flex;grid-row:auto}
     .card .tag{min-height:0}
     .card .src{grid-row:auto;margin-top:auto}
@@ -220,10 +244,18 @@ def _card(p: "C.Product") -> str:
                '<a href="' + escape(p.source_url) + '" target="_blank" rel="nofollow noopener">'
                + escape(p.name) + "&rsquo;s pricing page</a>, checked "
                + escape(p.checked_on) + ".</div>")
-    return ('<div class="card' + (" ours" if p.is_us else "") + '">'
-            "<h3>" + escape(p.name) + "</h3>"
+    best = ('<span class="best">' + escape(C.WHY_US["badge"]) + "</span>") if p.is_us else ""
+    return ('<div class="card' + (" ours" if p.is_us else "") + '">' + best
+            + "<h3>" + escape(p.name) + "</h3>"
             '<div class="tag">' + escape(p.tagline) + "</div>"
             + _plan_rows(p) + src + "</div>")
+
+
+def _why() -> str:
+    return "".join(
+        '<div class="wpt"><span class="n">' + format(i + 1, "02d") + "</span><div><b>"
+        + escape(t) + "</b><span>" + escape(d) + "</span></div></div>"
+        for i, (t, d) in enumerate(C.WHY_US["points"]))
 
 
 def _matrix() -> str:
@@ -406,6 +438,15 @@ def render() -> str:
   <div class="wrap">
     <div class="cards" style="--rows:""" + str(_card_rows()) + """">""" + "".join(_card(p) for p in C.PRODUCTS) + """</div>
     """ + caveat + """
+  </div>
+</section>
+
+<section class="cmp-sec why-us" id="why">
+  <div class="wrap">
+    <div class="k">""" + escape(C.WHY_US["kicker"]) + """</div>
+    <h2 class="disp">""" + escape(C.WHY_US["title"]) + """</h2>
+    <p class="lead">""" + escape(C.WHY_US["lead"]) + """</p>
+    <div class="wgrid">""" + _why() + """</div>
   </div>
 </section>
 

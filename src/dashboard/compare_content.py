@@ -501,6 +501,78 @@ CREDITS = {
 }
 
 
+# ── why Highlightz (owner, 2026-12-08: "on the compare page write why people
+# should choose highlightz and circle highlightz as the best option") ─────────
+# The case for us, right under the three price cards. Every point is true of
+# the product as it is today: numbers come from the plans, the price point is
+# made only while Pro really is the cheaper, the editor and campaigns only
+# while they are out (the same switches as everywhere else), and nothing says
+# how Highlight clips are found.
+
+def _campaigns_on() -> bool:
+    from config.settings import settings
+    return bool(settings.campaigns_enabled)
+
+
+def _why_points() -> tuple:
+    from src.billing.plans import PLAN_LIMITS, highlights_text
+    free, pro, sd = (PLAN_LIMITS[k] for k in ("free", "pro", "studio"))
+    pts = [
+        ("It catches the moment while the stream is live",
+         "Opus Clip and Eklipse work on video that has already finished. Highlightz "
+         "watches the live stream and clips the moment as it happens, so your post "
+         "goes up first. In a per-view campaign the first good post gets the views, "
+         "before the budget runs out."),
+        ("It watches channels that are not yours",
+         f"Point it at {_words_for(pro['max_streams'])} channels on Pro, or "
+         f"{_words_for(sd['max_streams'])} on Studio, and they can be anybody's "
+         "stream on Twitch or Kick. Clipping other people's streams is what clipping "
+         "campaigns pay for, and it is the job the other two are not built for."),
+        ("Nothing to run out of",
+         "You pay for channels, not minutes: no credits to burn through, no packs to "
+         "buy again, no pass per game. "
+         + ("On Pro and Studio every second of every channel you watch is in the plan."
+            if _wh.allowance_s() else
+            "Every second of every channel you watch is in the plan.")),
+    ]
+    if pro["price"] < 24.99:
+        down = _down_from("pro").strip().rstrip(".").lower()
+        pts.append(("It costs less",
+                    f"Pro is {_price_text('pro', 'words')}"
+                    + (" (" + down + ")" if down else "")
+                    + ", against $24.99 for Eklipse Premium and $29 for Opus Clip Pro, "
+                      "and the subscription is the whole price."))
+    if _shipped():
+        pts.append(("From the moment to a finished vertical clip",
+                    "The Clip Editor turns a clip vertical in one click: Blur Bars or "
+                    "Cam + Game, a hook that plays first, and captions written for you. "
+                    "The Scheduler posts it to your connected accounts."))
+    unlimited = highlights_text(pro) == "Unlimited"
+    pts.append(("Highlight clips tell you where to look first",
+                "Some clips arrive marked Highlight, in purple, usually the "
+                "higher-quality ones" + (", unlimited on Pro and Studio." if unlimited else ".")))
+    if _campaigns_on():
+        pts.append(("Campaigns with prize pools",
+                    "Highlightz runs clipping campaigns with prize pools, put up by a "
+                    "streamer or by Highlightz itself. Joining is free on any plan."))
+    n = free["max_streams"]
+    pts.append(("Free to start, and no watermark",
+                f"The Free plan watches {_words_for(n)} " + ("channel" if n == 1 else "channels")
+                + " with no card needed, and no plan puts a logo on your clips."))
+    return tuple(pts)
+
+
+WHY_US = {
+    "kicker": "Why Highlightz",
+    "title": "Why clippers choose Highlightz",
+    "lead": ("If you clip streams, for campaigns, for a streamer or for your own "
+             "channels, this is the one of the three built for that job."),
+    "points": _why_points(),
+    # The badge on the circled card at the top of the page.
+    "badge": "Best pick for clippers",
+}
+
+
 # Stated plainly, in our own voice, because a reader comparing three products
 # already knows this and will trust the rest of the page more for it.
 THEY_DO_BETTER = {

@@ -11695,6 +11695,27 @@ Tests: `tests/test_audit_nov24.py`, the three journal tests in
 `tests/test_funnel.py` rewritten for the new rule. Browser: every screen for
 Pro, Free and staff at 390 and 1440, no console errors, no failed requests.
 
+## /compare: "Why clippers choose Highlightz", and our card circled (2026-12-08)
+
+Owner: "on the compare page write why people should choose highlightz and
+circle highlightz as the best option on the top where it compares all 3".
+
+- **The circle:** the Highlightz price card at the top has a hand-drawn-looking
+  ember ring (a `::before` drawn outside the card, slightly rotated, so the three
+  cards keep sharing their subgrid rows) and a "Best pick for clippers" badge on
+  it. Opus Clip and Eklipse are unchanged.
+- **The reasons** (`compare_content.WHY_US`, rendered right under the cards):
+  catches the moment live; watches channels that are not yours (counts from the
+  plans); nothing to run out of; costs less (only while Pro is under Eklipse's
+  $24.99); the Clip Editor (only while it is out); Highlight clips (no word on
+  how they are found); campaigns (only while `CAMPAIGNS_ENABLED`); free to
+  start, no watermark.
+- The page's "Where they beat us" section stays: it is what makes the rest
+  believable.
+
+Tests: four in `tests/test_compare.py`. Browser: 1440, 1000 and phone width,
+no sideways scroll.
+
 ## Blog: the money guide got the clipping tips; Reach added; /compare caught up (2026-12-08)
 
 Owner: "add a clipping tips part in the blog. Make this combined with the how

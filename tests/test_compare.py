@@ -418,3 +418,54 @@ def test_eklipse_free_is_described_as_it_is_now():
     free = next(p for p in C.EKLIPSE.plans if p.name == "Free")
     assert "Preview only" in free.note and "15 highlights" not in free.note
     assert C.EKLIPSE.checked_on == C.RECHECKED_ON
+
+
+# ── 2026-12-08: why Highlightz, and our card circled ──────────────────────────
+# Owner: "on the compare page write why people should choose highlightz and
+# circle highlightz as the best option on the top where it compares all 3".
+
+def test_our_card_is_circled_and_badged_and_theirs_are_not():
+    from src.dashboard.compare_html import render, _CSS
+    import re
+    html = render()
+    cards = re.findall(r'<div class="card( ours)?">(.*?)<h3>([^<]+)</h3>', html, re.S)
+    by_name = {name: (ours, pre) for ours, pre, name in cards}
+    assert by_name["Highlightz"][0] == " ours"
+    assert '<span class="best">' + C.WHY_US["badge"] + "</span>" in by_name["Highlightz"][1]
+    for other in ("Opus Clip", "Eklipse"):
+        assert by_name[other] == ("", ""), f"{other} is circled too"
+    # The ring is drawn outside the card's box (a pseudo-element), so the
+    # three cards keep sharing their rows.
+    assert ".card.ours::before{content:'';position:absolute;inset:" in _CSS
+    assert "border:3px solid var(--ember)" in _CSS
+
+
+def test_the_reasons_sit_under_the_cards_and_are_numbered():
+    from src.dashboard.compare_html import render
+    html = render()
+    assert html.index('class="cmp-cards"') < html.index('id="why"') < html.index('class="math"')
+    why = html[html.index('id="why"'):html.index('class="math"')]
+    assert why.count('class="wpt"') == len(C.WHY_US["points"]) >= 5
+    assert '<span class="n">01</span>' in why
+
+
+def test_each_reason_is_only_made_while_it_is_true(monkeypatch):
+    from src.billing.plans import PLAN_LIMITS
+    titles = lambda: [t for t, _ in C._why_points()]
+    monkeypatch.setitem(PLAN_LIMITS["pro"], "price", 15)
+    assert "It costs less" in titles()
+    monkeypatch.setitem(PLAN_LIMITS["pro"], "price", 25)
+    assert "It costs less" not in titles(), "cheaper is claimed at a price that is not"
+    monkeypatch.setattr(C, "_shipped", lambda: False)
+    assert not any("Clip Editor" in d for _, d in C._why_points()), "the editor is pitched before it is out"
+    monkeypatch.setattr(C, "_campaigns_on", lambda: False)
+    assert "Campaigns with prize pools" not in titles()
+    monkeypatch.setattr(C, "_campaigns_on", lambda: True)
+    assert "Campaigns with prize pools" in titles()
+
+
+def test_the_highlight_reason_keeps_the_secret():
+    said = " ".join(d for t, d in C._why_points() if "Highlight clips" in t).lower()
+    assert said
+    for tell in ("viewer", "audience", "crowd", "clipped", "chat", "trending", "views"):
+        assert tell not in said, tell
