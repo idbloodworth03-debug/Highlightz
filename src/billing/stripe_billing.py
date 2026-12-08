@@ -1019,6 +1019,10 @@ def plan_for_price(price_id: str | None) -> str | None:
         return "starter"
     if price_id == settings.stripe_price_id_pro:
         return "pro"
+    # Pro's $25 price after $15 replaced it (2026-12-08): anyone not yet moved
+    # by scripts/pro_price_15.py is still Pro.
+    if price_id == settings.stripe_price_id_pro_old:
+        return "pro"
     if price_id == settings.stripe_price_id_studio:
         return "studio"
     # Studio monthly, after Studio went yearly (2026-11-24): not sold, but

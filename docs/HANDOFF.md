@@ -267,7 +267,7 @@ grep before relying on either. Every public page — /compare, /llms.txt,
 > longer sold" near the bottom of this file before trusting the tier list
 > below.
 
-- **Two plans**: Starter $10/mo (3 monitored streams, 50 pending clips, no
+- **Two plans** (Pro is $15 since 2026-12-08, see "Pro is $15 a month for good"): Starter $10/mo (3 monitored streams, 50 pending clips, no
   VOD scanner) and Pro $25/mo (10 streams, 200 pending, VOD scanner).
   Plumbing: `src/billing/plans.py` (PLAN_LIMITS + get_plan), price ids in
   settings (STRIPE_PRICE_ID_STARTER / STRIPE_PRICE_ID_PRO; legacy
@@ -11694,6 +11694,38 @@ Owner: "lets run an audit on the site", then "fix all".
 Tests: `tests/test_audit_nov24.py`, the three journal tests in
 `tests/test_funnel.py` rewritten for the new rule. Browser: every screen for
 Pro, Free and staff at 390 and 1440, no console errors, no failed requests.
+
+## Pro is $15 a month for good, $25 struck through (2026-12-08)
+
+Owner: "make the permanant price for pro 15$ and lets also put a slash through
+the old 25$ price next to it and grandfather our other users into it" (read
+as: everyone paying $25 moves to $15).
+
+- **One setting, written with the price.** `PRO_PRICE` (default 25) sets
+  `PLAN_LIMITS["pro"]["price"]` at import (`plans._pro_price`; anything but a
+  whole 1..25 reads as 25), so every page, the JSON-LD, compare, tutorial,
+  llms, Terms, the sale and the MRR fallback follow it. `plans.was_price` /
+  `was_text` give the struck price (Pro's $25 while it sells for less).
+- **Struck through:** landing pricing and paywall (`api._was_html`, with
+  hidden "Was ... , now" words for screen readers), and Settings' "Want
+  more?" line (`/me.was_prices`, in refetchAll via /me). The holiday sale's
+  first month becomes $7.50 by itself.
+- **`scripts/pro_price_15.py`** (on the server; `--check` reports only):
+  checks STRIPE_PRICE_ID_PRO is the $25 monthly price, finds or makes a $15
+  monthly price on the Pro product, lists every live subscription on $25
+  (active, trialing, past_due, unpaid; all pages) BEFORE making or writing
+  anything, then one .env write (`STRIPE_PRICE_ID_PRO=<$15>`,
+  `STRIPE_PRICE_ID_PRO_OLD=<$25>`, `PRO_PRICE=15`), points plan-switching
+  portal configurations at Pro $15 + Studio, and moves each $25 subscription
+  to $15 with `proration_behavior: none` (nothing charged or refunded today,
+  same renewal date, discounts kept). Refuses with NOTHING WAS CHANGED; a
+  failed move is listed and the run exits 1 (run again to retry); a second
+  run changes nothing. The app needs a restart afterwards.
+- `plan_for_price` maps `STRIPE_PRICE_ID_PRO_OLD` to Pro, so anyone left on
+  $25 stays Pro. The webhook records each moved subscriber's new
+  `monthly_price`, so the admin MRR follows.
+
+Tests: `tests/test_pro_price_15.py`.
 
 ## A Kick clip's card arrives with its video (2026-12-08)
 

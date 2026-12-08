@@ -1405,6 +1405,7 @@ a.cmp-chip:hover{border-color:var(--hair-2)}
 .rd-edits-h .rd-btn{margin-left:auto}
 .rd-edit .um{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
 .rd-edit .um .edp-tag{margin-left:0}
+.was-price{color:var(--fg-3);text-decoration:line-through;text-decoration-color:var(--danger)}
 .ae-line{margin-top:8px;font-size:12px;line-height:1.4;color:var(--fg-2);display:flex;align-items:center;gap:8px}
 .ae-line.ok{color:var(--ok, #4ade80)}
 .ae-line.bad{color:var(--danger)}
@@ -6601,7 +6602,7 @@ function AccountScreen({ me, connections = [], accountsOn = false, embedded = fa
           {!isSubscribed && sub!=='trialing' && sub!=='past_due' && <div className="rd-field">
             <div><div className="fl">Want more?</div>
               <div className="fd">
-                Pro is {(me.prices||{}).pro || '$25/month'} for 10 streams, 200 pending clips and the VOD scanner.
+                Pro is {(me.was_prices||{}).pro && <><s className="was-price">{me.was_prices.pro}</s>{' '}</>}{(me.prices||{}).pro || '$25/month'} for 10 streams, 200 pending clips and the VOD scanner.
                 Studio is {(me.prices||{}).studio || '$250'} for 30 streams and the front of the line.
                 <SaleLine me={me}/>
               </div></div>

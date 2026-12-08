@@ -2156,6 +2156,9 @@ async def me(request: Request):
         # yearly, 2026-11-24), for the Settings rows that name them. On /me,
         # so a reconnect after the deploy that changes them brings the words.
         "prices":              {p: _plan_price_text(p) for p in _sellable()},
+        # The struck-through old price beside a plan's (Pro's $25 once it is
+        # $15, 2026-12-08); a plan with none is left out.
+        "was_prices":          _was_prices(),
         # Early access (admin-granted, per account) opens the held-back
         # posting features for testers and platform app reviewers. Folded
         # into the flag itself so every screen that reads features.uploads
@@ -14603,6 +14606,11 @@ LANDING_HTML = """<!DOCTYPE html>
     font-variant-numeric:tabular-nums}
   .plan-price i{font-style:normal;font-family:var(--mono);font-size:12px;font-weight:400;
     letter-spacing:.12em;text-transform:uppercase;color:var(--paper-ink-3);margin-left:var(--s-2)}
+  /* Pro's old price, struck through beside the new one (2026-12-08). */
+  .plan-was{font-size:.5em;font-weight:400;color:var(--paper-ink-3);margin-right:var(--s-3);
+    vertical-align:.3em;text-decoration:line-through;text-decoration-color:var(--ember);
+    text-decoration-thickness:.12em}
+  .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
   .plan-facts{list-style:none;margin:var(--s-6) 0 0;padding:0}
   .plan-facts li{display:flex;justify-content:space-between;gap:var(--s-4);align-items:baseline;
     padding:var(--s-3) 0;border-top:1px solid var(--paper-hair);font-size:15px;color:var(--paper-ink-2)}
@@ -16404,6 +16412,24 @@ def _posts_to_shorts() -> bool:
     return bool({"youtube", "x"} & set(release.auto_live()))
 
 
+def _was_prices() -> dict:
+    from src.billing.plans import was_text
+    return {p: was_text(p) for p in _sellable() if was_text(p)}
+
+
+def _was_html(plan: str) -> str:
+    """The old price, struck through, in front of a plan's price (owner,
+    2026-12-08: "put a slash through the old 25$ price next to it"). The
+    hidden words make a screen reader say "was $25, now $15" rather than two
+    prices in a row. Empty while nothing is struck."""
+    from src.billing.plans import was_price
+    was = was_price(plan)
+    if was is None:
+        return ""
+    return ('<s class="plan-was"><span class="vh">Was </span>$' + str(was)
+            + '</s><span class="vh">, now </span>')
+
+
 def _pricing() -> str:
     from src.billing.plans import PLAN_LIMITS, UNLIMITED_PENDING, POPULAR_PLAN, period
     free, pro, studio = PLAN_LIMITS["free"], PLAN_LIMITS["pro"], PLAN_LIMITS["studio"]
@@ -16468,7 +16494,7 @@ def _pricing() -> str:
         return ('<div class="plan' + (" is-pop" if popular else "") + '">'
                 + ('<span class="plan-badge">Most popular</span>' if popular else "")
                 + '<h3 class="plan-name">' + limits["label"] + "</h3>"
-                + '<p class="plan-price">$' + str(limits["price"]) + "<i>"
+                + '<p class="plan-price">' + _was_html(key) + "$" + str(limits["price"]) + "<i>"
                 + (suffix or "per " + period(key)) + "</i></p>"
                 # The holiday sale's first-month price, per request
                 # (src/dashboard/holiday_sale.py); empty with no sale.
@@ -17187,6 +17213,9 @@ PAYWALL_HTML = """<!DOCTYPE html>
   .plan-name{font-size:12px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#c489e4}
   .plan-price{font-size:30px;font-weight:800;margin:4px 0 8px}
   .plan-price span{font-size:12px;color:#b9aec4;font-weight:600}
+  .plan-price .plan-was{font-size:18px;font-weight:700;color:#b9aec4;margin-right:8px;
+    text-decoration:line-through;text-decoration-color:#f943ff;text-decoration-thickness:2px}
+  .plan-price .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
   /* The holiday sale (src/dashboard/holiday_sale.py), only while it runs. */
   .sale-top{margin:0 0 16px;padding:12px 16px;border-radius:12px;font-size:14px;line-height:1.5;
     background:rgba(193,39,45,.2);border:1px solid rgba(255,227,163,.35);color:#f2eaf7}
@@ -17275,7 +17304,7 @@ def _paywall_plans() -> str:
         return ('<div class="plan ' + cls + '">'
                 + ('<div class="plan-pop">Most popular</div>' if popular else "")
                 + '<div class="plan-name">' + p["label"] + "</div>"
-                + '<div class="plan-price">$' + str(p["price"]) + "<span>/"
+                + '<div class="plan-price">' + _was_html(key) + "$" + str(p["price"]) + "<span>/"
                 + ("yr" if period(key) == "year" else "mo") + "</span></div>"
                 + "<!--SALE_PAYWALL_" + key + "-->"
                 + '<ul class="plan-feats">'

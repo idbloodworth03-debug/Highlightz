@@ -224,6 +224,35 @@ PLAN_LIMITS: dict[str, dict] = {
                 _AHEAD: True},
 }
 
+# PRO IS $15 A MONTH FOR GOOD (owner, 2026-12-08), with the old $25 struck
+# through beside it. The number comes from PRO_PRICE, which
+# scripts/pro_price_15.py writes in the same .env write as the $15 Stripe
+# price, so until it runs the site says (and Stripe bills) $25. Anything that
+# is not a whole number from 1 to the old price reads as the old price: the
+# page must never advertise a figure nobody chose.
+PRO_LIST_PRICE = 25
+
+
+def _pro_price() -> int:
+    try:
+        from config.settings import settings
+        v = int(settings.pro_price)
+    except Exception:
+        return PRO_LIST_PRICE
+    return v if 1 <= v <= PRO_LIST_PRICE else PRO_LIST_PRICE
+
+
+PLAN_LIMITS["pro"]["price"] = _pro_price()
+
+
+def was_price(plan: str) -> int | None:
+    """The price struck through beside this plan's, or None: Pro's old $25,
+    while Pro sells for less."""
+    if plan == "pro" and PLAN_LIMITS["pro"]["price"] < PRO_LIST_PRICE:
+        return PRO_LIST_PRICE
+    return None
+
+
 # Every tier somebody may be PAYING for, sold or not: what entitlement, MRR and
 # the webhook recognise.
 PAID_PLANS = ("starter", "pro", "studio")
@@ -315,6 +344,19 @@ def price_text(plan: str, style: str = "slash") -> str:
     if style == "short":
         return f"${price}/" + ("yr" if per == "year" else "mo")
     return f"${price}/{per}"
+
+
+def was_text(plan: str, style: str = "slash") -> str:
+    """The struck-through price in price_text's styles, or "" when there is none."""
+    was = was_price(plan)
+    if was is None:
+        return ""
+    per = period(plan)
+    if style == "words":
+        return f"${was} a {per}"
+    if style == "short":
+        return f"${was}/" + ("yr" if per == "year" else "mo")
+    return f"${was}/{per}"
 
 
 def billed_monthly(user: dict) -> float:
