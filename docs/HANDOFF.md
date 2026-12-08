@@ -11726,6 +11726,19 @@ clipping campaigns that are going on in reach so people can clip them".
 - If the section goes empty on production: `journalctl -u highlightz | grep
   reach_campaigns` says whether the pages stopped answering or changed shape;
   the check script shows the new shape.
+- Then "add a button under them for people to queue up the correct streamer
+  connected to the campaign". Reach's list names a streamer or a brand, not a
+  channel, and a name search would give "CORE" to whoever owns twitch.tv/core.
+  So each campaign's own page is read (once, then weekly; its Content Rewards
+  page if Reach's names nobody) for the Twitch and Kick channels it links
+  (`channels_in`). A channel linked from most pages is the site's own and is
+  dropped; Reach's and Content Rewards' own handles always are; at most three,
+  the ones named in the campaign first. The card's **Watch <channel>** adds it
+  through the dashboard's normal `addStream` (plan limits, opt-outs, the wake),
+  then reads **Watching**. A campaign with no channel (brands) offers **Find
+  <name>**: Live Streams with the name typed into the add box and the search
+  open, for the user to pick. `scripts/reach_campaigns_check.py channels`
+  prints, read-only, the button each live campaign gets on production.
 
 ## Landing page: the guides in big letters (2026-12-08)
 

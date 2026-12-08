@@ -9,6 +9,10 @@ refuse servers), and where in it do the campaigns sit (embedded JSON or plain
 links)? Read-only; it changes nothing and prints only public page facts.
 
     cd /opt/highlightz && venv/bin/python scripts/reach_campaigns_check.py
+
+And which channel each live campaign's Watch button will add:
+
+    cd /opt/highlightz && venv/bin/python scripts/reach_campaigns_check.py channels
 """
 
 from __future__ import annotations
@@ -109,7 +113,34 @@ def show(url: str) -> None:
         print("page text starts:", re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", body))[:600])
 
 
+def channels() -> None:
+    """Each live campaign and the channel(s) its page links, as the
+    marketplace's Watch buttons will offer them (src/campaigns/reach.py).
+    Reads only; the saved list is not touched."""
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from src.campaigns import reach
+    lists = {u: get(u)[2] for u in (reach.REACH_LIST, reach.STORE_LIST)}
+    rows = reach.merge(reach.parse_reach(lists[reach.REACH_LIST]), reach.parse_store(lists[reach.STORE_LIST]))
+    print(f"== {len(rows)} live campaigns")
+    pages = {}
+    for r in rows:
+        ch = reach.channels_in(get(r["url"])[2])
+        if not ch and r.get("join") and r["join"] != r["url"]:
+            ch = reach.channels_in(get(r["join"])[2])
+        pages[r["url"]] = {"at": 0, "ch": ch}
+    reach.attach_channels(rows, pages)
+    for r in rows:
+        btn = ", ".join(c["platform"] + "/" + c["login"] for c in r["channels"]) or ("Find " + r["name"])
+        print(f"  {r['title'][:60]:60}  ->  {btn}")
+
+
 if __name__ == "__main__":
-    for u in PAGES:
-        show(u)
+    import sys
+    if sys.argv[1:] == ["channels"]:
+        channels()
+    else:
+        for u in PAGES:
+            show(u)
     print("\nNOTHING WAS CHANGED.")

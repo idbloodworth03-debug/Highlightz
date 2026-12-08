@@ -86,10 +86,15 @@ def test_money_reads_the_shapes_on_the_pages():
     assert [reach._money(s) for s in ("$10,000", "$15K", "$1.8K", "$0", "ten")] == [10000, 15000, 1800, 0, None]
 
 
-def _fetch(a, b):
-    async def f():
-        return a, b
-    return f
+def _fetch(a, b, pages=None, log=None):
+    """get(url) for reach.refresh: the two lists, and any campaign page."""
+    known = {reach.REACH_LIST: a, reach.STORE_LIST: b, **(pages or {})}
+
+    async def get(url):
+        if log is not None:
+            log.append(url)
+        return known.get(url, "")
+    return get
 
 
 def test_a_read_saves_the_list_and_says_whether_it_changed():
@@ -159,7 +164,89 @@ def test_the_dashboard_shows_them_and_keeps_them_live():
     assert "fetch('/campaigns/reach')" in js
     assert "if(canCampaignsFor(data)) { refetchCampaigns(); refetchReach(); }" in js, "not in refetchAll"
     assert "msg.event==='reach_campaigns_changed'" in js
-    assert "<ReachCampaigns data={reach}/>" in js and "reach={reachCamps}" in js
+    assert "<ReachCampaigns data={reach} watching={watching} onWatch={onWatch} onFind={onFind}/>" in js
+    assert "reach={reachCamps}" in js
     card = js[js.index("function ReachCampaigns("):js.index("function CampaignPostBanner(")]
     assert 'target="_blank" rel="noopener noreferrer"' in card and "Join on Reach" in card
     assert "MVR" not in card
+
+
+# ── the streamer behind each campaign (owner, 2026-12-08: "add a button under
+# them for people to queue up the correct streamer connected to the campaign")
+
+FOOTER = '<footer><a href="https://twitch.tv/reachclipping">Twitch</a><a href="https://x.com/ReachClipping">X</a></footer>'
+SITE_CHANNEL = '<a href="https://www.twitch.tv/somesitechannel">our streams</a>'
+PAGES = {
+    "https://reachclipping.com/Ohnepixel": "<h1>Ohnepixel x Caedrel</h1>"
+        '<a href="https://www.twitch.tv/ohnepixel">Ohnepixel</a> and <a href="https://twitch.tv/caedrel/videos">Caedrel</a>'
+        '<a href="https://clips.twitch.tv/SomeClip">example</a>' + SITE_CHANNEL + FOOTER,
+    "https://reachclipping.com/Yugi": '<h1>Yugi</h1><a href="https://kick.com/yugi2x">kick</a>' + SITE_CHANNEL + FOOTER,
+    "https://reachclipping.com/COREGAMING": "<h1>CORE</h1><p>brand campaign</p>" + SITE_CHANNEL + FOOTER,
+    "https://reachclipping.com/TapCap": "<h1>TapCap</h1>" + SITE_CHANNEL + FOOTER,
+}
+BIG_REACH = REACH_PAGE.replace("</body>", """
+<a href="/COREGAMING"><span>Live</span><span>CORE</span><h3>$15,000 CORE GAMING Campaign</h3><span>$15,000 budget</span></a>
+<a href="/TapCap"><span>Live</span><span>TapCap</span><h3>$5,000 TapCap Clipping Campaign</h3><span>$5,000 budget</span></a>
+</body>""")
+
+
+def _by_title(title):
+    return next(r for r in reach.rows()["rows"] if r["title"] == title)
+
+
+def test_each_campaign_gets_the_channels_its_own_page_links():
+    asyncio.run(reach.refresh(_fetch(BIG_REACH, STORE_PAGE, PAGES)))
+    assert _by_title("$10,000 Ohnepixel x Caedrel Campaign")["channels"] == [
+        {"platform": "twitch", "login": "ohnepixel"}, {"platform": "twitch", "login": "caedrel"}]
+    assert _by_title("Yugi $3,000 Pool Campaign")["channels"] == [{"platform": "kick", "login": "yugi2x"}]
+
+
+def test_a_brand_with_no_channel_gets_none_and_the_sites_own_channel_is_dropped():
+    asyncio.run(reach.refresh(_fetch(BIG_REACH, STORE_PAGE, PAGES)))
+    assert _by_title("$15,000 CORE GAMING Campaign")["channels"] == [], \
+        "a channel on every page (the site's own) was handed to a brand campaign"
+    assert all("somesitechannel" not in str(r["channels"]) for r in reach.rows()["rows"])
+    assert all("reachclipping" not in str(r["channels"]) for r in reach.rows()["rows"])
+
+
+def test_the_content_rewards_page_is_read_when_reachs_names_nobody():
+    pages = dict(PAGES)
+    pages["https://reachclipping.com/Yugi"] = "<h1>Yugi</h1>"
+    pages["https://contentrewards.com/c/campaigns/ed654eb8-7204-4e57-9a9d-e3c9f1f8a67d"] = \
+        '<p>Clip from <a href="https://kick.com/yugi2x">kick.com/yugi2x</a></p>'
+    asyncio.run(reach.refresh(_fetch(BIG_REACH, STORE_PAGE, pages)))
+    assert _by_title("Yugi $3,000 Pool Campaign")["channels"] == [{"platform": "kick", "login": "yugi2x"}]
+
+
+def test_a_campaign_page_is_read_once_a_week_not_every_half_hour():
+    seen = []
+    asyncio.run(reach.refresh(_fetch(BIG_REACH, STORE_PAGE, PAGES, seen)))
+    first = [u for u in seen if u not in (reach.REACH_LIST, reach.STORE_LIST)]
+    assert len(first) >= 4
+    seen.clear()
+    asyncio.run(reach.refresh(_fetch(BIG_REACH, STORE_PAGE, PAGES, seen)))
+    assert seen == [reach.REACH_LIST, reach.STORE_LIST], "every campaign page read again"
+    assert _by_title("$10,000 Ohnepixel x Caedrel Campaign")["channels"], "the cached channels were lost"
+
+
+def test_channel_links_that_are_not_channels_are_ignored():
+    page = ('<a href="https://clips.twitch.tv/AbcDef">c</a><a href="https://player.twitch.tv/?channel=x">p</a>'
+            '<a href="https://www.twitch.tv/directory/game/x">d</a><a href="https://kick.com/categories/slots">k</a>'
+            '<a href="https://files.kick.com/abc">f</a><a href="https://twitch.tv/videos/123">v</a>'
+            '"url":"https:\\/\\/www.twitch.tv\\/realone"')
+    assert reach.channels_in(page) == [["twitch", "realone"]]
+
+
+def test_the_buttons_add_through_the_normal_add_and_find_hands_the_name_to_live_streams():
+    js = Path("src/dashboard/aurora_html.py").read_text()
+    card = js[js.index("function ReachCampaigns("):js.index("// Above the Clip Library while someone is posting")]
+    assert "onClick={() => watch(c)}" in card and "'Watch ' + c.login" in card
+    assert "watching.has(k)" in card and "Watching {c.login}" in card
+    assert "onClick={() => onFind(r.name)}" in card and "Find {r.name}" in card
+    assert "<a " in card and "<button" in card and '<a key={r.url} className="cmp-card' not in card, \
+        "buttons inside a link: the card must not be one big <a>"
+    assert "onWatch={(login, platform)=>addStream(login," in js, "the add skipped the normal path (limits, opt-outs)"
+    assert "onFind={name=>{ setAddPrefill({q: name, at: Date.now()}); setRoute('streams'); }}" in js
+    assert "prefill:addPrefill,onPrefillUsed:()=>setAddPrefill(null)," in js
+    panel = js[js.index("function AddStreamPanel("):js.index("const addChannel = async (login) => {")]
+    assert "onChInput(prefill.q);" in panel and "inputRef.current.focus()" in panel

@@ -60,7 +60,32 @@ UA = "Mozilla/5.0 (compatible; HighlightzCampaigns/1.0; +https://highlightz.app)
 _HOSTS = {"reachclipping.com", "www.reachclipping.com", "contentrewards.com", "www.contentrewards.com"}
 
 _FILE = Path(settings.local_storage_path) / "reach_campaigns.json"
-_state: dict = {"rows": [], "checked_at": 0.0}
+# `pages`: {campaign page URL: {"at": when read, "ch": [[platform, login], ...]}}
+_state: dict = {"rows": [], "checked_at": 0.0, "pages": {}}
+
+# ── The streamer behind a campaign (owner, 2026-12-08: "add a button under
+# them for people to queue up the correct streamer connected to the
+# campaign"). Reach's list names a streamer or a brand ("Ohnepixel", "CORE",
+# "Hunter Vess"), not a channel, and a name search would hand "CORE" to
+# whoever owns twitch.tv/core. So the channel comes from the campaign's own
+# page: the Twitch and Kick channels it links. A channel linked from most of
+# the pages is the site's own (its socials, a footer), not a campaign's, and
+# is dropped. Read once per campaign and again after a week; no channel found
+# means the card offers a search by name instead, which the user confirms.
+CHANNEL_TTL_S = 7 * 24 * 3600
+MAX_CHANNELS = 3
+PAGE_READS_AT_ONCE = 3
+_TW = re.compile(r"(?<![A-Za-z0-9.-])(?:www\.|m\.)?twitch\.tv\\?/([A-Za-z0-9_]{3,25})(?![A-Za-z0-9_])", re.I)
+_KICK = re.compile(r"(?<![A-Za-z0-9.-])(?:www\.)?kick\.com\\?/([A-Za-z0-9_-]{2,25})(?![A-Za-z0-9_-])", re.I)
+_TW_SKIP = {"videos", "directory", "p", "settings", "subscriptions", "downloads", "jobs", "turbo", "prime",
+            "login", "signup", "search", "wallet", "inventory", "drops", "friends", "messages", "broadcast",
+            "creatorcamp", "store", "legal", "embed", "popout", "team", "collections", "moderator", "help",
+            "privacy", "terms", "dashboard", "bits", "following", "clips", "about", "products", "user"}
+_KICK_SKIP = {"categories", "category", "browse", "following", "terms-of-service", "privacy-policy",
+              "community-guidelines", "dmca-policy", "signup", "login", "video", "videos", "clips", "search",
+              "legal", "careers", "about", "help", "dashboard", "settings", "subscriptions", "contact", "api",
+              "app", "download", "faq", "press", "brand", "affiliate", "creator-program", "kick"}
+_OWN = {"reachclipping", "reach", "contentrewards", "whop"}
 
 
 def _texts(inner: str) -> list[str]:
@@ -157,6 +182,43 @@ def merge(reach: list[dict], store: dict[str, dict]) -> list[dict]:
     return rows[:MAX_ROWS]
 
 
+def channels_in(page: str) -> list[list[str]]:
+    """The Twitch and Kick channels a page links, in order, once each."""
+    out: list[list[str]] = []
+    for plat, rx, skip in (("twitch", _TW, _TW_SKIP), ("kick", _KICK, _KICK_SKIP)):
+        for m in rx.finditer(page):
+            login = m.group(1).lower()
+            if login in skip or login in _OWN or [plat, login] in out:
+                continue
+            out.append([plat, login])
+    return out
+
+
+def _site_chrome(pages: dict) -> set[tuple[str, str]]:
+    """Channels linked from most campaign pages: the site's, not a campaign's."""
+    seen = [{tuple(c) for c in p.get("ch") or []} for p in pages.values()]
+    if len(seen) < 4:
+        return set()
+    counts: dict = {}
+    for s in seen:
+        for c in s:
+            counts[c] = counts.get(c, 0) + 1
+    return {c for c, n in counts.items() if n >= max(3, len(seen) / 2)}
+
+
+def attach_channels(rows_: list[dict], pages: dict) -> list[dict]:
+    """Each row with its channels: those its page links, the site's own
+    dropped, the ones named in the campaign first, at most MAX_CHANNELS."""
+    chrome = _site_chrome(pages)
+    for r in rows_:
+        page = pages.get(r["url"]) or pages.get(r.get("join") or "") or {}
+        named = _key(r.get("title", "") + " " + r.get("name", "")).replace(" ", "")
+        ch = [c for c in page.get("ch") or [] if tuple(c) not in chrome]
+        ch.sort(key=lambda c: 0 if c[1].replace("_", "").replace("-", "") in named else 1)
+        r["channels"] = [{"platform": c[0], "login": c[1]} for c in ch[:MAX_CHANNELS]]
+    return rows_
+
+
 def rows(now: float | None = None) -> dict:
     """What the marketplace shows: nothing when the last good read is stale."""
     now = time.time() if now is None else now
@@ -168,7 +230,8 @@ def load() -> None:
     try:
         d = json.loads(_FILE.read_text())
         if isinstance(d.get("rows"), list):
-            _state.update(rows=d["rows"], checked_at=float(d.get("checked_at") or 0))
+            _state.update(rows=d["rows"], checked_at=float(d.get("checked_at") or 0),
+                          pages=d.get("pages") if isinstance(d.get("pages"), dict) else {})
     except (OSError, ValueError):
         pass
 
@@ -184,21 +247,49 @@ async def _get(client: httpx.AsyncClient, url: str) -> str:
     return ""
 
 
-async def refresh(fetch=None) -> bool:
-    """Read both pages once. True when what the marketplace shows changed."""
-    if fetch is None:
+async def _read_pages(get, rows_: list[dict]) -> None:
+    """Each campaign's page, read when new or a week old, for its channels:
+    Reach's own page, then its Content Rewards page if that named none."""
+    now = time.time()
+    pages = _state.setdefault("pages", {})
+    todo = [r for r in rows_ if now - (pages.get(r["url"]) or {}).get("at", 0) > CHANNEL_TTL_S]
+    gate = asyncio.Semaphore(PAGE_READS_AT_ONCE)
+
+    async def one(r: dict) -> None:
+        async with gate:
+            page = await get(r["url"]) if urlsplit(r["url"]).hostname in _HOSTS else ""
+            ch = channels_in(page)
+            if not ch and r.get("join") and r["join"] != r["url"]:
+                ch = channels_in(await get(r["join"]))
+            if page or ch:                       # an unreadable page is tried again next time
+                pages[r["url"]] = {"at": now, "ch": ch}
+    await asyncio.gather(*(one(r) for r in todo))
+    live = {r["url"] for r in rows_}
+    for url in [u for u in pages if u not in live and now - pages[u].get("at", 0) > CHANNEL_TTL_S]:
+        pages.pop(url, None)                     # ended campaigns, once their week is up
+
+
+async def refresh(get=None) -> bool:
+    """Read the lists (and any new campaign's page) once. True when what the
+    marketplace shows changed. `get(url) -> html` stands in for the network
+    in tests."""
+    if get is None:
         async with httpx.AsyncClient(timeout=20, follow_redirects=True,
                                      headers={"User-Agent": UA}) as client:
-            reach_page, store_page = await asyncio.gather(_get(client, REACH_LIST),
-                                                          _get(client, STORE_LIST))
-    else:
-        reach_page, store_page = await fetch()
+            return await _refresh(lambda url: _get(client, url))
+    return await _refresh(get)
+
+
+async def _refresh(get) -> bool:
+    reach_page, store_page = await asyncio.gather(get(REACH_LIST), get(STORE_LIST))
     new = merge(parse_reach(reach_page), parse_store(store_page))
     if not new:
         # Both pages down or changed shape: keep the last good list (it goes
         # stale on its own after STALE_S) rather than empty a working section.
         log.info("reach_campaigns_empty", reach_bytes=len(reach_page), store_bytes=len(store_page))
         return False
+    await _read_pages(get, new)
+    attach_channels(new, _state["pages"])
     before = rows()
     _state.update(rows=new, checked_at=time.time())
     try:
@@ -206,5 +297,6 @@ async def refresh(fetch=None) -> bool:
         atomic_write_json(_FILE, _state)
     except OSError:
         pass
-    log.info("reach_campaigns_read", count=len(new))
+    log.info("reach_campaigns_read", count=len(new),
+             with_channel=sum(1 for r in new if r["channels"]))
     return before["rows"] != new or not before["checked_at"]

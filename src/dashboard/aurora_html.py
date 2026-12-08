@@ -856,10 +856,16 @@ body.hz-player .rd-sugbadge{animation:none;box-shadow:0 3px 14px -3px rgba(184,1
 .rch h3{margin:0;font-size:20px;font-weight:800;letter-spacing:-.02em}
 .rch .cmp-muted a{color:var(--acc)}
 .rch-when{font-size:12px;color:var(--fg-3);font-weight:600}
-.rch-card{text-decoration:none;color:var(--fg)}
+.rch-card{cursor:default;color:var(--fg)}
+.rch-card:hover{transform:none}
+.rch-title{color:var(--fg);text-decoration:none}
+.rch-title:hover{text-decoration:underline}
+.rch-acts{margin-top:auto;padding-top:4px;display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px}
+.rch-plat{font-size:12px;font-weight:600;opacity:.75}
+.rch-watching{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;color:var(--live)}
 .rch-head{display:flex;align-items:center;gap:8px}
 .rch-on{font-size:12px;font-weight:700;color:var(--fg-3);letter-spacing:.04em}
-.rch-go{margin-top:auto;display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;color:var(--acc)}
+.rch-go{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;color:var(--acc);text-decoration:none}
 .cmp-chip.tag{color:var(--acc)}
 .cmp-streamers.big .cmp-chip{font-size:14px;padding:8px 16px}
 a.cmp-chip:hover{border-color:var(--hair-2)}
@@ -4638,7 +4644,7 @@ function BuyHoursDialog({ wh, nxt = null, onClose }) {
 }
 
 function AddStreamPanel({ streams, scores, profiles, activePlatform, onAdd, onRemove, onForce,
-                          selected, onSelect, me = null }) {
+                          selected, onSelect, me = null, prefill = null, onPrefillUsed = null }) {
   const [ch, setCh] = useState('');
   // An account that signed up with Kick has no Twitch login, and a Twitch
   // clip is made under the user's own login, so the Twitch box says what to
@@ -4695,6 +4701,14 @@ function AddStreamPanel({ streams, scores, profiles, activePlatform, onAdd, onRe
   // just picked and the next click would 409. `adding` swallows repeat clicks
   // while that request is in flight — the list stays open, so the same row is
   // still under the cursor.
+  // Sent here by "Find" on a campaign card: the name typed in, the search
+  // run, the box focused, for the user to pick the right channel.
+  useEffect(() => {
+    if (!prefill || !prefill.q) return;
+    onChInput(prefill.q);
+    if (inputRef.current) inputRef.current.focus();
+    if (onPrefillUsed) onPrefillUsed();
+  }, [prefill]);
   const addChannel = async (login) => {
     if (adding || !login) return;
     setAdding(true);
@@ -5470,6 +5484,7 @@ function ChannelPerformance() {
    What was actually wrong is that the count sits at 12px in a toolbar. So the
    count is promoted below, and nothing is duplicated. */
 function StreamsScreen({ streams, scores, profiles, histories, clips, activePlatform, onAdd, onRemove, onForce, me = null, clipMarks = {},
+                        prefill = null, onPrefillUsed = null,
                         onApprove = null, onReject = null, onOpen = null, onEdit = null, onGoReview = null }) {
   const streamsArr = Object.values(streams);
   const [sel, setSel] = useState(null);
@@ -5480,7 +5495,7 @@ function StreamsScreen({ streams, scores, profiles, histories, clips, activePlat
   // user with nowhere to start.
   if(!active) return (
     <div className="rd-streams-layout">
-      <AddStreamPanel {...{streams,scores,profiles,activePlatform,onAdd,onRemove,onForce,me}}/>
+      <AddStreamPanel {...{streams,scores,profiles,activePlatform,onAdd,onRemove,onForce,me,prefill,onPrefillUsed}}/>
       <div className="rd-detail">
         <div className="rd-grid-empty" style={{padding:'64px 0'}}>
           <div className="ic"><Icon name="radio" size={42}/></div>
@@ -5514,7 +5529,7 @@ function StreamsScreen({ streams, scores, profiles, histories, clips, activePlat
   const statusLabel = active.status==='queued' ? 'waiting for a slot' : active.status==='paused' ? (active.hold==='billing' ? 'paused · payment failed' : active.hold==='queue_full' ? 'paused · review queue full' : active.hold==='hours' ? 'paused · out of watching hours' : 'paused · 2 hours away') : active.status;
   return (
     <div className="rd-streams-layout">
-      <AddStreamPanel {...{streams,scores,profiles,activePlatform,onAdd,onRemove,onForce,me}}
+      <AddStreamPanel {...{streams,scores,profiles,activePlatform,onAdd,onRemove,onForce,me,prefill,onPrefillUsed}}
         selected={active.channel} onSelect={setSel}/>
       <div className="rd-detail">
         <div className="rd-detail-head">
@@ -13093,7 +13108,7 @@ function CampaignPage({ c, onBack, onPostFor, canPost, postingOpen, flash, onRef
   );
 }
 
-function CampaignsScreen({ campaigns, reach, onPostFor, canPost, postingOpen, flash, onRefresh, openRequest, onOpened }) {
+function CampaignsScreen({ campaigns, reach, watching, onWatch, onFind, onPostFor, canPost, postingOpen, flash, onRefresh, openRequest, onOpened }) {
   const [show, setShow] = useState('open');     // which statuses the grid lists
   const [openId, setOpenId] = useState(null);
   // Sent here to one campaign (an announcement's "See the campaign"): open
@@ -13135,7 +13150,7 @@ function CampaignsScreen({ campaigns, reach, onPostFor, canPost, postingOpen, fl
           ? <div className="apx-empty"><span><Icon name="trophy" size={24}/></span><b>No campaigns here yet</b>
               <span>{rows.length ? 'Try another filter.' : 'New campaigns appear here the moment they are announced.'}</span></div>
           : <div className="cmp-grid">{shown.map(c => <CampaignCard key={c.id} c={c} onOpen={setOpenId}/>)}</div>}
-        {(show === 'open' || show === 'live') && <ReachCampaigns data={reach}/>}
+        {(show === 'open' || show === 'live') && <ReachCampaigns data={reach} watching={watching} onWatch={onWatch} onFind={onFind}/>}
       </div>
     </div>
   );
@@ -13152,15 +13167,29 @@ function reachAgo(ts) {
   const m = Math.max(0, Math.round((Date.now() / 1000 - ts) / 60));
   return m < 2 ? 'just now' : m < 60 ? m + ' min ago' : Math.round(m / 60) + ' h ago';
 }
-function ReachCampaigns({ data }) {
+// THE STREAMER, ONE PRESS AWAY (owner, 2026-12-08: "add a button under them for
+// people to queue up the correct streamer connected to the campaign"). The
+// channels come from the campaign's own page on Reach (reach.channels_in), so
+// "Watch" adds exactly that channel, through the same add as Live Streams
+// (plan limits, opt-outs and all). A campaign whose page links none offers
+// "Find" instead: Live Streams, with its name typed into the add box, for the
+// user to pick the right one. A channel already watched says so.
+function ReachCampaigns({ data, watching, onWatch, onFind }) {
+  const [busy, setBusy] = useState('');
   const rows = (data && data.rows) || [];
   if (!rows.length) return null;
+  const watch = async (c) => {
+    const k = c.platform + ':' + c.login;
+    if (busy || !onWatch) return;
+    setBusy(k);
+    try { await onWatch(c.login, c.platform); } finally { setBusy(''); }
+  };
   return (
     <section className="rch">
       <div className="cmp-top">
         <div>
           <h3>Paying now on Reach</h3>
-          <p className="cmp-muted">Live clipping campaigns on Reach, another clipping marketplace. Add the streamer to
+          <p className="cmp-muted">Live clipping campaigns on Reach, another clipping marketplace. Watch the streamer with
             Highlightz, post the moments it catches, and submit your links on Reach.
             New to it? <a href="/blog/how-clippers-make-money" target="_blank" rel="noopener">How to make money clipping</a>.</p>
         </div>
@@ -13168,10 +13197,10 @@ function ReachCampaigns({ data }) {
       </div>
       <div className="cmp-grid">
         {rows.map(r => (
-          <a key={r.url} className="cmp-card rch-card" href={r.url} target="_blank" rel="noopener noreferrer">
+          <div key={r.url} className="cmp-card rch-card">
             <div className="cmp-body">
               <div className="rch-head"><span className="cmp-status live">Live</span><span className="rch-on">on Reach</span></div>
-              <b className="cmp-title">{r.title}</b>
+              <a className="cmp-title rch-title" href={r.url} target="_blank" rel="noopener noreferrer">{r.title}</a>
               <div className="cmp-meta">
                 <span className="cmp-pool">{campMoney(r.budget)}</span>
                 <span>{r.pool ? 'pool' : 'budget'}</span>
@@ -13179,9 +13208,25 @@ function ReachCampaigns({ data }) {
                 {r.paid != null && r.paid > 0 && <><span className="cmp-dot"/><span>{campMoney(r.paid)} paid out</span></>}
               </div>
               {r.name && <div className="cmp-streamers"><span className="cmp-chip">{r.name}</span></div>}
-              <span className="rch-go">Join on Reach <Icon name="link" size={12}/></span>
+              <div className="rch-acts">
+                {(r.channels || []).length
+                  ? r.channels.map(c => {
+                      const k = c.platform + ':' + c.login;
+                      return watching && watching.has(k)
+                        ? <span key={k} className="rch-watching"><Icon name="check" size={12}/>Watching {c.login}</span>
+                        : <button key={k} className="rd-btn sm grad" disabled={!!busy} onClick={() => watch(c)}
+                            title={'Add ' + c.login + ' (' + (c.platform === 'kick' ? 'Kick' : 'Twitch') + ') to your Live Streams'}>
+                            <Icon name="plus" size={12}/>{busy === k ? 'Adding…' : 'Watch ' + c.login}
+                            <small className="rch-plat">{c.platform === 'kick' ? 'Kick' : 'Twitch'}</small></button>;
+                    })
+                  : r.name && onFind
+                    ? <button className="rd-btn sm" onClick={() => onFind(r.name)} title={'Search for ' + r.name + ' in Live Streams'}>
+                        <Icon name="search" size={12}/>Find {r.name}</button>
+                    : null}
+                <a className="rch-go" href={r.url} target="_blank" rel="noopener noreferrer">Join on Reach <Icon name="link" size={12}/></a>
+              </div>
             </div>
-          </a>))}
+          </div>))}
       </div>
     </section>
   );
@@ -13940,6 +13985,12 @@ function RdApp() {
   const refetchReach = useCallback(()=>{
     fetch('/campaigns/reach').then(r=>r.ok?r.json():null).then(d=>{ if(d) setReachCamps(d); }).catch(()=>{});
   },[]);
+  // Every channel this account watches, on either platform, for the
+  // campaign cards' "Watching" (it follows streams, which is live).
+  const watchingSet = new Set(Object.values(streams).map(s=>
+    (s.platform||'twitch') + ':' + String(s.channel||'').toLowerCase()));
+  // "Find" on a campaign card: Live Streams, with the name in the add box.
+  const [addPrefill, setAddPrefill] = useState(null);
   const canCampaigns = canCampaignsFor(me);
   // The socket handler is created once; it reads access through this ref.
   const canCampaignsRef = useRef(false);
@@ -14890,10 +14941,14 @@ function RdApp() {
   else if(view==='uploads' && !clipTabOn) screen=<UploadsUnderConstruction/>;
   else if(view==='review') screen=<ReviewScreen {...{streams:platformStreams,scores,clips:platformClips,activePlatform,onApprove:approveClip,onReject:rejectClip,onOpen:setModalClip,onEdit:onEditClip,lost:lostClips,me,onDismissLost:dismissMissNotice,refusals,onDismissRefusal:dismissRefusal,onGoTutorial:()=>setRoute('tutorial'),autopilot,uploadsOn,onOpenAutopilot:()=>setRoute('autopilot')}}/>;
   else if(view==='streams') screen=<StreamsScreen {...{streams:platformStreams,scores,profiles,histories,clips:platformClips,activePlatform,onAdd:addStream,onRemove:removeStream,onForce:forceClip,me,clipMarks,
+      prefill:addPrefill,onPrefillUsed:()=>setAddPrefill(null),
       onApprove:approveClip,onReject:rejectClip,onOpen:setModalClip,onEdit:onEditClip,onGoReview:()=>setRoute('review')}}/>;
   else if(view==='library') screen=<LibraryScreen {...{clips:platformClips,onOpen:setModalClip,onDelete:deleteClip,onEdit:onEditClip,onPost:onPostClip,onGoReview:()=>setRoute('review'),banner:postForBanner,
       uploadsOn,editorOn,queue,onEditUpload:clipTabOn?(u=>{ setEditorTarget(u); setRoute('uploads'); }):null}}/>;
-  else if(view==='campaigns') screen=<CampaignsScreen campaigns={campaigns} reach={reachCamps} canPost={!!onPostClip} postingOpen={uploadsOn}
+  else if(view==='campaigns') screen=<CampaignsScreen campaigns={campaigns} reach={reachCamps} watching={watchingSet}
+      onWatch={(login, platform)=>addStream(login, (me && me.prefs && me.prefs.default_preset) || 'default', platform)}
+      onFind={name=>{ setAddPrefill({q: name, at: Date.now()}); setRoute('streams'); }}
+      canPost={!!onPostClip} postingOpen={uploadsOn}
       onPostFor={id=>{ setPostFor(id); setRoute('library'); }} flash={flash} onRefresh={refetchCampaigns}
       openRequest={campOpen} onOpened={()=>setCampOpen('')}/>;
   else if(view==='promote') screen=<PromoteScreen data={promo} startNew={promoNew} onStarted={()=>setPromoNew(false)}
