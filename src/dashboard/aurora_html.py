@@ -1588,7 +1588,7 @@ body.hz-player .vod-hl-badge,body.hz-player .vod-hl-badge::before,body.hz-player
 /* The stage is the framing control: drag pans, wheel and pinch zoom.
    touch-action:none so a finger on the picture moves the picture, not the page. */
 .ed-stage{position:relative;background:#000;border-radius:14px;overflow:hidden;display:block;
-  height:min(58vh,620px);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;flex-shrink:0}
+  height:min(52vh,620px);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;flex-shrink:0}
 .ed-stage:active{cursor:grabbing}
 .ed-stage.busy{cursor:progress}
 /* The canvas is pinned to the stage's box and letterboxes its own bitmap.
@@ -1629,7 +1629,7 @@ body.hz-player .vod-hl-badge,body.hz-player .vod-hl-badge::before,body.hz-player
 .ed-mark:disabled{opacity:.4;cursor:default}
 /* The timeline: a filmstrip with the cut lit and the rest dimmed, two handles
    and a playhead. Handles are 24px wide for a thumb; the visible bar is 12. */
-.ed-tl{position:relative;height:64px;border-radius:12px;overflow:hidden;background:rgba(255,255,255,.04);border:1px solid var(--hair);
+.ed-tl{position:relative;height:52px;border-radius:12px;overflow:hidden;background:rgba(255,255,255,.04);border:1px solid var(--hair);
   touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer;flex-shrink:0}
 .ed-tl.off{pointer-events:none;opacity:.6}
 .ed-film{position:absolute;inset:0;display:grid;grid-template-columns:repeat(16,1fr)}
@@ -1651,17 +1651,47 @@ body.hz-player .vod-hl-badge,body.hz-player .vod-hl-badge::before,body.hz-player
 .ed-hd.l i{border-radius:8px 4px 4px 8px}
 .ed-hd.r i{border-radius:4px 8px 8px 4px}
 .ed-hd i::after{content:'';position:absolute;top:50%;left:50%;width:2px;height:16px;transform:translate(-50%,-50%);background:rgba(0,0,0,.55);border-radius:1px}
-.ed-ph{position:absolute;top:0;bottom:0;width:16px;margin-left:-8px;z-index:3;cursor:ew-resize;display:grid;place-items:center}
-.ed-ph b{display:block;width:2px;height:100%;background:#fff;box-shadow:0 0 6px #fff;pointer-events:none}
+/* THREE THINGS, THREE LOOKS (owner, 2026-12-08: "make it easier to
+   distinguish whether you are trimming the clip, moving the hook, or moving
+   the bar that tells you what part of the clip you are in"). TRIM is the
+   filmstrip row and its two accent handles; the HOOK is its own pink row
+   under it; the PLAYHEAD is a white line through both rows with a knob above
+   them. The line over the rows names each, and while dragging says what is
+   moving and to where. Presses are sorted by row and distance in EdTimeline,
+   never by which element is on top, so nothing here takes pointer events. */
+.ed-tlw{display:flex;flex-direction:column;gap:8px;flex-shrink:0}
+.ed-tlw.off{pointer-events:none;opacity:.6}
+.ed-say{display:flex;align-items:center;gap:16px;min-height:20px;font-size:12px;color:var(--fg-3);flex-wrap:wrap}
+.ed-say .lg{display:inline-flex;align-items:center;gap:8px}
+.ed-say .lg i{display:inline-block;flex:none}
+.ed-say .lg.trim i{width:4px;height:14px;border-radius:2px;background:var(--acc)}
+.ed-say .lg.hook i{width:16px;height:10px;border-radius:3px;background:#f943ff}
+.ed-say .lg.head i{width:2px;height:14px;background:#fff;box-shadow:0 0 4px #fff}
+.ed-say .now{display:none;align-items:center;gap:8px;font-weight:700;color:#fff;font-variant-numeric:tabular-nums}
+.ed-say .now i{display:inline-block;width:8px;height:8px;border-radius:50%;background:#fff}
+.ed-say[data-mode] .lg{display:none}
+.ed-say[data-mode] .now{display:inline-flex}
+.ed-say[data-mode="trim"] .now i{background:var(--acc)}
+.ed-say[data-mode="hook"] .now i{background:#f943ff}
+.ed-rows{position:relative;display:flex;flex-direction:column;gap:8px;padding-top:12px;
+  touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}
+.ed-hrow{position:relative;height:28px;border-radius:8px;border:1px dashed rgba(249,67,255,.45);
+  background:rgba(249,67,255,.06)}
+.ed-hrow-hint{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  font-size:12px;font-weight:600;color:rgba(249,67,255,.9);pointer-events:none;white-space:nowrap;overflow:hidden}
+.ed-ph{position:absolute;top:0;bottom:0;width:16px;margin-left:-8px;z-index:3;pointer-events:none}
+.ed-ph b{position:absolute;left:7px;top:12px;bottom:0;width:2px;background:#fff;box-shadow:0 0 6px #fff}
+.ed-ph u{position:absolute;left:2px;top:0;width:12px;height:12px;border-radius:50%;background:#fff;
+  box-shadow:0 0 0 2px rgba(0,0,0,.5),0 0 8px rgba(255,255,255,.6)}
 /* THE HOOK, on the strip (owner, 2026-09-24; back for every style 2026-12-08).
    A pink box over the thumbnails: drag it onto the moment, drag its right
    edge for the length. Under the trim handles and the playhead (z-index 1),
    so a hook that sits on the in-point never hides the handle. */
-.ed-hook{position:absolute;top:0;bottom:0;z-index:1;cursor:grab;box-sizing:border-box;border-radius:8px;
-  border:3px solid #f943ff;background:rgba(249,67,255,.22);
-  box-shadow:0 0 0 1px rgba(0,0,0,.45),0 0 18px rgba(249,67,255,.7)}
+.ed-hook{position:absolute;top:0;bottom:0;z-index:1;box-sizing:border-box;border-radius:8px;
+  border:2px solid #f943ff;background:linear-gradient(90deg,rgba(249,67,255,.55),rgba(124,107,255,.55));
+  box-shadow:0 0 0 1px rgba(0,0,0,.45),0 0 18px rgba(249,67,255,.6);pointer-events:none}
 .ed-hook:active{cursor:grabbing}
-.ed-hook b{position:absolute;top:4px;left:4px;font-size:12px;font-weight:800;letter-spacing:.06em;line-height:1.5;
+.ed-hook b{position:absolute;top:50%;left:8px;transform:translateY(-50%);font-size:12px;font-weight:800;letter-spacing:.06em;line-height:1.5;
   padding:0 8px;border-radius:999px;background:var(--grad);color:#fff;pointer-events:none;white-space:nowrap}
 .ed-hook i{position:absolute;top:0;bottom:0;right:-4px;width:12px;cursor:ew-resize;display:grid;place-items:center}
 .ed-hook i::after{content:'';width:4px;height:24px;border-radius:2px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.5)}
@@ -8289,95 +8319,161 @@ function segLook(seg, hooked, transIn, textAnim) {
 }
 
 /* ── Timeline ────────────────────────────────────────────────────────────────
-   One pointer model for everything on the strip: press on a handle drags that
-   cut point, press on the playhead scrubs, press anywhere else jumps there and
-   then scrubs. Pointer capture keeps a drag alive when the finger leaves the
-   strip, which on a phone is every drag. The element never re-renders during
-   a drag — positions are written straight to the DOM from the pointer events
-   and React catches up when the pointer lifts. */
+   Three things on it, each in its own place with its own look (owner,
+   2026-12-08): TRIM is the filmstrip row with its two handles; the HOOK has
+   its own row under it (press anywhere in the row to put the hook there,
+   drag it to move it, drag its right edge for the length); the PLAYHEAD is
+   the white line through both with a knob above. What a press takes is
+   decided by WHERE it lands (the row, then the distance to a handle), never by
+   which element is drawn on top: on open the playhead sat on the start handle
+   and a press there scrubbed instead of trimming. The line above the rows
+   names the three and, during a drag, says what is moving and to where,
+   written straight to the DOM so a drag does not re-render the editor.
+   Pointer capture keeps a drag alive when the finger leaves the strip. */
 // How near a trim handle a press has to land to take it: a thumb's width.
 const HANDLE_GRAB_PX = 18;
+// How long a seek waits before the storyboard frame stands in for it.
+const SB_AFTER_MS = 120;
+// How near the hook's right edge counts as its length grip.
+const HOOK_EDGE_PX = 14;
 
 function EdTimeline({ dur, inPt, outPt, thumbs, headRef, disabled, onIn, onOut, onSeek, onDragState,
-                      whole = false, hook = null, onHook, onHookLen, onHookDone }) {
-  const ref = useRef(null);
+                      whole = false, hook = null, hookOn = false, onHook, onHookLen, onHookDone, onHookAt }) {
+  const ref = useRef(null);        // the rows: x -> time
+  const hookRowRef = useRef(null);
+  const sayRef = useRef(null);
   const drag = useRef(null);
-  const grab = useRef(0);        // where on the hook box the finger took hold
+  const grab = useRef(0);          // where on the thing the finger took hold
+  const lenRef = useRef(8);        // the hook's length during a drag
   const pct = (t) => (dur ? Math.max(0, Math.min(1, t / dur)) * 100 : 0);
   const timeAt = (clientX) => {
     const r = ref.current.getBoundingClientRect();
     return Math.max(0, Math.min(dur, (clientX - r.left) / r.width * dur));
   };
+  // What a press at this point takes.
+  const kindAt = (e) => {
+    const r = ref.current.getBoundingClientRect();
+    const x = e.clientX - r.left, px = (t) => (dur ? t / dur * r.width : 0);
+    const hr = hookRowRef.current && hookRowRef.current.getBoundingClientRect();
+    if (hookOn && hr && e.clientY >= hr.top - 4) {
+      if (!hook) return 'hooknew';
+      const xs = px(hook.start), xe = px(hook.start + hook.len);
+      if (Math.abs(x - xe) <= HOOK_EDGE_PX) return 'hooklen';
+      return (x >= xs && x <= xe) ? 'hook' : 'hookjump';
+    }
+    if (!whole) {
+      const di = Math.abs(x - (px(inPt) + 6)), dO = Math.abs(x - (px(outPt) - 6));
+      if (Math.min(di, dO) <= HANDLE_GRAB_PX) return di <= dO ? 'in' : 'out';
+    }
+    return 'seek';
+  };
+  const CURSOR = { in: 'ew-resize', out: 'ew-resize', hooklen: 'ew-resize', hook: 'grab',
+                   hookjump: 'copy', hooknew: 'copy', seek: 'pointer' };
+  const say = (mode, text) => {
+    const el = sayRef.current;
+    if (!el) return;
+    if (!mode) { delete el.dataset.mode; return; }
+    el.dataset.mode = mode;
+    const now = el.querySelector('.now b');
+    if (now && now.textContent !== text) now.textContent = text;
+  };
   const down = (e) => {
     if (disabled || !dur) return;
-    let kind = e.target.dataset.h || 'seek';
-    // THE HANDLES WIN BY DISTANCE, not by what is drawn on top: on open the
-    // playhead sits on the start handle, and a press there scrubbed instead
-    // of trimming. Within HANDLE_GRAB_PX of a handle's bar, that handle is
-    // taken (the hook's length grip excepted, which is its own small target).
-    if (!whole && kind !== 'hooklen') {
-      const r = ref.current.getBoundingClientRect();
-      const x = e.clientX - r.left;
-      const di = Math.abs(x - (pct(inPt) / 100 * r.width + 6));
-      const dO = Math.abs(x - (pct(outPt) / 100 * r.width - 6));
-      if (Math.min(di, dO) <= HANDLE_GRAB_PX) kind = di <= dO ? 'in' : 'out';
-    }
-    drag.current = kind;
-    if (kind === 'hook' && hook) grab.current = timeAt(e.clientX) - hook.start;
+    let kind = kindAt(e);
+    const t = timeAt(e.clientX);
+    if (kind === 'hooknew' || kind === 'hookjump') {
+      // A press in the hook row puts the hook there, centred on the finger,
+      // and the same press goes on dragging it.
+      const len = hook ? hook.len : 8;
+      const st = Math.max(0, Math.min(dur - len, t - len / 2));
+      if (onHookAt) onHookAt(st, len);
+      lenRef.current = len; grab.current = t - st; kind = 'hook';
+    } else if (kind === 'hook') { lenRef.current = hook.len; grab.current = t - hook.start; }
+    else if (kind === 'hooklen') { lenRef.current = hook.len; grab.current = 0; }
     // Where on the handle the finger took hold, so a press does not jump the
     // cut point to the finger.
-    if (kind === 'in') grab.current = timeAt(e.clientX) - inPt;
-    if (kind === 'out') grab.current = timeAt(e.clientX) - outPt;
+    else if (kind === 'in') grab.current = t - inPt;
+    else if (kind === 'out') grab.current = t - outPt;
+    drag.current = kind;
     try { e.currentTarget.setPointerCapture(e.pointerId); } catch (x) {}
+    e.currentTarget.style.cursor = kind === 'hook' ? 'grabbing' : (CURSOR[kind] || 'pointer');
     onDragState(true);
     move(e);
     e.preventDefault();
   };
   const move = (e) => {
-    if (!drag.current) return;
+    if (!drag.current) {
+      // Hovering: the cursor says what a press would take.
+      if (ref.current && !disabled && dur) ref.current.style.cursor = CURSOR[kindAt(e)] || 'pointer';
+      return;
+    }
     const t = timeAt(e.clientX);
-    if (drag.current === 'in') onIn(t - grab.current);
-    else if (drag.current === 'out') onOut(t - grab.current);
-    else if (drag.current === 'hook' && hook) {
-      // Move the box, keeping the finger where it took hold; the preview
-      // follows the box's first frame so you see what the video opens on.
-      const s = Math.max(0, Math.min(dur - hook.len, t - grab.current));
-      onHook(s); onSeek(s);
+    const k = drag.current;
+    if (k === 'in') {
+      const x = Math.max(0, Math.min(t - grab.current, outPt - 0.3));
+      onIn(x); say('trim', 'Trimming the start · ' + edTime(x));
+    } else if (k === 'out') {
+      const x = Math.min(dur, Math.max(t - grab.current, inPt + 0.3));
+      onOut(x); say('trim', 'Trimming the end · ' + edTime(x));
+    } else if (k === 'hook') {
+      // Move the block, keeping the finger where it took hold; the preview
+      // follows the block's first frame so you see what the video opens on.
+      const st = Math.max(0, Math.min(dur - lenRef.current, t - grab.current));
+      onHook(st); onSeek(st);
+      say('hook', 'Moving the hook · ' + edTime(st) + ' – ' + edTime(st + lenRef.current));
+    } else if (k === 'hooklen' && hook) {
+      const n = Math.max(HOOK_MIN, Math.min(HOOK_MAX, dur - hook.start, t - hook.start));
+      lenRef.current = n; onHookLen(n);
+      say('hook', 'Hook length · ' + n.toFixed(1) + 's');
+    } else {
+      onSeek(t); say('head', 'Playhead · ' + edTime(t));
     }
-    else if (drag.current === 'hooklen' && hook) {
-      onHookLen(Math.max(HOOK_MIN, Math.min(HOOK_MAX, dur - hook.start, t - hook.start)));
-    }
-    else onSeek(t);
   };
   const up = (e) => {
     if (!drag.current) return;
     const was = drag.current;
     drag.current = null;
     try { e.currentTarget.releasePointerCapture(e.pointerId); } catch (x) {}
+    e.currentTarget.style.cursor = '';
+    say(null);
     onDragState(false);
     // Let go of the hook and it plays, so checking it takes no extra step.
     if ((was === 'hook' || was === 'hooklen') && onHookDone) onHookDone();
   };
   return (
-    <div className={'ed-tl' + (disabled ? ' off' : '')} ref={ref}
-      onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
-      <div className="ed-film" aria-hidden="true">
-        {thumbs.map((src, i) => src
-          ? <img key={i} src={src} alt="" draggable="false"/>
-          : <span key={i}/>)}
+    <div className={'ed-tlw' + (disabled ? ' off' : '')}>
+      <div className="ed-say" ref={sayRef} aria-live="polite">
+        {!whole && <span className="lg trim"><i/>Trim: drag the handles</span>}
+        {hookOn && <span className="lg hook"><i/>Hook: press or drag in the pink row</span>}
+        <span className="lg head"><i/>Playhead: drag anywhere on the strip</span>
+        <span className="now"><i/><b/></span>
       </div>
-      {!whole && <>
-        <div className="ed-dim l" style={{width: pct(inPt) + '%'}}/>
-        <div className="ed-dim r" style={{width: (100 - pct(outPt)) + '%'}}/>
-        <div className="ed-sel" style={{left: pct(inPt) + '%', width: (pct(outPt) - pct(inPt)) + '%'}}/>
-        <div className="ed-hd l" data-h="in" style={{left: pct(inPt) + '%'}} title="Drag to set the start"><i data-h="in"/></div>
-        <div className="ed-hd r" data-h="out" style={{left: pct(outPt) + '%'}} title="Drag to set the end"><i data-h="out"/></div>
-      </>}
-      {hook && <div className="ed-hook" data-h="hook" title="Drag onto the moment the video should open on"
-          style={{left: pct(hook.start) + '%', width: (pct(hook.start + hook.len) - pct(hook.start)) + '%'}}>
-        <b>HOOK</b><i data-h="hooklen" title="Drag to make the hook longer or shorter"/>
-      </div>}
-      <div className="ed-ph" ref={headRef} data-h="head" style={{left: 0}}><b data-h="head"/></div>
+      <div className="ed-rows" ref={ref}
+        onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+        <div className="ed-tl">
+          <div className="ed-film" aria-hidden="true">
+            {thumbs.map((src, i) => src
+              ? <img key={i} src={src} alt="" draggable="false"/>
+              : <span key={i}/>)}
+          </div>
+          {!whole && <>
+            <div className="ed-dim l" style={{width: pct(inPt) + '%'}}/>
+            <div className="ed-dim r" style={{width: (100 - pct(outPt)) + '%'}}/>
+            <div className="ed-sel" style={{left: pct(inPt) + '%', width: (pct(outPt) - pct(inPt)) + '%'}}/>
+            <div className="ed-hd l" data-h="in" style={{left: pct(inPt) + '%'}} title="Drag to trim the start"><i data-h="in"/></div>
+            <div className="ed-hd r" data-h="out" style={{left: pct(outPt) + '%'}} title="Drag to trim the end"><i data-h="out"/></div>
+          </>}
+        </div>
+        {hookOn && <div className="ed-hrow" ref={hookRowRef} title="The hook: press where it should be, drag to move it">
+          {hook
+            ? <div className="ed-hook" data-h="hook"
+                style={{left: pct(hook.start) + '%', width: (pct(hook.start + hook.len) - pct(hook.start)) + '%'}}>
+                <b>HOOK · {Math.round(hook.len * 2) / 2}s</b><i data-h="hooklen"/>
+              </div>
+            : <span className="ed-hrow-hint">Hook: press here on the moment to open the video with</span>}
+        </div>}
+        <div className="ed-ph" ref={headRef} data-h="head" style={{left: 0}}><u/><b data-h="head"/></div>
+      </div>
     </div>
   );
 }
@@ -8484,6 +8580,18 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
   const dirtyRef = useRef(true);
   const dragging = useRef(false);
   const pendingSeek = useRef(null);
+  // THE SCRUB PREVIEW (owner, 2026-12-08: "you have to wait so long for the
+  // video to load each time you try to move the hook or try to move any of
+  // the other bars"). `targetRef` is where the playhead was last sent, which
+  // the playhead, the clock and the picture follow at once; the video
+  // catches up behind it. While it has not (a big file fetching that part),
+  // the stage shows the nearest small frame from the storyboard
+  // (src/uploads/storyboard.py), and the exact frame replaces it on arrival.
+  const targetRef = useRef(null);
+  const seekAtRef = useRef(0);
+  const sbRef = useRef(null);       // {fps, tw, th, cols, rows, count, imgs}
+  const sbCanvas = useRef(null);
+  const sbPainted = useRef(-1);
   const pinch = useRef(null);
 
   const out = outputSize(ratio, srcDims[0], srcDims[1], LIGHT_EXPORT);
@@ -8527,7 +8635,8 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
     scheduleSfx(ctx, dest, plan.filter(p => base + p.at >= ctx.currentTime - 0.02), base);
   };
 
-  latest.current = { opts, dur, inPt, outPt, playing, busy, outW, outH, layout, zoom, sfx: sfxPlan, fireSfx, tpl, segs };
+  latest.current = { opts, dur, inPt, outPt, playing, busy, outW, outH, layout, zoom, sfx: sfxPlan, fireSfx, tpl, segs,
+                     capAt: (tt) => (capOn ? activeCaption(caps, tt) : null) };
   // Anything that changes the picture marks the frame dirty. Cheaper than
   // diffing: the loop paints once and clears it.
   useEffect(() => { dirtyRef.current = true; },
@@ -8713,11 +8822,26 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
                                          snap.width * k, snap.height * k);
           }
         }
-        const t = v.currentTime;
+        // Where the playhead was sent, until the video gets there.
+        const pending = pendingSeek.current != null || v.seeking;
+        const tgt = targetRef.current;
+        const t = (pending && tgt != null) ? tgt : v.currentTime;
         const live = L.playing || L.busy || !v.paused;
+        // The storyboard stands in once a seek has waited a moment (on a
+        // quick connection the real frame wins and nothing flickers).
+        const sb = (!L.busy && pending && tgt != null && L.sbFrame
+                    && performance.now() - seekAtRef.current > SB_AFTER_MS) ? L.sbFrame(tgt) : null;
+        if (sb && (dirtyRef.current || sbPainted.current !== sb.idx)) {
+          const o = { ...L.opts(), t: tgt, caption: L.capAt ? L.capAt(tgt) : null, settled: true };
+          if (c.width !== o.w || c.height !== o.h) { o.w = c.width; o.h = c.height; }
+          paintFrame(c.getContext('2d'), sb, o);
+          sbPainted.current = sb.idx;
+          dirtyRef.current = false;
+        }
+        if (!sb) sbPainted.current = -1;
         // Painting a paused frame again is wasted work; a busy export must
         // paint every tick so captureStream has a fresh frame to record.
-        if (dirtyRef.current || live) {
+        if (!sb && (dirtyRef.current || live)) {
           if (v.readyState >= 2) {
             // A paused preview is drawn settled (no fade, no title rise): see
             // paintFrame. Playback and export paint the transitions.
@@ -8742,6 +8866,7 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
           if (t >= s.b - 0.02) {
             const nx = (i + 1) % L.segs.length;
             phaseRef.current = L.segs[nx].hook ? 'hook' : 'main';
+            targetRef.current = null; pendingSeek.current = null;
             v.currentTime = L.segs[nx].a;
             if (v.paused) v.play().catch(() => {});   // a piece that ran to the file's end stopped it
             if (L.fireSfx) L.fireSfx(nx, L.segs[nx].a);   // each piece starts its own sounds
@@ -8785,6 +8910,8 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
       // for this one to land, so the decoder is never flooded.
       if (pendingSeek.current != null && !v.seeking) {
         const t = pendingSeek.current; pendingSeek.current = null; v.currentTime = t;
+      } else if (!v.seeking) {
+        targetRef.current = null;          // the video is where it was sent
       }
     };
     v.addEventListener('seeked', mark);
@@ -8831,20 +8958,61 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
     return () => { gone = true; };
   }, [dur, clip.url, clip.id]);
 
+  // The storyboard, once the length is known: a few sprite sheets, fetched
+  // once and decoded in the background (src/uploads/storyboard.py).
+  useEffect(() => {
+    if (!dur) return;
+    let gone = false;
+    fetch('/uploads/' + clip.id + '/storyboard').then(r => r.ok ? r.json() : null).then(d => {
+      if (gone || !d || !d.sheets || !d.sheets.length) return;
+      const imgs = d.sheets.map(src => { const im = new Image(); im.decoding = 'async'; im.src = src; return im; });
+      sbRef.current = { ...d, imgs };
+    }).catch(() => {});
+    return () => { gone = true; sbRef.current = null; };
+  }, [dur, clip.id]);
+
   const seek = (t, clampToCut) => {
     const v = videoRef.current;
     if (!v) return;
     const L = latest.current;
     let x = Math.max(0, Math.min(L.dur || 0, t));
     if (clampToCut) x = Math.max(L.inPt, Math.min(L.outPt, x));
-    if (v.seeking) pendingSeek.current = x; else v.currentTime = x;
+    targetRef.current = x; dirtyRef.current = true;
+    if (v.seeking) pendingSeek.current = x;
+    else { v.currentTime = x; seekAtRef.current = performance.now(); }
   };
+
+  // The storyboard frame for time t, as a small canvas paintFrame can frame
+  // like the video (it reads videoWidth/videoHeight), or null if not loaded.
+  const sbFrame = (t) => {
+    const sb = sbRef.current;
+    if (!sb) return null;
+    const idx = Math.max(0, Math.min(sb.count - 1, Math.floor(t * sb.fps + 1e-6)));
+    const per = sb.cols * sb.rows, img = sb.imgs[Math.floor(idx / per)];
+    if (!img || !img.complete || !img.naturalWidth) return null;
+    let c = sbCanvas.current;
+    if (!c) c = sbCanvas.current = document.createElement('canvas');
+    if (c.width !== sb.tw || c.height !== sb.th) { c.width = sb.tw; c.height = sb.th; c.idx = -1; }
+    if (c.idx !== idx) {
+      const cell = idx % per;
+      c.getContext('2d').drawImage(img, (cell % sb.cols) * sb.tw, Math.floor(cell / sb.cols) * sb.th,
+                                   sb.tw, sb.th, 0, 0, sb.tw, sb.th);
+      c.idx = idx; c.videoWidth = sb.tw; c.videoHeight = sb.th;
+    }
+    return c;
+  };
+  // Defined below `latest` is filled in, so added to it here: in the object
+  // above it would be read before this line and be undefined.
+  latest.current.sbFrame = sbFrame;
 
   const pause = () => { const v = videoRef.current; if (v) v.pause(); setPlay(false); };
   const play = () => {
     const v = videoRef.current;
     if (!v) return;
     const L = latest.current, segs = L.segs;
+    // A scrub's queued seek is overtaken by playing from here.
+    if (targetRef.current != null && pendingSeek.current != null) v.currentTime = targetRef.current;
+    pendingSeek.current = null; targetRef.current = null;
     // Carry on in the piece under the playhead, or play the edit from the
     // top: the hook when there is one, else the in-point (pickSeg).
     let i = pickSeg(segs, v.currentTime, segIndex(segs, phaseRef.current));
@@ -9350,6 +9518,8 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
               onIn={setInAt} onOut={setOutAt} onSeek={t=>seek(t)} onDragState={onDragState}
               whole={tpl === 'auto'}
               hook={hw ? {start: hw.start, len: hw.len} : null}
+              hookOn={dur >= HOOK_MIN}
+              onHookAt={(s0, len)=>setHook({start: Math.round(s0 * 10) / 10, len})}
               onHook={s0=>setHook(h=>h ? {...h, start: Math.round(s0 * 10) / 10} : h)}
               onHookLen={n=>setHook(h=>h ? {...h, len: Math.round(n * 2) / 2} : h)}
               onHookDone={playHook}/>
@@ -9404,8 +9574,8 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
             <div className="ed-quick">
               <div className="ed-sec-t">Hook</div>
               {!hw && dur >= HOOK_MIN && <div className="ed-note">
-                Open on the best moment to grab attention, then the clip plays. Play the video and
-                press <b>Hook here</b> when it happens.
+                Open on the best moment to grab attention, then the clip plays. Press <b>Hook here</b> when
+                it happens, or press the pink row under the video.
               </div>}
               {dur > 0 && dur < HOOK_MIN && <div className="ed-note">This clip is too short for a hook.</div>}
               <div className="ed-row">
@@ -9430,7 +9600,7 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
                       onClick={()=>setHookLen(n)}>{n}s</button>
                   ))}
                 </div>
-                <div className="ed-note">Drag the pink box under the video to move it, its right edge to change the length.</div>
+                <div className="ed-note">Drag the pink block in the hook row under the video to move it, its right edge to change the length.</div>
               </>}
             </div>
 

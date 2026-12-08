@@ -650,7 +650,9 @@ def test_the_preview_paints_on_demand_not_sixty_times_a_second():
     every tick because captureStream needs a fresh frame to record."""
     ed = _editor()
     assert "dirtyRef" in ed, "no dirty flag — the loop has no way to skip a paint"
-    assert re.search(r"if \(dirtyRef\.current \|\| live\)", ed), \
+    # Since 2026-12-08 the storyboard frame can stand in for the video while a
+    # seek waits, so the video's paint is gated on that too.
+    assert re.search(r"if \(!sb && \(dirtyRef\.current \|\| live\)\)", ed), \
         "the paint is not gated on dirty-or-live"
     assert "const live = L.playing || L.busy || !v.paused;" in ed, \
         "a running export must count as live or the recording goes stale"

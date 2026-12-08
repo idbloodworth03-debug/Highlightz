@@ -4679,6 +4679,26 @@ async def get_upload_thumbs(request: Request, upload_id: str):
     return {"thumbs": await upload_thumbs.strip(path)}
 
 
+@app.get("/uploads/{upload_id}/storyboard")
+async def get_upload_storyboard(request: Request, upload_id: str):
+    """The Clip Editor's scrub preview: small frames, one a second, as a few
+    sprite sheets (src/uploads/storyboard.py). The editor shows them while a
+    drag waits on the real frame (owner, 2026-12-08: "you have to wait so long
+    for the video to load each time you try to move the hook"). Owner-scoped
+    like every other upload route; cached beside the file, deleted with it."""
+    from src.uploads import library as upload_lib
+    from src.uploads import storyboard as upload_sb
+    uid = _current_user_id(request)
+    _require_upload_access(uid)
+    up = upload_lib.get(upload_id, uid)
+    if not up:
+        raise HTTPException(status_code=404, detail="Upload not found")
+    path = upload_lib.path_for(up)
+    if not path.exists():
+        raise HTTPException(status_code=404, detail="Upload file is missing")
+    return await upload_sb.build(path)
+
+
 @app.get("/uploads/auto-edits")
 async def list_upload_auto_edits(request: Request):
     """Every Auto Edit job of this account's uploads since the server started:

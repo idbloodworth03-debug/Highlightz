@@ -11695,6 +11695,36 @@ Tests: `tests/test_audit_nov24.py`, the three journal tests in
 `tests/test_funnel.py` rewritten for the new rule. Browser: every screen for
 Pro, Free and staff at 390 and 1440, no console errors, no failed requests.
 
+## Clip Editor timeline: hook row, three looks, storyboard scrub preview (2026-12-08)
+
+Owner: hard to grab the hook, hard to tell trimming from moving the hook from
+moving the playhead, and "you have to wait so long for the video to load each
+time you try to move the hook or ... any of the other bars".
+
+- **The wait.** Every drag set `video.currentTime`, and the stage only changed
+  once the browser had fetched and decoded that spot of a big file. Now the
+  playhead and clock follow the finger at once (`targetRef`), and when a seek has
+  been pending for more than `SB_AFTER_MS` (120 ms) the stage paints a small frame
+  from a storyboard instead, with the crop, blur bars and captions applied, until
+  the real frame lands. The storyboard is `GET /uploads/{id}/storyboard`
+  (`src/uploads/storyboard.py`): keyframes only (`-skip_frame nokey`), 160 px
+  tiles, 10x10 JPEG sheets as data URLs, at most 1200 frames, cached beside the
+  upload as `<file>.storyboard.json` and deleted with it. Owner-scoped like the
+  thumbs. Exports never use it (`L.busy` turns it off).
+- **Three looks.** The hook has its own dashed pink row under the filmstrip:
+  press anywhere in it to place the hook there, drag the block to move it, drag
+  its right edge for the length. Trim handles stay on the filmstrip; the
+  playhead is a white line with a knob on top. A legend above the strip names all
+  three, and while dragging it says what is moving and where ("Trimming the
+  start · 0:12.4", "Moving the hook · 1:36.0 – 1:44.0", "Playhead · 2:25.5").
+- **Grabbing.** Presses are decided by row and distance (`HANDLE_GRAB_PX` 18,
+  `HOOK_EDGE_PX` 14), not by which element is on top, so a handle under the
+  playhead can still be grabbed. The cursor shows what a press will take.
+- Measured on a 3-minute 8 Mbps file over a throttled 12 Mbps / 80 ms line: the
+  stage shows the dragged-to moment 2-5 ms after a drag stops (was 0.7 s for the
+  hook, and over 12 s for a held playhead drag). Checked on a phone: tapping the
+  hook row places the hook; no sideways scroll.
+
 ## Clip Editor speed: filmstrip, nginx buffering, browser cache (2026-12-08)
 
 Owner: "the editor still works slow is there any way to make it so its faster

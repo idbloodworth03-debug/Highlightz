@@ -38,12 +38,12 @@ def _editor() -> str:
 def test_a_handle_is_taken_by_distance_not_by_what_is_on_top():
     tl = _timeline()
     assert "const HANDLE_GRAB_PX = 18;" in JS
-    assert "if (Math.min(di, dO) <= HANDLE_GRAB_PX) kind = di <= dO ? 'in' : 'out';" in tl
+    assert "if (Math.min(di, dO) <= HANDLE_GRAB_PX) return di <= dO ? 'in' : 'out';" in tl
     # A press does not jump the cut point to the finger.
-    assert "if (drag.current === 'in') onIn(t - grab.current);" in tl
-    assert "if (drag.current === 'out') onOut(t - grab.current);" in tl
-    # The hook's length grip keeps its own small target.
-    assert "if (!whole && kind !== 'hooklen') {" in tl
+    assert "const x = Math.max(0, Math.min(t - grab.current, outPt - 0.3));" in tl
+    assert "const x = Math.min(dur, Math.max(t - grab.current, inPt + 0.3));" in tl
+    # Nothing on the strip takes pointer events: where a press lands decides.
+    assert "const kind = e.target.dataset.h" not in tl and "let kind = kindAt(e);" in tl
 
 
 def test_the_handles_are_drawn_inside_the_strip():
@@ -84,3 +84,56 @@ def test_upload_videos_stream_through_nginx_and_stay_in_the_browser():
     body = api[api.index("async def get_upload_file("):api.index("async def get_upload_file(") + 3500]
     assert '"X-Accel-Buffering": "no"' in body
     assert '"Cache-Control": "private, max-age=86400"' in body
+
+
+# ── 2026-12-08: three things on the timeline, and no waiting while dragging ──
+# Owner: "make it easier to select the hook and move it across the clip also
+# make it easier to distiguish whether you are trimming the clip, moving the
+# hook, or moving the bar ... the biggest thing is you have to wait so long for
+# the video to load each time you try to move the hook or try to move any of
+# the other bars". Measured in Chromium on a 3-minute 8 Mbps file over a 12 Mbps
+# line: with the storyboard the stage showed the dragged-to moment 2-5 ms after
+# the drag stopped; without it, 0.7 s for the hook and not within 12 s for a
+# held playhead drag.
+
+def test_the_hook_has_its_own_row_and_a_press_anywhere_in_it_places_the_hook():
+    tl = _timeline()
+    assert '<div className="ed-hrow" ref={hookRowRef}' in tl
+    assert "if (hookOn && hr && e.clientY >= hr.top - 4) {" in tl
+    assert "if (!hook) return 'hooknew';" in tl and "? 'hook' : 'hookjump';" in tl
+    assert "const st = Math.max(0, Math.min(dur - len, t - len / 2));" in tl, "the hook is not centred on the finger"
+    assert "if (onHookAt) onHookAt(st, len);" in tl
+    ed = _editor()
+    assert "hookOn={dur >= HOOK_MIN}" in ed
+    assert "onHookAt={(s0, len)=>setHook({start: Math.round(s0 * 10) / 10, len})}" in ed
+
+
+def test_the_three_look_different_and_the_line_above_says_what_is_moving():
+    tl = _timeline()
+    for legend in ("Trim: drag the handles", "Hook: press or drag in the pink row",
+                   "Playhead: drag anywhere on the strip"):
+        assert legend in tl, legend
+    for said in ("'Trimming the start · '", "'Trimming the end · '", "'Moving the hook · '",
+                 "'Hook length · '", "'Playhead · '"):
+        assert said in tl, said
+    assert ".ed-say[data-mode] .now{display:inline-flex}" in SRC
+    assert ".ed-ph u{" in SRC, "the playhead has no knob"
+    assert ".ed-hrow{" in SRC and "border:1px dashed rgba(249,67,255,.45)" in SRC
+    # The cursor tells what a press would take, before pressing.
+    assert "ref.current.style.cursor = CURSOR[kindAt(e)] || 'pointer';" in tl
+
+
+def test_the_storyboard_stands_in_while_a_seek_waits():
+    ed = _editor()
+    assert "fetch('/uploads/' + clip.id + '/storyboard')" in ed
+    assert "const SB_AFTER_MS = 120;" in JS
+    loop = ed[ed.index("const draw = () => {"):ed.index("const onMeta = () => {")]
+    assert "const t = (pending && tgt != null) ? tgt : v.currentTime;" in loop, \
+        "the playhead and clock wait for the video instead of following the finger"
+    assert "paintFrame(c.getContext('2d'), sb, o);" in loop
+    assert "performance.now() - seekAtRef.current > SB_AFTER_MS" in loop
+    assert "!L.busy" in loop[loop.index("const sb = "):loop.index("const sb = ") + 200], \
+        "a storyboard frame could end up in an export"
+    # Read after its definition: in the object literal it was undefined.
+    assert "latest.current.sbFrame = sbFrame;" in ed
+    assert "targetRef.current = x; dirtyRef.current = true;" in ed

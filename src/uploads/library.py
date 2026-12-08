@@ -325,10 +325,12 @@ async def save_stream(user_id: str, filename: str, chunks,
 
 
 def _drop_sidecars(up: Upload) -> None:
-    """Files cut FROM an upload go with it — today the editor's filmstrip
-    (src/uploads/thumbs.py), which is frames of the user's video."""
+    """Files cut FROM an upload go with it — the editor's filmstrip
+    (src/uploads/thumbs.py) and its scrub preview (src/uploads/storyboard.py),
+    which are frames of the user's video."""
     p = path_for(up)
     p.with_name(p.name + ".thumbs.json").unlink(missing_ok=True)
+    p.with_name(p.name + ".storyboard.json").unlink(missing_ok=True)
 
 
 def delete(upload_id: str, user_id: str) -> Upload | None:

@@ -165,7 +165,7 @@ def _editor() -> str:
 def test_the_strip_has_the_pink_box():
     tl = _cut("function EdTimeline(", "function ClipEditor(")
     assert 'className="ed-hook" data-h="hook"' in tl and 'data-h="hooklen"' in tl
-    assert "onHook(s); onSeek(s);" in tl, "the preview does not follow the box"
+    assert "onHook(st); onSeek(st);" in tl, "the preview does not follow the box"
     assert "Math.max(HOOK_MIN, Math.min(HOOK_MAX, dur - hook.start, t - hook.start))" in tl
     assert "if ((was === 'hook' || was === 'hooklen') && onHookDone) onHookDone();" in tl
     css = SRC[SRC.index(".ed-hook{"):SRC.index(".ed-hook{") + 300]
