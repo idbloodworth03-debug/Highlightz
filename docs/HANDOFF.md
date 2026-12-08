@@ -11695,6 +11695,35 @@ Tests: `tests/test_audit_nov24.py`, the three journal tests in
 `tests/test_funnel.py` rewritten for the new rule. Browser: every screen for
 Pro, Free and staff at 390 and 1440, no console errors, no failed requests.
 
+## Clip Editor: the whole video downloaded once, seeks are local (2026-12-08)
+
+After the storyboard shipped the owner sent a screenshot of its blurry frame
+under "Loading the video..." with "still taking too long to load". The
+storyboard covered the wait; it did not remove it: every seek on the server's
+copy is a new byte-range request and a wait on the network.
+
+- The editor now downloads the whole file once in the background, starting
+  after the first frame shows (`edFetchWhole` in `aurora_html.py`), and
+  switches the hidden `<video>` to that copy (a `blob:` URL). From then on a
+  seek is only a decode. A label by the clock shows "Instant editing in a
+  moment · N%" while it downloads; the server's copy keeps working meanwhile.
+- The switch keeps everything: the cut, the hook, the playhead. `onMeta` does
+  nothing during it (it would reset the trim), nothing is painted until the
+  local copy shows the same frame, seeks made meanwhile queue, and a playing
+  preview carries on from the same spot. A local copy that will not play goes
+  back to the server's copy, at the same spot.
+- Limits: 700 MB, or 160 MB on a phone / a device under 4 GB / Data Saver
+  (those stay on the server copy for bigger files). Read in pieces folded into
+  Blobs every 8 MB, so memory never holds it twice. Kept 10 minutes after the
+  editor closes, so reopening the same video is instant.
+- The CSP gained `media-src 'self' blob:` (a blob video was refused). The
+  export reads its audio from the downloaded Blob, so an export no longer
+  downloads the whole file again.
+- Measured in Chromium, 100 Mbps / 60 ms line, 184 MB file: the exact frame
+  after a click 0.2-0.5 s from the server, about 0.1 s from the local copy; a
+  held drag or the hook 30-70 ms; an export afterwards had the source's sound
+  (same loudness) and fetched nothing from the server.
+
 ## Clip Editor timeline: hook row, three looks, storyboard scrub preview (2026-12-08)
 
 Owner: hard to grab the hook, hard to tell trimming from moving the hook from

@@ -487,6 +487,10 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
             "script-src 'self' https://unpkg.com 'unsafe-inline' 'unsafe-eval'; "
             "style-src 'self' https://fonts.googleapis.com 'unsafe-inline'; "
             "img-src 'self' https: data: blob:; "
+            # The Clip Editor plays a downloaded copy of the video from a
+            # blob: URL (instant seeks: ED_LOCAL in aurora_html.py). Only
+            # this page's own scripts can make one.
+            "media-src 'self' blob:; "
             "font-src 'self' https://fonts.gstatic.com; "
             + ("connect-src 'self' wss:; " if settings.dashboard_https_only else "connect-src 'self' wss: ws:; ")
             + "frame-src https://clips.twitch.tv https://player.twitch.tv; "

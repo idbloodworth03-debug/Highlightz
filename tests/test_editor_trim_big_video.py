@@ -137,3 +137,53 @@ def test_the_storyboard_stands_in_while_a_seek_waits():
     # Read after its definition: in the object literal it was undefined.
     assert "latest.current.sbFrame = sbFrame;" in ed
     assert "targetRef.current = x; dirtyRef.current = true;" in ed
+
+
+# Then (owner, 2026-12-08, screenshot of the storyboard frame under "Loading
+# the video..."): "stioll taking too long to load". Every seek on the server's
+# copy waits for the network. The editor downloads the whole file once in the
+# background and switches to that copy, where a seek is only a decode.
+# Measured in Chromium (100 Mbps, 60 ms, 184 MB file): the exact frame after a
+# click 0.3-0.5 s from the server, 0.1-0.2 s from the local copy; a held drag
+# 50 ms; the switch kept the cut, the hook and the playhead; an export made
+# afterwards had the source's sound and fetched nothing from the server.
+
+def test_the_whole_video_is_downloaded_once_in_folded_pieces():
+    helper = JS[JS.index("async function edFetchWhole("):JS.index("function ClipEditor(")]
+    assert "if (bufN >= ED_LOCAL_FOLD) { parts.push(new Blob(buf));" in helper, \
+        "the file would sit in memory twice while downloading"
+    assert "if (total > cap)" in helper and "if (got > cap)" in helper
+    assert "if (gone()) { reader.cancel()" in helper, "closing the editor must stop the download"
+    assert "if (total && got !== total) return null;" in helper, "a cut-short download must not be used"
+    assert "saveData" in JS and "(pointer: coarse)" in JS
+
+
+def test_the_editor_switches_to_the_local_copy_without_losing_the_edit():
+    ed = _editor()
+    loop = ed[ed.index("const draw = () => {"):ed.index("const onMeta = () => {")]
+    sw = loop[loop.index("if (localUrl.current && !swapRef.current"):loop.index("v.src = localUrl.current;")]
+    for quiet in ("!L.busy", "!dragging.current", "!v.seeking", "pendingSeek.current == null"):
+        assert quiet in sw, quiet
+    assert "targetRef.current = at; pendingSeek.current = at;" in sw, "the playhead would jump to 0"
+    assert "const sb = (!L.busy && !swapRef.current &&" in loop
+    assert "if (v.readyState >= 2 && !swapRef.current) {" in loop, "frame 0 would flash mid-switch"
+    assert "swapRef.current = null;            // and a switch to the local copy is done" in ed
+    # The preview loops, so a playing editor switches too and plays on.
+    assert "resume: !v.paused" in sw
+    assert "if (sw && sw.resume && latest.current.playing && !latest.current.busy) v.play()" in ed
+    assert "if (!v || swapRef.current) return;     // the local copy: same video, keep the edit" in ed, \
+        "loadedmetadata would reset the trim to the whole video"
+    assert "if (v.seeking || swapRef.current) pendingSeek.current = x;" in ed
+    # A local copy that will not play goes back to the server's, same spot.
+    err = ed[ed.index("const onErr = () => {"):ed.index("v.addEventListener('error', onErr);")]
+    assert "v.src = clip.url;" in err and "pendingSeek.current = at;" in err
+    # Set start / Set end / Hook here read where the playhead was sent.
+    assert "onClick={()=>setInAt(nowT())}" in ed and "onClick={()=>setOutAt(nowT())}" in ed
+    assert ".ed-dl{" in SRC and "Instant editing" in ed
+
+
+def test_blob_video_is_allowed_and_the_export_reuses_the_download():
+    api = Path("src/dashboard/api.py").read_text()
+    assert "\"media-src 'self' blob:; \"" in api, "the CSP refuses to play the local copy"
+    assert "srcUrl: localBlob.current || clip.url" in _editor()
+    assert "srcUrl instanceof Blob ? srcUrl.arrayBuffer()" in JS

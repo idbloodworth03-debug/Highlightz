@@ -1622,6 +1622,9 @@ body.hz-player .vod-hl-badge,body.hz-player .vod-hl-badge::before,body.hz-player
 .ed-clock{font-size:14px;font-variant-numeric:tabular-nums;margin-left:4px}
 .ed-clock b{font-weight:700}
 .ed-clock .dim{color:var(--fg-3)}
+.ed-dl{display:inline-flex;align-items:center;gap:8px;font-size:12px;color:var(--fg-3);font-variant-numeric:tabular-nums;white-space:nowrap}
+.ed-dl i{width:8px;height:8px;border-radius:50%;background:var(--acc);animation:edpulse 1.2s ease-in-out infinite}
+@keyframes edpulse{50%{opacity:.3}}
 .ed-cut{margin-left:auto;display:flex;gap:4px}
 .ed-mark{padding:8px 12px;border-radius:var(--r-sm);border:1px solid var(--hair);background:rgba(255,255,255,.05);color:var(--fg-2);
   font-size:12px;font-weight:600;cursor:pointer;transition:background var(--dur-fast),color var(--dur-fast)}
@@ -7385,10 +7388,12 @@ function _reportExportAudio(stage, e) {
 // feed that to an AudioEncoder in 1024-frame pieces. Nothing here is real
 // time, so it cannot drift against the picture or stall behind it. A source
 // we cannot fetch (cross-origin) exports silent, as the recorder path did.
+// `srcUrl` may be the editor's downloaded copy itself (a Blob): read directly,
+// no second download and no fetch of a blob: URL for the page's CSP to refuse.
 async function _encodeAudioOffline(sup, srcUrl, segs, sfx) {
   let decoded = null;
   try {
-    const ab = await (await fetch(srcUrl)).arrayBuffer();
+    const ab = await (srcUrl instanceof Blob ? srcUrl.arrayBuffer() : (await fetch(srcUrl)).arrayBuffer());
     const actx = new (window.AudioContext || window.webkitAudioContext)();
     try { decoded = await actx.decodeAudioData(ab); } finally { actx.close().catch(() => {}); }
   } catch (e) { decoded = null; _reportExportAudio('decode', e); }
@@ -8478,6 +8483,51 @@ function EdTimeline({ dur, inPt, outPt, thumbs, headRef, disabled, onIn, onOut, 
   );
 }
 
+// THE WHOLE VIDEO, LOCAL (owner, 2026-12-08, after the storyboard shipped:
+// "still taking too long to load"). Each seek on the server's copy is a fresh
+// byte-range request and a wait for the network; on a big file that is the
+// "Loading the video…" pause every time a bar moves. So the editor downloads
+// the whole file once, in the background, and then plays from that copy,
+// where a seek is only a decode. Read in pieces and folded into Blobs every
+// few MB, so the page never holds the file twice in memory. A phone, a weak
+// device or Data Saver keeps a lower ceiling: the server's copy still works.
+const ED_LOCAL_CAP = 700e6, ED_LOCAL_CAP_SMALL = 160e6;
+const ED_LOCAL_FOLD = 8 << 20;
+let ED_LOCAL = null;          // { id, url }: the last one, so reopening it is instant
+
+function edLocalCap() {
+  try {
+    if (navigator.connection && navigator.connection.saveData) return 0;
+    const small = (window.matchMedia && matchMedia('(pointer: coarse)').matches)
+                  || (navigator.deviceMemory && navigator.deviceMemory < 4);
+    return small ? ED_LOCAL_CAP_SMALL : ED_LOCAL_CAP;
+  } catch (e) { return ED_LOCAL_CAP_SMALL; }
+}
+
+async function edFetchWhole(url, onPct, gone) {
+  const cap = edLocalCap();
+  if (!cap || !window.ReadableStream) return null;
+  const r = await fetch(url, { credentials: 'same-origin' });
+  if (!r.ok || !r.body) return null;
+  const total = +(r.headers.get('content-length') || 0);
+  const reader = r.body.getReader();
+  if (total > cap) { reader.cancel().catch(() => {}); return null; }
+  const parts = []; let buf = [], bufN = 0, got = 0, shown = -1;
+  for (;;) {
+    if (gone()) { reader.cancel().catch(() => {}); return null; }
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf.push(value); bufN += value.length; got += value.length;
+    if (got > cap) { reader.cancel().catch(() => {}); return null; }
+    if (bufN >= ED_LOCAL_FOLD) { parts.push(new Blob(buf)); buf = []; bufN = 0; }
+    const pct = total ? Math.min(99, Math.floor(got / total * 100)) : -1;
+    if (pct !== shown) { shown = pct; onPct(pct); }
+  }
+  if (total && got !== total) return null;
+  parts.push(new Blob(buf));
+  return new Blob(parts, { type: r.headers.get('content-type') || 'video/mp4' });
+}
+
 function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms = [], schedulerOn = false, autoEditOn = false, me = null }) {
   // captionsOn is the RELEASE flag, not a plan gate. With it false the panel is
   // hidden entirely rather than rendered as a button that 503s on every click —
@@ -8592,6 +8642,19 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
   const sbRef = useRef(null);       // {fps, tw, th, cols, rows, count, imgs}
   const sbCanvas = useRef(null);
   const sbPainted = useRef(-1);
+  // The local copy (edFetchWhole): its blob URL once downloaded, and the
+  // switch over to it, {t, at}, while the element reloads from it.
+  const localUrl = useRef(null);
+  const localBlob = useRef(null);
+  const swapRef = useRef(null);
+  const [localPct, setLocalPct] = useState(null);
+  // Opened again in this tab: start on the copy already downloaded.
+  const [startSrc] = useState(() => {
+    if (!ED_LOCAL || ED_LOCAL.id !== clip.id) return clip.url;
+    clearTimeout(ED_LOCAL.drop);
+    localUrl.current = ED_LOCAL.url; localBlob.current = ED_LOCAL.blob;
+    return ED_LOCAL.url;
+  });
   const pinch = useRef(null);
 
   const out = outputSize(ratio, srcDims[0], srcDims[1], LIGHT_EXPORT);
@@ -8822,6 +8885,24 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
                                          snap.width * k, snap.height * k);
           }
         }
+        // Over to the local copy once it is downloaded (edFetchWhole), at a
+        // quiet moment: not exporting, not mid-drag, no seek in flight.
+        // The playhead and the picture stay where they are: the reload is
+        // queued as a seek back to here, and nothing is painted until the
+        // local copy shows this frame (a stuck switch gives up). Playing is
+        // not waited out, since the preview loops (placing the hook starts
+        // it): it carries on from the same spot after a blink.
+        if (localUrl.current && !swapRef.current && v.src !== localUrl.current
+            && !L.busy && !dragging.current && !v.seeking
+            && pendingSeek.current == null && v.readyState >= 2) {
+          const at = targetRef.current != null ? targetRef.current : v.currentTime;
+          swapRef.current = { t: at, at: performance.now(), resume: !v.paused };
+          targetRef.current = at; pendingSeek.current = at;
+          v.src = localUrl.current;
+        }
+        if (swapRef.current && performance.now() - swapRef.current.at > 8000) {
+          swapRef.current = null; dirtyRef.current = true;
+        }
         // Where the playhead was sent, until the video gets there.
         const pending = pendingSeek.current != null || v.seeking;
         const tgt = targetRef.current;
@@ -8829,7 +8910,7 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
         const live = L.playing || L.busy || !v.paused;
         // The storyboard stands in once a seek has waited a moment (on a
         // quick connection the real frame wins and nothing flickers).
-        const sb = (!L.busy && pending && tgt != null && L.sbFrame
+        const sb = (!L.busy && !swapRef.current && pending && tgt != null && L.sbFrame
                     && performance.now() - seekAtRef.current > SB_AFTER_MS) ? L.sbFrame(tgt) : null;
         if (sb && (dirtyRef.current || sbPainted.current !== sb.idx)) {
           const o = { ...L.opts(), t: tgt, caption: L.capAt ? L.capAt(tgt) : null, settled: true };
@@ -8842,7 +8923,7 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
         // Painting a paused frame again is wasted work; a busy export must
         // paint every tick so captureStream has a fresh frame to record.
         if (!sb && (dirtyRef.current || live)) {
-          if (v.readyState >= 2) {
+          if (v.readyState >= 2 && !swapRef.current) {
             // A paused preview is drawn settled (no fade, no title rise): see
             // paintFrame. Playback and export paint the transitions.
             const o = { ...L.opts(), settled: !live };
@@ -8912,6 +8993,9 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
         const t = pendingSeek.current; pendingSeek.current = null; v.currentTime = t;
       } else if (!v.seeking) {
         targetRef.current = null;          // the video is where it was sent
+        const sw = swapRef.current;
+        swapRef.current = null;            // and a switch to the local copy is done
+        if (sw && sw.resume && latest.current.playing && !latest.current.busy) v.play().catch(() => {});
       }
     };
     v.addEventListener('seeked', mark);
@@ -8922,7 +9006,7 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
 
   const onMeta = () => {
     const v = videoRef.current;
-    if (!v) return;
+    if (!v || swapRef.current) return;     // the local copy: same video, keep the edit
     const settle = (d) => {
       setDur(d); setIn(0); setOut(d); setDims([v.videoWidth || 0, v.videoHeight || 0]);
       v.currentTime = 0; dirtyRef.current = true;
@@ -8971,6 +9055,50 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
     return () => { gone = true; sbRef.current = null; };
   }, [dur, clip.id]);
 
+  // The whole file, once the first frame is up (so it never delays that),
+  // for the local copy the paint loop switches to. The server's copy keeps
+  // working meanwhile. Kept for ten minutes after the editor closes, so
+  // reopening the same video does not download it again.
+  useEffect(() => {
+    if (!dur || localUrl.current) return;
+    let gone = false;
+    setLocalPct(0);
+    edFetchWhole(clip.url, p => { if (!gone) setLocalPct(p); }, () => gone).then(blob => {
+      if (gone) return;
+      setLocalPct(null);
+      if (!blob) return;
+      if (ED_LOCAL) { clearTimeout(ED_LOCAL.drop); URL.revokeObjectURL(ED_LOCAL.url); }
+      ED_LOCAL = { id: clip.id, blob, url: URL.createObjectURL(blob), drop: 0 };
+      localUrl.current = ED_LOCAL.url; localBlob.current = blob;
+    }).catch(() => { if (!gone) setLocalPct(null); });
+    return () => { gone = true; };
+  }, [dur, clip.id]);
+  useEffect(() => () => {
+    const keep = ED_LOCAL;
+    if (!keep || keep.id !== clip.id) return;
+    keep.drop = setTimeout(() => {
+      if (ED_LOCAL === keep) { URL.revokeObjectURL(keep.url); ED_LOCAL = null; }
+    }, 10 * 60e3);
+  }, [clip.id]);
+  // A local copy the browser will not play: back to the server's copy, at
+  // the same spot, and never try the local one again for this video.
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!v) return;
+    const onErr = () => {
+      const bad = localUrl.current;
+      if (!bad || v.src !== bad) return;
+      localUrl.current = null; localBlob.current = null;
+      if (ED_LOCAL && ED_LOCAL.url === bad) { URL.revokeObjectURL(bad); ED_LOCAL = null; }
+      const at = swapRef.current ? swapRef.current.t : (targetRef.current != null ? targetRef.current : 0);
+      swapRef.current = { t: at, at: performance.now() };
+      targetRef.current = at; pendingSeek.current = at;
+      v.src = clip.url;
+    };
+    v.addEventListener('error', onErr);
+    return () => v.removeEventListener('error', onErr);
+  }, [clip.url]);
+
   const seek = (t, clampToCut) => {
     const v = videoRef.current;
     if (!v) return;
@@ -8978,7 +9106,7 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
     let x = Math.max(0, Math.min(L.dur || 0, t));
     if (clampToCut) x = Math.max(L.inPt, Math.min(L.outPt, x));
     targetRef.current = x; dirtyRef.current = true;
-    if (v.seeking) pendingSeek.current = x;
+    if (v.seeking || swapRef.current) pendingSeek.current = x;
     else { v.currentTime = x; seekAtRef.current = performance.now(); }
   };
 
@@ -9005,6 +9133,12 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
   // above it would be read before this line and be undefined.
   latest.current.sbFrame = sbFrame;
 
+  // Where the playhead is: where it was sent while the video catches up
+  // (a seek, or the switch to the local copy, when the element reads 0).
+  const nowT = () => {
+    const v = videoRef.current;
+    return targetRef.current != null ? targetRef.current : (v ? v.currentTime : 0);
+  };
   const pause = () => { const v = videoRef.current; if (v) v.pause(); setPlay(false); };
   const play = () => {
     const v = videoRef.current;
@@ -9032,7 +9166,7 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
     if (!v || L.busy || !(L.dur >= HOOK_MIN)) return;
     setHook(h => {
       const len = Math.min(h ? h.len : 8, L.dur);
-      return { start: Math.round(Math.max(0, Math.min(L.dur - len, v.currentTime - 1)) * 10) / 10, len };
+      return { start: Math.round(Math.max(0, Math.min(L.dur - len, nowT() - 1)) * 10) / 10, len };
     });
   };
   // Play the finished video from the top: the hook, then the cut.
@@ -9085,8 +9219,8 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
       if (e.key === ' ' || e.key === 'k') { e.preventDefault(); togglePlay(); }
       else if (e.key === 'ArrowLeft')  { e.preventDefault(); step(e.shiftKey ? -1 : -1 / 30); }
       else if (e.key === 'ArrowRight') { e.preventDefault(); step(e.shiftKey ? 1 : 1 / 30); }
-      else if (e.key === 'i' || e.key === 'I') { if (v) setInAt(v.currentTime); }
-      else if (e.key === 'o' || e.key === 'O') { if (v) setOutAt(v.currentTime); }
+      else if (e.key === 'i' || e.key === 'I') { if (v) setInAt(nowT()); }
+      else if (e.key === 'o' || e.key === 'O') { if (v) setOutAt(nowT()); }
       else if (e.key === 'h' || e.key === 'H') hookHere();
       else if (e.key === 'Home') { e.preventDefault(); seek(L.inPt); }
       else if (e.key === 'End')  { e.preventDefault(); seek(L.outPt - 0.05); }
@@ -9381,7 +9515,7 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
             ...segLook(seg, segs.length > 1, transIn, textAnim) });
         result = await exportFrameAccurate(faSup, {
           v, c, paint: paintAt, segs, outW, outH, fps: out.hd ? 60 : 30, hd: out.hd,
-          srcUrl: clip.url, onPct: setPct, cancel: cancelRef, sfx: latest.current.sfx });
+          srcUrl: localBlob.current || clip.url, onPct: setPct, cancel: cancelRef, sfx: latest.current.sfx });
       } else {
         result = await exportRecorder();
       }
@@ -9495,7 +9629,7 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
               {busy && <div className="ed-hint on">Rendering {Math.round(pct)}%</div>}
             </div>
 
-            <video ref={videoRef} src={clip.url} onLoadedMetadata={onMeta} playsInline preload="auto"
+            <video ref={videoRef} src={startSrc} onLoadedMetadata={onMeta} playsInline preload="auto"
               crossOrigin="anonymous" style={{display:'none'}}/>
 
             <div className="ed-strip">
@@ -9507,9 +9641,11 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
               <button className="ed-step" onClick={()=>step(-1/30)} disabled={busy || !dur} title="Back one frame (←)">‹</button>
               <button className="ed-step" onClick={()=>step(1/30)} disabled={busy || !dur} title="Forward one frame (→)">›</button>
               <span className="ed-clock"><b ref={clockRef}>{edTime(0)}</b><span className="dim"> / {edTime(dur)}</span></span>
+              {localPct != null && <span className="ed-dl" title="The video is downloading once in the background. When it finishes, moving the playhead, the trim handles or the hook shows the frame straight away.">
+                <i/>Instant editing{localPct > 0 ? ' in a moment · ' + localPct + '%' : ' in a moment'}</span>}
               {tpl !== 'auto' && <span className="ed-cut">
-                <button className="ed-mark" onClick={()=>{const v=videoRef.current; if(v) setInAt(v.currentTime);}} disabled={busy || !dur} title="Set start here (I)">Set start</button>
-                <button className="ed-mark" onClick={()=>{const v=videoRef.current; if(v) setOutAt(v.currentTime);}} disabled={busy || !dur} title="Set end here (O)">Set end</button>
+                <button className="ed-mark" onClick={()=>setInAt(nowT())} disabled={busy || !dur} title="Set start here (I)">Set start</button>
+                <button className="ed-mark" onClick={()=>setOutAt(nowT())} disabled={busy || !dur} title="Set end here (O)">Set end</button>
               </span>}
             </div>
 
