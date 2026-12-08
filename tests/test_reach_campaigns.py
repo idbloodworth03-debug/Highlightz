@@ -168,7 +168,7 @@ def test_the_dashboard_shows_them_and_keeps_them_live():
     assert "<ReachCampaigns data={reach} watching={watching} onWatch={onWatch} onFind={onFind}/>" in js
     assert "reach={reachCamps}" in js
     card = js[js.index("function ReachCampaigns("):js.index("function CampaignPostBanner(")]
-    assert 'target="_blank" rel="noopener noreferrer"' in card and "Join on Reach" in card
+    assert 'target="_blank" rel="noopener noreferrer"' in card and "Rules &amp; join on Reach" in card
     assert "MVR" not in card
 
 
@@ -219,7 +219,7 @@ def test_the_content_rewards_page_is_read_when_reachs_names_nobody():
     assert _by_title("Yugi $3,000 Pool Campaign")["channels"] == [{"platform": "kick", "login": "yugi2x"}]
 
 
-def test_a_campaign_page_is_read_once_a_week_not_every_half_hour():
+def test_a_campaign_page_is_read_once_a_day_not_every_half_hour():
     seen = []
     asyncio.run(reach.refresh(_fetch(BIG_REACH, STORE_PAGE, PAGES, seen)))
     first = [u for u in seen if u not in (reach.REACH_LIST, reach.STORE_LIST)]
@@ -363,3 +363,34 @@ def test_watching_opens_the_channel_on_its_side_too():
     js = Path("src/dashboard/aurora_html.py").read_text()
     card = js[js.index("function ReachCampaigns("):js.index("// Above the Clip Library while someone is posting")]
     assert '<button key={k} className="rch-watching" onClick={() => onWatch && onWatch(c.login, c.platform)}' in card
+
+
+
+# Owner, 2026-12-08: "make it known on the top that people have to join these
+# campaigns on reach and then view the rules because each one has different
+# rules and regulations. Make the highlightz campaign shiny and pop more. Also
+# can we make it so that everyday or certain amount of time we check the
+# current campaigns and update them."
+
+def test_the_reach_section_opens_with_join_there_and_read_the_rules():
+    js = Path("src/dashboard/aurora_html.py").read_text()
+    card = js[js.index("function ReachCampaigns("):js.index("// Above the Clip Library while someone is posting")]
+    note = card[card.index('<div className="rch-note" role="note">'):card.index('<div className="cmp-grid">')]
+    assert "Join each campaign on Reach, then read its rules before you post." in note
+    assert "run by Reach, not Highlightz" in note and "every 30 minutes" in note
+    assert card.index("rch-note") < card.index("rows.map(r =>"), "the note is not above the campaigns"
+
+
+def test_highlightz_campaigns_shine_on_the_badge_only():
+    js = Path("src/dashboard/aurora_html.py").read_text()
+    cc = js[js.index("function CampaignCard("):js.index("function CampaignCard(") + 1400]
+    assert '<button className="cmp-card hz"' in cc and '<span className="cmp-hz-badge">' in cc
+    css = js[js.index(".cmp-card.hz{"):js.index(".cmp-card.hz{") + 2200]
+    assert "animation:hlShimmer" in css and "animation:hlTwinkle" in css
+    assert ".cmp-card.hz{" in css and "animation" not in css[:css.index(".cmp-hz-badge{")], \
+        "the whole card animates; only the badge may (the VOD rows' rule)"
+    assert "@media(prefers-reduced-motion:reduce){\n  .cmp-hz-badge{animation:none" in css
+
+
+def test_the_list_every_30_minutes_and_each_page_every_day():
+    assert reach.REFRESH_S == 30 * 60 and reach.CHANNEL_TTL_S == 24 * 3600

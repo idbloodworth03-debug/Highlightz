@@ -836,6 +836,28 @@ body.hz-player .rd-sugbadge{animation:none;box-shadow:0 3px 14px -3px rgba(184,1
 .cmp-img img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .cmp-img .cmp-status{position:absolute;top:12px;left:12px}
 .cmp-img .cmp-status.draft{left:auto;right:12px}
+/* HIGHLIGHTZ'S OWN CAMPAIGNS POP (owner, 2026-12-08: "Make the highlightz
+   campaign shiny and pop more"), above Reach's: the Highlight purple, a
+   gradient edge and a glow that hold still, and the shimmer and twinkle on
+   the badge only, as on the VOD scan's Highlight rows (animate the badge,
+   never the whole card). */
+.cmp-card.hz{border-color:rgba(196,137,228,.7);
+  background:linear-gradient(160deg,rgba(184,106,220,.2),rgba(124,107,255,.06) 45%,rgba(255,255,255,.03));
+  box-shadow:0 0 0 1px rgba(196,137,228,.35),0 16px 40px -16px rgba(184,106,220,.85),inset 0 1px 0 rgba(255,255,255,.08)}
+.cmp-card.hz:hover{border-color:rgba(241,212,255,.9);box-shadow:0 0 0 1px rgba(241,212,255,.5),0 20px 48px -14px rgba(184,106,220,.95)}
+.cmp-card.hz .cmp-pool{background:linear-gradient(110deg,#f1d4ff,var(--sug) 60%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.cmp-hz-badge{position:absolute;left:12px;bottom:12px;display:inline-flex;align-items:center;gap:4px;padding:4px 12px;
+  border-radius:var(--r-pill);font-size:12px;font-weight:800;letter-spacing:.02em;color:#221129;
+  background:linear-gradient(110deg,var(--sug-deep) 0%,var(--sug) 35%,#fbe9ff 50%,var(--sug) 65%,var(--sug-deep) 100%);
+  background-size:250% 100%;animation:hlShimmer 2.6s linear infinite;box-shadow:0 0 14px -2px rgba(196,137,228,.9)}
+.cmp-hz-badge::before,.cmp-hz-badge::after{content:'';position:absolute;width:4px;height:4px;border-radius:50%;
+  background:#fff;box-shadow:0 0 6px 2px rgba(255,255,255,.9);animation:hlTwinkle 1.8s ease-in-out infinite}
+.cmp-hz-badge::before{top:-4px;right:8px}
+.cmp-hz-badge::after{bottom:-4px;left:12px;animation-delay:.9s}
+@media(prefers-reduced-motion:reduce){
+  .cmp-hz-badge{animation:none;background-position:50% 0}
+  .cmp-hz-badge::before,.cmp-hz-badge::after{animation:none;opacity:.8}
+}
 .cmp-status{font-size:12px;font-weight:700;letter-spacing:.04em;padding:4px 12px;border-radius:99px;background:rgba(0,0,0,.55);color:var(--fg-2)}
 .cmp-status.live{background:rgba(46,224,138,.18);color:var(--live)}
 .cmp-status.upcoming{background:var(--grad-soft);color:#fff}
@@ -856,6 +878,12 @@ body.hz-player .rd-sugbadge{animation:none;box-shadow:0 3px 14px -3px rgba(184,1
 .rch h3{margin:0;font-size:20px;font-weight:800;letter-spacing:-.02em}
 .rch .cmp-muted a{color:var(--acc)}
 .rch-when{font-size:12px;color:var(--fg-3);font-weight:600}
+.rch-note{display:flex;gap:12px;align-items:flex-start;padding:16px;border-radius:14px;
+  border:1px solid rgba(255,190,90,.45);background:rgba(255,190,90,.08);color:var(--fg-2);font-size:14px;line-height:1.5}
+.rch-note > svg{flex-shrink:0;color:#ffbe5a;margin-top:4px}
+.rch-note div{display:flex;flex-direction:column;gap:4px}
+.rch-note b{color:var(--fg);font-size:15px}
+.rch-note small{font-size:12px;color:var(--fg-3)}
 .rch-card{cursor:default;color:var(--fg)}
 .rch-card:hover{transform:none}
 .rch-title{color:var(--fg);text-decoration:none}
@@ -12822,10 +12850,11 @@ function CampaignPrize({ c, flash, onRefresh }) {
 function CampaignCard({ c, onOpen }) {
   const b = c.board || {};
   return (
-    <button className="cmp-card" onClick={() => onOpen(c.id)}>
+    <button className="cmp-card hz" onClick={() => onOpen(c.id)}>
       <div className="cmp-img">{c.image_url ? <img src={c.image_url} alt="" loading="lazy"/> : <Icon name="trophy" size={32}/>}
         <span className={'cmp-status ' + c.status}>{CAMP_STATUS[c.status] || c.status}</span>
         {!c.published && <span className="cmp-status draft">Draft</span>}
+        <span className="cmp-hz-badge"><Icon name="sparkles" size={12}/>Highlightz</span>
       </div>
       <div className="cmp-body">
         <b className="cmp-title">{c.title}</b>
@@ -13201,6 +13230,20 @@ function ReachCampaigns({ data, watching, onWatch, onFind }) {
         </div>
         <span className="rch-when">{rows.length} live · checked {reachAgo(data.checked_at)}</span>
       </div>
+      {/* Owner, 2026-12-08: "make it known on the top that people have to join
+          these campaigns on reach and then view the rules because each one has
+          different rules and regulations". */}
+      <div className="rch-note" role="note">
+        <Icon name="alert" size={18}/>
+        <div>
+          <b>Join each campaign on Reach, then read its rules before you post.</b>
+          <span>These campaigns are run by Reach, not Highlightz: you join them, submit your clips and get paid
+            there. Every campaign has its own rules, such as which accounts and countries count, what footage
+            you can use, how many views a clip needs and when it pays, so open its page and check them first.
+            A clip that breaks them is not paid.</span>
+          <small>The list is checked against Reach every 30 minutes: new campaigns appear, ended ones go.</small>
+        </div>
+      </div>
       <div className="cmp-grid">
         {rows.map(r => (
           <div key={r.url} className="cmp-card rch-card">
@@ -13239,7 +13282,7 @@ function ReachCampaigns({ data, watching, onWatch, onFind }) {
                     ? <button className="rd-btn sm" onClick={() => onFind(r.find)} title={'Search for ' + r.find + ' in Live Streams'}>
                         <Icon name="search" size={12}/>Find {r.find}</button>
                     : null}
-                <a className="rch-go" href={r.url} target="_blank" rel="noopener noreferrer">Join on Reach <Icon name="link" size={12}/></a>
+                <a className="rch-go" href={r.url} target="_blank" rel="noopener noreferrer">Rules &amp; join on Reach <Icon name="link" size={12}/></a>
               </div>
             </div>
           </div>))}

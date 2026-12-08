@@ -11768,6 +11768,23 @@ clipping campaigns that are going on in reach so people can clip them".
   channel's side with the usual platform sweep, and opens Live Streams with it
   selected (`focus` on StreamsScreen). "Watching <channel>" opens it the same
   way. Find stays on the side you are on (no channel is known for it).
+- Then: "make it known on the top that people have to join these campaigns on
+  reach and then view the rules because each one has different rules and
+  regulations. Make the highlightz campaign shiny and pop more. Also can we
+  make it so that everyday or certain amount of time we check the current
+  campaigns and update them."
+  - A note heads the Reach section (`.rch-note`): join each campaign on Reach
+    and read its rules first; they are run by Reach, joined, submitted and paid
+    there; each has its own rules (accounts and countries, footage, views,
+    payout); a clip that breaks them is not paid; the list is checked every 30
+    minutes. The card link reads "Rules & join on Reach".
+  - Highlightz's own campaign cards (`.cmp-card.hz`): the Highlight purple,
+    a gradient edge and glow that hold still, and a shimmering, twinkling
+    "Highlightz" badge (the VOD Highlight rows' rule: animate the badge, never
+    the card; still under reduced motion).
+  - The list was already read every 30 minutes (new campaigns in, ended ones
+    out, budgets and payouts current). Each campaign's own page (its streamer,
+    its picture) is now read daily instead of weekly (`CHANNEL_TTL_S`).
 
 ## Landing page: the guides in big letters (2026-12-08)
 

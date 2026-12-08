@@ -75,9 +75,11 @@ _state: dict = {"rows": [], "checked_at": 0.0, "pages": {}}
 # whoever owns twitch.tv/core. So the channel comes from the campaign's own
 # page: the Twitch and Kick channels it links. A channel linked from most of
 # the pages is the site's own (its socials, a footer), not a campaign's, and
-# is dropped. Read once per campaign and again after a week; no channel found
+# is dropped. Read once per campaign and again every day (owner, 2026-12-08:
+# "everyday or certain amount of time we check the current campaigns and
+# update them"; the list itself is read every REFRESH_S); no channel found
 # means the card offers a search by name instead, which the user confirms.
-CHANNEL_TTL_S = 7 * 24 * 3600
+CHANNEL_TTL_S = 24 * 3600
 MAX_CHANNELS = 3
 PAGE_READS_AT_ONCE = 3
 _TW = re.compile(r"(?<![A-Za-z0-9.-])(?:www\.|m\.)?twitch\.tv\\?/([A-Za-z0-9_]{3,25})(?![A-Za-z0-9_])", re.I)
@@ -336,11 +338,11 @@ async def _get(client: httpx.AsyncClient, url: str) -> str:
 
 
 async def _read_pages(get, rows_: list[dict]) -> None:
-    """Each campaign's page, read when new or a week old, for its channels:
+    """Each campaign's page, read when new or a day old, for its channels:
     Reach's own page, then its Content Rewards page if that named none."""
     now = time.time()
     pages = _state.setdefault("pages", {})
-    # Read when new, a week old, or read before pictures were kept.
+    # Read when new, a day old, or read before pictures were kept.
     todo = [r for r in rows_ if now - (pages.get(r["url"]) or {}).get("at", 0) > CHANNEL_TTL_S
             or "img" not in (pages.get(r["url"]) or {})]
     gate = asyncio.Semaphore(PAGE_READS_AT_ONCE)
@@ -357,7 +359,7 @@ async def _read_pages(get, rows_: list[dict]) -> None:
     await asyncio.gather(*(one(r) for r in todo))
     live = {r["url"] for r in rows_}
     for url in [u for u in pages if u not in live and now - pages[u].get("at", 0) > CHANNEL_TTL_S]:
-        pages.pop(url, None)                     # ended campaigns, once their week is up
+        pages.pop(url, None)                     # ended campaigns, a day after they end
 
 
 async def refresh(get=None) -> bool:
