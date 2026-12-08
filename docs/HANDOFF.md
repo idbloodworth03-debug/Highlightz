@@ -11723,7 +11723,15 @@ the stream are left out).
   `is_vod_moment` alone; the VOD screen takes either link and says a Kick
   scan takes a few minutes; the clip window says "At 1h2m in the VOD" with
   "Open the VOD on Kick".
-- A 3-hour Kick VOD is about 2,200 chat requests: ~6 minutes at the pace.
+- A 3-hour Kick VOD is about 2,200 chat requests: ~15 minutes at the pace.
+- **Pace, measured (same day):** the first real scan (tjr, 85 min) at 6 a
+  second sustained was refused and stopped after 3 refusals.
+  `scripts/kick_chat_pace_check.py` then got 10/10 answers at 1, 2 and 4 a
+  second, so the limit is volume over time, not bursts. Now: START_RATE 2.5 a
+  second, halved on each 403/429 (FLOOR_RATE 0.5), the same window asked
+  again after a 10-60 s wait, a step back up after 25 answers; it stops only
+  after 15 refusals in a scan or 4 in a row at the floor. Each refusal is
+  logged as `kick_vod_chat_refused` with the rate it dropped to.
 - **Kick's newer page addresses** (owner's link, same day: "it said it did
   not find the VOD"): kick.com/tjr/videos/01a2532b-5b00-747a-... is a
   version-7 id that is NOT in the channel's video list (which still carries

@@ -11450,7 +11450,7 @@ function VodScreen({ clips, me }) {
 
         <div className="rd-card glass">
           <h3><span className="si"><Icon name="video" size={17}/></span>Analyze a VOD</h3>
-          <div className="desc">Paste a Twitch or Kick VOD link and the bot will scan it for highlight moments{audioOn?' — chat replay plus the stream\u2019s audio on Twitch.':' — no video download needed.'} A Kick VOD takes a few minutes: its chat replay comes a few seconds at a time.</div>
+          <div className="desc">Paste a Twitch or Kick VOD link and the bot will scan it for highlight moments{audioOn?' — chat replay plus the stream\u2019s audio on Twitch.':' — no video download needed.'} A Kick VOD takes longer, about five minutes for every hour of stream: Kick hands its chat over a few seconds at a time.</div>
           <div style={{display:'flex',flexDirection:'column',gap:12,marginTop:4}}>
             <input
               className="rd-input"

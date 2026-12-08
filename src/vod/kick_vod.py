@@ -21,11 +21,17 @@ What they answered from production that day (scripts/kick_vod_probe.py):
     for clips made while the stream was live and not for ones cut from the
     VOD afterwards; those are left out rather than put in the wrong place.
 
-THE PACE IS A CEILING, ON PURPOSE. This box also watches every Kick channel
-our users add, through the same site and the same address. A scan that
-hammered Kick into blocking the server would take live Kick monitoring down
-for everybody, so requests are capped (REQUESTS_PER_SECOND) and a refusal
-stops the scan with a plain sentence instead of retrying into a ban.
+THE PACE FOLLOWS KICK. This box also watches every Kick channel our users
+add, through the same site and the same address, so a scan must never push
+Kick into blocking it. Measured from production (scripts/
+kick_chat_pace_check.py): 10 requests at 1, 2 and 4 a second all answered
+200, yet a first scan at 6 a second, sustained, was refused within the VOD,
+so the limit is on volume over time, not on bursts. So the scan starts at
+START_RATE, halves its pace on every refusal (down to FLOOR_RATE), waits and
+asks for the same five seconds again, creeps back up after a run of answers,
+and gives up with a plain sentence only when Kick keeps refusing at the
+slowest pace (MAX_FLOOR_REFUSALS in a row) or too often overall
+(MAX_REFUSALS). A refusal is a signal to slow down, not a failure.
 """
 
 from __future__ import annotations
@@ -46,9 +52,13 @@ _TS_RE = re.compile(r"^(\d{4}-\d\d-\d\d)[T ](\d\d:\d\d:\d\d)(?:\.\d+)?(?:Z|[+-]0
 _EMOTE_RE = re.compile(r"\[emote:\d+:([^\]]{1,60})\]")
 
 WINDOW_SECS = 5.0            # what one chat request covers (measured)
-REQUESTS_PER_SECOND = 6.0    # across the whole scan; see THE PACE
+START_RATE = 2.5             # requests a second, across the whole scan
+FLOOR_RATE = 0.5             # the slowest it backs down to
+RECOVER_AFTER = 25           # answers in a row before it speeds up a step
 WORKERS = 3                  # stretches of the VOD paged side by side
-MAX_REFUSALS = 3             # 403/429 answers before the scan gives up
+MAX_REFUSALS = 15            # refusals in a whole scan before it gives up
+MAX_FLOOR_REFUSALS = 4       # refusals in a row at FLOOR_RATE before it gives up
+REQUESTS_PER_SECOND = START_RATE   # the name the tests and the probe know
 
 
 class KickRefused(RuntimeError):
@@ -165,20 +175,38 @@ async def fetch_kick_vod_info(slug: str, uuid: str) -> dict:
 
 
 class _Pace:
-    """At most REQUESTS_PER_SECOND requests, however many workers ask."""
+    """At most `rate` requests a second, however many workers ask; slower
+    after a refusal, a step faster after a run of answers."""
 
-    def __init__(self, per_second: float):
-        self._gap = 1.0 / max(per_second, 0.1)
+    def __init__(self, per_second: float, floor: float | None = None):
+        self.top = max(per_second, 0.1)
+        self.floor = min(self.top, FLOOR_RATE if floor is None else floor)
+        self.rate = self.top
         self._next = 0.0
+        self._ok = 0
         self._lock = asyncio.Lock()
 
     async def wait(self) -> None:
         async with self._lock:
             now = time.monotonic()
             delay = self._next - now
-            self._next = max(now, self._next) + self._gap
+            self._next = max(now, self._next) + 1.0 / self.rate
         if delay > 0:
             await asyncio.sleep(delay)
+
+    def refused(self) -> None:
+        self.rate = max(self.floor, self.rate / 2.0)
+        self._ok = 0
+
+    def answered(self) -> None:
+        self._ok += 1
+        if self._ok >= RECOVER_AFTER and self.rate < self.top:
+            self.rate = min(self.top, self.rate + 0.25)
+            self._ok = 0
+
+    @property
+    def at_floor(self) -> bool:
+        return self.rate <= self.floor
 
 
 async def fetch_kick_vod_chat(channel_id: str, start: datetime, duration: float,
@@ -190,33 +218,45 @@ async def fetch_kick_vod_chat(channel_id: str, start: datetime, duration: float,
     seen: set[str] = set()
     found: list[dict] = []
     refusals = 0
+    in_a_row = 0
     covered = 0.0
     last_report = 0.0
 
     async def page(at: float) -> tuple[list[dict], bool]:
-        nonlocal refusals
-        for attempt in range(3):
+        nonlocal refusals, in_a_row
+        errors = 0
+        while True:
             await pace.wait()
             try:
                 status, body = await _get(f"{SITE}/{channel_id}/messages",
                                           {"start_time": _iso(start + timedelta(seconds=at))})
             except Exception as exc:
+                errors += 1
                 log.debug("kick_vod_chat_page_failed", error=str(exc)[:120])
-                await asyncio.sleep(1.0 + attempt)
+                if errors >= 3:
+                    return [], False
+                await asyncio.sleep(1.0 + errors)
                 continue
             if status in (403, 429):
                 refusals += 1
-                if refusals >= MAX_REFUSALS:
+                in_a_row += 1
+                was_floor = pace.at_floor
+                pace.refused()
+                log.warning("kick_vod_chat_refused", status=status, refusals=refusals,
+                            in_a_row=in_a_row, rate=round(pace.rate, 2))
+                if refusals >= MAX_REFUSALS or (was_floor and in_a_row >= MAX_FLOOR_REFUSALS):
                     raise KickRefused(
-                        "Kick stopped answering for this VOD's chat, so the scan was "
-                        "stopped rather than pushed. Try again in a few minutes.")
-                await asyncio.sleep(5.0 * (attempt + 1))
+                        "Kick kept refusing this VOD's chat even at the slowest pace, so "
+                        "the scan was stopped rather than pushed. Try again later.")
+                # Back off, then ask for the same five seconds again.
+                await asyncio.sleep(min(60.0, 10.0 * in_a_row))
                 continue
+            in_a_row = 0
+            pace.answered()
             if status != 200 or not isinstance(body, dict):
                 return [], False
             msgs = (body.get("data") or {}).get("messages") if isinstance(body.get("data"), dict) else None
             return (msgs if isinstance(msgs, list) else []), True
-        return [], False
 
     async def worker(lo: float, hi: float) -> None:
         nonlocal covered, last_report

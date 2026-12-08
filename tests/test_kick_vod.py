@@ -130,7 +130,7 @@ def test_kick_refusing_stops_the_scan_with_a_sentence(monkeypatch, fast):
     _stub(monkeypatch, lambda url, p: (429, None))
     with pytest.raises(kick_vod.KickRefused) as e:
         asyncio.run(kick_vod.fetch_kick_vod_chat("668", START, 60.0))
-    assert "Try again in a few minutes" in str(e.value)
+    assert "even at the slowest pace" in str(e.value)
 
 
 async def _no_sleep(*_a, **_k):
@@ -147,8 +147,38 @@ def test_requests_are_paced():
     assert asyncio.run(go()) >= 0.19
 
 
-def test_the_pace_is_a_ceiling_that_protects_live_monitoring():
-    assert kick_vod.REQUESTS_PER_SECOND <= 8 and kick_vod.MAX_REFUSALS <= 5
+def test_the_pace_starts_where_kick_was_measured_to_answer():
+    """Production answered 10 in a row at 1, 2 and 4 a second; 6 a second
+    sustained was refused. Start under the measured rate, never above it."""
+    assert kick_vod.START_RATE <= 4 and kick_vod.FLOOR_RATE <= 1
+
+
+def test_a_refusal_slows_the_pace_and_answers_bring_it_back():
+    pace = kick_vod._Pace(2.5)
+    pace.refused()
+    assert pace.rate == 1.25
+    pace.refused(); pace.refused(); pace.refused()
+    assert pace.rate == kick_vod.FLOOR_RATE and pace.at_floor
+    for _ in range(kick_vod.RECOVER_AFTER):
+        pace.answered()
+    assert pace.rate == kick_vod.FLOOR_RATE + 0.25
+
+
+def test_a_scan_that_hits_refusals_slows_down_and_still_finishes(monkeypatch):
+    """The first real Kick scan died here: three refusals and it gave up."""
+    monkeypatch.setattr(kick_vod.asyncio, "sleep", _no_sleep)
+    monkeypatch.setattr(kick_vod, "REQUESTS_PER_SECOND", 10_000.0)
+    chat = _chat_answer()
+    state = {"n": 0}
+
+    def answer(url, p):
+        state["n"] += 1
+        return (429, None) if state["n"] in (3, 4, 5, 9) else chat(url, p)
+    calls = _stub(monkeypatch, answer)
+    out = asyncio.run(kick_vod.fetch_kick_vod_chat("668", START, 60.0))
+    assert out and out[-1]["offset"] > 50, "the scan stopped instead of finishing"
+    asked = [p["start_time"] for _, p in calls]
+    assert len(asked) > len(set(asked)), "a refused window was not asked for again"
 
 
 # ── viewer clips ──────────────────────────────────────────────────────────────
