@@ -11695,6 +11695,39 @@ Tests: `tests/test_audit_nov24.py`, the three journal tests in
 `tests/test_funnel.py` rewritten for the new rule. Browser: every screen for
 Pro, Free and staff at 390 and 1440, no console errors, no failed requests.
 
+## VOD scanner brought up to date: Highlight clips that work (2026-12-08)
+
+Owner: "make sure the VOD scanner is up to date with all the changes we have
+made including the highlight clips we have done so people can use it and get
+good results". Audit of `src/vod/analyzer.py`: its scoring is the live
+formula (`scoring.*`, CHAT_WEIGHTS, multi-signal bonus, clip-it floor, audio
+weight pinned by a test), so nothing there was stale. Two real gaps, fixed:
+
+- **The viewer-clip lookup missed most VODs' clips.** Helix Get Clips with no
+  dates returns the channel's ALL-TIME most-viewed clips; the 500 read were
+  old favourites, so on a channel with history the scanned VOD's clips were
+  rarely among them. `get_clips_for_vod(..., started_at=)` now asks from the
+  VOD's `created_at` (from `fetch_vod_info`) to now, which also catches clips
+  viewers cut from the VOD afterwards.
+- **A viewer-clipped moment was a VOD timestamp, not a clip.** No clip id, so
+  no Download / Edit / Post, while every live Highlight has them; and not
+  `suggested`, so rejecting one ran `record_clip(approved=False)` on the live
+  profile for a moment the formula never picked. `analyzer._as_highlight`
+  makes it the Twitch clip: `twitch_clip_id`, clip `twitch_url` / `embed_url`
+  / thumbnail / duration, `suggested=True` (Highlight badge, Highlights row,
+  excluded from learning), the VOD link kept as `vod_url`. It is fetched on
+  demand like any Twitch clip (`clip_fetch.fetchable`).
+
+**Still true, not changed:** a moment the formula DETECTED (no viewer clip)
+has no video: it plays and links at the VOD timestamp and cannot be
+downloaded, edited or posted. Cutting it from the VOD would widen the Twitch
+download path (`src/clips/fetch.py` says not to without the owner); offered,
+not done. The scanner is Twitch-only (Kick VODs are not scanned), and the
+audio pass is `VOD_AUDIO_ENABLED` (default off; catches loud reactions over
+calm chat, makes a scan take minutes).
+
+Tests: `tests/test_vod_highlights.py`.
+
 ## Pro (and Studio) get unlimited Highlight clips (2026-12-08)
 
 Owner: "let pro get unlimited highlight clips from now on". `max_suggested`

@@ -209,7 +209,7 @@ async def get_recent_clips(broadcaster_id: str, days: int = 30, limit: int = 100
 
 
 async def get_clips_for_vod(broadcaster_id: str, vod_id: str,
-                            limit: int = 100) -> list[dict]:
+                            limit: int = 100, started_at: str = "") -> list[dict]:
     """Clips that VIEWERS created from a specific VOD — crowd-sourced ground
     truth for "this was a highlight", with view_count as a built-in quality
     ranking.
@@ -222,6 +222,13 @@ async def get_clips_for_vod(broadcaster_id: str, vod_id: str,
     Note on vod_offset: Twitch documents it as the clip's END position, so the
     start is (vod_offset - duration). It is null for clips made during a live
     broadcast (the offset is resolved minutes later), and those are skipped.
+
+    THE DATE WINDOW (2026-12-08). Without one, Get Clips returns the
+    channel's most-viewed clips OF ALL TIME, so on any channel with a long
+    history the 500 read here were old favourites and this VOD's clips were
+    rarely among them. With `started_at` (the VOD's own start) and the end at
+    now, Twitch returns only clips made since the broadcast began, including
+    ones viewers cut from the VOD afterwards, most-viewed first.
 
     Returns [] on any failure — highlight enrichment must never break a scan.
     """
@@ -236,6 +243,9 @@ async def get_clips_for_vod(broadcaster_id: str, vod_id: str,
             cursor = ""
             for _ in range(5):          # up to 500 recent clips
                 params = {"broadcaster_id": broadcaster_id, "first": 100}
+                if started_at:
+                    params["started_at"] = started_at
+                    params["ended_at"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
                 if cursor:
                     params["after"] = cursor
                 async with session.get(f"{HELIX_BASE}/clips", headers=headers,
@@ -262,6 +272,10 @@ async def get_clips_for_vod(broadcaster_id: str, vod_id: str,
                         "view_count": int(r.get("view_count") or 0),
                         "title":      (r.get("title") or "").strip(),
                         "url":        r.get("url") or "",
+                        # So the moment can BE the clip: played, downloaded,
+                        # edited and posted like a live Highlight.
+                        "embed_url":     r.get("embed_url") or "",
+                        "thumbnail_url": r.get("thumbnail_url") or "",
                     })
                 cursor = (payload.get("pagination") or {}).get("cursor") or ""
                 if not cursor:

@@ -86,6 +86,8 @@ async def fetch_vod_info(vod_id: str, token: str) -> dict:
         "duration":      _parse_duration(v.get("duration", "0s")),
         "thumbnail_url": thumb,
         "url":           f"https://www.twitch.tv/videos/{vod_id}",
+        # When the broadcast began: the window the viewer-clip lookup asks for.
+        "created_at":    v.get("created_at", ""),
     }
 
 
@@ -475,6 +477,34 @@ def _score_window(
     return score, breakdown
 
 
+_CLIP_SLUG = _re.compile(r"^[A-Za-z0-9_-]{1,120}$")
+
+
+def _as_highlight(moment: dict, vc: dict, vod_id: str) -> None:
+    """A moment viewers already clipped IS that Twitch clip (2026-12-08: "make
+    sure the VOD scanner is up to date ... including the highlight clips").
+
+    Until now it stayed a VOD timestamp: no clip id, so no Download, no Edit,
+    no Post, while every live Highlight has all three. With the clip's id it
+    is fetchable like any Twitch clip (src/clips/fetch.py, on demand), plays
+    the clip itself, and is a Highlight like the live ones: `suggested`, which
+    also keeps a reject from teaching the channel's detector about a moment
+    the formula never picked (api._excluded_from_learning). The VOD link
+    stays on the moment as `vod_url`."""
+    slug = str(vc.get("id") or "")
+    if not _CLIP_SLUG.match(slug):
+        return
+    moment["vod_url"] = moment.get("twitch_url", "")
+    moment["twitch_clip_id"] = slug
+    moment["twitch_url"] = vc.get("url") or f"https://clips.twitch.tv/{slug}"
+    moment["embed_url"] = vc.get("embed_url") or f"https://clips.twitch.tv/embed?clip={slug}"
+    if vc.get("thumbnail_url"):
+        moment["thumbnail_url"] = vc["thumbnail_url"]
+    moment["duration_seconds"] = float(vc.get("duration") or 30.0)
+    moment["suggested"] = True
+    moment["suggested_views"] = int(vc.get("view_count") or 0)
+
+
 async def run_vod_analysis(
     vod_id: str,
     channel: str,
@@ -760,7 +790,8 @@ async def run_vod_analysis(
             from src.output import twitch_clips as _tc
             _bid = await _tc.resolve_broadcaster_id(chan)
             if _bid:
-                viewer_clips = await _tc.get_clips_for_vod(_bid, vod_id)
+                viewer_clips = await _tc.get_clips_for_vod(
+                    _bid, vod_id, started_at=info.get("created_at", ""))
         except Exception as exc:
             log.warning("vod_viewer_clips_skipped", vod_id=vod_id, error=str(exc))
         if viewer_clips:
@@ -789,6 +820,7 @@ async def run_vod_analysis(
                 moments[-1]["viewer_clipped"] = True
                 moments[-1]["viewer_clip_views"] = vc["view_count"]
                 moments[-1]["viewer_clip_url"] = vc["url"]
+                _as_highlight(moments[-1], vc, vod_id)
                 taken_v.append(off)
                 merged += 1
             log.info("vod_viewer_clips_merged", vod_id=vod_id,
