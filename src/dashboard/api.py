@@ -11094,6 +11094,32 @@ async def list_campaigns(request: Request):
                      for r in camp.listing(include_drafts=admin)]}
 
 
+# Reach's live campaigns under our own (owner, 2026-12-08: "show people in the
+# clipping marketplace current clipping campaigns that are going on in reach so
+# people can clip them"). Read from Reach's public pages every 30 minutes by
+# reach_campaigns_task (src/campaigns/reach.py). Declared before
+# /campaigns/{campaign_id}, which would otherwise take "reach" as an id.
+@app.get("/campaigns/reach")
+async def reach_campaigns(request: Request):
+    from src.campaigns import reach
+    _campaign_viewer(request)
+    return reach.rows()
+
+
+async def reach_campaigns_task() -> None:
+    """Reads Reach's lists now and every 30 minutes (started from src/main.py);
+    tells every open marketplace when what it shows changed."""
+    from src.campaigns import reach
+    reach.load()
+    while True:
+        try:
+            if await reach.refresh():
+                await broadcast({"event": "reach_campaigns_changed"}, user_id=None)
+        except Exception as exc:                       # never kill the loop
+            log.info("reach_campaigns_error", error=str(exc)[:200])
+        await asyncio.sleep(reach.REFRESH_S)
+
+
 @app.get("/campaigns/{campaign_id}")
 async def get_campaign(request: Request, campaign_id: str):
     from src import campaigns as camp

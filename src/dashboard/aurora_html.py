@@ -851,6 +851,15 @@ body.hz-player .rd-sugbadge{animation:none;box-shadow:0 3px 14px -3px rgba(184,1
 .cmp-chip{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;padding:4px 12px;border-radius:99px;
   background:rgba(255,255,255,.06);border:1px solid var(--hair);color:var(--fg);text-decoration:none}
 .cmp-chip small{font-size:12px;color:var(--fg-3);font-weight:600}
+/* Reach's campaigns, under ours: text cards that open Reach in a new tab. */
+.rch{display:flex;flex-direction:column;gap:16px;padding-top:24px;border-top:1px solid var(--hair)}
+.rch h3{margin:0;font-size:20px;font-weight:800;letter-spacing:-.02em}
+.rch .cmp-muted a{color:var(--acc)}
+.rch-when{font-size:12px;color:var(--fg-3);font-weight:600}
+.rch-card{text-decoration:none;color:var(--fg)}
+.rch-head{display:flex;align-items:center;gap:8px}
+.rch-on{font-size:12px;font-weight:700;color:var(--fg-3);letter-spacing:.04em}
+.rch-go{margin-top:auto;display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;color:var(--acc)}
 .cmp-chip.tag{color:var(--acc)}
 .cmp-streamers.big .cmp-chip{font-size:14px;padding:8px 16px}
 a.cmp-chip:hover{border-color:var(--hair-2)}
@@ -13084,7 +13093,7 @@ function CampaignPage({ c, onBack, onPostFor, canPost, postingOpen, flash, onRef
   );
 }
 
-function CampaignsScreen({ campaigns, onPostFor, canPost, postingOpen, flash, onRefresh, openRequest, onOpened }) {
+function CampaignsScreen({ campaigns, reach, onPostFor, canPost, postingOpen, flash, onRefresh, openRequest, onOpened }) {
   const [show, setShow] = useState('open');     // which statuses the grid lists
   const [openId, setOpenId] = useState(null);
   // Sent here to one campaign (an announcement's "See the campaign"): open
@@ -13126,8 +13135,55 @@ function CampaignsScreen({ campaigns, onPostFor, canPost, postingOpen, flash, on
           ? <div className="apx-empty"><span><Icon name="trophy" size={24}/></span><b>No campaigns here yet</b>
               <span>{rows.length ? 'Try another filter.' : 'New campaigns appear here the moment they are announced.'}</span></div>
           : <div className="cmp-grid">{shown.map(c => <CampaignCard key={c.id} c={c} onOpen={setOpenId}/>)}</div>}
+        {(show === 'open' || show === 'live') && <ReachCampaigns data={reach}/>}
       </div>
     </div>
+  );
+}
+
+// REACH, UNDER OURS (owner, 2026-12-08: "show people in the clipping
+// marketplace current clipping campaigns that are going on in reach so people
+// can clip them. This would help with showing people how they can earn money
+// clipping"). Read from Reach's public pages every 30 minutes on the server
+// (src/campaigns/reach.py); nothing shows when that read is stale or empty.
+// Each card goes to the campaign on Reach, where it is joined and paid.
+const reachPay = r => r.rate ? campMoney(r.rate) + ' per 1,000 views' : r.pool ? 'Prize pool' : '';
+function reachAgo(ts) {
+  const m = Math.max(0, Math.round((Date.now() / 1000 - ts) / 60));
+  return m < 2 ? 'just now' : m < 60 ? m + ' min ago' : Math.round(m / 60) + ' h ago';
+}
+function ReachCampaigns({ data }) {
+  const rows = (data && data.rows) || [];
+  if (!rows.length) return null;
+  return (
+    <section className="rch">
+      <div className="cmp-top">
+        <div>
+          <h3>Paying now on Reach</h3>
+          <p className="cmp-muted">Live clipping campaigns on Reach, another clipping marketplace. Add the streamer to
+            Highlightz, post the moments it catches, and submit your links on Reach.
+            New to it? <a href="/blog/how-clippers-make-money" target="_blank" rel="noopener">How to make money clipping</a>.</p>
+        </div>
+        <span className="rch-when">{rows.length} live · checked {reachAgo(data.checked_at)}</span>
+      </div>
+      <div className="cmp-grid">
+        {rows.map(r => (
+          <a key={r.url} className="cmp-card rch-card" href={r.url} target="_blank" rel="noopener noreferrer">
+            <div className="cmp-body">
+              <div className="rch-head"><span className="cmp-status live">Live</span><span className="rch-on">on Reach</span></div>
+              <b className="cmp-title">{r.title}</b>
+              <div className="cmp-meta">
+                <span className="cmp-pool">{campMoney(r.budget)}</span>
+                <span>{r.pool ? 'pool' : 'budget'}</span>
+                {reachPay(r) && !r.pool && <><span className="cmp-dot"/><span>{reachPay(r)}</span></>}
+                {r.paid != null && r.paid > 0 && <><span className="cmp-dot"/><span>{campMoney(r.paid)} paid out</span></>}
+              </div>
+              {r.name && <div className="cmp-streamers"><span className="cmp-chip">{r.name}</span></div>}
+              <span className="rch-go">Join on Reach <Icon name="link" size={12}/></span>
+            </div>
+          </a>))}
+      </div>
+    </section>
   );
 }
 
@@ -13878,11 +13934,18 @@ function RdApp() {
   const refetchCampaigns = useCallback(()=>{
     fetch('/campaigns').then(r=>r.ok?r.json():null).then(d=>{ if(d) setCampaigns(d.rows||[]); }).catch(()=>{});
   },[]);
+  // Reach's live campaigns, shown under ours (src/campaigns/reach.py). Read
+  // with the marketplace, in refetchAll, and again on reach_campaigns_changed.
+  const [reachCamps, setReachCamps] = useState(null);
+  const refetchReach = useCallback(()=>{
+    fetch('/campaigns/reach').then(r=>r.ok?r.json():null).then(d=>{ if(d) setReachCamps(d); }).catch(()=>{});
+  },[]);
   const canCampaigns = canCampaignsFor(me);
   // The socket handler is created once; it reads access through this ref.
   const canCampaignsRef = useRef(false);
   canCampaignsRef.current = canCampaigns;
   useEffect(()=>{ if(canCampaigns && campaigns === null) refetchCampaigns(); },[canCampaigns]);
+  useEffect(()=>{ if(canCampaigns && reachCamps === null) refetchReach(); },[canCampaigns]);
   // "See the campaign" on an announcement (popup or bell): the Campaigns tab,
   // opened on that campaign's page. Null for an account that cannot see the
   // marketplace, so those buttons are not offered to it.
@@ -14034,7 +14097,7 @@ function RdApp() {
       if(!data) return;
       setMe(data);
       if(canPublishFor(data)) refetchPublishing();
-      if(canCampaignsFor(data)) refetchCampaigns();
+      if(canCampaignsFor(data)) { refetchCampaigns(); refetchReach(); }
       if(canPromoteFor(data)) refetchPromo();
       // An account that signed up with Kick starts on Kick, unless it has
       // already chosen a platform in this browser.
@@ -14432,6 +14495,12 @@ function RdApp() {
           if(canCampaignsRef.current) refetchCampaigns();
           if(canPromoteRef.current) refetchPromo();
         }
+        else if(msg.event==='reach_campaigns_changed'){
+          // Reach's list was read again and something on it changed. Sent to
+          // every socket with no payload; only accounts that can see the
+          // marketplace re-read it.
+          if(canCampaignsRef.current) refetchReach();
+        }
         else if(msg.event==='campaign_join_count'){
           // Someone joined a campaign: the new number of clippers in it, for
           // its card and page. Sent to everyone, at most every 2 seconds per
@@ -14824,7 +14893,7 @@ function RdApp() {
       onApprove:approveClip,onReject:rejectClip,onOpen:setModalClip,onEdit:onEditClip,onGoReview:()=>setRoute('review')}}/>;
   else if(view==='library') screen=<LibraryScreen {...{clips:platformClips,onOpen:setModalClip,onDelete:deleteClip,onEdit:onEditClip,onPost:onPostClip,onGoReview:()=>setRoute('review'),banner:postForBanner,
       uploadsOn,editorOn,queue,onEditUpload:clipTabOn?(u=>{ setEditorTarget(u); setRoute('uploads'); }):null}}/>;
-  else if(view==='campaigns') screen=<CampaignsScreen campaigns={campaigns} canPost={!!onPostClip} postingOpen={uploadsOn}
+  else if(view==='campaigns') screen=<CampaignsScreen campaigns={campaigns} reach={reachCamps} canPost={!!onPostClip} postingOpen={uploadsOn}
       onPostFor={id=>{ setPostFor(id); setRoute('library'); }} flash={flash} onRefresh={refetchCampaigns}
       openRequest={campOpen} onOpened={()=>setCampOpen('')}/>;
   else if(view==='promote') screen=<PromoteScreen data={promo} startNew={promoNew} onStarted={()=>setPromoNew(false)}

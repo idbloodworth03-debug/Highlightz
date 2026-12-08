@@ -11695,6 +11695,38 @@ Tests: `tests/test_audit_nov24.py`, the three journal tests in
 `tests/test_funnel.py` rewritten for the new rule. Browser: every screen for
 Pro, Free and staff at 390 and 1440, no console errors, no failed requests.
 
+## Campaigns marketplace: Reach's live campaigns under ours (2026-12-08)
+
+Owner: "is there a way we can show people in the clipping marketplace current
+clipping campaigns that are going on in reach so people can clip them".
+
+- Reach has no feed or API, but lists its live campaigns on two public pages.
+  `scripts/reach_campaigns_check.py`, run on production, showed both answer the
+  server (200, signed out: the list is the same for everyone, joining one
+  changes nothing): reachclipping.com/campaigns (Vercel; per campaign: Live,
+  streamer or brand, title, an "MVR" figure, budget) and
+  reachclipping.whop.site/campaigns (Cloudflare; per campaign: title, pay per
+  1,000 views or "Prize pool", budget used, link to its Content Rewards page).
+- `src/campaigns/reach.py` reads both every 30 minutes
+  (`reach_campaigns_task`, started in `src/main.py`), keeps Reach's live ones,
+  adds the pay and paid-out figure from the storefront by title, saves to
+  `reach_campaigns.json` for restarts, and broadcasts
+  `reach_campaigns_changed` (everyone) when the list changes. A read that
+  parses to nothing keeps the last good list; a list older than 6 hours is not
+  shown, so an ended campaign is never advertised. Failures log at INFO
+  (`reach_campaigns_fetch` / `reach_campaigns_empty`): an outside site being
+  down must not email the owner. Links only to reachclipping.com or
+  contentrewards.com, without query strings. "MVR" is not shown: nothing
+  published says what it stands for.
+- `GET /campaigns/reach` (same access as the marketplace, declared before
+  `/campaigns/{campaign_id}`). The Campaigns tab shows "Paying now on Reach"
+  under our own campaigns (Live and Live & upcoming filters): title, budget or
+  pool, pay, paid out, streamer, "Join on Reach" in a new tab, and a link to
+  the money guide. In `refetchAll`, and re-read on the event.
+- If the section goes empty on production: `journalctl -u highlightz | grep
+  reach_campaigns` says whether the pages stopped answering or changed shape;
+  the check script shows the new shape.
+
 ## Landing page: the guides in big letters (2026-12-08)
 
 Owner: "advertise the blog page on the landing page use key words like 'how to

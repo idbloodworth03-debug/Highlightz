@@ -1,0 +1,210 @@
+"""Reach's live clipping campaigns, for the Campaigns marketplace.
+
+Owner, 2026-12-08: "is there a way we can show people in the clipping
+marketplace current clipping campaigns that are going on in reach so people can
+clip them. This would help with showing people how they can earn money
+clipping".
+
+Reach (reachclipping.com, the marketplace the blog calls the strongest fit for
+streamer clips) has no feed or API, but publishes its live campaigns on two
+public pages, both read from production on 2026-12-08 as a signed-out visitor
+(scripts/reach_campaigns_check.py):
+
+  - reachclipping.com/campaigns, Reach's own site: one link per campaign
+    (/Ohnepixel, /ClixmasJBL ...) whose text is "Live", the streamer or brand,
+    the title, a figure Reach calls "MVR", and "$10,000 budget";
+  - reachclipping.whop.site/campaigns, its storefront on Whop: one link per
+    campaign to its Content Rewards page, whose text has the title, the pay
+    ("$1 / 1K views", or "Prize pool") and the budget used ("$90 of $15K").
+
+So: read both every REFRESH_S, take the live campaigns from Reach's own list,
+add the pay and budget used from the storefront by title, and keep what was
+read with the time it was read. Only facts and a link out, in our own layout:
+no pictures and none of Reach's wording beyond the campaign's own title. MVR is
+not shown: nothing published says what it stands for.
+
+Never wrong rather than always full: a page that stops parsing leaves the last
+good list in place, and a list older than STALE_S is not shown at all, so an
+ended campaign is never advertised as live. Fetch failures are logged at INFO:
+an outside site being down is not something to email the owner about
+(src/alerts turns a repeating warning into email).
+"""
+
+from __future__ import annotations
+
+import asyncio
+import html as _html
+import json
+import re
+import time
+from pathlib import Path
+from urllib.parse import urljoin, urlsplit
+
+import httpx
+import structlog
+
+from config.settings import settings
+from src.auth._jsonstore import atomic_write_json
+
+log = structlog.get_logger(__name__)
+
+REACH_LIST = "https://reachclipping.com/campaigns"
+STORE_LIST = "https://reachclipping.whop.site/campaigns"
+REFRESH_S = 30 * 60
+STALE_S = 6 * 3600
+MAX_ROWS = 40
+UA = "Mozilla/5.0 (compatible; HighlightzCampaigns/1.0; +https://highlightz.app)"
+# Where a card may send someone: Reach's own pages and the campaign pages on
+# Content Rewards, which Reach's storefront links to. Nothing else, whatever a
+# page says.
+_HOSTS = {"reachclipping.com", "www.reachclipping.com", "contentrewards.com", "www.contentrewards.com"}
+
+_FILE = Path(settings.local_storage_path) / "reach_campaigns.json"
+_state: dict = {"rows": [], "checked_at": 0.0}
+
+
+def _texts(inner: str) -> list[str]:
+    """The text pieces of a link's markup, in order, one per element."""
+    return [t for t in (re.sub(r"\s+", " ", _html.unescape(p)).strip()
+                        for p in re.split(r"<[^>]+>", inner)) if t]
+
+
+def _money(s: str) -> float | None:
+    """"$10,000" -> 10000; "$15K" -> 15000; "$1.8K" -> 1800."""
+    m = re.fullmatch(r"\$\s*([\d,]+(?:\.\d+)?)\s*([KkMm]?)", s.strip())
+    if not m:
+        return None
+    n = float(m.group(1).replace(",", ""))
+    return n * {"k": 1e3, "m": 1e6}.get(m.group(2).lower(), 1)
+
+
+def _key(title: str) -> str:
+    return re.sub(r"[^a-z0-9]+", " ", title.lower()).strip()
+
+
+def _safe_url(href: str, base: str) -> str:
+    u = urljoin(base, _html.unescape(href))
+    p = urlsplit(u)
+    if p.scheme != "https" or p.hostname not in _HOSTS:
+        return ""
+    return f"https://{p.hostname}{p.path}"          # no query: no tracking tags carried over
+
+
+def _links(page: str) -> list[tuple[str, str]]:
+    return re.findall(r'<a\b[^>]*\bhref="([^"]+)"[^>]*>(.*?)</a>', page, re.S | re.I)
+
+
+def parse_reach(page: str) -> list[dict]:
+    """Reach's own list: [{title, name, budget, url}] for the live campaigns."""
+    out = []
+    for href, inner in _links(page):
+        if not re.fullmatch(r"/[A-Za-z0-9_-]{2,60}", href):
+            continue
+        t = _texts(inner)
+        if len(t) < 3 or t[0].lower() != "live":
+            continue
+        budget = next((_money(x[:-len(" budget")]) for x in t if x.lower().endswith(" budget")), None)
+        title = t[2]
+        if not budget or not title or len(title) > 140:
+            continue
+        url = _safe_url(href, REACH_LIST)
+        if url:
+            out.append({"title": title, "name": t[1][:60], "budget": budget, "url": url})
+    return out
+
+
+def parse_store(page: str) -> dict[str, dict]:
+    """Reach's storefront: {title key: {rate, pool, paid, join}}."""
+    out: dict[str, dict] = {}
+    for href, inner in _links(page):
+        if "/c/campaigns/" not in href:
+            continue
+        t = _texts(inner)
+        if not t:
+            continue
+        txt = " ".join(t)
+        rate = re.search(r"\$\s*([\d.,]+)\s*/\s*1K views", txt)
+        used = re.search(r"(\$[\d.,]+[KkMm]?) of (\$[\d.,]+[KkMm]?)", txt)
+        pool = re.search(r"(\$[\d.,]+[KkMm]?) pool", txt)
+        out[_key(t[0])] = {
+            "title": t[0],
+            "rate": float(rate.group(1).replace(",", "")) if rate else None,
+            "pool": "prize pool" in txt.lower(),
+            "paid": _money(used.group(1)) if used else None,
+            "budget": _money(used.group(2)) if used else (_money(pool.group(1)) if pool else None),
+            "join": _safe_url(href, STORE_LIST),
+        }
+    return out
+
+
+def merge(reach: list[dict], store: dict[str, dict]) -> list[dict]:
+    """Reach's list with the storefront's pay added; the storefront alone when
+    Reach's own page gave nothing."""
+    rows = []
+    if reach:
+        for r in reach:
+            s = store.get(_key(r["title"]), {})
+            rows.append({**r, "rate": s.get("rate"), "pool": bool(s.get("pool")),
+                         "paid": s.get("paid"), "join": s.get("join") or ""})
+    else:
+        for s in store.values():
+            if s["budget"] and s["join"]:
+                rows.append({"title": s["title"], "name": "", "budget": s["budget"], "url": s["join"],
+                             "rate": s["rate"], "pool": s["pool"], "paid": s["paid"], "join": s["join"]})
+    for r in rows:
+        if r["paid"] is not None and r["paid"] > r["budget"]:
+            r["paid"] = None                      # a misread, not a negative balance
+    return rows[:MAX_ROWS]
+
+
+def rows(now: float | None = None) -> dict:
+    """What the marketplace shows: nothing when the last good read is stale."""
+    now = time.time() if now is None else now
+    fresh = now - _state["checked_at"] < STALE_S
+    return {"rows": _state["rows"] if fresh else [], "checked_at": _state["checked_at"] if fresh else 0}
+
+
+def load() -> None:
+    try:
+        d = json.loads(_FILE.read_text())
+        if isinstance(d.get("rows"), list):
+            _state.update(rows=d["rows"], checked_at=float(d.get("checked_at") or 0))
+    except (OSError, ValueError):
+        pass
+
+
+async def _get(client: httpx.AsyncClient, url: str) -> str:
+    try:
+        r = await client.get(url)
+        if r.status_code == 200 and "html" in r.headers.get("content-type", ""):
+            return r.text
+        log.info("reach_campaigns_fetch", url=url, status=r.status_code)
+    except httpx.HTTPError as exc:
+        log.info("reach_campaigns_fetch", url=url, error=type(exc).__name__)
+    return ""
+
+
+async def refresh(fetch=None) -> bool:
+    """Read both pages once. True when what the marketplace shows changed."""
+    if fetch is None:
+        async with httpx.AsyncClient(timeout=20, follow_redirects=True,
+                                     headers={"User-Agent": UA}) as client:
+            reach_page, store_page = await asyncio.gather(_get(client, REACH_LIST),
+                                                          _get(client, STORE_LIST))
+    else:
+        reach_page, store_page = await fetch()
+    new = merge(parse_reach(reach_page), parse_store(store_page))
+    if not new:
+        # Both pages down or changed shape: keep the last good list (it goes
+        # stale on its own after STALE_S) rather than empty a working section.
+        log.info("reach_campaigns_empty", reach_bytes=len(reach_page), store_bytes=len(store_page))
+        return False
+    before = rows()
+    _state.update(rows=new, checked_at=time.time())
+    try:
+        _FILE.parent.mkdir(parents=True, exist_ok=True)
+        atomic_write_json(_FILE, _state)
+    except OSError:
+        pass
+    log.info("reach_campaigns_read", count=len(new))
+    return before["rows"] != new or not before["checked_at"]

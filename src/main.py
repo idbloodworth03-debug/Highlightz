@@ -1239,6 +1239,9 @@ async def main() -> None:
         # Campaigns go live, close and finish their grace period on the clock;
         # this tells every open marketplace when one does.
         asyncio.create_task(dashboard_api.campaign_clock_task(), name="campaign-clock"),
+        # Reach's live campaigns, shown under ours in the marketplace
+        # (src/campaigns/reach.py): read every 30 minutes. Never raises.
+        asyncio.create_task(dashboard_api.reach_campaigns_task(), name="reach-campaigns"),
         asyncio.create_task(_autopilot_runner.sweep_task(), name="autopilot-sweep"),
         # Webhooks are the only writer of subscription state, so a delivery
         # missed during a deploy would otherwise be wrong forever.

@@ -1,0 +1,165 @@
+"""Reach's live campaigns in the Campaigns marketplace (src/campaigns/reach.py).
+
+Owner, 2026-12-08: "is there a way we can show people in the clipping
+marketplace current clipping campaigns that are going on in reach so people
+can clip them". The fixtures below copy the shape production read from both of
+Reach's public pages that day (scripts/reach_campaigns_check.py): one element
+per piece of text, the campaign's whole card inside its link.
+"""
+
+import asyncio
+import base64
+import json
+import re
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+from itsdangerous import TimestampSigner
+
+from src.campaigns import reach
+from src.dashboard import api
+
+REACH_PAGE = """<html><body><nav><a href="/campaigns">Campaigns</a><a href="/">Reach</a></nav>
+<a class="card" href="/Ohnepixel"><div><span>Live</span></div><div><img src="x.png" alt=""><span>Ohnepixel</span></div>
+  <h3>$10,000 Ohnepixel x Caedrel Campaign</h3><div><span>10,000 MVR</span><span>·</span><span>$10,000 budget</span></div></a>
+<a class="card" href="/Yugi"><div><span>Live</span></div><div><span>Yugi</span></div>
+  <h3>Yugi $3,000 Pool Campaign</h3><div><span>250,000 MVR</span><span>·</span><span>$3,000 budget</span></div></a>
+<a class="card" href="/OldOne"><div><span>Ended</span></div><div><span>Old</span></div>
+  <h3>$1,000 Old Campaign</h3><div><span>$1,000 budget</span></div></a>
+<a class="card" href="https://evil.example/x"><span>Live</span><span>X</span><span>$9 Bad</span><span>$9 budget</span></a>
+</body></html>"""
+
+STORE_PAGE = """<html><body><a href="/api/auth/login?return_to=%2Fcampaigns">Log in</a>
+<a href="/campaigns/prod_DqYIWl3FtTmow">Join campaign  →</a>
+<a href="https://contentrewards.com/c/campaigns/27dc87fe-37d7-41d9-ada0-80d475175c53?src=share&amp;ref=x">
+  <h3>$10,000 Ohnepixel x Caedrel Campaign</h3><span>0</span><span>submissions</span>
+  <span>$1</span><span>/ 1K views</span><span>$450 of $10K</span><span>Join campaign</span></a>
+<a href="https://contentrewards.com/c/campaigns/ed654eb8-7204-4e57-9a9d-e3c9f1f8a67d?src=share&amp;">
+  <h3>Yugi $3,000 Pool Campaign</h3><span>0</span><span>submissions</span>
+  <span>Prize pool</span><span>$3K pool</span><span>Join campaign</span></a>
+</body></html>"""
+
+
+@pytest.fixture(autouse=True)
+def fresh_state(tmp_path, monkeypatch):
+    monkeypatch.setattr(reach, "_FILE", tmp_path / "reach_campaigns.json")
+    monkeypatch.setattr(reach, "_state", {"rows": [], "checked_at": 0.0})
+
+
+def test_reachs_own_list_gives_the_live_campaigns_and_nothing_else():
+    rows = reach.parse_reach(REACH_PAGE)
+    assert [r["title"] for r in rows] == ["$10,000 Ohnepixel x Caedrel Campaign", "Yugi $3,000 Pool Campaign"]
+    assert rows[0] == {"title": "$10,000 Ohnepixel x Caedrel Campaign", "name": "Ohnepixel",
+                       "budget": 10000, "url": "https://reachclipping.com/Ohnepixel"}
+    assert all("MVR" not in json.dumps(r) for r in rows), "MVR is shown: nothing says what it means"
+
+
+def test_the_storefront_adds_the_pay_and_what_has_been_paid():
+    store = reach.parse_store(STORE_PAGE)
+    ohne = store[reach._key("$10,000 Ohnepixel x Caedrel Campaign")]
+    assert (ohne["rate"], ohne["paid"], ohne["budget"], ohne["pool"]) == (1.0, 450, 10000, False)
+    assert ohne["join"] == "https://contentrewards.com/c/campaigns/27dc87fe-37d7-41d9-ada0-80d475175c53", \
+        "the share query (tracking) was carried over"
+    yugi = store[reach._key("Yugi $3,000 Pool Campaign")]
+    assert yugi["pool"] and yugi["budget"] == 3000 and yugi["rate"] is None
+
+
+def test_the_two_lists_merge_by_title():
+    rows = reach.merge(reach.parse_reach(REACH_PAGE), reach.parse_store(STORE_PAGE))
+    assert rows[0]["rate"] == 1.0 and rows[0]["paid"] == 450 and rows[0]["url"].startswith("https://reachclipping.com/")
+    assert rows[1]["pool"] is True
+
+
+def test_the_storefront_alone_still_lists_them_when_reachs_page_gives_nothing():
+    rows = reach.merge([], reach.parse_store(STORE_PAGE))
+    assert len(rows) == 2 and all(r["url"].startswith("https://contentrewards.com/c/campaigns/") for r in rows)
+
+
+def test_a_card_can_only_link_to_reach_or_content_rewards():
+    for bad in ("https://evil.example/x", "javascript:alert(1)", "http://reachclipping.com/x", "//evil.example/y"):
+        assert reach._safe_url(bad, reach.REACH_LIST) == "", bad
+    assert reach._safe_url("/Lacy", reach.REACH_LIST) == "https://reachclipping.com/Lacy"
+
+
+def test_money_reads_the_shapes_on_the_pages():
+    assert [reach._money(s) for s in ("$10,000", "$15K", "$1.8K", "$0", "ten")] == [10000, 15000, 1800, 0, None]
+
+
+def _fetch(a, b):
+    async def f():
+        return a, b
+    return f
+
+
+def test_a_read_saves_the_list_and_says_whether_it_changed():
+    assert asyncio.run(reach.refresh(_fetch(REACH_PAGE, STORE_PAGE))) is True
+    assert len(reach.rows()["rows"]) == 2
+    assert json.loads(reach._FILE.read_text())["rows"][0]["name"] == "Ohnepixel", "not saved for a restart"
+    assert asyncio.run(reach.refresh(_fetch(REACH_PAGE, STORE_PAGE))) is False, "an unchanged list re-broadcast"
+
+
+def test_a_broken_read_keeps_the_last_good_list_and_a_stale_one_is_not_shown():
+    asyncio.run(reach.refresh(_fetch(REACH_PAGE, STORE_PAGE)))
+    assert asyncio.run(reach.refresh(_fetch("", "<html>changed</html>"))) is False
+    assert len(reach.rows()["rows"]) == 2, "a changed page emptied a working list"
+    later = reach._state["checked_at"] + reach.STALE_S + 1
+    assert reach.rows(now=later) == {"rows": [], "checked_at": 0}, "an old list could advertise ended campaigns"
+
+
+def test_a_restart_shows_the_saved_list():
+    asyncio.run(reach.refresh(_fetch(REACH_PAGE, STORE_PAGE)))
+    reach._state.update(rows=[], checked_at=0.0)
+    reach.load()
+    assert len(reach.rows()["rows"]) == 2
+
+
+# ── the route, the loop, the dashboard ───────────────────────────────────────
+
+@pytest.fixture
+def client(monkeypatch):
+    from src.auth import users as user_store
+    people = {"u1": {"id": "u1", "subscription_status": "active", "plan": "pro"},
+              "ad": {"id": "ad", "is_admin": True, "subscription_status": "active", "plan": "pro"}}
+    monkeypatch.setattr(user_store, "get_by_id", lambda uid: people.get(uid))
+    c = TestClient(api.app)
+
+    def login(uid):
+        c.cookies.clear()
+        signer = TimestampSigner(api.settings.dashboard_secret_key)
+        data = base64.b64encode(json.dumps({"auth": True, "user_id": uid, "subscription_status": "active"}).encode())
+        c.cookies.set("session", signer.sign(data).decode())
+        return c
+    c.login = login
+    return c
+
+
+def test_the_route_follows_the_marketplace_switch_and_is_not_taken_for_an_id(client, monkeypatch):
+    asyncio.run(reach.refresh(_fetch(REACH_PAGE, STORE_PAGE)))
+    monkeypatch.setattr(api.settings, "campaigns_enabled", False)
+    assert client.login("u1").get("/campaigns/reach", headers={"accept": "application/json"}).status_code == 404
+    r = client.login("ad").get("/campaigns/reach")
+    assert r.status_code == 200 and len(r.json()["rows"]) == 2
+    monkeypatch.setattr(api.settings, "campaigns_enabled", True)
+    assert client.login("u1").get("/campaigns/reach").json()["rows"][0]["name"] == "Ohnepixel"
+
+
+def test_the_loop_starts_with_the_server_and_broadcasts_to_everyone_on_a_change():
+    main = Path("src/main.py").read_text()
+    assert "dashboard_api.reach_campaigns_task()" in main
+    src = Path("src/dashboard/api.py").read_text()
+    loop = src[src.index("async def reach_campaigns_task"):src.index('@app.get("/campaigns/{campaign_id}")')]
+    assert 'await broadcast({"event": "reach_campaigns_changed"}, user_id=None)' in loop
+    assert "log.info(" in loop and "log.warning(" not in loop, "a site being down would email the owner"
+    assert src.index('@app.get("/campaigns/reach")') < src.index('@app.get("/campaigns/{campaign_id}")')
+
+
+def test_the_dashboard_shows_them_and_keeps_them_live():
+    js = Path("src/dashboard/aurora_html.py").read_text()
+    assert "fetch('/campaigns/reach')" in js
+    assert "if(canCampaignsFor(data)) { refetchCampaigns(); refetchReach(); }" in js, "not in refetchAll"
+    assert "msg.event==='reach_campaigns_changed'" in js
+    assert "<ReachCampaigns data={reach}/>" in js and "reach={reachCamps}" in js
+    card = js[js.index("function ReachCampaigns("):js.index("function CampaignPostBanner(")]
+    assert 'target="_blank" rel="noopener noreferrer"' in card and "Join on Reach" in card
+    assert "MVR" not in card
