@@ -1600,6 +1600,11 @@ body.hz-player .vod-hl-badge,body.hz-player .vod-hl-badge::before,body.hz-player
 .ed-stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block;pointer-events:none}
 .ed-loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:8px;font-size:12px;color:var(--fg-3)}
 .ed-loading span{width:16px;height:16px;border-radius:50%;border:2px solid var(--hair-2);border-top-color:var(--acc);animation:edspin .8s linear infinite}
+/* While a big video fetches the part the playhead moved to: a pill over the
+   picture, not a black stage, so it reads as loading rather than broken. */
+.ed-loading.wait{inset:auto 0 16px 0;pointer-events:none}
+.ed-loading.wait b{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border-radius:999px;
+  background:rgba(0,0,0,.72);color:#fff;font-weight:600}
 @keyframes edspin{to{transform:rotate(360deg)}}
 .ed-hint{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);padding:4px 12px;border-radius:var(--r-pill);
   background:rgba(4,4,8,.7);color:var(--fg-2);font-size:12px;white-space:nowrap;pointer-events:none;animation:edfade 6s forwards}
@@ -1634,6 +1639,14 @@ body.hz-player .vod-hl-badge,body.hz-player .vod-hl-badge::before,body.hz-player
 .ed-dim.r{right:0}
 .ed-sel{position:absolute;top:0;bottom:0;border-top:3px solid var(--acc);border-bottom:3px solid var(--acc);pointer-events:none;box-sizing:border-box}
 .ed-hd{position:absolute;top:0;bottom:0;width:24px;margin-left:-12px;cursor:ew-resize;z-index:2;display:grid;place-items:center}
+/* INSIDE THE STRIP (2026-12-08). Centred on their points, the start handle
+   sat half off the strip's left edge under the playhead and the end handle
+   half off its right edge, clipped by overflow:hidden: a sliver to grab, and
+   pressing it scrubbed instead ("I went to trim the video and it would not
+   move"). Each bar now sits just inside its cut point, whole; the timeline
+   also picks a handle by distance, not by what is drawn on top. */
+.ed-hd.l{margin-left:0;place-items:center start}
+.ed-hd.r{margin-left:-24px;place-items:center end}
 .ed-hd i{position:relative;display:block;width:12px;height:100%;background:var(--acc);box-shadow:0 0 0 1px rgba(0,0,0,.5)}
 .ed-hd.l i{border-radius:8px 4px 4px 8px}
 .ed-hd.r i{border-radius:4px 8px 8px 4px}
@@ -8282,6 +8295,9 @@ function segLook(seg, hooked, transIn, textAnim) {
    strip, which on a phone is every drag. The element never re-renders during
    a drag — positions are written straight to the DOM from the pointer events
    and React catches up when the pointer lifts. */
+// How near a trim handle a press has to land to take it: a thumb's width.
+const HANDLE_GRAB_PX = 18;
+
 function EdTimeline({ dur, inPt, outPt, thumbs, headRef, disabled, onIn, onOut, onSeek, onDragState,
                       whole = false, hook = null, onHook, onHookLen, onHookDone }) {
   const ref = useRef(null);
@@ -8294,9 +8310,24 @@ function EdTimeline({ dur, inPt, outPt, thumbs, headRef, disabled, onIn, onOut, 
   };
   const down = (e) => {
     if (disabled || !dur) return;
-    const kind = e.target.dataset.h || 'seek';
+    let kind = e.target.dataset.h || 'seek';
+    // THE HANDLES WIN BY DISTANCE, not by what is drawn on top: on open the
+    // playhead sits on the start handle, and a press there scrubbed instead
+    // of trimming. Within HANDLE_GRAB_PX of a handle's bar, that handle is
+    // taken (the hook's length grip excepted, which is its own small target).
+    if (!whole && kind !== 'hooklen') {
+      const r = ref.current.getBoundingClientRect();
+      const x = e.clientX - r.left;
+      const di = Math.abs(x - (pct(inPt) / 100 * r.width + 6));
+      const dO = Math.abs(x - (pct(outPt) / 100 * r.width - 6));
+      if (Math.min(di, dO) <= HANDLE_GRAB_PX) kind = di <= dO ? 'in' : 'out';
+    }
     drag.current = kind;
     if (kind === 'hook' && hook) grab.current = timeAt(e.clientX) - hook.start;
+    // Where on the handle the finger took hold, so a press does not jump the
+    // cut point to the finger.
+    if (kind === 'in') grab.current = timeAt(e.clientX) - inPt;
+    if (kind === 'out') grab.current = timeAt(e.clientX) - outPt;
     try { e.currentTarget.setPointerCapture(e.pointerId); } catch (x) {}
     onDragState(true);
     move(e);
@@ -8305,8 +8336,8 @@ function EdTimeline({ dur, inPt, outPt, thumbs, headRef, disabled, onIn, onOut, 
   const move = (e) => {
     if (!drag.current) return;
     const t = timeAt(e.clientX);
-    if (drag.current === 'in') onIn(t);
-    else if (drag.current === 'out') onOut(t);
+    if (drag.current === 'in') onIn(t - grab.current);
+    else if (drag.current === 'out') onOut(t - grab.current);
     else if (drag.current === 'hook' && hook) {
       // Move the box, keeping the finger where it took hold; the preview
       // follows the box's first frame so you see what the video opens on.
@@ -8665,7 +8696,22 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
           }
         }
         if ((c.width !== tw || c.height !== th) && !L.busy) {
+          // Resizing a canvas clears it. When the video has no frame ready
+          // (a big file still fetching the part the playhead moved to), the
+          // stage went black until it did. Keep the last picture, scaled to
+          // cover, until a real frame replaces it.
+          let snap = null;
+          if (v.readyState < 2 && c.width > 2 && c.height > 2) {
+            snap = document.createElement('canvas');
+            snap.width = c.width; snap.height = c.height;
+            snap.getContext('2d').drawImage(c, 0, 0);
+          }
           c.width = tw; c.height = th; dirtyRef.current = true;
+          if (snap) {
+            const k = Math.max(tw / snap.width, th / snap.height);
+            c.getContext('2d').drawImage(snap, (tw - snap.width * k) / 2, (th - snap.height * k) / 2,
+                                         snap.width * k, snap.height * k);
+          }
         }
         const t = v.currentTime;
         const live = L.playing || L.busy || !v.paused;
@@ -8706,6 +8752,26 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
     };
     rafRef.current = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(rafRef.current);
+  }, []);
+
+  // WAITING FOR THE VIDEO. A big file fetches the part the playhead moved to
+  // before it can show it, which can take seconds; the stage said nothing
+  // and looked frozen. After a short grace (most seeks are instant), a
+  // "Loading the video…" pill shows until a frame is ready.
+  const [waiting, setWaiting] = useState(false);
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!v) return;
+    let timer = 0;
+    const start = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => { if (v.seeking || v.readyState < 3) setWaiting(true); }, 300);
+    };
+    const stop = () => { clearTimeout(timer); setWaiting(false); };
+    const evs = [['seeking', start], ['waiting', start], ['seeked', stop], ['canplay', stop],
+                 ['playing', stop], ['loadeddata', stop], ['error', stop]];
+    evs.forEach(([n, f]) => v.addEventListener(n, f));
+    return () => { clearTimeout(timer); evs.forEach(([n, f]) => v.removeEventListener(n, f)); };
   }, []);
 
   // A seek lands a new decoded frame AFTER currentTime changes; without this
@@ -9250,8 +9316,12 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
           <div className="ed-main">
             <div className={'ed-stage' + (busy ? ' busy' : '')} ref={stageRef}
               onPointerDown={stageDown} onPointerMove={stageMove} onPointerUp={stageUp} onPointerCancel={stageUp}>
-              <canvas ref={canvRef} width={outW} height={outH}/>
+              {/* No width/height here: React rewriting them on a shape change
+                  cleared the canvas before the paint loop could keep the
+                  picture (the black stage on a big video). The loop sizes it. */}
+              <canvas ref={canvRef}/>
               {!dur && <div className="ed-loading"><span/>Loading clip…</div>}
+              {dur > 0 && waiting && !busy && <div className="ed-loading wait"><b><span/>Loading the video…</b></div>}
               {dur > 0 && hint && !busy &&
                 <div className="ed-hint">{layout === 'split' ? 'Drag to move the camera window · scroll or pinch to tighten it' : 'Drag to reposition · scroll or pinch to zoom'}</div>}
               {busy && <div className="ed-hint on">Rendering {Math.round(pct)}%</div>}

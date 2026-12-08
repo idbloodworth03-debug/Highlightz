@@ -11695,6 +11695,27 @@ Tests: `tests/test_audit_nov24.py`, the three journal tests in
 `tests/test_funnel.py` rewritten for the new rule. Browser: every screen for
 Pro, Free and staff at 390 and 1440, no console errors, no failed requests.
 
+## Clip Editor on big videos: trim handles grab, the stage never goes black (2026-12-08)
+
+Owner, on a 3-minute 1280x720 clip: "I went to trim the video and it would not
+move and then I changed the aspect ratio and everything went black ... it
+eventually worked but I need this to work faster and not bug for the user".
+
+Reproduced in Chromium with a 3-minute file over a throttled connection. Not a
+server problem: `/uploads/{id}/file` answers byte ranges (206). Two editor bugs:
+- **Handles.** On open the playhead (z-index 3) sat on the start handle (2), and
+  the end handle hung half outside the strip, clipped by its overflow: a press
+  scrubbed instead of trimming. Now the timeline takes a handle by distance
+  (`HANDLE_GRAB_PX`, 18 px from its bar, keeping where the finger took hold),
+  and the bars sit just inside their cut points, whole.
+- **Black stage.** React rewrote the canvas's width/height on a shape change,
+  which clears it, and with the video still fetching the part the playhead had
+  moved to there was nothing to repaint from. The paint loop owns the size now
+  and keeps the last picture through a resize while no frame is ready, and a
+  "Loading the video..." pill shows (after 300 ms) until one is.
+
+Tests: `tests/test_editor_trim_big_video.py`.
+
 ## AI search and web search: the guides and the case for Highlightz (2026-12-08)
 
 Owner: "make sure all of this is visible to ai searches and also comes up on
