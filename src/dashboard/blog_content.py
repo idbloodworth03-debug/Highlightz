@@ -1174,6 +1174,76 @@ def campaigns_article() -> Article | None:
         checked=CAMPAIGNS_CHECKED, published=CAMPAIGNS_PUBLISHED)
 
 
+def campaigns_platform() -> Platform | None:
+    """Our own marketplace, shown above the six and profiled beside them
+    (owner, 2026-12-08: "add our marketplace to this as well"), only while
+    clippers can join (CAMPAIGNS_ENABLED). It answers the same eight
+    questions as every platform, but is NOT in PLATFORMS and carries no fit
+    rating: it is ours, so rating it would be marking our own homework, and
+    the page says so."""
+    if not _campaigns_on():
+        return None
+    return Platform(
+        slug="highlightz",
+        name="Highlightz Campaigns",
+        url="/blog/" + CAMPAIGNS_SLUG,
+        summary=("Our own marketplace: prize pools for the best clips of a "
+                 "streamer's streams, ranked on a live leaderboard. Free to join "
+                 "on any plan."),
+        who_posts=("A streamer funding a campaign for their own stream, or "
+                   "Highlightz itself: Highlightz funds some campaigns, its first "
+                   "one included."),
+        pay=("A fixed prize pool split into places, not a rate per view. The whole "
+             "pool goes to the winners, picked by the rule the campaign names."),
+        reqs=(
+            ("Audience needed", "None. Joining is free on any plan, the Free plan included."),
+            ("Accounts and verification",
+             "A Highlightz account. Each entry is your own post, added by its link "
+             "on the campaign page and counted from the post itself."),
+            ("Views before a clip earns",
+             "No minimum. Prizes go to the best entries by the campaign's rule: most "
+             "views on a single clip, most views across your best few, most "
+             "engagement, or judged by the organisers."),
+            ("Minimum payout", "None. A prize is a fixed amount."),
+            ("Fees", "None for clippers: the whole pool is paid to the winners."),
+            ("When you get paid",
+             "When the campaign ends and the winners are confirmed. Highlightz asks "
+             "each winner where to send the prize: PayPal, Venmo, Cash App, a bank "
+             "transfer or another way."),
+            ("Where views count", "The platforms each campaign names."),
+            ("Campaign rules",
+             "On each campaign's page: the streams to clip, the dates, the hashtags "
+             "every post needs and how winners are picked. A tie goes to whoever "
+             "posted first. A prize can be withheld for bought or faked views, "
+             "likes or comments."),
+        ),
+        watch_outs=(
+            "A prize pool pays the winners, not everyone who enters.",
+            "Every entry needs its link added on the campaign page to count, wherever it was posted.",
+            "Some campaigns keep counting views for a few days after posting closes; the page says until when.",
+        ),
+        fit="Ours",
+        fit_why=("It is built into Highlightz. Add the campaign's streamer as a "
+                 "channel and the moments land in your review queue while the "
+                 "stream is live, ready to post as entries."),
+        tip=("Join every campaign for a streamer you already clip: joining costs "
+             "nothing, and a good clip can win a prize as well as its views."),
+        sources=(
+            Source("Highlightz Terms of Service, Section 4A: Campaigns", "https://highlightz.app/tos#campaigns"),
+            Source("Highlightz Campaigns: how they work", "https://highlightz.app/blog/" + CAMPAIGNS_SLUG),
+        ),
+        checked=UPDATED_ON,
+    )
+
+
+def platforms_intro() -> str:
+    """The six, and ours above them while it is open, said plainly."""
+    if campaigns_platform() is None:
+        return PLATFORMS_INTRO
+    return ("Highlightz Campaigns is ours, so it comes first and carries no fit "
+            "rating; it answers the same questions as the others. " + PLATFORMS_INTRO)
+
+
 def _with_campaigns(a: Article) -> Article:
     """The two guides that are about finding paid campaigns, with ours in
     them. The rest are unchanged."""
@@ -1198,6 +1268,11 @@ def _with_campaigns(a: Article) -> Article:
                            "marketplaces, streamers' own clipping programs",
                            "Highlightz Campaigns, marketplaces, streamers' own clipping programs"),
                        blocks=ours + tuple(renumber(b) for b in a.blocks))
+    if a.slug == "clipping-platforms":
+        # Ours sits above the six (owner, 2026-12-08), and the intro says why
+        # it has no fit rating.
+        return replace(a, blocks=tuple(("p", platforms_intro()) if blk == ("p", PLATFORMS_INTRO) else blk
+                                       for blk in a.blocks))
     if a.slug == "how-clippers-make-money":
         # First in "Where to get paid" (owner, 2026-12-08: "mention ours as a
         # place to earn at").

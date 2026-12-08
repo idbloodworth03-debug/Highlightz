@@ -98,6 +98,12 @@ _CSS = BASE_CSS + """
   .glance{margin-top:var(--s-6);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s-5)}
   .gl{display:flex;flex-direction:column;gap:var(--s-3);padding-top:var(--s-4);border-top:2px solid var(--paper-ink);min-width:0}
   .gl.strong{border-top-color:var(--ember)}
+  /* Ours, across the top of the six (owner, 2026-12-08: "add our
+     marketplace to this as well"): the full row, so the six keep their two
+     even rows under it, and a filled badge where theirs carry a fit. */
+  .gl.ours{grid-column:1 / -1;border-top-color:var(--ember)}
+  .gl.ours span.d{max-width:64ch}
+  .fit.ours{color:#000;background:var(--ember);border-color:var(--ember)}
   .gl b{font-family:var(--sans);font-weight:800;font-size:18px;letter-spacing:-.02em;line-height:1.2;color:var(--paper-ink)}
   .gl span.d{font-size:14px;line-height:1.5;color:var(--paper-ink-2)}
   .gl:hover b{text-decoration:underline;text-underline-offset:4px}
@@ -340,7 +346,7 @@ def logo_file(slug: str) -> str | None:
 
 
 def _logo(p: "B.Platform") -> str:
-    src = logo_file(p.slug)
+    src = "/static/logo-mark.png" if p.fit == "Ours" else logo_file(p.slug)
     if src:
         return ('<span class="logo"><img src="' + escape(src) + '" alt="'
                 + escape(p.name) + ' logo" width="40" height="40" loading="lazy"></span>')
@@ -376,18 +382,23 @@ def _sources_inline(sources) -> str:
 
 
 def _platform(p: "B.Platform") -> str:
-    strong = " strong" if p.fit == "Strong" else ""
+    ours = p.fit == "Ours"
+    strong = " strong" if p.fit in ("Strong", "Ours") else ""
+    badge = ('<span class="fit ours">Ours &middot; free to join</span>' if ours else _fit(p.fit))
+    site = ('<a href="' + escape(p.url) + '">How Highlightz Campaigns work</a>' if ours
+            else _a(p.url, escape(_host(p.url))))
     return (
         '<section class="plat' + strong + '" id="' + escape(p.slug) + '">'
-        '<div class="plat-h">' + _logo(p) + "<h3>" + escape(p.name) + "</h3>" + _fit(p.fit) + "</div>"
-        '<span class="site">' + _a(p.url, escape(_host(p.url))) + "</span>"
+        '<div class="plat-h">' + _logo(p) + "<h3>" + escape(p.name) + "</h3>" + badge + "</div>"
+        '<span class="site">' + site + "</span>"
         '<p class="sum">' + _inline(p.summary) + "</p>"
         '<dl class="facts"><div><dt>Who posts campaigns</dt><dd>' + _inline(p.who_posts)
         + "</dd></div><div><dt>How pay works</dt><dd>" + _inline(p.pay) + "</dd></div></dl>"
         '<div class="lbl">Requirements</div>' + _req(p.reqs)
         + '<div class="lbl">Know before you join</div><ul class="watch">'
         + "".join("<li>" + _inline(w) + "</li>" for w in p.watch_outs) + "</ul>"
-        '<div class="fitbox"><div class="plain"><h4>How Highlightz fits</h4><p>' + _inline(p.fit_why)
+        '<div class="fitbox"><div class="plain"><h4>' + ("How it works with Highlightz" if ours else "How Highlightz fits")
+        + "</h4><p>" + _inline(p.fit_why)
         + "</p></div><div><h4>Our suggestion</h4><p>" + _inline(p.tip) + "</p></div></div>"
         '<p class="psrc">Checked ' + escape(p.checked) + ". Sources: "
         + _sources_inline(p.sources) + ".</p>"
@@ -395,9 +406,24 @@ def _platform(p: "B.Platform") -> str:
     )
 
 
+def _ours_tile(href_base: str) -> str:
+    """Highlightz Campaigns across the top of the tiles, while it is open."""
+    p = B.campaigns_platform()
+    if p is None:
+        return ""
+    return ('<a class="gl ours" href="' + escape(href_base + "#" + p.slug) + '">' + _logo(p)
+            + "<b>" + escape(p.name) + "</b>"
+            + '<span class="glfit"><span class="fit-l">Run by Highlightz</span>'
+              '<span class="fit ours">Free to join</span></span>'
+            + '<span class="d">Prize pools for the best clips of a streamer&rsquo;s streams, ranked '
+              "on a live leaderboard. No minimum views, no fees, and the whole pool goes "
+              "to the winners.</span></a>")
+
+
 def _glance(href_base: str) -> str:
-    """The five as a row of tiles: logo, name, fit, who posts."""
-    return '<div class="glance">' + "".join(
+    """Ours across the top while it is open, then the six as tiles: logo,
+    name, fit, who posts."""
+    return '<div class="glance">' + _ours_tile(href_base) + "".join(
         '<a class="gl' + (" strong" if p.fit == "Strong" else "") + '" href="'
         + escape(href_base + "#" + p.slug) + '">' + _logo(p)
         + "<b>" + escape(p.name) + "</b>" + _fit_short(p.fit)
@@ -466,7 +492,9 @@ def _block(b: tuple) -> str:
     if kind == "chart":
         return _chart()
     if kind == "platforms":
-        return _glance("") + "".join(_platform(p) for p in B.PLATFORMS)
+        ours = B.campaigns_platform()
+        return (_glance("") + (_platform(ours) if ours else "")
+                + "".join(_platform(p) for p in B.PLATFORMS))
     if kind == "highlightz":
         return _highlightz()
     if kind == "shot":
@@ -674,9 +702,9 @@ def render_index() -> str:
 
 <section class="blog-sec" id="platforms">
   <div class="wrap">
-    <div class="k">The six platforms</div>
+    <div class="k">""" + ("Our marketplace and the six platforms" if B.campaigns_platform() else "The six platforms") + """</div>
     <h2 class="disp">Where clippers get paid, and how well Highlightz fits</h2>
-    <p class="sub">""" + escape(B.PLATFORMS_INTRO) + """</p>
+    <p class="sub">""" + escape(B.platforms_intro()) + """</p>
     """ + _glance("/blog/clipping-platforms") + """
   </div>
 </section>

@@ -11695,6 +11695,18 @@ Tests: `tests/test_audit_nov24.py`, the three journal tests in
 `tests/test_funnel.py` rewritten for the new rule. Browser: every screen for
 Pro, Free and staff at 390 and 1440, no console errors, no failed requests.
 
+## Blog: Highlightz Campaigns beside the six platforms (2026-12-08)
+
+Owner, on the platform tiles: "add our marketplace to this as well". While
+`CAMPAIGNS_ENABLED` is on, `blog_content.campaigns_platform()` puts Highlightz
+Campaigns across the top of the tiles (a full-width tile, so the six keep two
+even rows under it, with our logo and a "Free to join" badge) on /blog and in
+the platform guide, and gives it a profile first in the guide answering the same
+eight questions as the others (no minimum views, no fees for clippers, paid when
+winners are confirmed, and so on). It is not in `PLATFORMS` and carries no fit
+rating, and the intro says so ("it is ours"). Closed campaigns: nothing shows.
+Tests: two in `tests/test_blog_tips.py`.
+
 ## /compare: "Why clippers choose Highlightz", and our card circled (2026-12-08)
 
 Owner: "on the compare page write why people should choose highlightz and

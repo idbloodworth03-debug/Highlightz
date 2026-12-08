@@ -115,3 +115,35 @@ def test_the_tips_never_describe_how_highlight_clips_are_found(shipped):
     low = H.render_article(SLUG).lower()
     for tell in ("audience clipping", "viewers clip", "clip spike", "crowd-sourced"):
         assert tell not in low
+
+
+# ── our marketplace beside the six (owner, 2026-12-08: "add our marketplace
+# to this as well") ──────────────────────────────────────────────────────────
+
+def test_our_marketplace_leads_the_tiles_and_has_a_profile_while_open(monkeypatch):
+    monkeypatch.setattr(B, "_campaigns_on", lambda: True)
+    monkeypatch.setattr(B, "_requests_on", lambda: False)
+    html = H.render_article("clipping-platforms")
+    tiles = re.search(r'<div class="glance">(.*?)</div><section', html, re.S).group(1)
+    assert tiles.startswith('<a class="gl ours" href="#highlightz">'), "ours is not the first tile"
+    assert "Free to join" in tiles
+    # Its profile comes first and answers the same eight questions...
+    ids = re.findall(r'<section class="plat[^"]*" id="([a-z]+)"', html)
+    assert ids[0] == "highlightz" and len(ids) == len(B.PLATFORMS) + 1
+    sec = re.search(r'id="highlightz">(.*?)</section>', html, re.S).group(1)
+    for k in B.REQ_FIELDS:
+        assert ">" + k + "<" in sec, k
+    # ...but rates nobody: it is ours, and the page says so.
+    assert "Highlightz fit" not in sec and "Ours &middot; free to join" in sec
+    assert "carries no fit rating" in html
+    index = H.render_index()
+    assert '<a class="gl ours" href="/blog/clipping-platforms#highlightz">' in index
+    assert "Our marketplace and the six platforms" in index
+
+
+def test_our_marketplace_is_not_shown_while_campaigns_are_closed(monkeypatch):
+    monkeypatch.setattr(B, "_campaigns_on", lambda: False)
+    assert B.campaigns_platform() is None
+    for html in (H.render_article("clipping-platforms"), H.render_index()):
+        assert "gl ours" not in html and 'id="highlightz"' not in html
+    assert "The six platforms" in H.render_index()
