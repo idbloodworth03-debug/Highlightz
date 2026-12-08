@@ -1409,6 +1409,36 @@ a.cmp-chip:hover{border-color:var(--hair-2)}
 .rd-edit .um{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
 .rd-edit .um .edp-tag{margin-left:0}
 .was-price{color:var(--fg-3);text-decoration:line-through;text-decoration-color:var(--danger)}
+/* The VOD scan's moment rows. A Highlight clip is lit: the Highlight purple
+   (--sug), a static glow on the row, and the shimmer and twinkle on the
+   small badge only (the rule above .rd-clip.suggested: animate the badge,
+   never the whole card). */
+.vod-row{display:flex;align-items:center;gap:12px;padding:8px 12px;border-radius:12px;
+  background:rgba(255,255,255,.03);border:1px solid var(--hair)}
+.vod-row.vod-hl{position:relative;border-color:rgba(196,137,228,.75);
+  background:linear-gradient(100deg,rgba(184,106,220,.22),rgba(124,107,255,.08) 55%,rgba(255,255,255,.03));
+  box-shadow:0 0 0 1px rgba(196,137,228,.3),0 0 24px -6px rgba(184,106,220,.7),inset 0 0 20px -10px rgba(249,67,255,.5)}
+.vod-sc{min-width:44px;height:44px;border-radius:12px;display:grid;place-items:center;
+  font-weight:800;font-size:14px;flex-shrink:0;font-variant-numeric:tabular-nums}
+.vod-sc.hl{color:#221129;background:linear-gradient(135deg,#f1d4ff,var(--sug) 45%,var(--sug-deep));
+  box-shadow:0 0 16px -2px rgba(196,137,228,.85)}
+.vod-hl-badge{position:relative;display:inline-flex;align-items:center;gap:4px;padding:4px 8px;
+  border-radius:var(--r-pill);font-size:12px;font-weight:800;letter-spacing:.02em;color:#221129;
+  background:linear-gradient(110deg,var(--sug-deep) 0%,var(--sug) 35%,#fbe9ff 50%,var(--sug) 65%,var(--sug-deep) 100%);
+  background-size:250% 100%;animation:hlShimmer 2.6s linear infinite;
+  box-shadow:0 0 14px -2px rgba(196,137,228,.9)}
+.vod-hl-badge::before,.vod-hl-badge::after{content:'';position:absolute;width:4px;height:4px;border-radius:50%;
+  background:#fff;box-shadow:0 0 6px 2px rgba(255,255,255,.9);animation:hlTwinkle 1.8s ease-in-out infinite}
+.vod-hl-badge::before{top:-4px;right:8px}
+.vod-hl-badge::after{bottom:-4px;left:12px;animation-delay:.9s}
+@keyframes hlShimmer{from{background-position:100% 0}to{background-position:-150% 0}}
+@keyframes hlTwinkle{0%,100%{opacity:0;transform:scale(.4)}50%{opacity:1;transform:scale(1)}}
+.vod-hl-btn{border-color:rgba(196,137,228,.6);color:#f1d4ff}
+body.hz-player .vod-hl-badge,body.hz-player .vod-hl-badge::before,body.hz-player .vod-hl-badge::after{animation:none}
+@media(prefers-reduced-motion:reduce){
+  .vod-hl-badge{animation:none;background-position:50% 0}
+  .vod-hl-badge::before,.vod-hl-badge::after{animation:none;opacity:.8}
+}
 .vod-wait{margin-top:8px;font-size:12px;line-height:1.5;color:var(--fg-3)}
 .vod-wait b{color:var(--fg-2)}
 .ae-line{margin-top:8px;font-size:12px;line-height:1.4;color:var(--fg-2);display:flex;align-items:center;gap:8px}
@@ -11535,26 +11565,29 @@ function VodScreen({ clips, me }) {
                 <div className="rd-eyebrow" style={{marginBottom:4}}>Moments found · {(job.moments||[]).length}</div>
                 {(job.moments||[]).map(m=>{
                   const sc = Math.round(m.score||0);
+                  // A HIGHLIGHT CLIP, not "viewer clipped" (owner, 2026-12-08:
+                  // "make it say highlight clip and make it sparkly and lit up
+                  // more"). Saying who found it gave the mechanism away, which
+                  // the public site never does; the name is the product's.
+                  const hl = !!(m.suggested || m.viewer_clipped);
+                  const sigs = (m.trigger_signals||[])
+                    .filter(s=>s.value>0.1 && s.type!=='VIEWER_CLIPPED')
+                    .map(s=>s.type.replace('CHAT_','').replace('_',' ')).join(' · ');
                   return (
-                    <div key={m.id} style={{
-                      display:'flex',alignItems:'center',gap:12,padding:'8px 12px',
-                      borderRadius:12,background:'rgba(255,255,255,.03)',border:'1px solid var(--hair)',
-                    }}>
-                      <span style={{
-                        minWidth:44,height:44,borderRadius:12,
+                    <div key={m.id} className={'vod-row'+(hl?' vod-hl':'')}>
+                      <span className={'vod-sc'+(hl?' hl':'')} style={hl ? undefined : {
                         background: sc>=75?'var(--live-soft)':sc>=50?'var(--pending-soft)':'var(--grad-soft)',
                         color: sc>=75?'var(--live)':sc>=50?'var(--pending)':'var(--acc)',
-                        display:'grid',placeItems:'center',fontWeight:800,fontSize:14,flexShrink:0,
-                        fontVariantNumeric:'tabular-nums',
                       }}>{sc}</span>
                       <div style={{flex:1,minWidth:0}}>
-                        <div style={{fontWeight:600,fontSize:14}}>{m.timestamp}</div>
-                        <div style={{fontSize:14,color:'var(--fg-3)',marginTop:4}}>
-                          {(m.trigger_signals||[]).filter(s=>s.value>0.1).map(s=>s.type.replace('CHAT_','').replace('_',' ')).join(' · ')}
+                        <div style={{fontWeight:600,fontSize:14,display:'flex',alignItems:'center',gap:8,flexWrap:'wrap'}}>
+                          {m.timestamp}
+                          {hl && <span className="vod-hl-badge"><Icon name="sparkles" size={12}/>Highlight clip</span>}
                         </div>
+                        {sigs && <div style={{fontSize:14,color:'var(--fg-3)',marginTop:4}}>{sigs}</div>}
                       </div>
                       <a href={m.twitch_url || m.vod_url || m.platform_url} target="_blank" rel="noopener"
-                         className="rd-btn sm" style={{textDecoration:'none',flexShrink:0}}>
+                         className={'rd-btn sm'+(hl?' vod-hl-btn':'')} style={{textDecoration:'none',flexShrink:0}}>
                         <Icon name="play" size={12}/>Watch
                       </a>
                     </div>

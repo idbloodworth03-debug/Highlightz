@@ -135,3 +135,17 @@ def test_rejecting_one_does_not_teach_the_live_detector():
     assert not api._excluded_from_learning(m)
     analyzer._as_highlight(m, VC, "999")
     assert api._excluded_from_learning(m)
+
+
+def test_the_scan_list_says_highlight_clip_and_never_viewer_clipped():
+    """Owner, 2026-12-08: "Make this not say viewer clipped make it say
+    highlight clip and make it sparkly and lit up more"."""
+    from src.dashboard.aurora_html import DASHBOARD_HTML as page
+    i = page.index("const sc = Math.round(m.score||0);")
+    row = page[i:i + 2500]
+    assert "s.type!=='VIEWER_CLIPPED'" in row, "the signal list still prints VIEWER CLIPPED"
+    assert ">Highlight clip</span>" in row and "vod-hl" in row
+    css = page[page.index(".vod-row.vod-hl{"):page.index(".vod-wait{")]
+    assert "hlShimmer" in css and "hlTwinkle" in css and "box-shadow" in css
+    # Lit and sparkly, but still quiet under reduced motion and behind a player.
+    assert "prefers-reduced-motion" in css and "body.hz-player .vod-hl-badge" in css
