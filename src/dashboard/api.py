@@ -13083,6 +13083,7 @@ async def llms_txt():
     # set up (optout_landing), and the brief says what the page does.
     from src.auth import kick_oauth
     optout_who = "Twitch or Kick" if kick_oauth.configured() else "Twitch"
+    hl_where = _hl_where()
     camp_on, req_on = bool(settings.campaigns_enabled), bool(settings.campaign_requests_enabled)
     camp_lead = ("\n> Highlightz Campaigns: prize pools for clips of a streamer's streams, put up\n"
                  "> by the streamer or by Highlightz itself. Clippers on any plan, Free included,\n"
@@ -13107,9 +13108,11 @@ async def llms_txt():
     # 2026-10-05 with TikTok alone, so the "live" copy may not promise the
     # other two (src/publish/release.py).
     from src.publish import release as _rel
-    _to = _rel.join(_rel.live_platforms()) or "TikTok"
+    # Named as live only once posts can go out public: TikTok is "coming
+    # soon" until its audit passes (release.advertised_live, 2026-12-08).
+    _to = _rel.join(_rel.advertised_live()) or "TikTok"
     _auto = _rel.auto_posting_live()
-    _held = _rel.join(_rel.held_platforms())
+    _held = _rel.join(_rel.advertised_held())
     _held_note = f" Posting to {_held} is coming soon." if live and _held else ""
     # And while YouTube has not audited the app, what goes there lands private.
     _held_note += (" " + _rel.YOUTUBE_PRIVATE_NOTE) if _rel.youtube_private() else ""
@@ -13248,7 +13251,7 @@ no credits to run out.
   moment is saved as a video file captured by Highlightz (Kick has no clip API, so
   there is no Kick-hosted clip). Kick is open on every plan, and you can sign
   in with a Kick account or a Twitch account (a Kick account connects Twitch
-  from the Settings tab to clip Twitch channels). Highlight clips are Twitch-only.
+  from the Settings tab to clip Twitch channels). {hl_where}
 - Highlightz is operated by ANTI Technology LLC. Support: support@highlightz.app.
 """
 
@@ -14905,7 +14908,7 @@ LANDING_HTML = """<!DOCTYPE html>
         </div>
         <div class="plat plat-kick">
           <h3>Kick</h3>
-          <p>Kick has no clip API, so Highlightz cuts the file from the live broadcast itself. Same signals, same review queue, same editor.</p>
+          <p>Kick has no clip API, so Highlightz cuts the file from the live broadcast itself. Same signals, same review queue, same editor.<!--KICK_HL--></p>
         </div>
       </div>
     </div>
@@ -16320,7 +16323,7 @@ def _bignums_html(total: int) -> str:
 # 2026-11-03). Pro carries the one badge, "Most popular" (owner's call).
 def _rel_live_phrase() -> str:
     from src.publish import release
-    return release.join(release.live_platforms()) or "TikTok"
+    return release.join(release.advertised_live()) or "TikTok"
 
 
 def _rel_auto() -> bool:
@@ -16392,16 +16395,52 @@ def _proof_youtube() -> str:
     # release, which was never announced this way.
     if not {"youtube", "x"} & set(release.auto_live()):
         return ""
-    return ('<a class="proof-new" href="#post"><b>New </b><span><span class="proof-new-k">'
-            'Autopilot: </span>now posts to ' + _rel_products() + '</span> '
+    # "Fully live" once uploads go out public (owner, 2026-12-08: "fix the yt
+    # shorts now and say its fully live with tiktok and instagram coming
+    # soon"); the platforms still coming soon ride along where there is room.
+    held = release.advertised_held()
+    if release.youtube_private():
+        lead = '<span class="proof-new-k">Autopilot: </span>now posts to ' + _rel_products()
+    else:
+        # A phone keeps "YouTube Shorts fully live" (one line, like the rest
+        # of these pills); the words in .proof-new-k come back where there is room.
+        lead = ('<span class="proof-new-k">Posting to </span>' + _rel_products()
+                + '<span class="proof-new-k"> is</span> fully live')
+    soon = ('<span class="proof-new-k"> &middot; ' + release.join(held) + " coming soon</span>"
+            if held and settings.uploads_enabled else "")
+    return ('<a class="proof-new" href="#post"><b>New </b><span>' + lead + soon + '</span> '
             '<span aria-hidden="true">&rarr;</span></a>')
+
+
+def _kick_highlights() -> bool:
+    """Do Highlight clips come from Kick too? Kick Highlights run only while
+    clips can be fetched (stream_worker._record_kick_clips), so the pages
+    say so only then (owner, 2026-12-08: "fix the highlightz clip
+    description on the landing page since you can get them from kick now")."""
+    return bool(settings.clip_fetch_enabled)
+
+
+def _hl_where() -> str:
+    """The sentence about which platforms Highlight clips come from."""
+    return ("Highlight clips come from both Twitch and Kick." if _kick_highlights()
+            else "Highlight clips are Twitch-only.")
+
+
+def _rel_tiktok_live() -> bool:
+    """May the public pages call TikTok posting live? Only once its posts can
+    go out public (release.advertised_live)."""
+    from src.publish import release
+    return "tiktok" in release.advertised_live()
 
 
 def _rel_held_sentence() -> str:
     """"Posting to YouTube and Instagram is coming soon. " — or "" when every
     platform is open (or nothing is released, where other copy says so)."""
     from src.publish import release
-    held = release.held_platforms()
+    # What the public pages call held: TikTok too while its posts can only
+    # land private (owner, 2026-12-08: "say its fully live with tiktok and
+    # instagram coming soon").
+    held = release.advertised_held()
     if not settings.uploads_enabled or not held:
         return ""
     return "Posting to " + release.join(held) + " is coming soon. "
@@ -16592,8 +16631,8 @@ def _editor_section() -> str:
          if tiktok_only else
          "Connect your " + _rel_accounts() + " from the Scheduler tab and your clips "
          + ("go up as Shorts" if _rel_only_youtube() else "are posted there for you")
-         + "; TikTok posts from the clip with one press. Your account "
-         "stays yours; Highlightz only holds what it needs to post."
+         + ("; TikTok posts from the clip with one press" if _rel_tiktok_live() else "")
+         + ". Your account stays yours; Highlightz only holds what it needs to post."
          if _rel_mixed() else
          "YouTube and Instagram Reels, from the Scheduler tab; TikTok posts from the "
          "clip with one press. Your account stays yours; Highlightz only holds what "
@@ -16646,7 +16685,8 @@ def _editor_section() -> str:
                                "it" if _rel_one_auto() else "them")
                 + " for you, at the time you set. Switch on "
                 "Autopilot and every clip you approve is reframed for vertical and "
-                "posted with nobody in the loop. TikTok is one press from the clip. "
+                "posted with nobody in the loop. "
+                + ("TikTok is one press from the clip. " if _rel_tiktok_live() else "")
                 + _rel_held_sentence() + _rel_youtube_sentence().strip()
                 if _rel_mixed() else
                 "Connect your YouTube and Instagram accounts once and the Scheduler "
@@ -16896,7 +16936,7 @@ def _faq() -> str:
             ", opens in the Clip Editor and goes out through the Scheduler.") +
          " You can sign in with Kick or with Twitch; to clip Twitch "
          "channels from a Kick account, connect Twitch once from the Settings tab, because a "
-         "Twitch clip is made under your own Twitch login. Highlight clips are Twitch-only."),
+         "Twitch clip is made under your own Twitch login. " + _hl_where()),
         ("Do I have to leave anything running?",
          "No. The watching happens on our servers, not in your browser. Add a channel, close the "
          "tab, shut the laptop. If the channel is not live yet it is rechecked every 30 seconds "
@@ -16948,7 +16988,9 @@ def _faq() -> str:
          "moments, and the clips it finds arrive in your review queue marked <b>Highlight</b>, in "
          "purple. They are usually the higher-quality clips: the ones most likely to travel. When "
          "a Highlight clip also carries a <b>green label</b>, it stood out even more, and those are "
-         "the best clips you will get. Each one is already a real Twitch clip, hosted by Twitch."),
+         "the best clips you will get. "
+         + ("Each one is already a real clip, hosted by Twitch or Kick." if _kick_highlights()
+            else "Each one is already a real Twitch clip, hosted by Twitch.")),
         ("How are Highlight clips different from the clips the formula makes?",
          "The formula's clips are made by Highlightz when the score crosses the channel's line, and "
          "the card shows which signals fired. A Highlight clip is found a different way, one we keep "
@@ -16990,8 +17032,10 @@ def _faq() -> str:
             "The Scheduler takes every clip you export and posts it to the "
             + _rel_accounts() + " you connect" + (" as a Short" if _rel_only_youtube() else "")
             + ", at the time you pick, with one caption "
-            "checked against the platform's limits first; TikTok you post with one press, "
-            "on TikTok's own posting screen. Autopilot, also Pro, does it all for you: "
+            "checked against the platform's limits first"
+            + ("; TikTok you post with one press, on TikTok's own posting screen"
+               if _rel_tiktok_live() else "")
+            + ". Autopilot, also Pro, does it all for you: "
             "switch it on and every clip you approve is reframed for vertical and posted "
             "to " + _rel_auto_names() + " by itself. "
             + _rel_held_sentence() + _rel_youtube_sentence()
@@ -17001,9 +17045,11 @@ def _faq() -> str:
             "with one caption checked against each platform's limits first; TikTok you post with one "
             "press, on TikTok's own posting screen. " + _rel_youtube_sentence())
          + "Disconnect an account and Highlightz forgets its login."
-         + ("" if settings.tiktok_audited else
-            " TikTok may land a post as private until TikTok finishes "
-            "reviewing the Highlightz app; you set it public in TikTok.")),
+         # Only while TikTok is named as live and still unaudited: once its
+         # posts land private it is "coming soon" here instead (2026-12-08).
+         + (" TikTok may land a post as private until TikTok finishes "
+            "reviewing the Highlightz app; you set it public in TikTok."
+            if _rel_tiktok_live() and not settings.tiktok_audited else "")),
         ("Is this allowed on Twitch?",
          "Clips are created through Twitch's official Clips API with your authorized account, the "
          "same mechanism as Twitch's own Clip button. So you can download, edit and post a "
@@ -17066,6 +17112,7 @@ LANDING_HTML = LANDING_HTML.replace(
     '"highPrice": "250.00"', '"highPrice": "%.2f"' % float(
         __import__("src.billing.plans", fromlist=["PLAN_LIMITS"]).PLAN_LIMITS["studio"]["price"]), 1)
 LANDING_HTML = LANDING_HTML.replace("<!--FAQ-->", _faq(), 1)
+LANDING_HTML = LANDING_HTML.replace("<!--KICK_HL-->", " Highlight clips too." if _kick_highlights() else "", 1)
 LANDING_HTML = LANDING_HTML.replace("<!--EDITOR-->", _editor_section(), 1)
 LANDING_HTML = LANDING_HTML.replace("<!--RAIL-->", _rail_html(), 1)
 

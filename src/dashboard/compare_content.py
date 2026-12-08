@@ -206,6 +206,14 @@ def _and_x() -> str:
     return " It posts to X by itself too." if "x" in release.auto_live() else ""
 
 
+def _tiktok_live() -> bool:
+    """TikTok named as live: only once its posts can go out public
+    (release.advertised_live; owner, 2026-12-08: "tiktok and instagram
+    coming soon")."""
+    from src.publish import release
+    return "tiktok" in release.advertised_live()
+
+
 def _yt_private() -> str:
     from src.publish import release
     return (" " + release.YOUTUBE_PRIVATE_NOTE) if release.youtube_private() else ""
@@ -320,8 +328,11 @@ FEATURES = (
      if not (_shorts_only() or _reels_ticked()) else
      "Theirs to both; ours to Shorts today. Connect your YouTube channel and the "
      "Scheduler posts at the time you set; Autopilot cuts and posts every clip "
-     "you approve by itself. Instagram Reels is built and coming soon. TikTok is "
-     "one press from the clip, never automatic." + _and_x() + _yt_private()
+     "you approve by itself. "
+     + ("Instagram Reels is built and coming soon. TikTok is one press from the "
+        "clip, never automatic." if _tiktok_live() else
+        "Instagram Reels and TikTok are coming soon.")
+     + _and_x() + _yt_private()
      if _shorts_only() else
      "All three. Ours is the Scheduler: connect YouTube or Instagram and it "
      "posts at the time you set; Autopilot cuts and queues every clip you "
@@ -446,6 +457,10 @@ THEY_DO_BETTER = {
           "They publish to TikTok, Shorts and Reels on a schedule. We post "
           "Shorts on a schedule; Reels are coming soon, and TikTok goes out "
           "only when you press Post.")
+         if _shorts_only() and _tiktok_live() else
+         ("You want Reels or TikTok posted for you.",
+          "They publish to TikTok, Shorts and Reels on a schedule. We post "
+          "Shorts on a schedule today; Reels and TikTok are coming soon.")
          if _shorts_only() else
          ("You want TikTok posted for you automatically.",
           "They schedule TikTok posts. We post Shorts and Reels on a schedule, "

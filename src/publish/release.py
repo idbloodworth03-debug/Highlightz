@@ -49,6 +49,26 @@ def live_platforms() -> tuple[str, ...]:
     return public_platforms() if settings.uploads_enabled else ()
 
 
+def advertised_live() -> tuple[str, ...]:
+    """What the PUBLIC pages may call live: open, and able to post publicly.
+    TikTok stays "coming soon" there until its Direct Post audit passes
+    (TIKTOK_AUDITED), because until then every TikTok post lands private
+    (owner, 2026-12-08: "say its fully live with tiktok and instagram coming
+    soon"). Accounts can still post to it in the app meanwhile.
+
+    Only while something else is live too: with TikTok the one platform open,
+    calling it "coming soon" would leave the Scheduler with nothing it posts
+    to, so that release is described as it always was."""
+    live = live_platforms()
+    public = tuple(p for p in live if not (p == "tiktok" and not settings.tiktok_audited))
+    return public or live
+
+
+def advertised_held() -> tuple[str, ...]:
+    live = set(advertised_live())
+    return tuple(p for p in ORDER if p not in live and offered(p))
+
+
 def held_platforms() -> tuple[str, ...]:
     live = set(live_platforms())
     return tuple(p for p in ORDER if p not in live and offered(p))

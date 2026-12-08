@@ -446,6 +446,13 @@ PLANS_TITLE = "What each plan gives you"
 # The first column is FREE, because that is what a new reader actually gets —
 # it is a standing tier now rather than a countdown, so it carries its own
 # numbers instead of borrowing pro's.
+def _tiktok_named() -> bool:
+    """TikTok named as something you post to: only once its posts can go out
+    public (release.advertised_live, 2026-12-08)."""
+    from src.publish import release
+    return "tiktok" in release.advertised_live()
+
+
 def _week(limits: dict) -> str:
     from src.billing.plans import UNLIMITED_PENDING
     n = limits.get("max_library_week", 0)
@@ -540,8 +547,8 @@ FAQ: tuple[tuple[str, str], ...] = (
      + ("library, and from there you download the file and post it wherever you like."
         if not settings.uploads_enabled else
         "library, and a clip only goes to another platform when you post it, or when "
-        "Autopilot is switched on for an account you connected. TikTok is always posted "
-        "by you, from the clip.")),
+        "Autopilot is switched on for an account you connected."
+        + (" TikTok is always posted by you, from the clip." if _tiktok_named() else ""))),
 
     ("Do you record my stream?",
      "Not all of it, and never a channel that has opted out. While a channel is being "

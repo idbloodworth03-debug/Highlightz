@@ -11695,6 +11695,34 @@ Tests: `tests/test_audit_nov24.py`, the three journal tests in
 `tests/test_funnel.py` rewritten for the new rule. Browser: every screen for
 Pro, Free and staff at 390 and 1440, no console errors, no failed requests.
 
+## Landing: Highlight clips from Kick; YouTube Shorts "fully live" (2026-12-08)
+
+Owner: "fix the highlightz clip description on the landing page since you can
+get them from kick now as well also fix the yt shorts now and say its fully
+live with tiktok and instagram coming soon".
+
+- **Highlight clips:** while `CLIP_FETCH_ENABLED` is on (Kick Highlights need
+  it), the Kick channel card adds "Highlight clips too." (`<!--KICK_HL-->`),
+  the Kick FAQ and llms.txt say "Highlight clips come from both Twitch and
+  Kick." (`api._hl_where`) and "What are Highlight clips?" ends "hosted by
+  Twitch or Kick". Off, the old Twitch-only words stand. How they are found
+  is still never said.
+- **YouTube Shorts fully live, TikTok and Instagram coming soon.**
+  `release.advertised_live()` is what PUBLIC pages may call live: open and
+  able to post publicly, so TikTok drops out while `TIKTOK_AUDITED` is off
+  (every TikTok post lands private) — but only when something else is live,
+  so a TikTok-only release reads as it always did. `advertised_held()` feeds
+  the "Posting to ... is coming soon" sentence on the landing, FAQ, llms,
+  compare and tutorial; the "TikTok is one press from the clip" lines show
+  only while TikTok is advertised. The hero pill reads "New · Posting to
+  YouTube Shorts is fully live · TikTok and Instagram coming soon" ("YouTube
+  Shorts fully live" on a phone, one line), or the old "now posts to" while
+  YouTube uploads would land private. Accounts still post to TikTok in the
+  app; flip `TIKTOK_AUDITED=true` on TikTok's approval email and every page
+  names it live again.
+
+Tests: `tests/test_landing_dec08_copy.py`.
+
 ## Studio $100 a year, $250 struck; the code ads became new-price ads (2026-12-08)
 
 Owner: "I also updated the yearly one to 100$ now do the same thing and cross
