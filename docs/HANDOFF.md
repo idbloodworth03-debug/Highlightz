@@ -11724,6 +11724,16 @@ the stream are left out).
   scan takes a few minutes; the clip window says "At 1h2m in the VOD" with
   "Open the VOD on Kick".
 - A 3-hour Kick VOD is about 2,200 chat requests: ~6 minutes at the pace.
+- **Kick's newer page addresses** (owner's link, same day: "it said it did
+  not find the VOD"): kick.com/tjr/videos/01a2532b-5b00-747a-... is a
+  version-7 id that is NOT in the channel's video list (which still carries
+  the old v4 `video.uuid`s; `?page=2` returns the same 16 rows, and both
+  single-video addresses answer 405/404). A v7 id's first 48 bits are Unix
+  milliseconds, and this one's (2026-12-08 01:01:20) is the latest
+  broadcast's `start_time` to the second, so `fetch_kick_vod_info` matches a
+  v7 link to the broadcast that started within 2 minutes of it
+  (`_uuid7_time`). Checked with `scripts/kick_vod_check.py <link>`
+  (read-only).
 
 Tests: `tests/test_kick_vod.py`; the info-keys contract test now covers both
 fetches.

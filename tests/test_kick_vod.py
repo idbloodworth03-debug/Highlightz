@@ -274,3 +274,40 @@ def test_the_screen_takes_kick_links_and_says_where_the_moment_is():
     assert "kick.com/channel/videos/" in page
     assert "href={m.twitch_url || m.vod_url || m.platform_url}" in page
     assert "Open the VOD on Kick" in page and "in the VOD.</b>" in page
+
+
+# ── the newer page addresses (2026-12-08, tjr) ────────────────────────────────
+
+TJR_ROWS = [  # what production's Kick listed for tjr that day (trimmed)
+    {"id": 142575967, "channel_id": 15806887, "start_time": "2026-12-08 01:01:20",
+     "duration": 5096000, "video": {"uuid": "9cd3cdad-f3e6-4fbd-a364-237d77b1593b"}},
+    {"id": 141820458, "channel_id": 15806887, "start_time": "2026-12-04 01:20:37",
+     "duration": 10155000, "video": {"uuid": "613102d4-7f60-4483-acb8-6d05430a989e"}},
+]
+
+
+def test_a_v7_link_is_matched_by_when_its_broadcast_started(monkeypatch):
+    """The owner's link: its id is not in the list, but its time is the
+    latest broadcast's start, to the second."""
+    _stub(monkeypatch, lambda url, p: (200, TJR_ROWS))
+    link = "01a2532b-5b00-747a-96e9-cbfd9db7e556"
+    assert kick_vod._uuid7_time(link) == datetime(2026, 12, 8, 1, 1, 20, tzinfo=timezone.utc)
+    info = asyncio.run(kick_vod.fetch_kick_vod_info("tjr", link))
+    assert info["livestream_id"] == "142575967" and info["duration"] == 5096.0
+    assert info["url"] == f"https://kick.com/tjr/videos/{link}"
+
+
+def test_the_old_ids_still_match_directly(monkeypatch):
+    _stub(monkeypatch, lambda url, p: (200, TJR_ROWS))
+    info = asyncio.run(kick_vod.fetch_kick_vod_info("tjr", "613102d4-7f60-4483-acb8-6d05430a989e"))
+    assert info["livestream_id"] == "141820458"
+
+
+def test_a_v7_link_far_from_any_broadcast_is_not_guessed(monkeypatch):
+    _stub(monkeypatch, lambda url, p: (200, TJR_ROWS))
+    # 2026-12-06 00:00:00 UTC in v7 form: no broadcast started near then.
+    ms = int(datetime(2026, 12, 6, tzinfo=timezone.utc).timestamp() * 1000)
+    h = f"{ms:012x}"
+    far = f"{h[:8]}-{h[8:]}-7000-8000-000000000000"
+    assert asyncio.run(kick_vod.fetch_kick_vod_info("tjr", far)) == {}
+    assert kick_vod._uuid7_time("613102d4-7f60-4483-acb8-6d05430a989e") is None

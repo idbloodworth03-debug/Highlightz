@@ -85,6 +85,30 @@ async def _get(url: str, params: dict | None = None):
     return await kick._client()._get_json(url, headers=kick._BROWSER_HEADERS, params=params)
 
 
+def _uuid7_time(uuid: str) -> datetime | None:
+    """When a version-7 id was made, or None for any other id.
+
+    KICK'S PAGE ADDRESSES MOVED TO THESE (seen 2026-12-08): the link
+    kick.com/tjr/videos/01a2532b-5b00-747a-... is not in the channel's video
+    list, which still carries the old ids; but a v7 id's first 48 bits are a
+    Unix time in milliseconds, and this one's is 2026-12-08 01:01:20, the
+    start_time of tjr's latest broadcast in that list to the second. So a v7
+    link is matched by when its broadcast started."""
+    parts = uuid.split("-")
+    if len(parts) != 5 or not parts[2].startswith("7"):
+        return None
+    try:
+        ms = int(parts[0] + parts[1], 16)
+    except ValueError:
+        return None
+    return datetime.fromtimestamp(ms / 1000.0, tz=timezone.utc)
+
+
+# How far a v7 id's time may sit from the broadcast's start_time and still
+# be that broadcast (they matched to the second; broadcasts are hours apart).
+_V7_TOLERANCE_S = 120.0
+
+
 def _thumb(raw) -> str:
     if isinstance(raw, dict):
         raw = raw.get("src") or raw.get("url") or ""
@@ -100,12 +124,24 @@ async def fetch_kick_vod_info(slug: str, uuid: str) -> dict:
     if status != 200 or not isinstance(rows, list):
         log.info("kick_vod_list_unusable", channel=slug, status=status)
         return {}
+    picked = None
     for row in rows:
         if not isinstance(row, dict):
             continue
         video = row.get("video") if isinstance(row.get("video"), dict) else {}
-        if str(video.get("uuid") or "").lower() != uuid:
-            continue
+        if str(video.get("uuid") or "").lower() == uuid:
+            picked = row
+            break
+    if picked is None:
+        # The newer page addresses: matched by when the broadcast started.
+        made = _uuid7_time(uuid)
+        if made is not None:
+            near = [(abs(((_ts(r.get("start_time")) or made) - made).total_seconds()), r)
+                    for r in rows if isinstance(r, dict) and _ts(r.get("start_time"))]
+            near.sort(key=lambda pair: pair[0])
+            if near and near[0][0] <= _V7_TOLERANCE_S:
+                picked = near[0][1]
+    for row in ([picked] if picked else []):
         start = _ts(row.get("start_time")) or _ts(row.get("created_at"))
         cid = str(row.get("channel_id") or "")
         if not start or not cid.isdigit():
