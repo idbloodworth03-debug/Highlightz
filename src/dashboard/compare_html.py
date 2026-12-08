@@ -327,24 +327,37 @@ def _comparison_schema() -> str:
             "priceCurrency": "USD",
             "description": pl.note,
         } for pl in prod.plans]
-        items.append({
-            "@type": "ListItem",
-            "position": i,
-            "item": {
-                "@type": "SoftwareApplication",
-                "name": prod.name,
-                "applicationCategory": "MultimediaApplication",
-                "operatingSystem": "Web",
-                "description": prod.tagline,
-                "offers": offers,
-            },
-        })
+        app = {
+            "@type": "SoftwareApplication",
+            "name": prod.name,
+            "applicationCategory": "MultimediaApplication",
+            "operatingSystem": "Web",
+            "description": prod.tagline,
+            "offers": offers,
+        }
+        if prod.is_us:
+            # The page's reasons, as what the product does: the words an AI
+            # answer to "which clipping tool should I use" can quote.
+            app["url"] = "https://highlightz.app/"
+            app["featureList"] = [t + ". " + d for t, d in C._why_points()]
+        items.append({"@type": "ListItem", "position": i, "item": app})
     data = {"@context": "https://schema.org", "@type": "ItemList",
             "name": "Highlightz compared with Opus Clip and Eklipse",
             "itemListOrder": "https://schema.org/ItemListUnordered",
             "numberOfItems": len(items), "itemListElement": items}
+    # The FAQ the page shows, as FAQPage: Google only shows FAQ rich results
+    # for a few kinds of site now, but AI search reads the questions and
+    # answers directly, and they are the page's own text.
+    import re as _re
+    faq = {"@context": "https://schema.org", "@type": "FAQPage",
+           "mainEntity": [{"@type": "Question", "name": q,
+                           "acceptedAnswer": {"@type": "Answer",
+                                              "text": _re.sub(r"<[^>]+>", "", a)}}
+                          for q, a in C.FAQ]}
     return ('<script type="application/ld+json">'
-            + json.dumps(data, ensure_ascii=False) + "</script>")
+            + json.dumps(data, ensure_ascii=False).replace("</", "<\\/") + "</script>"
+            + '<script type="application/ld+json">'
+            + json.dumps(faq, ensure_ascii=False).replace("</", "<\\/") + "</script>")
 
 
 # The bar's real height, written back as --nav-h. Same block as the landing

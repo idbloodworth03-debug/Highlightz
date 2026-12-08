@@ -13148,8 +13148,10 @@ async def llms_txt():
         f"and not part of what Pro buys today."
         if not live else
         f"{keeps(pro)}, plus the VOD Scanner, the Clip Editor (reframe any "
-        f"caught clip for vertical, title it, add transitions and a sound, "
-        f"export it frame by frame in the browser), "
+        f"caught clip for vertical, Blur Bars or Cam + Game, open it on a hook "
+        f"you pick, title it, "
+        + ("caption it automatically, " if settings.captions_enabled else "")
+        + f"add transitions and a sound, export it frame by frame in the browser), "
         + (f"the Scheduler (post "
            f"exported clips to the {_auto_to} accounts you "
            f"connect, at a time you set) and Autopilot (every clip you approve is "
@@ -13160,6 +13162,17 @@ async def llms_txt():
            f"one press) and Autopilot (every clip you approve is rendered "
            f"vertical and queued in the Scheduler, ready to post).")
         + _held_note)
+    # Every guide on the blog, by its own title and search description, so
+    # the brief lists what is there today (it named "the five marketplaces"
+    # long after the guides changed).
+    from src.dashboard import blog_content as _BC
+    _blog_pages = "\n".join(
+        f"  - [{a.title}](https://highlightz.app/blog/{a.slug}): {a.description}"
+        for a in _BC.articles())
+    # Why people pick it, in the compare page's own words (worked out now, so
+    # a reason that stops being true leaves the brief with it).
+    from src.dashboard import compare_content as _CC
+    _why = "\n".join(f"- {t}: {d}" for t, d in _CC._why_points())
     return f"""# Highlightz
 
 > Highlightz watches live Twitch and Kick streams and catches the clip
@@ -13242,6 +13255,12 @@ Twitch under your account; the video file Highlightz keeps beside it is what
 the Clip Editor, Scheduler and Autopilot work from, with no upload step and
 no credits to run out.
 
+## Why clippers choose Highlightz
+
+{_why}
+
+More, with the comparison to Opus Clip and Eklipse: https://highlightz.app/compare
+
 ## Pages
 
 - [Home](https://highlightz.app/): what it catches, how it scores, pricing, FAQ.
@@ -13249,9 +13268,9 @@ no credits to run out.
   screen works.
 - [Comparison](https://highlightz.app/compare): Highlightz vs Opus Clip vs
   Eklipse on price, credits and features.
-- [Blog](https://highlightz.app/blog): guides to making money clipping — the
-  five main clipping marketplaces and their requirements, TikTok Creator
-  Rewards, YouTube Shorts, and finding streamer campaigns. Dated and sourced.
+- [Blog](https://highlightz.app/blog): guides to making money clipping, dated
+  and sourced:
+{_blog_pages}
 {camp_pages}- [Terms of Service](https://highlightz.app/tos)
 - [Privacy Policy](https://highlightz.app/privacy)
 - [Cookie Policy](https://highlightz.app/cookies)
@@ -13364,24 +13383,10 @@ async def llms_full_txt():
     # Highlightz Campaigns, the blog guide's own words (it is None while the
     # marketplace is closed, and carries its streamers' half only while
     # requests are open, so this section follows both switches with it).
-    from src.dashboard import blog_content as BC
+    from src.dashboard import blog_content as BC, blog_html as BH
     camp = BC.campaigns_article()
     if camp is not None:
-        def absolute(s: str) -> str:
-            return s.replace("](/", "](https://highlightz.app/")
-        w(f"## {camp.title} (from /blog/{camp.slug})\n")
-        w(camp.lead + "\n")
-        for kind, val in camp.blocks:
-            if kind == "h":
-                w(f"### {val}\n")
-            elif kind == "req":
-                w("\n".join(f"- {k}: {v}" for k, v in val) + "\n")
-            elif kind == "list":
-                w("\n".join(f"- {x}" for x in val) + "\n")
-            elif kind == "note":
-                w("Note: " + absolute(val) + "\n")
-            else:
-                w(absolute(str(val)) + "\n")
+        w(BH.article_markdown(camp))
 
     w("## FAQ (from the home page)\n")
     for q, a in _landing_faq_pairs():
@@ -13414,6 +13419,10 @@ async def llms_full_txt():
         for pl in prod.plans:
             w(f"- {pl.name}: {pl.price}. {pl.note}")
         w("")
+    w(f"### {CC.WHY_US['title']}\n\n{CC.WHY_US['lead']}\n")
+    for i, (t, d) in enumerate(CC._why_points(), 1):
+        w(f"{i}. {t}. {d}")
+    w("")
     w(f"### {CC.THE_MATH['title']}\n\n" + CC.THE_MATH["body"].replace("\n\n", "\n\n") + "\n")
     w(f"### {CC.CREDITS['title']}\n\n{CC.CREDITS['lead']}\n")
     w("| | Highlightz | Opus Clip | Eklipse |")
@@ -13436,6 +13445,13 @@ async def llms_full_txt():
     for q, a in CC.FAQ:
         w(f"#### {q}\n\n{a}\n")
     w(f"### {CC.CLOSER['title']}\n\n{CC.CLOSER['body']}\n")
+
+    # The blog's guides in full (the campaigns guide is above, with the plans):
+    # where to get paid, the clipping tips, every platform's requirements,
+    # TikTok, YouTube and finding campaigns.
+    for a in BC.articles():
+        if a.slug != BC.CAMPAIGNS_SLUG:
+            w(BH.article_markdown(a))
 
     w("## Legal\n")
     w("- Terms of Service: https://highlightz.app/tos")

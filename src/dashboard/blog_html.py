@@ -668,10 +668,113 @@ def _post_rows(articles) -> str:
 # ── pages ────────────────────────────────────────────────────────────────────
 
 def _posting(a: "B.Article") -> dict:
-    return {"@type": "BlogPosting", "headline": a.title, "description": a.description,
+    post = {"@type": "BlogPosting", "headline": a.title, "description": a.description,
             "url": _SITE + "/blog/" + a.slug, "datePublished": a.published,
             "dateModified": a.modified or a.published, "author": _org(), "publisher": _org(),
-            "image": _SITE + "/static/og-card-v6.png"}
+            "image": [_SITE + "/static/og-card-v6.png"] + _shot_urls(a),
+            "inLanguage": "en"}
+    if B.KEYWORDS.get(a.slug):
+        post["keywords"] = B.KEYWORDS[a.slug]
+    if _mentions(a):
+        post["mentions"] = _mentions(a)
+    return post
+
+
+# ── the same guides as markdown, for /llms-full.txt ──────────────────────────
+# AI search reads plain text far better than a styled page, so the full public
+# copy carries every guide in its own words, generated from the same content
+# the pages render (it cannot say anything the page does not). Links are made
+# absolute: the file is read on its own, away from the site.
+
+def _md(text: str) -> str:
+    return text.replace("](/", "](" + _SITE + "/")
+
+
+def _md_platform(p: "B.Platform") -> list:
+    ours = p.fit == "Ours"
+    out = ["#### " + p.name + (" (ours, free to join)" if ours else " (Highlightz fit: " + p.fit + ")"),
+           "",
+           ("Site: " + _SITE + p.url) if ours else ("Site: " + p.url),
+           "",
+           _md(p.summary), "",
+           "Who posts campaigns: " + _md(p.who_posts), "",
+           "How pay works: " + _md(p.pay), "",
+           "Requirements:"]
+    out += ["- " + k + ": " + _md(v) for k, v in p.reqs]
+    out += ["", "Know before you join:"] + ["- " + _md(w) for w in p.watch_outs]
+    out += ["", ("How it works with Highlightz: " if ours else "How Highlightz fits: ") + _md(p.fit_why),
+            "", "Our suggestion: " + _md(p.tip), "",
+            "Checked " + p.checked + ". Sources: "
+            + "; ".join(s.label + " (" + s.url + ")" for s in p.sources), ""]
+    return out
+
+
+def _md_block(b: tuple) -> list:
+    kind = b[0]
+    if kind == "shipped":
+        pick = b[1] if B._shipped() else b[2]
+        return _md_block(pick) if pick else []
+    if kind == "h":
+        return ["### " + b[1], ""]
+    if kind == "p":
+        return [_md(b[1]), ""]
+    if kind == "note":
+        return ["Note: " + _md(b[1]), ""]
+    if kind == "list":
+        return ["- " + _md(x) for x in b[1]] + [""]
+    if kind == "req":
+        return ["- " + k + ": " + _md(v) for k, v in b[1]] + [""]
+    if kind == "chart":
+        return (["Typical pay per 1,000 views, US dollars (checked " + B.CHECKED_ON + "):"]
+                + ["- " + l + ": " + _money(lo) + " to " + _money(hi) + " (" + w + ")"
+                   for l, lo, hi, w in B.PAY_PER_1K] + [""])
+    if kind == "platforms":
+        ours = B.campaigns_platform()
+        out = []
+        for p in ((ours,) if ours else ()) + B.PLATFORMS:
+            out += _md_platform(p)
+        return out
+    if kind == "highlightz":
+        return ["- " + t + ": " + _md(d) for t, d in B.highlightz_points()] + [""]
+    if kind == "shot":
+        path, alt, _w, _h = B.SHOTS[b[1]]
+        return ["![" + alt + "](" + _SITE + "/static/" + path + ")", ""]
+    return []
+
+
+def article_markdown(a: "B.Article") -> str:
+    """One guide as markdown, headed the way /llms-full.txt heads a page."""
+    out = ["## " + a.title + " (from /blog/" + a.slug + ")", "",
+           a.kicker + ". " + _SITE + "/blog/" + a.slug + " - published " + a.published
+           + ", checked " + a.checked + ".", "", a.lead, ""]
+    for b in a.blocks:
+        out += _md_block(b)
+    out += ["Sources: " + "; ".join(s.label + " (" + s.url + ")" for s in a.sources), ""]
+    return "\n".join(out)
+
+
+def _shot_urls(a: "B.Article") -> list:
+    """Every picture the guide shows, as absolute URLs, for its structured data."""
+    keys = []
+    for b in a.blocks:
+        if b[0] == "shipped":
+            b = (b[1] if B._shipped() else b[2]) or ("",)
+        if b[0] == "shot":
+            keys.append(b[1])
+    return [_SITE + "/static/" + B.SHOTS[k][0] for k in keys]
+
+
+def _mentions(a: "B.Article") -> list:
+    """The marketplaces a guide names, as organisations: what lets a search
+    engine or an AI answer connect "Reach" or "Content Rewards" with this page."""
+    if a.slug not in ("how-clippers-make-money", "clipping-platforms"):
+        return []
+    ours = B.campaigns_platform()
+    orgs = []
+    if ours:
+        orgs.append({"@type": "Organization", "name": ours.name, "url": _SITE + ours.url})
+    orgs += [{"@type": "Organization", "name": p.name, "url": p.url} for p in B.PLATFORMS]
+    return orgs
 
 
 def render_index() -> str:

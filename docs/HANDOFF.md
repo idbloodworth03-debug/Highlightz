@@ -11695,6 +11695,38 @@ Tests: `tests/test_audit_nov24.py`, the three journal tests in
 `tests/test_funnel.py` rewritten for the new rule. Browser: every screen for
 Pro, Free and staff at 390 and 1440, no console errors, no failed requests.
 
+## AI search and web search: the guides and the case for Highlightz (2026-12-08)
+
+Owner: "make sure all of this is visible to ai searches and also comes up on
+web searches as well to help make us more known to people".
+
+**Checked on production first (read-only):** robots.txt allows every crawler;
+GPTBot, OAI-SearchBot, ClaudeBot, PerplexityBot, Googlebot, bingbot, Applebot and
+meta-externalagent all get 200 on the guide, the platform guide and /compare;
+the sitemap lists every blog page; pages are server-rendered. No
+google-site-verification or msvalidate meta tag is served, so Search Console,
+if set up, was verified by DNS (unknown; owner-only, see the 2026-10-27 note).
+
+**What was missing, now fixed:**
+- `/llms.txt` named "the five main clipping marketplaces". Its Pages list now
+  carries every guide by title and search description (generated from
+  `blog_content.articles()`), a "Why clippers choose Highlightz" section from
+  `compare_content._why_points()`, and the Clip Editor's hook / Blur Bars /
+  captions (captions only while `CAPTIONS_ENABLED`).
+- `/llms-full.txt` carried one guide of six. It now carries every guide in full
+  (`blog_html.article_markdown`, the same content the pages render: places to
+  earn, the tips, every platform profile with its eight requirements, ours while
+  campaigns are open, sources, picture links) and the compare page's reasons.
+- Guide structured data (BlogPosting): `image` lists the guide's own pictures,
+  `keywords` (`blog_content.KEYWORDS`), and `mentions` names Highlightz
+  Campaigns and the six platforms as organisations on the two platform guides.
+- /compare structured data: our SoftwareApplication carries `url` and a
+  `featureList` of the reasons; the page's FAQ is also published as FAQPage.
+- Nothing else to do for Bing / Copilot / ChatGPT search: IndexNow resubmits the
+  changed pages two minutes after the deploy (their lastmod moves).
+
+Tests: `tests/test_ai_search.py`.
+
 ## Blog: Highlightz Campaigns beside the six platforms (2026-12-08)
 
 Owner, on the platform tiles: "add our marketplace to this as well". While

@@ -1305,6 +1305,28 @@ INDEX_DESC = ("Guides to making money clipping streams: clipping marketplaces "
               "and where to find streamer campaigns.")
 
 
+# What each guide is about, in the words people search with. Goes into the
+# guide's structured data ("keywords"); never shown, never stuffed into copy.
+KEYWORDS = {
+    "how-clippers-make-money": (
+        "make money clipping, clipping tips, how to clip streams, clipping platforms, "
+        "Reach clipping, Content Rewards, Highlightz Campaigns, TikTok algorithm, "
+        "YouTube Shorts algorithm, Instagram Reels algorithm, best time to post, "
+        "how often to post, hook, blurred background, captions, CapCut, DaVinci Resolve"),
+    "clipping-platforms": (
+        "clipping platforms, Reach clipping, Content Rewards, Whop Content Rewards, Vyro, "
+        "Vues, Ssemble Clip Rewards, Clipify, Highlightz Campaigns, get paid to clip"),
+    "tiktok-creator-rewards": (
+        "TikTok Creator Rewards, TikTok monetization, original content, clippers"),
+    "youtube-for-clippers": (
+        "YouTube Shorts monetization, YouTube Partner Program, reused content, Content ID, clip channel"),
+    "find-streamer-campaigns": (
+        "streamer clipping campaigns, clipping programs, clipping Discord, get paid to clip streamers"),
+    CAMPAIGNS_SLUG: (
+        "Highlightz Campaigns, clipping prize pool, clipping competition, streamer campaign"),
+}
+
+
 def article(slug: str) -> Article | None:
     return next((a for a in articles() if a.slug == slug), None)
 
