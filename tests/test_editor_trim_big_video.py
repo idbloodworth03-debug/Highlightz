@@ -71,7 +71,10 @@ def test_a_loading_note_shows_while_the_video_catches_up():
     assert "{dur > 0 && waiting && !busy && <div className=\"ed-loading wait\"><b><span/>Loading the video…</b></div>}" in ed
     for ev in ("['seeking', start]", "['waiting', start]", "['seeked', stop]", "['canplay', stop]"):
         assert ev in ed, ev
-    assert "setTimeout(() => { if (v.seeking || v.readyState < 3) setWaiting(true); }, 300);" in ed
+    assert "if (!(v.seeking || v.readyState < 3)) return;" in ed and "timer = setTimeout(check, 300);" in ed
+    # ...but not over a storyboard frame, which already shows the moment.
+    assert "if (sbShowing.current) { timer = setTimeout(check, 250); return; }" in ed
+    assert "sbShowing.current = !!sb;" in ed
 
 
 def test_upload_videos_stream_through_nginx_and_stay_in_the_browser():
@@ -170,10 +173,10 @@ def test_the_whole_video_is_downloaded_once_in_folded_pieces():
 # transfer. A video is now downloaded at most once.
 
 def test_a_video_just_uploaded_here_is_not_downloaded_back():
-    assert "edMemPut(up.id, file); edCachePut(up.id, file);" in JS
+    assert "edMemPut(up.id, file, 'upload'); edCachePut(up.id, file);" in JS
     ed = _editor()
     start = ed[ed.index("const [startSrc] = useState(() => {"):ed.index("const pinch = useRef(null);")]
-    assert "const b = ED_MEM.get(clip.id);" in start and "URL.createObjectURL(b)" in start
+    assert "const m = ED_MEM.get(clip.id);" in start and "URL.createObjectURL(m.blob)" in start
     # Same bytes as the server's copy: nothing on the way in rewrites them.
     lib = Path("src/uploads/library.py").read_text()
     save = lib[lib.index("async def save_stream("):lib.index("def _drop_sidecars(")]
@@ -183,8 +186,8 @@ def test_a_video_just_uploaded_here_is_not_downloaded_back():
 
 def test_a_downloaded_video_is_kept_in_the_browser_and_cleared_on_sign_out():
     ed = _editor()
-    eff = ed[ed.index("let blob = await edCacheGet(clip.id);"):ed.index("return () => { gone = true; };\n  }, [dur, clip.id]);")]
-    assert "edMemPut(clip.id, blob); edCachePut(clip.id, blob);" in eff
+    eff = ed[ed.index("let blob = await edCacheGet(clip.id)"):ed.index("return () => { gone = true; };\n  }, [dur, clip.id]);")]
+    assert "edMemPut(clip.id, blob, 'download'); edCachePut(clip.id, blob);" in eff
     assert "URL.revokeObjectURL(localUrl.current)" in ed
     assert "edCacheForget(clip.id);" in ed, "a copy that will not play would be kept"
     assert JS.count("Promise.all([edCacheClear(), fetch('/logout',{method:'POST'})])") == 2
@@ -223,3 +226,32 @@ def test_blob_video_is_allowed_and_the_export_reuses_the_download():
     assert "\"media-src 'self' blob:; \"" in api, "the CSP refuses to play the local copy"
     assert "srcUrl: localBlob.current || clip.url" in _editor()
     assert "srcUrl instanceof Blob ? srcUrl.arrayBuffer()" in JS
+
+
+# Then "Still seeing this loading video problem as soon as I start trimming the
+# video": the download starts as the editor opens, which is when trimming
+# starts, and took the line from the seeks.
+
+def test_the_download_gives_way_to_seeks_and_resumes_where_it_stopped():
+    helper = JS[JS.index("async function edFetchWhole("):JS.index("function ClipEditor(")]
+    assert "if (busy()) { dropped = true; ac.abort(); break; }" in helper, \
+        "pieces in flight keep the line while a seek waits"
+    assert "headers: { Range: 'bytes=' + (a + have) + '-' + z }" in helper, "a dropped piece restarts from 0"
+    assert "calm = busy() ? 0 : calm + 50;" in helper and "const ED_CALM_MS = 300;" in JS
+    assert "if (!dropped && !stop() && ++fails > 2)" in helper, "a drop must not count as a failure"
+    ed = _editor()
+    assert "const busy = () => !!v && (v.seeking || pendingSeek.current != null || dragging.current);" in ed
+    assert "() => gone, busy, info)" in ed
+
+
+def test_each_editor_reports_how_its_local_copy_went():
+    ed = _editor()
+    for how in ("how: m.how === 'upload' ? 'upload' : 'tab'", "how: blob ? how : (gone ? 'closed' : 'none')",
+                "how: 'switch'", "how: 'play_error'"):
+        assert how in ed, how
+    api = Path("src/dashboard/api.py").read_text()
+    route = api[api.index('@app.post("/editor-stat"'):api.index("# ── Feedback")]
+    assert 'log.info("editor_local"' in route, "a warning that repeats emails the owner (src/alerts)"
+    assert "_current_user_id(request)" in route and "if how not in _EDITOR_STAT_HOW:" in route
+    assert "if count >= _EDITOR_STAT_MAX:" in route
+

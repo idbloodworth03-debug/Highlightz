@@ -8506,7 +8506,7 @@ const ED_LOCAL_CAP = 700e6, ED_LOCAL_CAP_SMALL = 160e6;
 const ED_LOCAL_FOLD = 8 << 20;
 const ED_PIECE = 8 << 20, ED_AT_ONCE = 3;
 const ED_CACHE = 'hz-editor-videos-v1', ED_CACHE_IDX = 'hz_ed_videos';
-const ED_MEM = new Map();     // upload id -> Blob (a File uploaded here, or a download): this tab
+const ED_MEM = new Map();     // upload id -> {blob, how}: a File uploaded here, or a download; this tab
 
 function edLocalCap() {
   try {
@@ -8517,8 +8517,8 @@ function edLocalCap() {
   } catch (e) { return ED_LOCAL_CAP_SMALL; }
 }
 
-function edMemPut(id, blob) {
-  ED_MEM.delete(id); ED_MEM.set(id, blob);
+function edMemPut(id, blob, how) {
+  ED_MEM.delete(id); ED_MEM.set(id, { blob, how });
   const keep = edLocalCap() === ED_LOCAL_CAP ? 3 : 1;
   while (ED_MEM.size > keep) ED_MEM.delete(ED_MEM.keys().next().value);
 }
@@ -8593,19 +8593,42 @@ async function edReadBody(r, want, tick, stop) {
   return new Blob(parts);
 }
 
-async function edFetchWhole(url, onPct, gone) {
+// One line to the server per step (POST /editor-stat, logged `editor_local`):
+// how this browser got its copy and how long it took, which is otherwise
+// invisible from the server.
+function edStat(o) {
+  try {
+    fetch('/editor-stat', { method: 'POST', keepalive: true,
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(o) }).catch(() => {});
+  } catch (e) {}
+}
+
+// SEEKS FIRST (owner, 2026-12-08: "Still seeing this loading video problem as
+// soon as I start trimming the video"). The download starts as the editor
+// opens, which is when trimming starts, and three pieces in flight took most
+// of the connection from the seek the user was waiting on. So while `busy()`
+// (a seek out, or a bar held) the pieces in flight are dropped, not paused:
+// a paused reader still lets the connection's buffers fill, a dropped one
+// frees the line at once. Each resumes from the byte it reached once the
+// seeks have been quiet for ED_CALM_MS.
+const ED_CALM_MS = 300;
+
+async function edFetchWhole(url, onPct, gone, busy, info) {
+  info = info || {};
+  busy = busy || (() => false);
   const cap = edLocalCap();
-  if (!cap || !window.ReadableStream) return null;
+  if (!cap || !window.ReadableStream || !window.AbortController) { info.why = cap ? 'browser' : 'limit'; return null; }
+  const ac0 = new AbortController();
   // The first piece also tells the size (Content-Range).
-  const first = await fetch(url, { headers: { Range: 'bytes=0-' + (ED_PIECE - 1) } });
-  if (!first.ok || !first.body) return null;
+  const first = await fetch(url, { headers: { Range: 'bytes=0-' + (ED_PIECE - 1) }, signal: ac0.signal });
+  if (!first.ok || !first.body) { info.why = 'HTTP ' + first.status; return null; }
   const type = first.headers.get('content-type') || 'video/mp4';
   // "bytes 0-8388607/184451565": the size is after the slash (no regex:
   // this page is a Python string, where a backslash is a bug).
   const cr = first.headers.get('content-range') || '';
   const whole = parseInt(cr.slice(cr.lastIndexOf('/') + 1), 10);
   const total = first.status === 206 ? (whole > 0 ? whole : 0) : +(first.headers.get('content-length') || 0);
-  if (!total || total > cap) { first.body.cancel().catch(() => {}); return null; }
+  if (!total || total > cap) { ac0.abort(); info.why = total ? 'limit' : 'no size'; return null; }
   let got = 0, shown = -1, failed = false;
   const tick = k => {
     got += k;
@@ -8618,27 +8641,52 @@ async function edFetchWhole(url, onPct, gone) {
     const b = await edReadBody(first, total, tick, stop);
     return b && !gone() ? new Blob([b], { type }) : null;
   }
-  const n = Math.ceil(total / ED_PIECE), parts = new Array(n);
+  info.pieces = Math.ceil(total / ED_PIECE); info.held = 0; info.holds = 0;
+  const yieldToSeeks = async () => {
+    if (!busy()) return;
+    info.holds++;
+    const t0 = performance.now();
+    let calm = 0;
+    while (!stop() && calm < ED_CALM_MS && performance.now() - t0 < 15000) {
+      await new Promise(r => setTimeout(r, 50));
+      calm = busy() ? 0 : calm + 50;
+    }
+    info.held += performance.now() - t0;
+  };
+  const n = info.pieces, parts = new Array(n);
   const span = i => [i * ED_PIECE, Math.min(total, (i + 1) * ED_PIECE) - 1];
-  const piece = async (r, i) => {
-    const [a, z] = span(i);
-    const b = r.status === 206 ? await edReadBody(r, z - a + 1, tick, stop) : null;
-    if (b) parts[i] = b;
-    return !!b;
+  const piece = async (i, res) => {
+    const [a, z] = span(i), want = z - a + 1, chunks = [];
+    let have = 0, fails = 0;
+    while (have < want) {
+      if (!res) await yieldToSeeks();
+      if (stop()) { if (res) res.ac.abort(); return null; }
+      const ac = res ? res.ac : new AbortController();
+      let dropped = false;
+      try {
+        const r = res ? res.r : await fetch(url, { headers: { Range: 'bytes=' + (a + have) + '-' + z }, signal: ac.signal });
+        if (r.status !== 206) throw new Error('HTTP ' + r.status);
+        const reader = r.body.getReader();
+        for (;;) {
+          if (stop()) { ac.abort(); return null; }
+          if (busy()) { dropped = true; ac.abort(); break; }
+          const { done, value } = await reader.read();
+          if (done) break;
+          chunks.push(value); have += value.length; tick(value.length);
+        }
+      } catch (e) {
+        if (!dropped && !stop() && ++fails > 2) { info.why = String((e && e.message) || e).slice(0, 40); return null; }
+      }
+      res = null;
+    }
+    return have === want ? new Blob(chunks) : null;
   };
   let next = 1;
+  const keep = (i, b) => { if (b) parts[i] = b; else failed = true; };
   const worker = async () => {
-    while (!stop() && next < n) {
-      const i = next++, [a, z] = span(i);
-      let ok = false;
-      for (let tries = 0; tries < 2 && !ok && !stop(); tries++) {      // one retry per piece
-        try { ok = await piece(await fetch(url, { headers: { Range: 'bytes=' + a + '-' + z } }), i); }
-        catch (e) { ok = false; }
-      }
-      if (!ok) failed = true;
-    }
+    while (!stop() && next < n) { const i = next++; keep(i, await piece(i)); }
   };
-  const jobs = [piece(first, 0).then(ok => { if (!ok) failed = true; })];
+  const jobs = [piece(0, { ac: ac0, r: first }).then(b => keep(0, b))];
   for (let k = 1; k < ED_AT_ONCE; k++) jobs.push(worker());
   await Promise.all(jobs);
   if (failed || gone() || parts.some(x => !x)) return null;
@@ -8767,11 +8815,13 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
   const [localPct, setLocalPct] = useState(null);
   // Just uploaded from this tab, or downloaded already in it: start on that.
   const [startSrc] = useState(() => {
-    const b = ED_MEM.get(clip.id);
-    if (!b) return clip.url;
-    localBlob.current = b; localUrl.current = URL.createObjectURL(b);
+    const m = ED_MEM.get(clip.id);
+    if (!m) return clip.url;
+    localBlob.current = m.blob; localUrl.current = URL.createObjectURL(m.blob);
+    edStat({ how: m.how === 'upload' ? 'upload' : 'tab', mb: m.blob.size / 1e6 });
     return localUrl.current;
   });
+  const sbShowing = useRef(false);   // a storyboard frame is on the stage now
   const pinch = useRef(null);
 
   const out = outputSize(ratio, srcDims[0], srcDims[1], LIGHT_EXPORT);
@@ -9037,6 +9087,7 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
           dirtyRef.current = false;
         }
         if (!sb) sbPainted.current = -1;
+        sbShowing.current = !!sb;
         // Painting a paused frame again is wasted work; a busy export must
         // paint every tick so captureStream has a fresh frame to record.
         if (!sb && (dirtyRef.current || live)) {
@@ -9088,7 +9139,14 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
     let timer = 0;
     const start = () => {
       clearTimeout(timer);
-      timer = setTimeout(() => { if (v.seeking || v.readyState < 3) setWaiting(true); }, 300);
+      // Not while a storyboard frame stands in: the stage already shows the
+      // moment, and a "Loading" pill over it read as broken (owner, 2026-12-08).
+      const check = () => {
+        if (!(v.seeking || v.readyState < 3)) return;
+        if (sbShowing.current) { timer = setTimeout(check, 250); return; }
+        setWaiting(true);
+      };
+      timer = setTimeout(check, 300);
     };
     const stop = () => { clearTimeout(timer); setWaiting(false); };
     const evs = [['seeking', start], ['waiting', start], ['seeked', stop], ['canplay', stop],
@@ -9112,6 +9170,7 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
         targetRef.current = null;          // the video is where it was sent
         const sw = swapRef.current;
         swapRef.current = null;            // and a switch to the local copy is done
+        if (sw && v.src === localUrl.current) edStat({ how: 'switch', ms: performance.now() - sw.at });
         if (sw && sw.resume && latest.current.playing && !latest.current.busy) v.play().catch(() => {});
       }
     };
@@ -9178,13 +9237,24 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
   useEffect(() => {
     if (!dur || localUrl.current) return;
     let gone = false;
+    // Seeks first: a seek out or a bar held puts the download aside.
+    const v = videoRef.current;
+    const busy = () => !!v && (v.seeking || pendingSeek.current != null || dragging.current);
+    let pct = 0;
     (async () => {
-      let blob = await edCacheGet(clip.id);
+      const t0 = performance.now(), info = {};
+      let blob = await edCacheGet(clip.id), how = blob ? 'store' : 'download';
       if (!blob && !gone) {
         setLocalPct(0);
-        blob = await edFetchWhole(clip.url, p => { if (!gone) setLocalPct(p); }, () => gone).catch(() => null);
-        if (blob && !gone) { edMemPut(clip.id, blob); edCachePut(clip.id, blob); }
+        blob = await edFetchWhole(clip.url, p => { pct = p; if (!gone) setLocalPct(p); }, () => gone, busy, info)
+          .catch(e => { info.why = String((e && e.message) || e).slice(0, 40); return null; });
+        if (blob && !gone) { edMemPut(clip.id, blob, 'download'); edCachePut(clip.id, blob); }
       }
+      const secs = (performance.now() - t0) / 1000;
+      const stat = { how: blob ? how : (gone ? 'closed' : 'none'), why: info.why || '', secs, pct,
+                     mb: blob ? blob.size / 1e6 : 0, rate: blob && how === 'download' ? blob.size / 1e6 / secs : 0,
+                     held: (info.held || 0) / 1000, holds: info.holds || 0 };
+      edStat(stat);
       if (gone) return;
       setLocalPct(null);
       if (!blob || localUrl.current) return;
@@ -9204,6 +9274,7 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
       if (!bad || v.src !== bad) return;
       localUrl.current = null; localBlob.current = null;
       edCacheForget(clip.id);                // and do not keep a copy that will not play
+      edStat({ how: 'play_error', why: 'media error ' + ((v.error && v.error.code) || '?') });
       const at = swapRef.current ? swapRef.current.t : (targetRef.current != null ? targetRef.current : 0);
       swapRef.current = { t: at, at: performance.now() };
       targetRef.current = at; pendingSeek.current = at;
@@ -11835,7 +11906,7 @@ function UploadScreen({ me, uploadsOn = true, importOn = false, captionsOn = fal
           const up = JSON.parse(xhr.responseText);
           // The server keeps these exact bytes: the editor plays this File
           // instead of downloading it back (edFetchWhole).
-          edMemPut(up.id, file); edCachePut(up.id, file);
+          edMemPut(up.id, file, 'upload'); edCachePut(up.id, file);
           setUploads(p=>p.some(u=>u.id===up.id)?p:[up,...p]);
           // Open the editor on the clip that just landed. Uploading is a means
           // to editing, so making the user find a button afterwards is pure

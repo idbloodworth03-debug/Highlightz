@@ -2565,6 +2565,73 @@ async def client_error(request: Request):
     return Response(status_code=204)
 
 
+# ── Clip Editor: how its local copy went ─────────────────────────────────────
+# Owner, 2026-12-08: "Still seeing this loading video problem as soon as I
+# start trimming the video". The editor plays from a copy of the video in the
+# browser (edFetchWhole in aurora_html.py), and whether a browser got one, how
+# (uploaded from that tab, kept from before, or downloaded), how long it took
+# and whether the switch to it worked is only known in that browser. Each
+# step sends one line here, logged as `editor_local`, so
+#     journalctl -u highlightz --since "30 min ago" | grep editor_local
+# says what happened. INFO, not warning: a repeating warning sends alert email
+# (src/alerts). Same caps as /client-error: untrusted, cut short, rate-limited.
+
+_EDITOR_STAT_MAX_BODY = 2048
+_EDITOR_STAT_MAX      = 30         # lines per account per window
+_EDITOR_STAT_WINDOW   = 600        # seconds
+_EDITOR_STAT_HOW      = {"upload", "tab", "store", "download", "none", "closed",
+                         "switch", "play_error"}
+_editor_stat_hits: dict[str, tuple[int, float]] = {}
+
+
+@app.post("/editor-stat", status_code=204)
+async def editor_stat(request: Request):
+    uid = _current_user_id(request)
+    size = request.headers.get("content-length", "")
+    if size.isdigit() and int(size) > _EDITOR_STAT_MAX_BODY:
+        return Response(status_code=413)
+    body = b""
+    async for chunk in request.stream():
+        body += chunk
+        if len(body) > _EDITOR_STAT_MAX_BODY:
+            return Response(status_code=413)
+
+    now = time.time()
+    if len(_editor_stat_hits) > 1000:
+        for k in [k for k, (_, start) in _editor_stat_hits.items()
+                  if now - start > _EDITOR_STAT_WINDOW]:
+            _editor_stat_hits.pop(k, None)
+    count, start = _editor_stat_hits.get(uid, (0, now))
+    if now - start > _EDITOR_STAT_WINDOW:
+        count, start = 0, now
+    if count >= _EDITOR_STAT_MAX:
+        return Response(status_code=204)
+    _editor_stat_hits[uid] = (count + 1, start)
+
+    try:
+        data = json.loads(body or b"{}")
+    except ValueError:
+        return Response(status_code=400)
+    if not isinstance(data, dict):
+        return Response(status_code=400)
+    how = str(data.get("how") or "")
+    if how not in _EDITOR_STAT_HOW:
+        return Response(status_code=400)
+
+    def num(name: str) -> float:
+        try:
+            x = float(data.get(name) or 0)
+        except (TypeError, ValueError):
+            return 0.0
+        return round(min(max(x, 0.0), 1e6), 2) if x == x else 0.0     # NaN -> 0
+
+    log.info("editor_local", user_id=uid, how=how, why=str(data.get("why") or "")[:60],
+             mb=num("mb"), secs=num("secs"), mb_per_s=num("rate"),
+             held_secs=num("held"), holds=int(num("holds")), pct=int(num("pct")),
+             switch_ms=int(num("ms")), ua=request.headers.get("user-agent", "")[:160])
+    return Response(status_code=204)
+
+
 # ── Feedback ──────────────────────────────────────────────────────────────────
 
 class _FeedbackRequest(BaseModel):

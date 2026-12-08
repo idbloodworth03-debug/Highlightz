@@ -11736,6 +11736,23 @@ copy is a new byte-range request and a wait on the network.
     requests; a fresh browser on a 200 Mbps line, 184 MB in 11 s in 22 pieces,
     three at once. `fetch()` of a `blob:` URL is refused by the page's CSP
     (connect-src), which is why the export reads the Blob directly.
+- Then a screenshot and "Still seeing this loading video problem as soon as I
+  start trimming the video". The download starts as the editor opens, which
+  is when trimming starts, and its three pieces took the line from the seek
+  being waited on. Measured on a throttled 25 Mbps line: the exact frame
+  after a trim drag 0.6-1.3 s with no download running, 1.8-3.5 s with the
+  download running. Now:
+  - **Seeks first.** While a seek is out or a bar is held, the pieces in
+    flight are dropped (aborted, which frees the line at once; pausing the
+    reader does not) and resume from the byte they reached after 300 ms with
+    no seek (`ED_CALM_MS`). Same run: 0.6-1.35 s with the download running.
+  - **No "Loading the video..." pill over a storyboard frame**: the stage
+    already shows the moment. The pill still shows when nothing stands in.
+  - **A report per step**: `POST /editor-stat` logs `editor_local` at INFO
+    (not warning: repeating warnings email the owner) with how the copy came
+    (upload / tab / store / download / none / closed), size, seconds, MB/s,
+    time spent giving way to seeks, the switch's ms, or a play error. To see
+    what a browser did: `journalctl -u highlightz --since "30 min ago" | grep editor_local`.
 - The CSP gained `media-src 'self' blob:` (a blob video was refused). The
   export reads its audio from the downloaded Blob, so an export no longer
   downloads the whole file again.
