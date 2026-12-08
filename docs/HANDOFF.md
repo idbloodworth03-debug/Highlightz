@@ -11695,6 +11695,28 @@ Tests: `tests/test_audit_nov24.py`, the three journal tests in
 `tests/test_funnel.py` rewritten for the new rule. Browser: every screen for
 Pro, Free and staff at 390 and 1440, no console errors, no failed requests.
 
+## Landing page: the guides in big letters (2026-12-08)
+
+Owner: "advertise the blog page on the landing page use key words like 'how to
+make money clipping' and 'how we compare to others' in big letters around the
+landing page so more people see it".
+
+- Both phrases are the links' own text (what search engines read as the
+  target's topic), in four places, all inside existing sections because the
+  page is held at eight (`test_landing_not_a_template.py`):
+  - under the first button (`.proof-guides`), a row of the two links;
+  - under the big figures (`.guides`), the two as poster-size lines (up to
+    96px) with "Every clipping guide on the blog" under them;
+  - under the plans (`.guide-price`), "How we compare to others";
+  - at the close, under the last buttons (`.end-guides`), the row again.
+- "How to make money clipping" goes to `/blog/how-clippers-make-money`; "How we
+  compare to others" to `/compare`.
+- The FAQ answers both searches ("How do clippers make money?", "How does
+  Highlightz compare to other clipping tools?"), so the FAQ schema built from
+  that markup carries them too.
+- Held by `tests/test_landing_guides.py`. Checked on desktop and phone: no
+  sideways scroll, no console errors.
+
 ## Clip Editor: the whole video downloaded once, seeks are local (2026-12-08)
 
 After the storyboard shipped the owner sent a screenshot of its blurry frame

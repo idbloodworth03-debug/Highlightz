@@ -14485,6 +14485,21 @@ LANDING_HTML = """<!DOCTYPE html>
   .proof-act{margin-top:var(--s-6);display:flex;align-items:center;gap:var(--s-4);flex-wrap:wrap}
   .proof-note{font-family:var(--mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;
     color:rgba(255,255,255,.62);margin:0}
+  /* THE GUIDES, SAID OUT LOUD (owner, 2026-12-08: "advertise the blog page on
+     the landing page use key words like 'how to make money clipping' and 'how
+     we compare to others' in big letters around the landing page"). Four
+     places, all inside the existing sections (the page is held at eight):
+     under the first button, a poster-size pair under the figures, one line
+     under the plans, and the pair again at the close. The words are the
+     searches people make, and they are the links' own text. */
+  .proof-guides,.end-guides{margin:var(--s-5) 0 0;display:flex;flex-wrap:wrap;gap:var(--s-3) var(--s-6)}
+  .proof-guides a,.end-guides a{font-family:var(--sans);font-weight:800;letter-spacing:-.02em;
+    font-size:clamp(18px,1.8vw,24px);line-height:1.2;color:var(--white);
+    text-decoration:underline;text-decoration-color:var(--ember);text-decoration-thickness:2px;
+    text-underline-offset:6px;text-shadow:0 2px 24px rgba(0,0,0,.6);transition:color var(--dur-fast)}
+  .proof-guides a:hover,.end-guides a:hover{color:var(--ember)}
+  .proof-guides a:active,.end-guides a:active{transform:translateY(1px)}
+  .proof-guides span,.end-guides span{color:var(--ember)}
   /* THE FAN. Three flat screens, one dominant in the centre, the outer two
      bleeding off the viewport. Real shadows between layers, no tilt, no
      device chrome. Heights come from the images' own ratio (1200x750). */
@@ -14531,6 +14546,24 @@ LANDING_HTML = """<!DOCTYPE html>
     .bignums{grid-template-columns:minmax(0,1fr);gap:var(--s-7)}
     .bign-n{font-size:clamp(48px,15vw,72px)}
   }
+  /* The poster-size pair under the figures, and the one line under the plans. */
+  .guides{margin-top:var(--s-9);padding-top:var(--s-8);border-top:1px solid var(--hair);
+    display:grid;gap:var(--s-7);justify-items:center}
+  .guide{display:grid;justify-items:center;gap:var(--s-3);max-width:100%;color:var(--ink)}
+  .guide-k{color:var(--ink-3)}
+  .guide-t{font-family:var(--sans);font-weight:800;letter-spacing:-.04em;line-height:.98;
+    font-size:clamp(36px,6.4vw,96px);color:var(--white);text-wrap:balance;
+    transition:color var(--dur-fast) var(--ease)}
+  .light .guide-t{color:var(--paper-ink)}
+  .guide-t span{display:inline-block;color:var(--ember);transition:transform var(--dur-fast) var(--ease)}
+  .guide:hover .guide-t{color:var(--ember)}
+  .guide:hover .guide-t span{transform:translateX(var(--s-2))}
+  .guide:active{transform:translateY(1px)}
+  .guides-all{font-family:var(--mono);font-size:12px;letter-spacing:.16em;text-transform:uppercase;
+    color:var(--ink-2);text-decoration:underline;text-decoration-color:var(--ember);text-underline-offset:4px}
+  .guides-all:hover{color:var(--ink)}
+  .guide-price{justify-items:start;text-align:left;margin-top:var(--s-8)}
+  .guide-price .guide-t{font-size:clamp(32px,5vw,72px)}
 
   /* ══ 4. CATCHES. Hard cut to paper: the rail and the shelf. ══ */
   .catches{padding-top:var(--s-9);padding-bottom:var(--s-9);overflow:hidden}
@@ -14940,6 +14973,7 @@ LANDING_HTML = """<!DOCTYPE html>
       <a href="/login" class="btn btn-go btn-lg">Start clipping free</a>
       <p class="proof-note">Free plan &middot; one channel, Twitch or Kick &middot; no card &middot; <!--FREETIME_SHORT--></p>
     </div>
+    <p class="proof-guides"><a href="/blog/how-clippers-make-money">How to make money clipping <span aria-hidden="true">&rarr;</span></a><a href="/compare">How we compare to others <span aria-hidden="true">&rarr;</span></a></p>
     <!--SALE_TAG-->
   </div>
   <div class="fan">
@@ -14956,7 +14990,13 @@ LANDING_HTML = """<!DOCTYPE html>
      Black. One line, then the figures. Rendered per request from the clip
      counter (BIGNUMS); the digits count up on entry. -->
 <section class="numbers" id="numbers" aria-label="By the numbers">
-  <div class="wrap"><!--BIGNUMS--></div>
+  <div class="wrap"><!--BIGNUMS-->
+    <div class="guides">
+      <a class="guide" href="/blog/how-clippers-make-money"><span class="k guide-k">Free guide</span><span class="guide-t">How to make money clipping <span aria-hidden="true">&rarr;</span></span></a>
+      <a class="guide" href="/compare"><span class="k guide-k">Side by side</span><span class="guide-t">How we compare to others <span aria-hidden="true">&rarr;</span></span></a>
+      <a class="guides-all" href="/blog">Every clipping guide on the blog</a>
+    </div>
+  </div>
 </section>
 
 <!-- ══ 4. CATCHES ═════════════════════════════════════════════════════════════
@@ -15061,6 +15101,7 @@ LANDING_HTML = """<!DOCTYPE html>
     <h2 class="disp l-h" id="pricing-h">Pricing</h2>
     <!--SALE_PRICING-->
     <!--PRICING-->
+    <a class="guide guide-price" href="/compare"><span class="k guide-k">Before you pick a plan</span><span class="guide-t">How we compare to others <span aria-hidden="true">&rarr;</span></span></a>
     <!-- The Clip Editor, marketed (owner, 2026-09-15). It lives inside the
          pricing section under the plans, cut from them by a hairline the way
          the FAQ is, because the page is built on a fixed eight-section rhythm
@@ -15103,6 +15144,7 @@ LANDING_HTML = """<!DOCTYPE html>
       <a href="/login" class="btn btn-go btn-lg">Start clipping free</a>
       <a href="/tutorial" class="btn btn-ghost btn-lg">Read the walkthrough</a>
     </div>
+    <p class="end-guides"><a href="/blog/how-clippers-make-money">How to make money clipping <span aria-hidden="true">&rarr;</span></a><a href="/compare">How we compare to others <span aria-hidden="true">&rarr;</span></a></p>
     <!--SALE_END-->
   </div>
 </section>
@@ -17107,6 +17149,17 @@ def _faq() -> str:
          "No. It runs on a transparent mathematical formula you can read. Watch the score move in "
          "real time on the Live Streams screen, then open any clip to see which signals fired and "
          "how strongly."),
+        # The two searches the page now advertises in big letters
+        # (owner, 2026-12-08), answered here as well, so the FAQ schema built
+        # from this markup carries them to search engines.
+        ("How do clippers make money?",
+         "Mostly from clipping campaigns, which pay for the views your clips of a streamer or a "
+         "brand get, and from TikTok's and YouTube's own creator programs. Our guide, "
+         "<a href=\"/blog/how-clippers-make-money\">how to make money clipping</a>, lists where to get paid in 2026, "
+         "what 1,000 views is worth on each, and how to make clips that get views."),
+        ("How does Highlightz compare to other clipping tools?",
+         "Side by side with Opus Clip and Eklipse, on what each one does and what each one costs, "
+         "on our page <a href=\"/compare\">how we compare to others</a>."),
         ("What if I don't like the clips it takes?",
          "Every clip lands in your review queue first. Approve the keepers, reject the misses. The "
          "formula learns from each decision: rejections raise that channel's bar, approvals lower "
