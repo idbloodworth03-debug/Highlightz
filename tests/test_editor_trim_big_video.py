@@ -149,13 +149,49 @@ def test_the_storyboard_stands_in_while_a_seek_waits():
 # afterwards had the source's sound and fetched nothing from the server.
 
 def test_the_whole_video_is_downloaded_once_in_folded_pieces():
-    helper = JS[JS.index("async function edFetchWhole("):JS.index("function ClipEditor(")]
-    assert "if (bufN >= ED_LOCAL_FOLD) { parts.push(new Blob(buf));" in helper, \
+    helper = JS[JS.index("// THE WHOLE VIDEO, LOCAL"):JS.index("function ClipEditor(")]
+    body = helper[helper.index("async function edReadBody("):helper.index("async function edFetchWhole(")]
+    assert "if (bufN >= ED_LOCAL_FOLD) { parts.push(new Blob(buf));" in body, \
         "the file would sit in memory twice while downloading"
-    assert "if (total > cap)" in helper and "if (got > cap)" in helper
-    assert "if (gone()) { reader.cancel()" in helper, "closing the editor must stop the download"
-    assert "if (total && got !== total) return null;" in helper, "a cut-short download must not be used"
-    assert "saveData" in JS and "(pointer: coarse)" in JS
+    assert "if (stop()) { reader.cancel()" in body, "closing the editor must stop the download"
+    assert "if (want && len !== want) { tick(-len); return null; }" in body, \
+        "a cut-short piece must not be used"
+    whole = helper[helper.index("async function edFetchWhole("):]
+    assert "const ED_PIECE = 8 << 20, ED_AT_ONCE = 3;" in helper
+    assert "if (!total || total > cap)" in whole
+    assert "for (let k = 1; k < ED_AT_ONCE; k++) jobs.push(worker());" in whole
+    assert "if (first.status !== 206) {" in whole, "a server that ignores Range must still work"
+    assert "if (failed || gone() || parts.some(x => !x)) return null;" in whole
+    assert "saveData" in helper and "(pointer: coarse)" in helper
+
+
+# Then "it still takes a long time to download". Production (owner's paste):
+# 8 CPUs, load 0.5, the newest editor videos 30-52 MB, so the time is the
+# transfer. A video is now downloaded at most once.
+
+def test_a_video_just_uploaded_here_is_not_downloaded_back():
+    assert "edMemPut(up.id, file); edCachePut(up.id, file);" in JS
+    ed = _editor()
+    start = ed[ed.index("const [startSrc] = useState(() => {"):ed.index("const pinch = useRef(null);")]
+    assert "const b = ED_MEM.get(clip.id);" in start and "URL.createObjectURL(b)" in start
+    # Same bytes as the server's copy: nothing on the way in rewrites them.
+    lib = Path("src/uploads/library.py").read_text()
+    save = lib[lib.index("async def save_stream("):lib.index("def _drop_sidecars(")]
+    assert "f.write(chunk)" in save and "os.replace(tmp, final)" in save
+    assert "ffmpeg" not in save, "the stored file is no longer the uploaded one: drop edMemPut on upload"
+
+
+def test_a_downloaded_video_is_kept_in_the_browser_and_cleared_on_sign_out():
+    ed = _editor()
+    eff = ed[ed.index("let blob = await edCacheGet(clip.id);"):ed.index("return () => { gone = true; };\n  }, [dur, clip.id]);")]
+    assert "edMemPut(clip.id, blob); edCachePut(clip.id, blob);" in eff
+    assert "URL.revokeObjectURL(localUrl.current)" in ed
+    assert "edCacheForget(clip.id);" in ed, "a copy that will not play would be kept"
+    assert JS.count("Promise.all([edCacheClear(), fetch('/logout',{method:'POST'})])") == 2
+    assert "await edCacheClear(); window.location.href='/login';" in JS   # account deleted
+    assert "edCacheForget(m.upload_id);" in JS and "edCacheForget(id);" in JS
+    helper = JS[JS.index("async function edCachePut("):JS.index("function edCacheForget(")]
+    assert "while (idx.length && total > cap)" in helper, "the store would grow without end"
 
 
 def test_the_editor_switches_to_the_local_copy_without_losing_the_edit():

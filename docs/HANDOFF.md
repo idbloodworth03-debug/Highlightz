@@ -11714,8 +11714,28 @@ copy is a new byte-range request and a wait on the network.
   back to the server's copy, at the same spot.
 - Limits: 700 MB, or 160 MB on a phone / a device under 4 GB / Data Saver
   (those stay on the server copy for bigger files). Read in pieces folded into
-  Blobs every 8 MB, so memory never holds it twice. Kept 10 minutes after the
-  editor closes, so reopening the same video is instant.
+  Blobs every 8 MB, so memory never holds it twice.
+- Then the owner: "it still takes a long time to download". Their run of
+  `scripts/editor_speed_check.py` showed an idle server with CPUs to spare and
+  small editor videos (30-52 MB, a 3-minute one at about 2.3 Mbps), so a
+  server-made smaller editing copy would save about half at most: the time is
+  the transfer. So a video is now downloaded at most once:
+  - **Uploaded from this tab:** the server stores the exact bytes
+    (`save_stream`), so the editor plays the user's own File. No download.
+    (A test fails if `save_stream` ever starts rewriting files.)
+  - **Kept in the browser:** a downloaded or uploaded video goes into Cache
+    Storage (`hz-editor-videos-v1`, index in localStorage `hz_ed_videos`),
+    oldest out past 2 GB (400 MB on phones). Reopening it, even after a reload
+    or another day, needs no download. Removed when the upload is deleted;
+    everything cleared on sign-out and on account deletion.
+  - **First download:** 8 MB byte ranges, three at a time (faster than one
+    stream on many connections), one retry per piece; a server that ignores
+    Range still works as one stream.
+  - Measured locally: upload then edit, no download and the editor on the
+    File at once; reopen after a reload, from the store with zero range
+    requests; a fresh browser on a 200 Mbps line, 184 MB in 11 s in 22 pieces,
+    three at once. `fetch()` of a `blob:` URL is refused by the page's CSP
+    (connect-src), which is why the export reads the Blob directly.
 - The CSP gained `media-src 'self' blob:` (a blob video was refused). The
   export reads its audio from the downloaded Blob, so an export no longer
   downloads the whole file again.

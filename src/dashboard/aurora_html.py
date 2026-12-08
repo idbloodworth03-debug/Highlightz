@@ -6625,7 +6625,7 @@ function AccountScreen({ me, connections = [], accountsOn = false, embedded = fa
     setDeleting(true); setDelErr('');
     try {
       const r = await fetch('/account', {method:'DELETE'});
-      if (r.ok) { window.location.href='/login'; return; }
+      if (r.ok) { await edCacheClear(); window.location.href='/login'; return; }
       const d = await r.json().catch(()=>({}));
       setDelErr(d.detail||'Delete failed — try again');
     } catch { setDelErr('Network error — try again'); }
@@ -6726,7 +6726,7 @@ function AccountScreen({ me, connections = [], accountsOn = false, embedded = fa
               <div style={{fontSize:12,color:'var(--fg-3)',marginTop:4}}>Signed in with {signedInWith}</div>
             </div>
             <button className="rd-btn sm danger" style={{flexShrink:0}}
-              onClick={()=>fetch('/logout',{method:'POST'}).then(()=>{location.href='/login';})}>
+              onClick={()=>Promise.all([edCacheClear(), fetch('/logout',{method:'POST'})]).then(()=>{location.href='/login';})}>
               Sign out
             </button>
           </div>
@@ -8486,14 +8486,27 @@ function EdTimeline({ dur, inPt, outPt, thumbs, headRef, disabled, onIn, onOut, 
 // THE WHOLE VIDEO, LOCAL (owner, 2026-12-08, after the storyboard shipped:
 // "still taking too long to load"). Each seek on the server's copy is a fresh
 // byte-range request and a wait for the network; on a big file that is the
-// "Loading the video…" pause every time a bar moves. So the editor downloads
-// the whole file once, in the background, and then plays from that copy,
-// where a seek is only a decode. Read in pieces and folded into Blobs every
-// few MB, so the page never holds the file twice in memory. A phone, a weak
-// device or Data Saver keeps a lower ceiling: the server's copy still works.
+// "Loading the video…" pause every time a bar moves. So the editor plays from
+// a copy in the browser, where a seek is only a decode. Then "it still takes
+// a long time to download": production showed an idle 8-CPU server and small
+// files (about 52 MB for 3 minutes), so the time is the transfer itself. So a
+// video is downloaded at most once:
+//   - one just uploaded from this tab IS the file the server stored (byte for
+//     byte, src/uploads/library.py save_stream): the editor plays that File,
+//     nothing to download;
+//   - a downloaded one is kept in the browser's Cache Storage (most recently
+//     opened first, up to a cap), so opening it again, even another day, is
+//     instant; cleared on sign-out and when the upload is deleted;
+//   - the first download goes in 8 MB pieces, three at a time, which is
+//     faster than one stream on many connections, and is read into Blobs
+//     piece by piece, so the page never holds the file twice in memory.
+// A phone, a weak device or Data Saver keeps lower ceilings, and the server's
+// copy always works meanwhile.
 const ED_LOCAL_CAP = 700e6, ED_LOCAL_CAP_SMALL = 160e6;
 const ED_LOCAL_FOLD = 8 << 20;
-let ED_LOCAL = null;          // { id, url }: the last one, so reopening it is instant
+const ED_PIECE = 8 << 20, ED_AT_ONCE = 3;
+const ED_CACHE = 'hz-editor-videos-v1', ED_CACHE_IDX = 'hz_ed_videos';
+const ED_MEM = new Map();     // upload id -> Blob (a File uploaded here, or a download): this tab
 
 function edLocalCap() {
   try {
@@ -8504,28 +8517,132 @@ function edLocalCap() {
   } catch (e) { return ED_LOCAL_CAP_SMALL; }
 }
 
+function edMemPut(id, blob) {
+  ED_MEM.delete(id); ED_MEM.set(id, blob);
+  const keep = edLocalCap() === ED_LOCAL_CAP ? 3 : 1;
+  while (ED_MEM.size > keep) ED_MEM.delete(ED_MEM.keys().next().value);
+}
+
+// Cache Storage, with a small index in localStorage for "oldest first out".
+// Every step is best effort: a browser without either just downloads again.
+const edKey = id => '/uploads/' + id + '/file';
+function edIdx() { try { return JSON.parse(localStorage.getItem(ED_CACHE_IDX) || '[]'); } catch (e) { return null; } }
+function edIdxSave(a) { try { localStorage.setItem(ED_CACHE_IDX, JSON.stringify(a)); return true; } catch (e) { return false; } }
+function edCacheCap() { const c = edLocalCap(); return c === ED_LOCAL_CAP ? 2e9 : (c ? 400e6 : 0); }
+
+async function edCacheGet(id) {
+  try {
+    if (!window.caches) return null;
+    const idx = edIdx();
+    if (!idx || !idx.some(e => e.id === id)) return null;
+    const r = await (await caches.open(ED_CACHE)).match(edKey(id));
+    if (!r) return null;
+    const blob = await r.blob();
+    edIdxSave(idx.map(e => e.id === id ? { ...e, at: Date.now() } : e));
+    return blob.size ? blob : null;
+  } catch (e) { return null; }
+}
+
+async function edCachePut(id, blob) {
+  try {
+    const cap = edCacheCap();
+    if (!window.caches || !cap || !blob || blob.size > cap / 2) return;
+    let idx = edIdx();
+    if (!idx) return;
+    idx = idx.filter(e => e.id !== id).sort((x, y) => x.at - y.at);
+    const c = await caches.open(ED_CACHE);
+    let total = idx.reduce((n, e) => n + e.size, 0) + blob.size;
+    while (idx.length && total > cap) { const old = idx.shift(); total -= old.size; await c.delete(edKey(old.id)); }
+    await c.put(edKey(id), new Response(blob, { headers: { 'Content-Type': blob.type || 'video/mp4' } }));
+    idx.push({ id, size: blob.size, at: Date.now() });
+    if (!edIdxSave(idx)) await c.delete(edKey(id));
+  } catch (e) {}
+}
+
+function edCacheForget(id) {
+  ED_MEM.delete(id);
+  try {
+    const idx = edIdx();
+    if (idx) edIdxSave(idx.filter(e => e.id !== id));
+    if (window.caches) caches.open(ED_CACHE).then(c => c.delete(edKey(id))).catch(() => {});
+  } catch (e) {}
+}
+
+// Sign-out: nothing of this account's videos stays in the browser.
+function edCacheClear() {
+  ED_MEM.clear();
+  try { localStorage.removeItem(ED_CACHE_IDX); } catch (e) {}
+  try { return window.caches ? caches.delete(ED_CACHE).catch(() => {}) : Promise.resolve(); }
+  catch (e) { return Promise.resolve(); }
+}
+
+// One response read to the end, folded into Blobs every few MB. `tick` gets
+// each chunk's size; false if cut short or the editor went away.
+async function edReadBody(r, want, tick, stop) {
+  const reader = r.body.getReader();
+  const parts = []; let buf = [], bufN = 0, len = 0;
+  for (;;) {
+    if (stop()) { reader.cancel().catch(() => {}); tick(-len); return null; }
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf.push(value); bufN += value.length; len += value.length; tick(value.length);
+    if (bufN >= ED_LOCAL_FOLD) { parts.push(new Blob(buf)); buf = []; bufN = 0; }
+  }
+  parts.push(new Blob(buf));
+  if (want && len !== want) { tick(-len); return null; }
+  return new Blob(parts);
+}
+
 async function edFetchWhole(url, onPct, gone) {
   const cap = edLocalCap();
   if (!cap || !window.ReadableStream) return null;
-  const r = await fetch(url, { credentials: 'same-origin' });
-  if (!r.ok || !r.body) return null;
-  const total = +(r.headers.get('content-length') || 0);
-  const reader = r.body.getReader();
-  if (total > cap) { reader.cancel().catch(() => {}); return null; }
-  const parts = []; let buf = [], bufN = 0, got = 0, shown = -1;
-  for (;;) {
-    if (gone()) { reader.cancel().catch(() => {}); return null; }
-    const { done, value } = await reader.read();
-    if (done) break;
-    buf.push(value); bufN += value.length; got += value.length;
-    if (got > cap) { reader.cancel().catch(() => {}); return null; }
-    if (bufN >= ED_LOCAL_FOLD) { parts.push(new Blob(buf)); buf = []; bufN = 0; }
-    const pct = total ? Math.min(99, Math.floor(got / total * 100)) : -1;
+  // The first piece also tells the size (Content-Range).
+  const first = await fetch(url, { headers: { Range: 'bytes=0-' + (ED_PIECE - 1) } });
+  if (!first.ok || !first.body) return null;
+  const type = first.headers.get('content-type') || 'video/mp4';
+  // "bytes 0-8388607/184451565": the size is after the slash (no regex:
+  // this page is a Python string, where a backslash is a bug).
+  const cr = first.headers.get('content-range') || '';
+  const whole = parseInt(cr.slice(cr.lastIndexOf('/') + 1), 10);
+  const total = first.status === 206 ? (whole > 0 ? whole : 0) : +(first.headers.get('content-length') || 0);
+  if (!total || total > cap) { first.body.cancel().catch(() => {}); return null; }
+  let got = 0, shown = -1, failed = false;
+  const tick = k => {
+    got += k;
+    const pct = Math.max(0, Math.min(99, Math.floor(got / total * 100)));
     if (pct !== shown) { shown = pct; onPct(pct); }
+  };
+  const stop = () => failed || gone();
+  if (first.status !== 206) {
+    // The server sent the whole file: one stream, as before.
+    const b = await edReadBody(first, total, tick, stop);
+    return b && !gone() ? new Blob([b], { type }) : null;
   }
-  if (total && got !== total) return null;
-  parts.push(new Blob(buf));
-  return new Blob(parts, { type: r.headers.get('content-type') || 'video/mp4' });
+  const n = Math.ceil(total / ED_PIECE), parts = new Array(n);
+  const span = i => [i * ED_PIECE, Math.min(total, (i + 1) * ED_PIECE) - 1];
+  const piece = async (r, i) => {
+    const [a, z] = span(i);
+    const b = r.status === 206 ? await edReadBody(r, z - a + 1, tick, stop) : null;
+    if (b) parts[i] = b;
+    return !!b;
+  };
+  let next = 1;
+  const worker = async () => {
+    while (!stop() && next < n) {
+      const i = next++, [a, z] = span(i);
+      let ok = false;
+      for (let tries = 0; tries < 2 && !ok && !stop(); tries++) {      // one retry per piece
+        try { ok = await piece(await fetch(url, { headers: { Range: 'bytes=' + a + '-' + z } }), i); }
+        catch (e) { ok = false; }
+      }
+      if (!ok) failed = true;
+    }
+  };
+  const jobs = [piece(first, 0).then(ok => { if (!ok) failed = true; })];
+  for (let k = 1; k < ED_AT_ONCE; k++) jobs.push(worker());
+  await Promise.all(jobs);
+  if (failed || gone() || parts.some(x => !x)) return null;
+  return new Blob(parts, { type });
 }
 
 function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms = [], schedulerOn = false, autoEditOn = false, me = null }) {
@@ -8648,12 +8765,12 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
   const localBlob = useRef(null);
   const swapRef = useRef(null);
   const [localPct, setLocalPct] = useState(null);
-  // Opened again in this tab: start on the copy already downloaded.
+  // Just uploaded from this tab, or downloaded already in it: start on that.
   const [startSrc] = useState(() => {
-    if (!ED_LOCAL || ED_LOCAL.id !== clip.id) return clip.url;
-    clearTimeout(ED_LOCAL.drop);
-    localUrl.current = ED_LOCAL.url; localBlob.current = ED_LOCAL.blob;
-    return ED_LOCAL.url;
+    const b = ED_MEM.get(clip.id);
+    if (!b) return clip.url;
+    localBlob.current = b; localUrl.current = URL.createObjectURL(b);
+    return localUrl.current;
   });
   const pinch = useRef(null);
 
@@ -9055,31 +9172,28 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
     return () => { gone = true; sbRef.current = null; };
   }, [dur, clip.id]);
 
-  // The whole file, once the first frame is up (so it never delays that),
-  // for the local copy the paint loop switches to. The server's copy keeps
-  // working meanwhile. Kept for ten minutes after the editor closes, so
-  // reopening the same video does not download it again.
+  // The local copy, once the first frame is up (so it never delays that):
+  // from the browser's store when it was opened before, else downloaded
+  // (edFetchWhole) and kept. The server's copy keeps working meanwhile.
   useEffect(() => {
     if (!dur || localUrl.current) return;
     let gone = false;
-    setLocalPct(0);
-    edFetchWhole(clip.url, p => { if (!gone) setLocalPct(p); }, () => gone).then(blob => {
+    (async () => {
+      let blob = await edCacheGet(clip.id);
+      if (!blob && !gone) {
+        setLocalPct(0);
+        blob = await edFetchWhole(clip.url, p => { if (!gone) setLocalPct(p); }, () => gone).catch(() => null);
+        if (blob && !gone) { edMemPut(clip.id, blob); edCachePut(clip.id, blob); }
+      }
       if (gone) return;
       setLocalPct(null);
-      if (!blob) return;
-      if (ED_LOCAL) { clearTimeout(ED_LOCAL.drop); URL.revokeObjectURL(ED_LOCAL.url); }
-      ED_LOCAL = { id: clip.id, blob, url: URL.createObjectURL(blob), drop: 0 };
-      localUrl.current = ED_LOCAL.url; localBlob.current = blob;
-    }).catch(() => { if (!gone) setLocalPct(null); });
+      if (!blob || localUrl.current) return;
+      localBlob.current = blob; localUrl.current = URL.createObjectURL(blob);
+    })();
     return () => { gone = true; };
   }, [dur, clip.id]);
-  useEffect(() => () => {
-    const keep = ED_LOCAL;
-    if (!keep || keep.id !== clip.id) return;
-    keep.drop = setTimeout(() => {
-      if (ED_LOCAL === keep) { URL.revokeObjectURL(keep.url); ED_LOCAL = null; }
-    }, 10 * 60e3);
-  }, [clip.id]);
+  // The editor's own URL for it goes with the editor; the Blob stays kept.
+  useEffect(() => () => { if (localUrl.current) URL.revokeObjectURL(localUrl.current); }, []);
   // A local copy the browser will not play: back to the server's copy, at
   // the same spot, and never try the local one again for this video.
   useEffect(() => {
@@ -9089,7 +9203,7 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
       const bad = localUrl.current;
       if (!bad || v.src !== bad) return;
       localUrl.current = null; localBlob.current = null;
-      if (ED_LOCAL && ED_LOCAL.url === bad) { URL.revokeObjectURL(bad); ED_LOCAL = null; }
+      edCacheForget(clip.id);                // and do not keep a copy that will not play
       const at = swapRef.current ? swapRef.current.t : (targetRef.current != null ? targetRef.current : 0);
       swapRef.current = { t: at, at: performance.now() };
       targetRef.current = at; pendingSeek.current = at;
@@ -11686,6 +11800,7 @@ function UploadScreen({ me, uploadsOn = true, importOn = false, captionsOn = fal
           setUploads(p=>p.some(u=>u.id===m.upload.id)?p:[m.upload,...p]);
           if(m.quota) setQuota(m.quota);
         } else if(m.event==='upload_removed'){
+          edCacheForget(m.upload_id);
           setUploads(p=>p.filter(u=>u.id!==m.upload_id));
           setAeJobs(p=>{ if(!p[m.upload_id]) return p; const n = {...p}; delete n[m.upload_id]; return n; });
           if(m.quota) setQuota(m.quota);
@@ -11718,6 +11833,9 @@ function UploadScreen({ me, uploadsOn = true, importOn = false, captionsOn = fal
         // insert and the broadcast can't produce two cards.
         try{
           const up = JSON.parse(xhr.responseText);
+          // The server keeps these exact bytes: the editor plays this File
+          // instead of downloading it back (edFetchWhole).
+          edMemPut(up.id, file); edCachePut(up.id, file);
           setUploads(p=>p.some(u=>u.id===up.id)?p:[up,...p]);
           // Open the editor on the clip that just landed. Uploading is a means
           // to editing, so making the user find a button afterwards is pure
@@ -11756,7 +11874,7 @@ function UploadScreen({ me, uploadsOn = true, importOn = false, captionsOn = fal
 
   const del = async id=>{
     const r = await fetch('/uploads/'+id,{method:'DELETE'});
-    if(r.ok){ setUploads(p=>p.filter(u=>u.id!==id)); load(); }
+    if(r.ok){ edCacheForget(id); setUploads(p=>p.filter(u=>u.id!==id)); load(); }
   };
 
   // Plan gate mirrors the backend 403 with an upgrade card rather than a form
@@ -14732,7 +14850,7 @@ function RdApp() {
           );
         })}
         <span className="sp"/>
-        <button className="rd-navitem" style={{background:'none',border:'none',cursor:'pointer',color:'inherit'}} title="Sign out" onClick={()=>fetch('/logout',{method:'POST'}).then(()=>{location.href='/login';})}>
+        <button className="rd-navitem" style={{background:'none',border:'none',cursor:'pointer',color:'inherit'}} title="Sign out" onClick={()=>Promise.all([edCacheClear(), fetch('/logout',{method:'POST'})]).then(()=>{location.href='/login';})}>
           <span className="ic"><Icon name="logout" size={18}/></span>
           <span>Out</span>
         </button>
