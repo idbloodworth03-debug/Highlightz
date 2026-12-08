@@ -82,6 +82,16 @@ def loop(monkeypatch):
     monkeypatch.setattr(dash, "notify_clip_missed", _noop)
     monkeypatch.setattr(dash, "pending_room", lambda uid: (0, 200))
 
+    # A Kick clip is stored once its video lands (main._store_kick_when_cut);
+    # here it has always landed.
+    async def _landed(clip_id, timeout):
+        return True
+
+    async def _cue(clip_id):
+        return None
+    monkeypatch.setattr(dash, "wait_for_clip_file", _landed)
+    monkeypatch.setattr(dash, "on_clip_file_ready", _cue)
+
     def run(job, processor=None, kept=True):
         served = {"done": False}
 

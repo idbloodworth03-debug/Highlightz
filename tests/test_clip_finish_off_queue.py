@@ -73,6 +73,16 @@ def env(monkeypatch):
     monkeypatch.setattr(M._refusals, "clear", _clear)
     M._twitch_in_flight.clear()
 
+    # A Kick clip is stored once its video lands (main._store_kick_when_cut);
+    # here it has always landed.
+    async def _landed(clip_id, timeout):
+        return True
+
+    async def _cue(clip_id):
+        return None
+    monkeypatch.setattr(dash, "wait_for_clip_file", _landed)
+    monkeypatch.setattr(dash, "on_clip_file_ready", _cue)
+
     def run(jobs, start, seconds=0.4):
         """Serve `jobs` to the real loop; `start(job)` is the processor's."""
         todo = list(jobs)
@@ -221,8 +231,8 @@ def test_at_most_poll_slots_checks_run_at_once_and_the_queue_still_moves(env, mo
 
 
 def test_a_kick_clip_is_still_finished_in_line(env, monkeypatch):
-    """Kick has no clip to wait for: start() returns the finished record and
-    the queue stores it itself, as before."""
+    """Kick has no clip to wait for: start() returns the finished record,
+    stored once its video lands (2026-12-08), and nothing is left in flight."""
     run, M = env
 
     async def start(job):

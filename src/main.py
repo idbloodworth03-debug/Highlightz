@@ -382,10 +382,9 @@ async def _fall_back(job, reason: str) -> None:
             _fallback_misses.pop((job.user_id, job.channel), None)
             log.info("twitch_fallback_clip", clip_id=job.clip_id, channel=job.channel,
                      user_id=job.user_id, reason=reason)
-            # The record did not exist when the cut finished, so what that cue
-            # does for a record (its picture, the library copy, Autopilot) is
-            # done now.
-            await dashboard_api.on_clip_file_ready(job.clip_id)
+            # The record did not exist when the cut finished: tell the tab the
+            # video is there, and do what that cue does for a record now.
+            await _announce_stored_file(job)
     except asyncio.CancelledError:
         raise
     except Exception as exc:
@@ -399,6 +398,70 @@ async def _fall_back(job, reason: str) -> None:
             _twitch_in_flight.pop(job.user_id, None)
         if not kept:
             _discard_clip_file(job)
+
+
+# A KICK CLIP ARRIVES WITH ITS VIDEO (owner, 2026-12-08: "when a clip lands
+# it has like 5-10 seconds before I can view it"). A Kick clip is nothing but
+# the file the stream worker cuts, which lands after the moment's tail has
+# been broadcast and buffered; the card used to appear at the trigger and sit
+# on "Cutting the video now" until then. It is now stored the way the Twitch
+# fallback stores a recording (`_fall_back`): once the cut is whole, off the
+# queue so the next job is not held up, and counted in flight meanwhile so the
+# queue cap still holds. No video in time means no card, said as a failed
+# clip: a Kick card with nothing behind it could never play.
+#
+# Not for the Clip button (`_is_manual`): no stream worker cuts a file for a
+# manual job, so waiting for one would only lose it.
+def _start_kick_store(job, meta) -> None:
+    _twitch_in_flight[job.user_id] = _twitch_in_flight.get(job.user_id, 0) + 1
+    task = asyncio.create_task(_store_kick_when_cut(job, meta),
+                               name=f"finish-clip-{job.clip_id[:8]}")
+    _finishing.add(task)
+    task.add_done_callback(_finishing.discard)
+
+
+async def _store_kick_when_cut(job, meta) -> None:
+    kept = False
+    try:
+        tail = job.clip_post_roll or job.post_roll
+        due = float(job.created_at) + tail + settings.clip_capture_segment_s * 2 + 1.0
+        wait = max(_FALLBACK_MIN_WAIT_S, due - time.time() + _FALLBACK_FILE_MARGIN_S)
+        if not await dashboard_api.wait_for_clip_file(job.clip_id, wait):
+            log.warning("kick_clip_no_file", clip_id=job.clip_id, channel=job.channel,
+                        user_id=job.user_id, waited_s=round(wait))
+            await _tell_clip_failed(job)
+            return
+        kept = await _clip_succeeded(job, meta)
+        if kept:
+            await _announce_stored_file(job)
+    except asyncio.CancelledError:
+        raise
+    except Exception as exc:
+        _log_clip_error(job, exc)
+        await _tell_clip_failed(job)
+    finally:
+        left = _twitch_in_flight.get(job.user_id, 0) - 1
+        if left > 0:
+            _twitch_in_flight[job.user_id] = left
+        else:
+            _twitch_in_flight.pop(job.user_id, None)
+        if not kept:
+            _discard_clip_file(job)
+
+
+async def _announce_stored_file(job) -> None:
+    """A record stored AFTER its video landed. The cut's own clip_file_ready
+    went out before the card existed, so the open tab dropped it, and the
+    clip_ready that carries the card says nothing about a file: without this
+    the card sat on "Cutting the video now" over a video already on disk.
+    Then what the cut's cue does for a record (its picture, the library copy,
+    Autopilot), which found no record the first time."""
+    try:
+        await dashboard_api.broadcast({"event": "clip_file_ready", "clip_id": job.clip_id},
+                                      user_id=job.user_id)
+    except Exception:
+        pass
+    await dashboard_api.on_clip_file_ready(job.clip_id)
 
 
 def _log_clip_error(job, exc: BaseException) -> None:
@@ -618,6 +681,11 @@ async def run_clip_processor() -> None:
                                            name=f"finish-clip-{job.clip_id[:8]}")
                 _finishing.add(task)
                 task.add_done_callback(_finishing.discard)
+                handed_off = True
+                continue
+            if job.platform == "kick" and not _is_manual(job):
+                # Its card waits for its video: see _store_kick_when_cut.
+                _start_kick_store(job, started)
                 handed_off = True
                 continue
             kept = await _clip_succeeded(job, started)

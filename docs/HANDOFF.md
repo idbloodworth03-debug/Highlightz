@@ -11695,6 +11695,23 @@ Tests: `tests/test_audit_nov24.py`, the three journal tests in
 `tests/test_funnel.py` rewritten for the new rule. Browser: every screen for
 Pro, Free and staff at 390 and 1440, no console errors, no failed requests.
 
+## A Kick clip's card arrives with its video (2026-12-08)
+
+Owner: "when a clip lands it has like 5-10 seconds before I can view it" (on
+Kick; not age restriction, which only changes how a Twitch clip plays). A Kick
+clip is only the file the stream worker cuts after the moment's tail is
+buffered, and its card used to be stored at the trigger and sit on "Cutting
+the video now". `main._store_kick_when_cut` now stores it once the cut is
+whole (`wait_for_clip_file`, the Twitch fallback's timing), off the queue and
+counted in `_twitch_in_flight` meanwhile; no video in time means no card and a
+`clip_failed` toast. `_announce_stored_file` then sends `clip_file_ready` for
+the stored card (the cut's own one went out before the card existed and was
+dropped, and `clip_ready` carries no file flag) and runs the cut's cue. The
+Twitch fallback had the same gap and uses it too. NOT for the Clip button
+(`_is_manual`): nothing cuts a file for a manual job, so a manual Kick clip
+is still stored at once and still has no video (open, 2026-12-08). Tests:
+`tests/test_kick_clip_waits_for_video.py`.
+
 ## Kick Highlights: what viewers clip on Kick, in Clip Review (2026-12-08)
 
 Owner: "is there a way to see what other people are clipping on kick like how

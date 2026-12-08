@@ -537,9 +537,11 @@ def test_the_terms_and_the_privacy_policy_say_it_only_while_it_is_true():
 
 def test_no_new_event_was_invented_for_it():
     """Realtime contract: the clip arrives as every clip does (notify_clip_ready)
-    and the messages ride `clip_failed` and `refusals_changed`, both handled."""
+    and the messages ride `clip_failed` and `refusals_changed`, both handled;
+    a record stored after its video landed says so with the cut's own
+    `clip_file_ready` (2026-12-08)."""
     src = pathlib.Path("src/main.py").read_text()
     block = src[src.index("# ── When Twitch will not make the clip"):src.index("def _log_clip_error(")]
-    assert set(__import__("re").findall(r'"event": "([a-z_]+)"', block)) == {"clip_failed"}
-    for event in ("clip_failed", "refusals_changed"):
+    assert set(__import__("re").findall(r'"event": "([a-z_]+)"', block)) == {"clip_failed", "clip_file_ready"}
+    for event in ("clip_failed", "refusals_changed", "clip_file_ready"):
         assert f"msg.event==='{event}'" in DASHBOARD_HTML
