@@ -51,7 +51,8 @@ def test_reachs_own_list_gives_the_live_campaigns_and_nothing_else():
     rows = reach.parse_reach(REACH_PAGE)
     assert [r["title"] for r in rows] == ["$10,000 Ohnepixel x Caedrel Campaign", "Yugi $3,000 Pool Campaign"]
     assert rows[0] == {"title": "$10,000 Ohnepixel x Caedrel Campaign", "name": "Ohnepixel",
-                       "budget": 10000, "url": "https://reachclipping.com/Ohnepixel"}
+                       "budget": 10000, "url": "https://reachclipping.com/Ohnepixel",
+                       "card_img": "https://reachclipping.com/x.png"}
     assert all("MVR" not in json.dumps(r) for r in rows), "MVR is shown: nothing says what it means"
 
 
@@ -290,3 +291,47 @@ def test_reachs_own_campaign_offers_no_find():
     r = reach.attach_channels([{"title": "$1,000 REACH Clipping Campaign", "name": "REACH",
                                 "url": "https://reachclipping.com/REACH", "join": ""}], {})[0]
     assert r["channels"] == [] and r["find"] == ""
+
+
+# ── pictures (owner, 2026-12-08: "they all have pictures on the site is it
+# possible to get those pictures?") ─────────────────────────────────────────
+
+def test_the_card_picture_is_the_wide_one_not_the_avatar():
+    inner = ('<img alt="Ohnepixel avatar" src="https://cdn.example/pfp.png" width="40">'
+             '<img alt="" width="1200" height="675" src="/_next/image?url=%2Fb.png&amp;w=1200&amp;q=75">')
+    assert reach.card_image(inner, reach.REACH_LIST) == "https://reachclipping.com/_next/image?url=%2Fb.png&w=1200&q=75"
+
+
+def test_only_https_pictures_are_kept():
+    assert reach.card_image('<img src="data:image/png;base64,AAA"><img src="http://x.example/a.png">',
+                            reach.REACH_LIST) == ""
+    assert reach.share_image('<meta property="og:image" content="javascript:alert(1)">', reach.REACH_LIST) == ""
+
+
+def test_the_share_image_stands_in_and_the_sites_default_does_not():
+    pages = {f"https://reachclipping.com/c{i}": {"at": 0, "ch": [], "img": "https://reach.example/default.png"}
+             for i in range(5)}
+    pages["https://reachclipping.com/c0"]["img"] = "https://reach.example/lacy.jpg"
+    rows = [{"title": f"Campaign {i}", "name": f"N{i}", "url": f"https://reachclipping.com/c{i}", "join": "",
+             "card_img": ""} for i in range(5)]
+    rows[1]["card_img"] = "https://reach.example/card1.jpg"
+    reach.attach_channels(rows, pages)
+    assert rows[0]["image"] == "https://reach.example/lacy.jpg"          # its own share image
+    assert rows[1]["image"] == "https://reach.example/card1.jpg"         # the list's card first
+    assert rows[2]["image"] == "", "the site's default share image shown as a campaign's picture"
+    assert all("card_img" not in r for r in rows)
+
+
+def test_a_read_keeps_the_pictures_and_pages_read_before_pictures_are_read_again():
+    pages = {k: v.replace("<h1>", '<meta property="og:image" content="https://cdn.reach.example/' + k.rsplit("/", 1)[1] + '.jpg"><h1>', 1)
+             for k, v in PAGES.items()}
+    reach._state["pages"] = {u: {"at": 9e12, "ch": []} for u in pages}    # cached before pictures
+    asyncio.run(reach.refresh(_fetch(BIG_REACH, STORE_PAGE, pages)))
+    assert _by_title("Yugi $3,000 Pool Campaign")["image"] == "https://cdn.reach.example/Yugi.jpg"
+
+
+def test_the_card_shows_it_without_telling_reach_who_is_looking():
+    js = Path("src/dashboard/aurora_html.py").read_text()
+    card = js[js.index("function ReachCampaigns("):js.index("// Above the Clip Library while someone is posting")]
+    assert 'referrerPolicy="no-referrer"' in card and "onError={e => { e.currentTarget.style.display = 'none'; }}" in card
+    assert 'className="cmp-img rch-img"' in card

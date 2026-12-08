@@ -10,7 +10,7 @@ links)? Read-only; it changes nothing and prints only public page facts.
 
     cd /opt/highlightz && venv/bin/python scripts/reach_campaigns_check.py
 
-And which channel each live campaign's Watch button will add:
+And which channel each live campaign's Watch button will add, and its picture:
 
     cd /opt/highlightz && venv/bin/python scripts/reach_campaigns_check.py channels
 """
@@ -126,15 +126,18 @@ def channels() -> None:
     print(f"== {len(rows)} live campaigns")
     pages = {}
     for r in rows:
-        ch = reach.channels_in(get(r["url"])[2])
-        if not ch and r.get("join") and r["join"] != r["url"]:
-            ch = reach.channels_in(get(r["join"])[2])
-        pages[r["url"]] = {"at": 0, "ch": ch}
+        page = get(r["url"])[2]
+        ch, img = reach.channels_in(page), reach.share_image(page, r["url"])
+        if (not ch or not img) and r.get("join") and r["join"] != r["url"]:
+            other = get(r["join"])[2]
+            ch, img = ch or reach.channels_in(other), img or reach.share_image(other, r["join"])
+        pages[r["url"]] = {"at": 0, "ch": ch, "img": img}
     reach.attach_channels(rows, pages)
     for r in rows:
         btn = (", ".join(c["platform"] + "/" + c["login"] for c in r["channels"])
                or ("Find " + r["find"] if r["find"] else "(no button)"))
         print(f"  {r['title'][:60]:60}  ->  {btn}")
+        print(f"  {'':60}     picture: {r['image'][:110] or '(none)'}")
 
 
 if __name__ == "__main__":

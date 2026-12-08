@@ -863,8 +863,9 @@ body.hz-player .rd-sugbadge{animation:none;box-shadow:0 3px 14px -3px rgba(184,1
 .rch-acts{margin-top:auto;padding-top:4px;display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px}
 .rch-plat{font-size:12px;font-weight:600;opacity:.75}
 .rch-watching{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;color:var(--live)}
-.rch-head{display:flex;align-items:center;gap:8px}
 .rch-on{font-size:12px;font-weight:700;color:var(--fg-3);letter-spacing:.04em}
+.rch-img{text-decoration:none}
+.rch-img .cmp-status.live{background:rgba(10,8,14,.78)}
 .rch-go{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;color:var(--acc);text-decoration:none}
 .cmp-chip.tag{color:var(--acc)}
 .cmp-streamers.big .cmp-chip{font-size:14px;padding:8px 16px}
@@ -13198,8 +13199,16 @@ function ReachCampaigns({ data, watching, onWatch, onFind }) {
       <div className="cmp-grid">
         {rows.map(r => (
           <div key={r.url} className="cmp-card rch-card">
+            {/* The campaign's own picture, from Reach (src/campaigns/reach.py),
+                loaded with no referrer; the plain header if it fails. */}
+            <a className="cmp-img rch-img" href={r.url} target="_blank" rel="noopener noreferrer" tabIndex={-1} aria-hidden="true">
+              <Icon name="trophy" size={32}/>
+              {r.image && <img src={r.image} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer"
+                onError={e => { e.currentTarget.style.display = 'none'; }}/>}
+              <span className="cmp-status live">Live</span>
+            </a>
             <div className="cmp-body">
-              <div className="rch-head"><span className="cmp-status live">Live</span><span className="rch-on">on Reach</span></div>
+              <span className="rch-on">On Reach</span>
               <a className="cmp-title rch-title" href={r.url} target="_blank" rel="noopener noreferrer">{r.title}</a>
               <div className="cmp-meta">
                 <span className="cmp-pool">{campMoney(r.budget)}</span>

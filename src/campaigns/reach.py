@@ -19,8 +19,13 @@ public pages, both read from production on 2026-12-08 as a signed-out visitor
 
 So: read both every REFRESH_S, take the live campaigns from Reach's own list,
 add the pay and budget used from the storefront by title, and keep what was
-read with the time it was read. Only facts and a link out, in our own layout:
-no pictures and none of Reach's wording beyond the campaign's own title. MVR is
+read with the time it was read. Facts, the campaign's picture and a link out,
+in our own layout, none of Reach's wording beyond the campaign's own title.
+The picture (owner, 2026-12-08: "they all have pictures on the site is it
+possible to get those pictures?") is the one Reach's list shows on the card,
+else the campaign page's own share image (og:image, published for exactly
+this: a link to the page shown with its picture). Loaded by the browser from
+Reach with no referrer; never copied to our server. MVR is
 not shown: nothing published says what it stands for.
 
 Never wrong rather than always full: a page that stops parsing leaves the last
@@ -115,6 +120,49 @@ def _safe_url(href: str, base: str) -> str:
     return f"https://{p.hostname}{p.path}"          # no query: no tracking tags carried over
 
 
+def _attrs(tag: str) -> dict:
+    return {k.lower(): _html.unescape(v) for k, v in re.findall(r'([A-Za-z_:-]+)\s*=\s*"([^"]*)"', tag)}
+
+
+def _img_url(src: str, base: str) -> str:
+    """An https picture URL, made absolute; anything else is no picture."""
+    if not src or src.startswith("data:"):
+        return ""
+    u = urljoin(base, src.strip())
+    return u if urlsplit(u).scheme == "https" and len(u) <= 800 else ""
+
+
+def card_image(inner: str, base: str) -> str:
+    """The picture on a campaign's card in the list: the widest one, and not
+    an avatar or a logo when there is anything else."""
+    best, score = "", None
+    for i, tag in enumerate(re.findall(r"<img\b([^>]*)>", inner, re.I)):
+        a = _attrs(tag)
+        url = _img_url(a.get("src") or a.get("data-src") or "", base)
+        if not url:
+            continue
+        small = any(w in (a.get("alt", "") + " " + url).lower() for w in ("avatar", "pfp", "profile", "logo", "icon"))
+        try:
+            width = int(a.get("width") or 0)
+        except ValueError:
+            width = 0
+        s_ = (0 if small else 1, width, -i)
+        if score is None or s_ > score:
+            best, score = url, s_
+    return best
+
+
+def share_image(page: str, base: str) -> str:
+    """A page's og:image (or twitter:image)."""
+    for tag in re.findall(r"<meta\b([^>]*)>", page, re.I):
+        a = _attrs(tag)
+        if (a.get("property") or a.get("name") or "").lower() in ("og:image", "twitter:image"):
+            url = _img_url(a.get("content", ""), base)
+            if url:
+                return url
+    return ""
+
+
 def _links(page: str) -> list[tuple[str, str]]:
     return re.findall(r'<a\b[^>]*\bhref="([^"]+)"[^>]*>(.*?)</a>', page, re.S | re.I)
 
@@ -134,7 +182,8 @@ def parse_reach(page: str) -> list[dict]:
             continue
         url = _safe_url(href, REACH_LIST)
         if url:
-            out.append({"title": title, "name": t[1][:60], "budget": budget, "url": url})
+            out.append({"title": title, "name": t[1][:60], "budget": budget, "url": url,
+                        "card_img": card_image(inner, REACH_LIST)})
     return out
 
 
@@ -231,12 +280,25 @@ def related(login: str, r: dict) -> bool:
     return any(w in lg or lg in w for w in words)
 
 
+def _site_default_images(pages: dict) -> set[str]:
+    """A share image on most campaign pages is the site's default, not a
+    campaign's picture."""
+    imgs = [p.get("img") for p in pages.values() if p.get("img")]
+    if len(imgs) < 4:
+        return set()
+    return {u for u in set(imgs) if imgs.count(u) >= max(3, len(pages) / 2)}
+
+
 def attach_channels(rows_: list[dict], pages: dict) -> list[dict]:
     """Each row with its channels: those its page links that are the
     campaign's own (related), the site's own dropped, at most MAX_CHANNELS;
-    and the name "Find" searches for when there are none (never Reach itself)."""
+    the name "Find" searches for when there are none (never Reach itself);
+    and its picture (the list card's, else the page's own share image)."""
     chrome = _site_chrome(pages)
+    defaults = _site_default_images(pages)
     for r in rows_:
+        shared = (pages.get(r["url"]) or {}).get("img") or ""
+        r["image"] = r.pop("card_img", "") or (shared if shared not in defaults else "")
         page = pages.get(r["url"]) or pages.get(r.get("join") or "") or {}
         ch = [c for c in page.get("ch") or [] if tuple(c) not in chrome and related(c[1], r)]
         r["channels"] = [{"platform": c[0], "login": c[1]} for c in ch[:MAX_CHANNELS]]
@@ -278,17 +340,20 @@ async def _read_pages(get, rows_: list[dict]) -> None:
     Reach's own page, then its Content Rewards page if that named none."""
     now = time.time()
     pages = _state.setdefault("pages", {})
-    todo = [r for r in rows_ if now - (pages.get(r["url"]) or {}).get("at", 0) > CHANNEL_TTL_S]
+    # Read when new, a week old, or read before pictures were kept.
+    todo = [r for r in rows_ if now - (pages.get(r["url"]) or {}).get("at", 0) > CHANNEL_TTL_S
+            or "img" not in (pages.get(r["url"]) or {})]
     gate = asyncio.Semaphore(PAGE_READS_AT_ONCE)
 
     async def one(r: dict) -> None:
         async with gate:
             page = await get(r["url"]) if urlsplit(r["url"]).hostname in _HOSTS else ""
-            ch = channels_in(page)
-            if not ch and r.get("join") and r["join"] != r["url"]:
-                ch = channels_in(await get(r["join"]))
+            ch, img = channels_in(page), share_image(page, r["url"])
+            if (not ch or not img) and r.get("join") and r["join"] != r["url"]:
+                other = await get(r["join"])
+                ch, img = ch or channels_in(other), img or share_image(other, r["join"])
             if page or ch:                       # an unreadable page is tried again next time
-                pages[r["url"]] = {"at": now, "ch": ch}
+                pages[r["url"]] = {"at": now, "ch": ch, "img": img}
     await asyncio.gather(*(one(r) for r in todo))
     live = {r["url"] for r in rows_}
     for url in [u for u in pages if u not in live and now - pages[u].get("at", 0) > CHANNEL_TTL_S]:

@@ -11748,6 +11748,16 @@ clipping campaigns that are going on in reach so people can clip them".
   or sits inside one. Every right match above passes; tjr stays on TJR's own
   campaign only; the rest get "Find <name>". Reach's own campaign ("REACH")
   gets no Find button. Held by the PROD rows in `tests/test_reach_campaigns.py`.
+- **Pictures** ("they all have pictures on the site is it possible to get those
+  pictures?"): the card's picture from Reach's list (the widest image in the
+  card, not an avatar or logo), else the campaign page's own share image
+  (og:image, which sites publish for link previews), unless that image is on
+  most pages (the site's default). https only. Shown as the card's header like
+  our own campaigns, loaded by the browser straight from Reach with
+  `referrerPolicy="no-referrer"`, never copied to our server; a failed picture
+  falls back to the plain header. Pages cached before pictures were kept are
+  read once more for them. `scripts/reach_campaigns_check.py channels` prints
+  each campaign's picture too.
 
 ## Landing page: the guides in big letters (2026-12-08)
 
