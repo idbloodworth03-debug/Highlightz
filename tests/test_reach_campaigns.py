@@ -242,7 +242,7 @@ def test_the_buttons_add_through_the_normal_add_and_find_hands_the_name_to_live_
     card = js[js.index("function ReachCampaigns("):js.index("// Above the Clip Library while someone is posting")]
     assert "onClick={() => watch(c)}" in card and "'Watch ' + c.login" in card
     assert "watching.has(k)" in card and "Watching {c.login}" in card
-    assert "onClick={() => onFind(r.name)}" in card and "Find {r.name}" in card
+    assert "onClick={() => onFind(r.find)}" in card and "Find {r.find}" in card
     assert "<a " in card and "<button" in card and '<a key={r.url} className="cmp-card' not in card, \
         "buttons inside a link: the card must not be one big <a>"
     assert "onWatch={(login, platform)=>addStream(login," in js, "the add skipped the normal path (limits, opt-outs)"
@@ -250,3 +250,43 @@ def test_the_buttons_add_through_the_normal_add_and_find_hands_the_name_to_live_
     assert "prefill:addPrefill,onPrefillUsed:()=>setAddPrefill(null)," in js
     panel = js[js.index("function AddStreamPanel("):js.index("const addChannel = async (login) => {")]
     assert "onChInput(prefill.q);" in panel and "inputRef.current.focus()" in panel
+
+
+# PRODUCTION, 2026-12-08 (`scripts/reach_campaigns_check.py channels`): the
+# Content Rewards fallback page carries a promotion for TJR's campaign, and
+# kick/tjr landed on 12 of 34 cards. Rows and pages below are that run's shape.
+PROD = [
+    ("$10,000 Ohnepixel x Caedrel Campaign", "Ohnepixel", [["kick", "tjr"]], []),
+    ("$7,500 Emiru Clipping Campaign", "Emiru", [["kick", "tjr"]], []),
+    ("SypherPK $7,500 Clipping Campaign", "SypherPK", [["kick", "tjr"]], []),
+    ("TJR $100,000 Clipping Campaign", "TJR", [["kick", "tjr"]], [("kick", "tjr")]),
+    ("Yugi $3,000 Pool Campaign", "Yugi", [["twitch", "yugi2x"]], [("twitch", "yugi2x")]),
+    ("$9,000 Jason Pool Campaign", "Jason", [["twitch", "jasontheween"]], [("twitch", "jasontheween")]),
+    ("YourRAGE $7,500 Pool Campaign", "YourRAGE", [["twitch", "yourragegaming"]], [("twitch", "yourragegaming")]),
+    ("$5,000 Lauren Hamden GTA 6 Clipping Campaign", "Lauren Hamden", [["twitch", "laurenhamdenn"]],
+     [("twitch", "laurenhamdenn")]),
+    ("$3,000 JShock Pool Campaign", "JShock", [["twitch", "jshock9nine"]], [("twitch", "jshock9nine")]),
+    ("$5,000 Clix Pool Campaign [November]", "Clix", [["twitch", "clix"]], [("twitch", "clix")]),
+    ("$15,000 CORE GAMING Campaign", "CORE", [["kick", "tjr"]], []),
+]
+
+
+def _prod_rows():
+    rows = [{"title": t, "name": n, "url": f"https://reachclipping.com/x{i}", "join": ""}
+            for i, (t, n, _, _) in enumerate(PROD)]
+    pages = {r["url"]: {"at": 0, "ch": ch} for r, (_, _, ch, _) in zip(rows, PROD)}
+    return reach.attach_channels(rows, pages)
+
+
+@pytest.mark.parametrize("i", range(len(PROD)))
+def test_only_the_campaigns_own_streamer_gets_a_watch_button(i):
+    r = _prod_rows()[i]
+    want = PROD[i][3]
+    assert [(c["platform"], c["login"]) for c in r["channels"]] == want, r["title"]
+    assert r["find"] == ("" if want else r["name"]), "no Watch and no Find, or both"
+
+
+def test_reachs_own_campaign_offers_no_find():
+    r = reach.attach_channels([{"title": "$1,000 REACH Clipping Campaign", "name": "REACH",
+                                "url": "https://reachclipping.com/REACH", "join": ""}], {})[0]
+    assert r["channels"] == [] and r["find"] == ""

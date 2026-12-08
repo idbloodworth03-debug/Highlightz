@@ -132,7 +132,8 @@ def channels() -> None:
         pages[r["url"]] = {"at": 0, "ch": ch}
     reach.attach_channels(rows, pages)
     for r in rows:
-        btn = ", ".join(c["platform"] + "/" + c["login"] for c in r["channels"]) or ("Find " + r["name"])
+        btn = (", ".join(c["platform"] + "/" + c["login"] for c in r["channels"])
+               or ("Find " + r["find"] if r["find"] else "(no button)"))
         print(f"  {r['title'][:60]:60}  ->  {btn}")
 
 

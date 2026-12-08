@@ -11739,6 +11739,15 @@ clipping campaigns that are going on in reach so people can clip them".
   <name>**: Live Streams with the name typed into the add box and the search
   open, for the user to pick. `scripts/reach_campaigns_check.py channels`
   prints, read-only, the button each live campaign gets on production.
+- **Production check, same day:** 34 live campaigns; every match from Reach's
+  own pages was right (yugi2x, clix, jasontheween, silky, lacy, pilat, arky,
+  yourragegaming, laurenhamdenn, threadguy, jshock9nine, yusuf7n), but kick/tjr
+  was on 12 cards: Content Rewards' campaign pages (the fallback) carry a
+  promotion for TJR's $100,000 campaign. Fix (`related`): a channel is offered
+  only if its login holds the campaign's streamer name or a word of its title,
+  or sits inside one. Every right match above passes; tjr stays on TJR's own
+  campaign only; the rest get "Find <name>". Reach's own campaign ("REACH")
+  gets no Find button. Held by the PROD rows in `tests/test_reach_campaigns.py`.
 
 ## Landing page: the guides in big letters (2026-12-08)
 

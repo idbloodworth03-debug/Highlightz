@@ -206,16 +206,42 @@ def _site_chrome(pages: dict) -> set[tuple[str, str]]:
     return {c for c, n in counts.items() if n >= max(3, len(seen) / 2)}
 
 
+# Words in a title that name nobody.
+_GENERIC = {"campaign", "clipping", "clip", "clips", "pool", "dedicated", "account", "weekly", "the",
+            "and", "for", "with", "youtube", "tiktok", "shorts", "reels", "prize", "budget", "live"}
+
+
+def related(login: str, r: dict) -> bool:
+    """Whether a channel is the campaign's own: its login holds the streamer's
+    name or a word of the title, or sits inside one. PRODUCTION, 2026-12-08
+    (scripts/reach_campaigns_check.py channels): Content Rewards' campaign
+    pages carry a promotion for TJR's $100,000 campaign, so kick/tjr was
+    offered on 12 of 34 cards (Ohnepixel, Emiru, SypherPK ...), and right on
+    one. Every correct match that run (yugi2x, jasontheween, yourragegaming,
+    laurenhamdenn, jshock9nine ...) was the name in the title; a channel that
+    is not is left to "Find", where the user picks."""
+    lg = re.sub(r"[^a-z0-9]", "", login.lower())
+    if len(lg) < 3:
+        return False
+    name = re.sub(r"[^a-z0-9]", "", (r.get("name") or "").lower())
+    if len(name) >= 3 and (name in lg or lg in name):
+        return True
+    words = {w for w in re.findall(r"[a-z0-9]+", ((r.get("name") or "") + " " + (r.get("title") or "")).lower())
+             if len(w) >= 3 and not w.isdigit() and w not in _GENERIC}
+    return any(w in lg or lg in w for w in words)
+
+
 def attach_channels(rows_: list[dict], pages: dict) -> list[dict]:
-    """Each row with its channels: those its page links, the site's own
-    dropped, the ones named in the campaign first, at most MAX_CHANNELS."""
+    """Each row with its channels: those its page links that are the
+    campaign's own (related), the site's own dropped, at most MAX_CHANNELS;
+    and the name "Find" searches for when there are none (never Reach itself)."""
     chrome = _site_chrome(pages)
     for r in rows_:
         page = pages.get(r["url"]) or pages.get(r.get("join") or "") or {}
-        named = _key(r.get("title", "") + " " + r.get("name", "")).replace(" ", "")
-        ch = [c for c in page.get("ch") or [] if tuple(c) not in chrome]
-        ch.sort(key=lambda c: 0 if c[1].replace("_", "").replace("-", "") in named else 1)
+        ch = [c for c in page.get("ch") or [] if tuple(c) not in chrome and related(c[1], r)]
         r["channels"] = [{"platform": c[0], "login": c[1]} for c in ch[:MAX_CHANNELS]]
+        name = (r.get("name") or "").strip()
+        r["find"] = "" if r["channels"] or re.sub(r"[^a-z0-9]", "", name.lower()) in _OWN else name
     return rows_
 
 

@@ -13219,9 +13219,9 @@ function ReachCampaigns({ data, watching, onWatch, onFind }) {
                             <Icon name="plus" size={12}/>{busy === k ? 'Adding…' : 'Watch ' + c.login}
                             <small className="rch-plat">{c.platform === 'kick' ? 'Kick' : 'Twitch'}</small></button>;
                     })
-                  : r.name && onFind
-                    ? <button className="rd-btn sm" onClick={() => onFind(r.name)} title={'Search for ' + r.name + ' in Live Streams'}>
-                        <Icon name="search" size={12}/>Find {r.name}</button>
+                  : r.find && onFind
+                    ? <button className="rd-btn sm" onClick={() => onFind(r.find)} title={'Search for ' + r.find + ' in Live Streams'}>
+                        <Icon name="search" size={12}/>Find {r.find}</button>
                     : null}
                 <a className="rch-go" href={r.url} target="_blank" rel="noopener noreferrer">Join on Reach <Icon name="link" size={12}/></a>
               </div>
