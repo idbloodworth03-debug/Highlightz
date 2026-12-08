@@ -364,6 +364,8 @@ a.rd-btn{text-decoration:none}
 .hz-salestrip-x{background:none;border:none;color:inherit;opacity:.7;font-size:16px;cursor:pointer;padding:4px 8px}
 .hz-salestrip-x:hover{opacity:1}
 .hz-saleline{margin-top:8px;font-size:12px;line-height:1.5;color:#ffe3a3}
+.pn-line{margin-top:8px;font-size:12px;line-height:1.5;color:var(--fg-2)}
+.pn-line b{color:var(--fg)}
 .rd-streams{display:flex;flex-direction:column;gap:8px;overflow-y:auto;padding-right:4px;min-height:0}
 .rd-stream{border-radius:var(--r-md);padding:12px;background:rgba(255,255,255,.025);border:1px solid var(--hair);transition:var(--dur-fast)}
 .rd-stream:hover{border-color:var(--hair-2);background:rgba(255,255,255,.045)}
@@ -6558,13 +6560,13 @@ function AccountScreen({ me, connections = [], accountsOn = false, embedded = fa
             <span style={{fontWeight:700,color:'var(--acc)'}}>{me.plan_label}</span>
           </div>}
           {sub==='active' && me.plan==='starter' && <div className="rd-field">
-            <div><div className="fl">Upgrade to Pro</div><div className="fd">10 streams, 200 pending clips, and the VOD scanner — $25/month</div></div>
+            <div><div className="fl">Upgrade to Pro</div><div className="fd">10 streams, 200 pending clips, and the VOD scanner — {(me.was_prices||{}).pro && <><s className="was-price">{me.was_prices.pro}</s>{' '}</>}{(me.prices||{}).pro || '$25/month'}</div></div>
             <a href="/billing/change?plan=pro" className="rd-btn grad" style={{textDecoration:'none',display:'inline-flex',gap:8,alignItems:'center'}}>
               <Icon name="zap" size={14}/>Upgrade
             </a>
           </div>}
           {sub==='active' && me.plan==='pro' && <div className="rd-field">
-            <div><div className="fl">Go Studio</div><div className="fd">30 streams, 1,000 pending clips, front of the line when the server is busy, clip videos kept {(me.plan_limits && me.plan_limits.keep_days) || 30} days, no fee on your campaigns and direct support — {(me.prices||{}).studio || '$250'}</div></div>
+            <div><div className="fl">Go Studio</div><div className="fd">30 streams, 1,000 pending clips, front of the line when the server is busy, clip videos kept {(me.plan_limits && me.plan_limits.keep_days) || 30} days, no fee on your campaigns and direct support — {(me.was_prices||{}).studio && <><s className="was-price">{me.was_prices.studio}</s>{' '}</>}{(me.prices||{}).studio || '$250'}</div></div>
             <a href="/billing/change?plan=studio" className="rd-btn grad" style={{textDecoration:'none',display:'inline-flex',gap:8,alignItems:'center'}}>
               <Icon name="zap" size={14}/>Upgrade
             </a>
@@ -6603,14 +6605,13 @@ function AccountScreen({ me, connections = [], accountsOn = false, embedded = fa
             <div><div className="fl">Want more?</div>
               <div className="fd">
                 Pro is {(me.was_prices||{}).pro && <><s className="was-price">{me.was_prices.pro}</s>{' '}</>}{(me.prices||{}).pro || '$25/month'} for 10 streams, 200 pending clips and the VOD scanner.
-                Studio is {(me.prices||{}).studio || '$250'} for 30 streams and the front of the line.
+                Studio is {(me.was_prices||{}).studio && <><s className="was-price">{me.was_prices.studio}</s>{' '}</>}{(me.prices||{}).studio || '$250'} for 30 streams and the front of the line.
                 <SaleLine me={me}/>
               </div></div>
             <a href="/billing/paywall" className="rd-btn grad" style={{textDecoration:'none',display:'inline-flex',gap:8,alignItems:'center'}}>
               <Icon name="zap" size={14}/>See plans
             </a>
           </div>}
-          {!isSubscribed && sub!=='past_due' && <div className="fd" style={{marginTop:12,fontSize:12,color:'var(--fg-2)'}}>Have a promo code? Enter it at checkout for 50% off your first month.</div>}
         </div>
 
         {/* Profile & Connected Platforms */}
@@ -10360,7 +10361,12 @@ function useSale(me) {
 function SaleLine({ me, plan = 'pro' }) {
   const sale = useSale(me);
   const p = sale && (sale.plans || []).find(x => x.key === plan);
-  if (!p) return null;
+  // No code to advertise (2026-12-08: "advertise the new pricing" instead):
+  // the plan's new, lower price with the old one struck, while it is lower.
+  if (!p) {
+    const was = ((me && me.was_prices) || {})[plan], now = ((me && me.prices) || {})[plan];
+    return was && now ? <div className="pn-line"><b>New lower price:</b> <s className="was-price">{was}</s> {now}</div> : null;
+  }
   return <div className="hz-saleline"><b>Holiday sale:</b> {p.sale} your first {p.per} with code <b>{sale.code}</b>, until {sale.last_day}.</div>;
 }
 function SaleStrip({ me }) {
@@ -10427,7 +10433,7 @@ function AutopilotScreen({ me, ap, onSaved, clips = {}, connections = [], captio
             through the clips you have already accepted. Included with Pro.
           </div>
           <a href="/billing/portal" className="rd-btn grad" style={{textDecoration:'none',display:'inline-flex',gap:8,alignItems:'center'}}>
-            <Icon name="zap" size={14}/>Upgrade to Pro — $25/month
+            <Icon name="zap" size={14}/>Upgrade to Pro — {((me||{}).prices||{}).pro || '$25/month'}
           </a>
           <SaleLine me={me}/>
         </div>
@@ -10833,7 +10839,7 @@ function ScheduleScreen({ me, queue = [], clips = {}, platforms = [], connection
             {schedulerPitch((me.features || {}).posting || [])}
           </div>
           <a href="/billing/portal" className="rd-btn grad" style={{textDecoration:'none',display:'inline-flex',gap:8,alignItems:'center'}}>
-            <Icon name="zap" size={14}/>Upgrade to Pro — $25/month
+            <Icon name="zap" size={14}/>Upgrade to Pro — {((me||{}).prices||{}).pro || '$25/month'}
           </a>
           <SaleLine me={me}/>
         </div>
@@ -11080,7 +11086,7 @@ function UploadScreen({ me, uploadsOn = true, importOn = false, captionsOn = fal
               Pro, along with the VOD scanner, 10 monitored streams and a 200-clip queue.
             </div>
             <a href="/billing/portal" className="rd-btn grad" style={{textDecoration:'none',display:'inline-flex',gap:8,alignItems:'center'}}>
-              <Icon name="zap" size={14}/>Upgrade to Pro — $25/month
+              <Icon name="zap" size={14}/>Upgrade to Pro — {((me||{}).prices||{}).pro || '$25/month'}
             </a>
             <SaleLine me={me}/>
           </div>
@@ -11404,7 +11410,7 @@ function VodScreen({ clips, me }) {
               with 10 monitored streams and a 200-clip review queue.
             </div>
             <a href="/billing/portal" className="rd-btn grad" style={{textDecoration:'none',display:'inline-flex',gap:8,alignItems:'center'}}>
-              <Icon name="zap" size={14}/>Upgrade to Pro — $25/month
+              <Icon name="zap" size={14}/>Upgrade to Pro — {((me||{}).prices||{}).pro || '$25/month'}
             </a>
             <SaleLine me={me}/>
           </div>
@@ -14051,7 +14057,7 @@ function RdApp() {
         </header>
         {me.subscription_status==='trialing' && <div style={{display:'flex',alignItems:'center',gap:8,padding:'8px 24px',background:'rgba(145,70,255,.1)',borderBottom:'1px solid rgba(145,70,255,.22)',fontSize:12,color:'var(--acc)',fontWeight:600}}>
           <span style={{width:7,height:7,borderRadius:'50%',background:'var(--live)',boxShadow:'0 0 8px var(--live)',flexShrink:0}}/>
-          <span>Free trial — {me.trial_days_left||0} day{(me.trial_days_left||0)===1?'':'s'} left. <span style={{color:'var(--fg-2)',fontWeight:500}}>{me.trial_converts?'Your card is charged when it ends — cancel before then and you pay nothing.':'Subscribe to keep access when it ends — promo codes get 50% off your first month.'}</span></span>
+          <span>Free trial — {me.trial_days_left||0} day{(me.trial_days_left||0)===1?'':'s'} left. <span style={{color:'var(--fg-2)',fontWeight:500}}>{me.trial_converts?'Your card is charged when it ends — cancel before then and you pay nothing.':'Subscribe to keep access when it ends.'}</span></span>
           <a href={me.trial_converts?'/billing/portal':'/billing/paywall'} style={{marginLeft:'auto',color:'#fff',background:'#9146ff',textDecoration:'none',padding:'4px 12px',borderRadius:8,fontWeight:700,whiteSpace:'nowrap'}}>{me.trial_converts?'Manage':'Subscribe'}</a>
         </div>}
         {/* A failing card (2026-11-16): on every screen until it is fixed.

@@ -224,32 +224,42 @@ PLAN_LIMITS: dict[str, dict] = {
                 _AHEAD: True},
 }
 
-# PRO IS $15 A MONTH FOR GOOD (owner, 2026-12-08), with the old $25 struck
-# through beside it. The number comes from PRO_PRICE, which
-# scripts/pro_price_15.py writes in the same .env write as the $15 Stripe
-# price, so until it runs the site says (and Stripe bills) $25. Anything that
-# is not a whole number from 1 to the old price reads as the old price: the
-# page must never advertise a figure nobody chose.
+# PRO IS $15 A MONTH AND STUDIO $100 A YEAR FOR GOOD (owner, 2026-12-08),
+# each with its old price struck through beside it. The numbers come from
+# PRO_PRICE and STUDIO_PRICE, which scripts/pro_price_15.py and
+# scripts/studio_price_100.py write in the same .env write as the new Stripe
+# price, so until each runs the site says (and Stripe bills) the old one.
+# Anything that is not a whole number from 1 to the old price reads as the
+# old price: the page must never advertise a figure nobody chose.
 PRO_LIST_PRICE = 25
+STUDIO_LIST_PRICE = 250
+LIST_PRICES = {"pro": PRO_LIST_PRICE, "studio": STUDIO_LIST_PRICE}
+
+
+def _set_price(plan: str) -> int:
+    old = LIST_PRICES[plan]
+    try:
+        from config.settings import settings
+        v = int(getattr(settings, plan + "_price"))
+    except Exception:
+        return old
+    return v if 1 <= v <= old else old
 
 
 def _pro_price() -> int:
-    try:
-        from config.settings import settings
-        v = int(settings.pro_price)
-    except Exception:
-        return PRO_LIST_PRICE
-    return v if 1 <= v <= PRO_LIST_PRICE else PRO_LIST_PRICE
+    return _set_price("pro")
 
 
-PLAN_LIMITS["pro"]["price"] = _pro_price()
+PLAN_LIMITS["pro"]["price"] = _set_price("pro")
+PLAN_LIMITS["studio"]["price"] = _set_price("studio")
 
 
 def was_price(plan: str) -> int | None:
-    """The price struck through beside this plan's, or None: Pro's old $25,
-    while Pro sells for less."""
-    if plan == "pro" and PLAN_LIMITS["pro"]["price"] < PRO_LIST_PRICE:
-        return PRO_LIST_PRICE
+    """The price struck through beside this plan's, or None: the old price
+    (Pro $25, Studio $250) while the plan sells for less."""
+    old = LIST_PRICES.get(plan)
+    if old is not None and PLAN_LIMITS[plan]["price"] < old:
+        return old
     return None
 
 

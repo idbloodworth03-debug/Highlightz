@@ -1029,6 +1029,9 @@ def plan_for_price(price_id: str | None) -> str | None:
     # whoever is on it keeps Studio, the way Starter's subscribers keep theirs.
     if price_id == settings.stripe_price_id_studio_monthly:
         return "studio"
+    # Studio's $250 yearly price after $100 replaced it (2026-12-08).
+    if price_id == settings.stripe_price_id_studio_old:
+        return "studio"
     if price_id == settings.stripe_price_id:
         return "pro"   # grandfathered legacy $15 subscribers
     return None

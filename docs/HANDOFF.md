@@ -11695,6 +11695,41 @@ Tests: `tests/test_audit_nov24.py`, the three journal tests in
 `tests/test_funnel.py` rewritten for the new rule. Browser: every screen for
 Pro, Free and staff at 390 and 1440, no console errors, no failed requests.
 
+## Studio $100 a year, $250 struck; the code ads became new-price ads (2026-12-08)
+
+Owner: "I also updated the yearly one to 100$ now do the same thing and cross
+out the 250 also stop advertising the discount code and instead advertise the
+new pricing".
+
+- **Studio** works exactly like Pro below: `STUDIO_PRICE` (default 250) feeds
+  `PLAN_LIMITS["studio"]`; `plans.LIST_PRICES` holds both old prices and
+  `was_price` strikes either; `STRIPE_PRICE_ID_STUDIO_OLD` maps the $250
+  yearly price to Studio; the JSON-LD `highPrice` follows Studio's price.
+  `scripts/studio_price_100.py` (`--check` first if wanted) accepts
+  STRIPE_PRICE_ID_STUDIO as $250/yr, $250/mo (Studio never went yearly) or
+  $100/yr (already pointed at a price made by hand: it then finds the $250/yr
+  price on the product), finds or makes $100/yr, lists movers before changing
+  anything, writes STRIPE_PRICE_ID_STUDIO / _OLD / STUDIO_PRICE=100 /
+  STUDIO_INTERVAL=year (and _MONTHLY if that was the price) in one write,
+  updates the portal, and moves live $250/yr subscriptions with no proration.
+  **Studio MONTHLY subscribers are counted and left alone** (moving monthly
+  to yearly restarts billing and charges today) — the owner decides.
+- **No more code ads.** `HOLIDAY_SALE_CODE` now defaults to empty, and while
+  any plan sells for less than it did, `src/dashboard/price_news.py` takes
+  every sale placeholder instead (top bar, hero pill, a card at the top of
+  Pricing `id="new-prices"`, an open FAQ "Did the prices change?", the closing
+  line, the plans page's top line) and the sale is not shown even with a code
+  set (`holiday_sale.apply/paywall_pieces/for_app` defer to it). Shown only
+  while a price is really lower. The plans page's "promo code" note became
+  the new prices (or how to cancel); the app's two promo-code lines are gone;
+  every "$25/month" literal (four Upgrade buttons, Settings, the paywall's
+  "from", the sign-in note) reads the live price; the app's `SaleLine` shows
+  "New lower price: ~~$25/month~~ $15/month" under upgrade buttons. The
+  CLIPPER code itself still works in Stripe until it is switched off there.
+
+Tests: `tests/test_studio_price_100.py`, `tests/test_price_news.py`.
+Browser: landing at 1440 and 360 with both prices lowered, no overflow.
+
 ## Pro is $15 a month for good, $25 struck through (2026-12-08)
 
 Owner: "make the permanant price for pro 15$ and lets also put a slash through

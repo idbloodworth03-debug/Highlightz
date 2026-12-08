@@ -389,7 +389,11 @@ class Settings(BaseSettings):
     # the last day (to midnight US Pacific); HOLIDAY_SALE_CODE set to nothing
     # takes it down sooner. scripts/promo_check.py asks Stripe whether the
     # code really is what the page says.
-    holiday_sale_code: str = "CLIPPER"
+    # OFF since 2026-12-08 (owner: "stop advertising the discount code and
+    # instead advertise the new pricing"): the page advertises the lower
+    # prices instead (src/dashboard/price_news.py), and while those are live
+    # the sale is not shown even with a code set here.
+    holiday_sale_code: str = ""
     holiday_sale_percent: int = 50
     holiday_sale_last_day: str = "2027-01-01"
     # The plans the code works on, comma separated (owner, 2026-11-24: "make
@@ -683,7 +687,15 @@ class Settings(BaseSettings):
     # Pro's $25 price, once $15 replaced it: not sold, and the script moves
     # everyone off it, but anyone still on it is Pro (plan_for_price).
     stripe_price_id_pro_old: str = ""
-    stripe_price_id_studio: str = ""    # $250 a STUDIO_INTERVAL (2026-11-03)
+    stripe_price_id_studio: str = ""    # $STUDIO_PRICE a STUDIO_INTERVAL (2026-11-03)
+    # Studio's price, in dollars a STUDIO_INTERVAL (owner, 2026-12-08: "I also
+    # updated the yearly one to 100$ now do the same thing and cross out the
+    # 250"). scripts/studio_price_100.py writes STUDIO_PRICE=100 with the $100
+    # yearly price id, the way PRO_PRICE is written; 250 until it runs.
+    studio_price: int = 250
+    # Studio's $250 yearly price, once $100 replaced it: anyone still on it
+    # is Studio (plan_for_price).
+    stripe_price_id_studio_old: str = ""
     # Studio yearly (owner, 2026-11-24: "change the 250$ one to be a yearly
     # subscription now too instead ... keep the same price"). How often a NEW
     # Studio subscription is billed: every page that prints Studio's price

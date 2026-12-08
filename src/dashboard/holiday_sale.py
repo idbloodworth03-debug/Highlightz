@@ -209,6 +209,9 @@ def for_app(user: dict | None, now: datetime | None = None) -> dict | None:
     could use it: a code goes on a NEW subscription, so somebody already
     paying is not offered it. Staff always see it, to check how it looks.
     No account (a visitor on the plans page) counts as somebody new."""
+    from src.dashboard import price_news
+    if price_news.current():
+        return None             # the new prices are advertised instead (2026-12-08)
     sale = current(now)
     if not sale:
         return None
@@ -223,6 +226,10 @@ def for_app(user: dict | None, now: datetime | None = None) -> dict | None:
 def paywall_pieces(user: dict | None, now: datetime | None = None) -> dict[str, str]:
     """The plans page's placeholders: a line above the plans and the first
     payment's price on each plan the code is for. "" without a sale."""
+    from src.dashboard import price_news
+    news = price_news.current()
+    if news:
+        return price_news.paywall_pieces(news)
     keys = ["<!--SALE_PAYWALL-->"] + [f"<!--SALE_PAYWALL_{k}-->" for k in ("pro", "studio")]
     out = dict.fromkeys(keys, "")
     s = for_app(user, now)
@@ -337,7 +344,14 @@ def ribbon(sale: dict) -> str:
 
 def apply(html: str, now: datetime | None = None) -> str:
     """The landing page with the sale in it, or with its placeholders
-    removed when there is no sale."""
+    removed when there is no sale. While a plan sells for less than it did,
+    the page advertises the new prices instead and never the code (owner,
+    2026-12-08: "stop advertising the discount code and instead advertise the
+    new pricing"; src/dashboard/price_news.py)."""
+    from src.dashboard import price_news
+    news = price_news.current()
+    if news:
+        return price_news.apply(html, news)
     sale = current(now)
     for k, v in pieces(sale).items():
         html = html.replace(k, v)

@@ -3299,6 +3299,21 @@ def _checkout_trial_days(db_user: dict | None) -> int:
     return 0
 
 
+def _from_price() -> str:
+    """The cheapest plan on sale, the way the paywall's "from $X" says it."""
+    from src.billing.plans import price_text
+    return price_text("pro")
+
+
+def _paywall_note() -> str:
+    """The plans page's small print. It offered "50% off your first month"
+    with a promo code until 2026-12-08 (owner: "stop advertising the discount
+    code and instead advertise the new pricing"); now the new prices while
+    they are lower, and otherwise how to cancel."""
+    from src.dashboard import price_news
+    return price_news.note(price_news.current()) or "Cancel any time from the Settings tab."
+
+
 def _paywall_copy(kind: str) -> dict:
     """Paywall copy.
 
@@ -3317,16 +3332,16 @@ def _paywall_copy(kind: str) -> dict:
             "headline": "Your trial has ended",
             "subline":  ("hope you caught some great moments. Your account is on the "
                          "free plan now — one channel and a queue of 20. Pick a plan "
-                         "to open it back up, from $25/month, cancel anytime."),
-            "note":     "Have a promo code? Enter it at checkout for 50% off your first month.",
+                         "to open it back up, from " + _from_price() + ", cancel anytime."),
+            "note":     _paywall_note(),
         }
     if kind == "returning":
         return {
             "headline": "Restart your subscription",
             "subline":  ("welcome back. You are on the free plan in the meantime, so "
                          "nothing has stopped. Pick a plan and it starts right "
-                         "away — from $25/month, cancel anytime."),
-            "note":     "Have a promo code? Enter it at checkout for 50% off your first month.",
+                         "away — from " + _from_price() + ", cancel anytime."),
+            "note":     _paywall_note(),
         }
     # Says only what is open today (src/publish/release.py): this used to
     # promise YouTube and Instagram posting whatever the release state.
@@ -3342,9 +3357,9 @@ def _paywall_copy(kind: str) -> dict:
         "subline":  ("free covers one channel and a queue of 20 clips, which is "
                      "enough to see whether the detector earns its place. Paid "
                      "plans widen both, and Pro adds the VOD Scanner for streams "
-                     "that already happened, " + _pro + " — from $25/month, "
+                     "that already happened, " + _pro + " — from " + _from_price() + ", "
                      "cancel anytime."),
-        "note":     "Have a promo code? Enter it at checkout for 50% off your first month.",
+        "note":     _paywall_note(),
     }
 
 
@@ -17046,6 +17061,10 @@ LANDING_HTML = LANDING_HTML.replace("<!--PRICING-->", _pricing(), 1)
 LANDING_HTML = LANDING_HTML.replace(
     "then Pro $25/month or Studio $250/month.",
     "then Pro " + _plan_price_text("pro") + " or Studio " + _plan_price_text("studio") + ".", 1)
+# And the top of the range, which is Studio's price (2026-12-08: $100 once lowered).
+LANDING_HTML = LANDING_HTML.replace(
+    '"highPrice": "250.00"', '"highPrice": "%.2f"' % float(
+        __import__("src.billing.plans", fromlist=["PLAN_LIMITS"]).PLAN_LIMITS["studio"]["price"]), 1)
 LANDING_HTML = LANDING_HTML.replace("<!--FAQ-->", _faq(), 1)
 LANDING_HTML = LANDING_HTML.replace("<!--EDITOR-->", _editor_section(), 1)
 LANDING_HTML = LANDING_HTML.replace("<!--RAIL-->", _rail_html(), 1)
@@ -17188,6 +17207,8 @@ LOGIN_HTML = """<!DOCTYPE html>
 </html>"""
 # The sign-in page's note under the Twitch button, from the same helper as
 # the landing page's strap lines.
+# The sign-in page's "Plans start at" reads the plan table (Pro $15 once lowered, 2026-12-08).
+LOGIN_HTML = LOGIN_HTML.replace("Plans start at $25/month,", "Plans start at " + _from_price() + ",", 1)
 LOGIN_HTML = LOGIN_HTML.replace(
     "<!--FREETIME_NOTE-->",
     ("The free plan includes " + _free_time("long") + "."
@@ -17221,6 +17242,11 @@ PAYWALL_HTML = """<!DOCTYPE html>
     background:rgba(193,39,45,.2);border:1px solid rgba(255,227,163,.35);color:#f2eaf7}
   .sale-code{letter-spacing:.08em;color:#ffe3a3}
   .sale-note{margin:0 0 8px;font-size:12px;font-weight:700;color:#ffe3a3}
+  /* The new prices (src/dashboard/price_news.py) in the sale's place. */
+  .sale-top.pn-top{background:rgba(247,167,69,.12);border-color:rgba(247,167,69,.45)}
+  .pn-top s{color:#b9aec4;text-decoration-color:#f7a745;text-decoration-thickness:2px}
+  .pn-top b{color:#fff}
+  .pn-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
   .plan-feats{list-style:none;margin:0 0 16px;padding:0;flex:1}
   .plan-feats li{font-size:12px;color:#b9aec4;padding:4px 0 4px 16px;position:relative}
   .plan-feats li::before{content:'✓';position:absolute;left:0;color:#34d399;font-weight:800;font-size:12px}
@@ -17334,6 +17360,7 @@ def _paywall_plans() -> str:
 
 
 PAYWALL_HTML = PAYWALL_HTML.replace("<!--PAYWALLPLANS-->", _paywall_plans(), 1)
+
 
 
 
