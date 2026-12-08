@@ -246,7 +246,8 @@ def test_the_buttons_add_through_the_normal_add_and_find_hands_the_name_to_live_
     assert "onClick={() => onFind(r.find)}" in card and "Find {r.find}" in card
     assert "<a " in card and "<button" in card and '<a key={r.url} className="cmp-card' not in card, \
         "buttons inside a link: the card must not be one big <a>"
-    assert "onWatch={(login, platform)=>addStream(login," in js, "the add skipped the normal path (limits, opt-outs)"
+    assert "onWatch={watchChannel}" in js and "await addStream(login," in js, \
+        "the add skipped the normal path (limits, opt-outs)"
     assert "onFind={name=>{ setAddPrefill({q: name, at: Date.now()}); setRoute('streams'); }}" in js
     assert "prefill:addPrefill,onPrefillUsed:()=>setAddPrefill(null)," in js
     panel = js[js.index("function AddStreamPanel("):js.index("const addChannel = async (login) => {")]
@@ -335,3 +336,30 @@ def test_the_card_shows_it_without_telling_reach_who_is_looking():
     card = js[js.index("function ReachCampaigns("):js.index("// Above the Clip Library while someone is posting")]
     assert 'referrerPolicy="no-referrer"' in card and "onError={e => { e.currentTarget.style.display = 'none'; }}" in card
     assert 'className="cmp-img rch-img"' in card
+
+
+# Owner, 2026-12-08: "some of the streamers stream on kick so make sure that
+# redirects the user correctly to the kick side of the site if that is the
+# case". Live Streams lists only the side you are on, so a Kick channel added
+# from the Twitch side was added out of sight (TJR is kick/tjr on production).
+
+def test_watch_goes_to_the_channels_own_side_and_opens_it():
+    js = Path("src/dashboard/aurora_html.py").read_text()
+    w = js[js.index("const watchChannel = async(login, platform)=>{"):]
+    w = w[:w.index("\n  };") + 4]
+    assert "if(platform!==activePlatform) switchPlatform(platform);" in w
+    assert "setStreamFocus(ch);" in w and "setRoute('streams');" in w
+    assert "if(!have && !(await addStream(" in w, "an already-watched channel would be added again"
+    assert "return false;" in w, "a failed add (plan limit, opt-out) still switched screens"
+    assert "onWatch={watchChannel}" in js
+    add = js[js.index("const addStream = async(channel,preset,platform='twitch')=>{"):js.index("const watchChannel")]
+    assert "return false;}" in add and "return true;" in add
+    screen = js[js.index("function StreamsScreen("):js.index("function StreamsScreen(") + 1600]
+    assert "useEffect(()=>{ if(focus && streams[focus]){ setSel(focus);" in screen
+    assert "focus:streamFocus,onFocusUsed:()=>setStreamFocus(null)," in js
+
+
+def test_watching_opens_the_channel_on_its_side_too():
+    js = Path("src/dashboard/aurora_html.py").read_text()
+    card = js[js.index("function ReachCampaigns("):js.index("// Above the Clip Library while someone is posting")]
+    assert '<button key={k} className="rch-watching" onClick={() => onWatch && onWatch(c.login, c.platform)}' in card

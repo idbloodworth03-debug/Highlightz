@@ -11757,7 +11757,17 @@ clipping campaigns that are going on in reach so people can clip them".
   `referrerPolicy="no-referrer"`, never copied to our server; a failed picture
   falls back to the plain header. Pages cached before pictures were kept are
   read once more for them. `scripts/reach_campaigns_check.py channels` prints
-  each campaign's picture too.
+  each campaign's picture too. Production run: all 34 campaigns have their own picture
+  (Reach's R2 storage).
+- **Kick streamers go to the Kick side** ("some of the streamers stream on kick
+  so make sure that redirects the user correctly to the kick side of the site").
+  Live Streams lists only the side you are on, so a Kick channel added from the
+  Twitch side was added out of sight. Watch now (`watchChannel` in the App):
+  adds the channel if it is not watched yet (through `addStream`, which now
+  returns whether it worked; a refused add goes nowhere), switches to the
+  channel's side with the usual platform sweep, and opens Live Streams with it
+  selected (`focus` on StreamsScreen). "Watching <channel>" opens it the same
+  way. Find stays on the side you are on (no channel is known for it).
 
 ## Landing page: the guides in big letters (2026-12-08)
 

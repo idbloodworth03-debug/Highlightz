@@ -862,7 +862,9 @@ body.hz-player .rd-sugbadge{animation:none;box-shadow:0 3px 14px -3px rgba(184,1
 .rch-title:hover{text-decoration:underline}
 .rch-acts{margin-top:auto;padding-top:4px;display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px}
 .rch-plat{font-size:12px;font-weight:600;opacity:.75}
-.rch-watching{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;color:var(--live)}
+.rch-watching{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;color:var(--live)}
+.rch-watching:hover{text-decoration:underline}
+.rch-watching:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:4px}
 .rch-on{font-size:12px;font-weight:700;color:var(--fg-3);letter-spacing:.04em}
 .rch-img{text-decoration:none}
 .rch-img .cmp-status.live{background:rgba(10,8,14,.78)}
@@ -5485,11 +5487,14 @@ function ChannelPerformance() {
    What was actually wrong is that the count sits at 12px in a toolbar. So the
    count is promoted below, and nothing is duplicated. */
 function StreamsScreen({ streams, scores, profiles, histories, clips, activePlatform, onAdd, onRemove, onForce, me = null, clipMarks = {},
-                        prefill = null, onPrefillUsed = null,
+                        prefill = null, onPrefillUsed = null, focus = null, onFocusUsed = null,
                         onApprove = null, onReject = null, onOpen = null, onEdit = null, onGoReview = null }) {
   const streamsArr = Object.values(streams);
   const [sel, setSel] = useState(null);
   useEffect(()=>{ if(!sel&&streamsArr.length>0) setSel(streamsArr[0].channel); },[streamsArr.length]);
+  // Sent here for one channel (Watch on a campaign card): select it once it
+  // is in the list, which, after a switch to its side, is a moment later.
+  useEffect(()=>{ if(focus && streams[focus]){ setSel(focus); if(onFocusUsed) onFocusUsed(); } },[focus, streams]);
   const active = streams[sel]||streamsArr[0];
   // With no streams the add panel MUST still render — this is now the only
   // place a channel can be added, so an early return here would leave a new
@@ -13222,7 +13227,9 @@ function ReachCampaigns({ data, watching, onWatch, onFind }) {
                   ? r.channels.map(c => {
                       const k = c.platform + ':' + c.login;
                       return watching && watching.has(k)
-                        ? <span key={k} className="rch-watching"><Icon name="check" size={12}/>Watching {c.login}</span>
+                        ? <button key={k} className="rch-watching" onClick={() => onWatch && onWatch(c.login, c.platform)}
+                            title={'Open ' + c.login + ' in Live Streams (' + (c.platform === 'kick' ? 'Kick' : 'Twitch') + ')'}>
+                            <Icon name="check" size={12}/>Watching {c.login}<small className="rch-plat">{c.platform === 'kick' ? 'Kick' : 'Twitch'}</small></button>
                         : <button key={k} className="rd-btn sm grad" disabled={!!busy} onClick={() => watch(c)}
                             title={'Add ' + c.login + ' (' + (c.platform === 'kick' ? 'Kick' : 'Twitch') + ') to your Live Streams'}>
                             <Icon name="plus" size={12}/>{busy === k ? 'Adding…' : 'Watch ' + c.login}
@@ -14615,7 +14622,7 @@ function RdApp() {
   const addStream = async(channel,preset,platform='twitch')=>{
     try{
       const r=await fetch('/streams',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({channel,platform,preset})});
-      if(!r.ok){const e=await r.json();flash('Error: '+(e.detail||'failed'));return;}
+      if(!r.ok){const e=await r.json();flash('Error: '+(e.detail||'failed'));return false;}
       const s=await r.json();
       // Use s.channel (backend-normalised, lowercased) as the key so the
       // subsequent WebSocket stream_added event doesn't create a duplicate entry.
@@ -14628,7 +14635,25 @@ function RdApp() {
       // flips on the first add: it gates the welcome overlay, not the wake.
       if (first) { try { localStorage.setItem('hz_welcome_seen','1'); } catch {} }
       setWake({channel:s.channel, platform:s.platform||platform, score:0});
-    }catch{flash('Failed to add stream');}
+      return true;
+    }catch{flash('Failed to add stream'); return false;}
+  };
+  // WATCH, FROM A CAMPAIGN CARD (owner, 2026-12-08: "some of the streamers
+  // stream on kick so make sure that redirects the user correctly to the kick
+  // side of the site if that is the case"). Add the channel if it is not
+  // watched yet, then go to it: the side it streams on (the platform switch,
+  // Kick's colours and all) and Live Streams with it selected. A channel on
+  // the other side would otherwise be added out of sight, since Live Streams
+  // lists the side you are on.
+  const [streamFocus, setStreamFocus] = useState(null);
+  const watchChannel = async(login, platform)=>{
+    const ch = String(login||'').toLowerCase();
+    const have = Object.values(streams).some(s=>(s.platform||'twitch')===platform && String(s.channel||'').toLowerCase()===ch);
+    if(!have && !(await addStream(login, (me && me.prefs && me.prefs.default_preset) || 'default', platform))) return false;
+    if(platform!==activePlatform) switchPlatform(platform);
+    setStreamFocus(ch);
+    setRoute('streams');
+    return true;
   };
   const removeStream = async(channel)=>{
     await fetch(`/streams/${encodeURIComponent(channel)}`,{method:'DELETE'});
@@ -14950,12 +14975,12 @@ function RdApp() {
   else if(view==='uploads' && !clipTabOn) screen=<UploadsUnderConstruction/>;
   else if(view==='review') screen=<ReviewScreen {...{streams:platformStreams,scores,clips:platformClips,activePlatform,onApprove:approveClip,onReject:rejectClip,onOpen:setModalClip,onEdit:onEditClip,lost:lostClips,me,onDismissLost:dismissMissNotice,refusals,onDismissRefusal:dismissRefusal,onGoTutorial:()=>setRoute('tutorial'),autopilot,uploadsOn,onOpenAutopilot:()=>setRoute('autopilot')}}/>;
   else if(view==='streams') screen=<StreamsScreen {...{streams:platformStreams,scores,profiles,histories,clips:platformClips,activePlatform,onAdd:addStream,onRemove:removeStream,onForce:forceClip,me,clipMarks,
-      prefill:addPrefill,onPrefillUsed:()=>setAddPrefill(null),
+      prefill:addPrefill,onPrefillUsed:()=>setAddPrefill(null),focus:streamFocus,onFocusUsed:()=>setStreamFocus(null),
       onApprove:approveClip,onReject:rejectClip,onOpen:setModalClip,onEdit:onEditClip,onGoReview:()=>setRoute('review')}}/>;
   else if(view==='library') screen=<LibraryScreen {...{clips:platformClips,onOpen:setModalClip,onDelete:deleteClip,onEdit:onEditClip,onPost:onPostClip,onGoReview:()=>setRoute('review'),banner:postForBanner,
       uploadsOn,editorOn,queue,onEditUpload:clipTabOn?(u=>{ setEditorTarget(u); setRoute('uploads'); }):null}}/>;
   else if(view==='campaigns') screen=<CampaignsScreen campaigns={campaigns} reach={reachCamps} watching={watchingSet}
-      onWatch={(login, platform)=>addStream(login, (me && me.prefs && me.prefs.default_preset) || 'default', platform)}
+      onWatch={watchChannel}
       onFind={name=>{ setAddPrefill({q: name, at: Date.now()}); setRoute('streams'); }}
       canPost={!!onPostClip} postingOpen={uploadsOn}
       onPostFor={id=>{ setPostFor(id); setRoute('library'); }} flash={flash} onRefresh={refetchCampaigns}
