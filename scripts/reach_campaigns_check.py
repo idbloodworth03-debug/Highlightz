@@ -1,0 +1,115 @@
+"""Can production read Reach's public campaign list, and in what shape?
+
+Owner, 2026-12-08: "is there a way we can show people in the clipping
+marketplace current clipping campaigns that are going on in reach so people
+can clip them". Reach publishes its live campaigns on public pages but has no
+official feed, so showing them means reading one of those pages on a schedule.
+Before writing that reader: does this server get the page at all (some sites
+refuse servers), and where in it do the campaigns sit (embedded JSON or plain
+links)? Read-only; it changes nothing and prints only public page facts.
+
+    cd /opt/highlightz && venv/bin/python scripts/reach_campaigns_check.py
+"""
+
+from __future__ import annotations
+
+import gzip
+import json
+import re
+import urllib.error
+import urllib.request
+
+PAGES = (
+    "https://reachclipping.com/campaigns",
+    "https://contentrewards.com/c/reach",
+    "https://contentrewards.com/reach",
+    "https://reachclipping.whop.site/campaigns",
+)
+UA = "Mozilla/5.0 (compatible; HighlightzCampaigns/1.0; +https://highlightz.app)"
+
+
+def get(url: str) -> tuple[int, dict, str]:
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "text/html,*/*",
+                                               "Accept-Encoding": "gzip"})
+    try:
+        with urllib.request.urlopen(req, timeout=20) as r:
+            body = r.read(4_000_000)
+            if r.headers.get("Content-Encoding") == "gzip":
+                body = gzip.decompress(body)
+            return r.status, dict(r.headers), body.decode("utf-8", "replace")
+    except urllib.error.HTTPError as e:
+        return e.code, dict(e.headers or {}), (e.read(20_000) or b"").decode("utf-8", "replace")
+    except Exception as e:                                   # noqa: BLE001
+        return 0, {}, f"(could not fetch: {type(e).__name__}: {e})"
+
+
+def find_lists(node, path="$", out=None):
+    """Lists of objects that look like campaigns, anywhere in a JSON tree."""
+    out = [] if out is None else out
+    if isinstance(node, list):
+        objs = [x for x in node if isinstance(x, dict)]
+        if len(objs) >= 2:
+            keys = set().union(*(o.keys() for o in objs[:5]))
+            text = " ".join(keys).lower()
+            if any(k in text for k in ("title", "name")) and any(
+                    k in text for k in ("reward", "budget", "cpm", "pool", "rate", "payout", "amount")):
+                out.append((path, len(node), objs[0]))
+        for i, x in enumerate(node[:50]):
+            find_lists(x, f"{path}[{i}]", out)
+    elif isinstance(node, dict):
+        for k, v in node.items():
+            find_lists(v, f"{path}.{k}", out)
+    return out
+
+
+def show(url: str) -> None:
+    print("\n==", url)
+    status, headers, html = get(url)
+    h = {k.lower(): v for k, v in headers.items()}
+    print("status", status, "| type", h.get("content-type", "?"), "| bytes", len(html),
+          "| server", h.get("server", "?"), "| cf-ray" if "cf-ray" in h else "")
+    if status != 200:
+        print("body starts:", re.sub(r"\s+", " ", html[:300]))
+        return
+    title = re.search(r"<title>(.*?)</title>", html, re.S)
+    print("title:", (title.group(1).strip() if title else "?")[:120])
+    # 1. Next.js pages-router data
+    nd = re.search(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', html, re.S)
+    if nd:
+        try:
+            data = json.loads(nd.group(1))
+            lists = find_lists(data)
+            print("__NEXT_DATA__: yes,", len(lists), "campaign-like lists")
+            for path, n, first in lists[:3]:
+                print("  ", path, "items:", n)
+                print("   first:", json.dumps(first)[:900])
+        except ValueError:
+            print("__NEXT_DATA__: present but not JSON")
+    # 2. JSON-LD
+    for blob in re.findall(r'<script type="application/ld\+json"[^>]*>(.*?)</script>', html, re.S)[:3]:
+        print("ld+json:", re.sub(r"\s+", " ", blob)[:300])
+    # 3. Next.js app-router payloads and any "campaign" mentions in scripts
+    rsc = html.count("self.__next_f.push")
+    print("app-router payload chunks:", rsc)
+    for m in list(re.finditer(r'campaign', html, re.I))[:0]:
+        pass
+    hits = [m.start() for m in re.finditer(r'"(?:title|name)\\?"\s*:\s*\\?"[^"\\]{3,80}\\?"', html)]
+    print("title/name fields in the page source:", len(hits))
+    for i in hits[:3]:
+        print("   ...", re.sub(r"\s+", " ", html[max(0, i - 200):i + 500]).replace("\\\"", '"')[:700])
+    # 4. Plain links to campaign pages
+    links = re.findall(r'<a[^>]+href="([^"]+)"[^>]*>(.*?)</a>', html, re.S)
+    camp = [(h_, re.sub(r"<[^>]+>|\s+", " ", t).strip()) for h_, t in links
+            if re.search(r"campaign|/c/|/[A-Z][A-Za-z0-9]+$", h_)]
+    print("links that look like campaigns:", len(camp))
+    for h_, t in camp[:8]:
+        print("  ", h_[:90], "|", t[:110])
+    if not nd and not hits and not camp:
+        body = re.sub(r"<script.*?</script>|<style.*?</style>", "", html, flags=re.S)
+        print("page text starts:", re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", body))[:600])
+
+
+if __name__ == "__main__":
+    for u in PAGES:
+        show(u)
+    print("\nNOTHING WAS CHANGED.")
