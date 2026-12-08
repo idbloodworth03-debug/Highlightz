@@ -1409,6 +1409,8 @@ a.cmp-chip:hover{border-color:var(--hair-2)}
 .rd-edit .um{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
 .rd-edit .um .edp-tag{margin-left:0}
 .was-price{color:var(--fg-3);text-decoration:line-through;text-decoration-color:var(--danger)}
+.vod-wait{margin-top:8px;font-size:12px;line-height:1.5;color:var(--fg-3)}
+.vod-wait b{color:var(--fg-2)}
 .ae-line{margin-top:8px;font-size:12px;line-height:1.4;color:var(--fg-2);display:flex;align-items:center;gap:8px}
 .ae-line.ok{color:var(--ok, #4ade80)}
 .ae-line.bad{color:var(--danger)}
@@ -11293,7 +11295,10 @@ function ScanActivity({ job }) {
     audio: 'Listening to the stream…',
     score: 'Scoring moments…',
   };
-  const label = LABEL[job.phase] || 'Scoring moments…';
+  const kick = job.platform === 'kick';
+  const kickMins = kick && job.duration > 0 ? Math.max(1, Math.ceil(job.duration / 3600 * 5)) : 0;
+  const label = (kick && job.phase === 'fetch') ? 'Reading Kick chat replay…'
+    : (LABEL[job.phase] || 'Scoring moments…');
   const detail = job.phase === 'audio' && job.audio_seconds
     ? Math.floor(job.audio_seconds / 60) + ' min of audio decoded'
     : (job.phase === 'fetch' && job.messages
@@ -11316,12 +11321,20 @@ function ScanActivity({ job }) {
         <div className="rd-fill" style={{width:(job.progress||0)+'%',background:'var(--grad)',
                                          transition:'width var(--dur-slow) ease'}}/>
       </div>
-      {job.phase === 'audio' && (
-        <div style={{fontSize:12,color:'var(--fg-3)',marginTop:4,lineHeight:1.5}}>
-          Audio scans take a few minutes — the stream is being listened to so loud
-          moments get caught even when chat is quiet. You can leave this tab.
-        </div>
-      )}
+      {/* SAID EVERY TIME A SCAN RUNS (owner, 2026-12-08: "lets make it tell
+          users it is scanning and can take awhile"): a Kick scan is minutes
+          per hour of stream, and a bar that creeps reads as stuck unless the
+          page says that is normal. The Kick estimate is the pace's own
+          arithmetic (src/vod/kick_vod.py: ~2.5 requests a second, 5 s each). */}
+      <div className="vod-wait">
+        <b>Scanning this VOD. This can take a while.</b>{' '}
+        {kick
+          ? <>A Kick VOD takes about five minutes for every hour of stream, because Kick hands its chat over a few seconds at a time{kickMins ? <> (about {kickMins} minute{kickMins===1?'':'s'} for this one)</> : null}.</>
+          : job.phase === 'audio'
+          ? <>The stream is being listened to so loud moments are caught even when chat is quiet, which takes a few minutes.</>
+          : <>Long streams with busy chats take longest.</>}
+        {' '}You can leave this page: the moments land in Clip Review when it finishes, and this card updates by itself.
+      </div>
     </div>
   );
 }

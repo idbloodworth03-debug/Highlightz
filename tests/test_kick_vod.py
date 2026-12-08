@@ -341,3 +341,17 @@ def test_a_v7_link_far_from_any_broadcast_is_not_guessed(monkeypatch):
     far = f"{h[:8]}-{h[8:]}-7000-8000-000000000000"
     assert asyncio.run(kick_vod.fetch_kick_vod_info("tjr", far)) == {}
     assert kick_vod._uuid7_time("613102d4-7f60-4483-acb8-6d05430a989e") is None
+
+
+def test_a_running_scan_says_it_can_take_a_while():
+    """Owner, 2026-12-08: "lets make it tell users it is scanning and can take
+    awhile also". On every running scan, with Kick's estimate from its length."""
+    from src.dashboard.aurora_html import DASHBOARD_HTML as page
+    i = page.index("function ScanActivity(")
+    body = page[i:page.index("function VodScreen(", i)]
+    assert "Scanning this VOD. This can take a while." in body
+    assert "about five minutes for every hour of stream" in body
+    assert "Math.ceil(job.duration / 3600 * 5)" in body
+    assert "You can leave this page" in body
+    # Not tucked behind a phase: shown for the whole scan.
+    assert body.index('<div className="vod-wait">') > body.index('<div className="rd-track working"')
