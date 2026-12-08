@@ -878,12 +878,7 @@ body.hz-player .rd-sugbadge{animation:none;box-shadow:0 3px 14px -3px rgba(184,1
 .rch h3{margin:0;font-size:20px;font-weight:800;letter-spacing:-.02em}
 .rch .cmp-muted a{color:var(--acc)}
 .rch-when{font-size:12px;color:var(--fg-3);font-weight:600}
-.rch-note{display:flex;gap:12px;align-items:flex-start;padding:16px;border-radius:14px;
-  border:1px solid rgba(255,190,90,.45);background:rgba(255,190,90,.08);color:var(--fg-2);font-size:14px;line-height:1.5}
-.rch-note > svg{flex-shrink:0;color:#ffbe5a;margin-top:4px}
-.rch-note div{display:flex;flex-direction:column;gap:4px}
-.rch-note b{color:var(--fg);font-size:15px}
-.rch-note small{font-size:12px;color:var(--fg-3)}
+.rch-note{margin:-8px 0 0;font-size:12px;color:var(--fg-3)}
 .rch-card{cursor:default;color:var(--fg)}
 .rch-card:hover{transform:none}
 .rch-title{color:var(--fg);text-decoration:none}
@@ -13230,20 +13225,10 @@ function ReachCampaigns({ data, watching, onWatch, onFind }) {
         </div>
         <span className="rch-when">{rows.length} live · checked {reachAgo(data.checked_at)}</span>
       </div>
-      {/* Owner, 2026-12-08: "make it known on the top that people have to join
-          these campaigns on reach and then view the rules because each one has
-          different rules and regulations". */}
-      <div className="rch-note" role="note">
-        <Icon name="alert" size={18}/>
-        <div>
-          <b>Join each campaign on Reach, then read its rules before you post.</b>
-          <span>These campaigns are run by Reach, not Highlightz: you join them, submit your clips and get paid
-            there. Every campaign has its own rules, such as which accounts and countries count, what footage
-            you can use, how many views a clip needs and when it pays, so open its page and check them first.
-            A clip that breaks them is not paid.</span>
-          <small>The list is checked against Reach every 30 minutes: new campaigns appear, ended ones go.</small>
-        </div>
-      </div>
+      {/* Owner, 2026-12-08: first a highlighted box, then "That warning is too
+          big I need it to be a small disclaimer ... just say something like make
+          sure to check the rules when posting to these. dont highlight it". */}
+      <p className="rch-note">Make sure to check each campaign's rules on Reach before you post to it.</p>
       <div className="cmp-grid">
         {rows.map(r => (
           <div key={r.url} className="cmp-card rch-card">

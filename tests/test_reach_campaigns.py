@@ -372,13 +372,17 @@ def test_watching_opens_the_channel_on_its_side_too():
 # can we make it so that everyday or certain amount of time we check the
 # current campaigns and update them."
 
-def test_the_reach_section_opens_with_join_there_and_read_the_rules():
+def test_the_reach_section_has_a_small_plain_rules_line_on_top():
+    """First a highlighted box; then "That warning is too big I need it to be
+    a small disclaimer ... dont highlight it or anything"."""
     js = Path("src/dashboard/aurora_html.py").read_text()
     card = js[js.index("function ReachCampaigns("):js.index("// Above the Clip Library while someone is posting")]
-    note = card[card.index('<div className="rch-note" role="note">'):card.index('<div className="cmp-grid">')]
-    assert "Join each campaign on Reach, then read its rules before you post." in note
-    assert "run by Reach, not Highlightz" in note and "every 30 minutes" in note
-    assert card.index("rch-note") < card.index("rows.map(r =>"), "the note is not above the campaigns"
+    assert "<p className=\"rch-note\">Make sure to check each campaign's rules on Reach before you post to it.</p>" in card
+    assert card.index("rch-note") < card.index("rows.map(r =>"), "the line is not above the campaigns"
+    css = js[js.index(".rch-note{"):]
+    css = css[:css.index("}") + 1]
+    assert css == ".rch-note{margin:-8px 0 0;font-size:12px;color:var(--fg-3)}", css
+    assert 'role="note"' not in card and "rgba(255,190,90" not in js[js.index(".rch{"):js.index(".rch-go{")]
 
 
 def test_highlightz_campaigns_shine_on_the_badge_only():

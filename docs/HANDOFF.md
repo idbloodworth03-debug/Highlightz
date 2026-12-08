@@ -11773,11 +11773,11 @@ clipping campaigns that are going on in reach so people can clip them".
   regulations. Make the highlightz campaign shiny and pop more. Also can we
   make it so that everyday or certain amount of time we check the current
   campaigns and update them."
-  - A note heads the Reach section (`.rch-note`): join each campaign on Reach
-    and read its rules first; they are run by Reach, joined, submitted and paid
-    there; each has its own rules (accounts and countries, footage, views,
-    payout); a clip that breaks them is not paid; the list is checked every 30
-    minutes. The card link reads "Rules & join on Reach".
+  - A line heads the Reach section (`.rch-note`). First a highlighted box;
+    the owner then: "That warning is too big I need it to be a small
+    disclaimer ... dont highlight it or anything". Now one small muted line:
+    "Make sure to check each campaign's rules on Reach before you post to it."
+    The card link reads "Rules & join on Reach".
   - Highlightz's own campaign cards (`.cmp-card.hz`): the Highlight purple,
     a gradient edge and glow that hold still, and a shimmering, twinkling
     "Highlightz" badge (the VOD Highlight rows' rule: animate the badge, never
