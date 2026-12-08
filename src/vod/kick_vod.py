@@ -1,0 +1,268 @@
+"""
+Kick VODs for the VOD scanner (owner, 2026-12-08: "can we make it so you can
+scan kick vods").
+
+Kick has no public API for any of this, so it is the site's own endpoints, the
+door src/ingestion/platform/kick.py already uses, with its browser headers.
+What they answered from production that day (scripts/kick_vod_probe.py):
+
+  * /api/v2/channels/<slug>/videos: the channel's past broadcasts, each with
+    its livestream id, start_time ("2026-12-06 23:39:24", UTC), duration in
+    MILLISECONDS, session_title, channel_id, and `video.uuid`, which is the id
+    in the VOD's page address kick.com/<slug>/videos/<uuid>. `source` is
+    empty, and /api/v1/video/<uuid> answers 405, so there is no video to pull
+    audio from: Kick scans are chat only, as Twitch scans are by default.
+  * /api/v2/channels/<channel_id>/messages?start_time=<ISO>: the chat replay,
+    about five seconds of it per request (13 messages, 23:59:24 -> 23:59:28 on
+    xqc). A 3-hour VOD is ~2,200 requests, so this pages steadily and slowly.
+  * /api/v2/channels/<slug>/clips: viewers' clips, each with its livestream_id
+    (15 of 20 recent matched the VOD). Their place in the VOD is not given
+    (vod_starts_at 0), so a clip is placed by when it was made, which works
+    for clips made while the stream was live and not for ones cut from the
+    VOD afterwards; those are left out rather than put in the wrong place.
+
+THE PACE IS A CEILING, ON PURPOSE. This box also watches every Kick channel
+our users add, through the same site and the same address. A scan that
+hammered Kick into blocking the server would take live Kick monitoring down
+for everybody, so requests are capped (REQUESTS_PER_SECOND) and a refusal
+stops the scan with a plain sentence instead of retrying into a ban.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import re
+import time
+from datetime import datetime, timedelta, timezone
+
+import structlog
+
+log = structlog.get_logger(__name__)
+
+SITE = "https://kick.com/api/v2/channels"
+_URL_RE = re.compile(r"kick\.com/([A-Za-z0-9_-]{1,60})/videos/"
+                     r"([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})")
+_TS_RE = re.compile(r"^(\d{4}-\d\d-\d\d)[T ](\d\d:\d\d:\d\d)(?:\.\d+)?(?:Z|[+-]00:?00)?$")
+_EMOTE_RE = re.compile(r"\[emote:\d+:([^\]]{1,60})\]")
+
+WINDOW_SECS = 5.0            # what one chat request covers (measured)
+REQUESTS_PER_SECOND = 6.0    # across the whole scan; see THE PACE
+WORKERS = 3                  # stretches of the VOD paged side by side
+MAX_REFUSALS = 3             # 403/429 answers before the scan gives up
+
+
+class KickRefused(RuntimeError):
+    """Kick would not hand over the chat replay. The message is for the user."""
+
+
+def parse_kick_vod(url: str) -> tuple[str, str] | None:
+    """(channel slug, video uuid) from kick.com/<slug>/videos/<uuid>, or None."""
+    m = _URL_RE.search((url or "").strip())
+    return (m.group(1).lower(), m.group(2).lower()) if m else None
+
+
+def _ts(raw) -> datetime | None:
+    """Kick's times ("2026-12-06 23:39:24", "...T...Z", with or without a
+    fraction) as UTC. Anything else is None, never a guess."""
+    m = _TS_RE.match(str(raw or "").strip())
+    if not m:
+        return None
+    return datetime.fromisoformat(f"{m.group(1)}T{m.group(2)}").replace(tzinfo=timezone.utc)
+
+
+def _iso(dt: datetime) -> str:
+    return dt.strftime("%Y-%m-%dT%H:%M:%S.000Z")
+
+
+def _text(content: str) -> str:
+    """Kick writes emotes as [emote:123:name]; the scorer reads the name,
+    exactly as it reads an emote's name in Twitch chat."""
+    return _EMOTE_RE.sub(r"\1", str(content or ""))
+
+
+async def _get(url: str, params: dict | None = None):
+    from src.ingestion.platform import kick
+    return await kick._client()._get_json(url, headers=kick._BROWSER_HEADERS, params=params)
+
+
+def _thumb(raw) -> str:
+    if isinstance(raw, dict):
+        raw = raw.get("src") or raw.get("url") or ""
+    raw = str(raw or "")
+    return raw if raw.startswith("https://") else ""
+
+
+async def fetch_kick_vod_info(slug: str, uuid: str) -> dict:
+    """The VOD as the scanner needs it, or {} when the channel's video list
+    does not have it (deleted, too old, or a mistyped address)."""
+    status, body = await _get(f"{SITE}/{slug}/videos")
+    rows = body if isinstance(body, list) else (body or {}).get("data") if isinstance(body, dict) else None
+    if status != 200 or not isinstance(rows, list):
+        log.info("kick_vod_list_unusable", channel=slug, status=status)
+        return {}
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        video = row.get("video") if isinstance(row.get("video"), dict) else {}
+        if str(video.get("uuid") or "").lower() != uuid:
+            continue
+        start = _ts(row.get("start_time")) or _ts(row.get("created_at"))
+        cid = str(row.get("channel_id") or "")
+        if not start or not cid.isdigit():
+            return {}
+        cats = row.get("categories") or []
+        game = cats[0].get("name", "") if cats and isinstance(cats[0], dict) else ""
+        return {
+            "id":            uuid,
+            "livestream_id": str(row.get("id") or ""),
+            "title":         str(row.get("session_title") or ""),
+            "channel":       slug,
+            "channel_id":    cid,
+            "game":          str(game or ""),
+            # Milliseconds on this endpoint (33,848,000 for a 9.4 h stream).
+            "duration":      float(row.get("duration") or 0) / 1000.0,
+            "thumbnail_url": _thumb(row.get("thumbnail")),
+            "url":           f"https://kick.com/{slug}/videos/{uuid}",
+            "start":         start,
+        }
+    return {}
+
+
+class _Pace:
+    """At most REQUESTS_PER_SECOND requests, however many workers ask."""
+
+    def __init__(self, per_second: float):
+        self._gap = 1.0 / max(per_second, 0.1)
+        self._next = 0.0
+        self._lock = asyncio.Lock()
+
+    async def wait(self) -> None:
+        async with self._lock:
+            now = time.monotonic()
+            delay = self._next - now
+            self._next = max(now, self._next) + self._gap
+        if delay > 0:
+            await asyncio.sleep(delay)
+
+
+async def fetch_kick_vod_chat(channel_id: str, start: datetime, duration: float,
+                              on_progress=None) -> list[dict]:
+    """Every chat message of the VOD as {offset, text, author}, offset in
+    seconds from the broadcast's start, sorted. Raises KickRefused when Kick
+    keeps saying no."""
+    pace = _Pace(REQUESTS_PER_SECOND)
+    seen: set[str] = set()
+    found: list[dict] = []
+    refusals = 0
+    covered = 0.0
+    last_report = 0.0
+
+    async def page(at: float) -> tuple[list[dict], bool]:
+        nonlocal refusals
+        for attempt in range(3):
+            await pace.wait()
+            try:
+                status, body = await _get(f"{SITE}/{channel_id}/messages",
+                                          {"start_time": _iso(start + timedelta(seconds=at))})
+            except Exception as exc:
+                log.debug("kick_vod_chat_page_failed", error=str(exc)[:120])
+                await asyncio.sleep(1.0 + attempt)
+                continue
+            if status in (403, 429):
+                refusals += 1
+                if refusals >= MAX_REFUSALS:
+                    raise KickRefused(
+                        "Kick stopped answering for this VOD's chat, so the scan was "
+                        "stopped rather than pushed. Try again in a few minutes.")
+                await asyncio.sleep(5.0 * (attempt + 1))
+                continue
+            if status != 200 or not isinstance(body, dict):
+                return [], False
+            msgs = (body.get("data") or {}).get("messages") if isinstance(body.get("data"), dict) else None
+            return (msgs if isinstance(msgs, list) else []), True
+        return [], False
+
+    async def worker(lo: float, hi: float) -> None:
+        nonlocal covered, last_report
+        at = lo
+        while at < hi:
+            msgs, _ok = await page(at)
+            latest = None
+            for m in msgs:
+                if not isinstance(m, dict):
+                    continue
+                mid = str(m.get("id") or "")
+                when = _ts(m.get("created_at"))
+                if not when or (mid and mid in seen):
+                    continue
+                if mid:
+                    seen.add(mid)
+                off = (when - start).total_seconds()
+                latest = off if latest is None else max(latest, off)
+                if 0 <= off <= hi + WINDOW_SECS:
+                    sender = m.get("sender") if isinstance(m.get("sender"), dict) else {}
+                    found.append({"offset": off, "text": _text(m.get("content")),
+                                  "author": str(sender.get("username") or m.get("user_id") or "")})
+            # Five seconds on, unless the answer stopped short of that (a
+            # busy chat cut at a count): then on from its last message.
+            step = WINDOW_SECS
+            if latest is not None and at < latest + 1.0 < at + WINDOW_SECS:
+                step = latest + 1.0 - at
+            at += step
+            covered += step
+            if on_progress and duration > 0 and covered - last_report >= duration / 40:
+                last_report = covered
+                await on_progress(5.0 + 45.0 * min(1.0, covered / duration),
+                                  {"phase": "fetch", "messages": len(found)})
+
+    span = duration / WORKERS
+    await asyncio.gather(*(worker(i * span, (i + 1) * span if i < WORKERS - 1 else duration)
+                           for i in range(WORKERS)))
+    found.sort(key=lambda m: m["offset"])
+    log.info("kick_vod_chat_fetched", channel_id=channel_id, messages=len(found),
+             duration_s=int(duration), refusals=refusals)
+    return found
+
+
+async def kick_vod_clips(slug: str, livestream_id: str, start: datetime,
+                         duration: float) -> list[dict]:
+    """Viewers' clips from this broadcast that can be placed in it: made
+    while it was live, so their place is when they were made, less their
+    length. Same shape as twitch_clips.get_clips_for_vod plus what a Kick
+    Highlight needs (video_url, thumbnail_url). [] on any failure."""
+    from src.ingestion.platform import kick
+    rows: dict[str, dict] = {}
+    for params in (None, {"sort": "view", "time": "week"}, {"sort": "view", "time": "month"}):
+        try:
+            status, body = await _get(f"{SITE}/{slug}/clips", params)
+        except Exception as exc:
+            log.debug("kick_vod_clips_failed", channel=slug, error=str(exc)[:120])
+            continue
+        raw = (body or {}).get("clips") if isinstance(body, dict) else None
+        if isinstance(raw, dict):
+            raw = raw.get("data")
+        if status != 200 or not isinstance(raw, list):
+            continue
+        for c in raw:
+            if isinstance(c, dict) and str(c.get("livestream_id") or "") == livestream_id:
+                rows.setdefault(str(c.get("id") or ""), c)
+    out = []
+    for cid, c in rows.items():
+        video = str(c.get("video_url") or c.get("clip_url") or "")
+        made = _ts(c.get("created_at"))
+        if not kick.CLIP_ID_RE.match(cid) or not kick.clip_video_ok(video) or not made:
+            continue
+        dur = float(c.get("duration") or 30.0)
+        made_at = (made - start).total_seconds()
+        if not 0 <= made_at <= duration + 60:
+            continue                     # cut from the VOD later: its place is unknown
+        thumb = str(c.get("thumbnail_url") or "")
+        out.append({"id": cid, "offset": max(0.0, made_at - dur), "duration": dur,
+                    "view_count": int(c.get("views") or c.get("view_count") or 0),
+                    "title": str(c.get("title") or "").strip(),
+                    "url": f"https://kick.com/{slug}", "video_url": video,
+                    "thumbnail_url": thumb if thumb.startswith("https://") else ""})
+    out.sort(key=lambda c: c["offset"])
+    log.info("kick_vod_clips_found", channel=slug, livestream_id=livestream_id,
+             matched=len(rows), placed=len(out))
+    return out

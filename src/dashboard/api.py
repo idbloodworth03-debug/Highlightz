@@ -1433,8 +1433,12 @@ async def sweep_videoless_kick_clips(grace_s: float = _VIDEO_GONE_GRACE_S,
     # A KICK HIGHLIGHT IS NOT A DUD WITHOUT ITS FILE: it is a viewer's clip
     # that Kick still hosts, and opening it fetches the video again
     # (fetch.fetchable). Only a clip that exists nowhere else is swept.
+    # A KICK VOD MOMENT never had a file and is not a dud: it is a point in a
+    # VOD that plays on Kick (2026-12-08). Only clips that exist nowhere but
+    # our disk are swept.
     gone = [c for c in list(_clips.values())
             if c.get("status") == "pending" and _file_only(c)
+            and not c.get("is_vod_moment")
             and c.get("id") and c["id"] not in listing
             and now - float(c.get("created_at") or 0) > grace_s
             and not clip_fetch.fetchable(c)]
@@ -7483,14 +7487,22 @@ async def start_vod_analysis(request: Request, req: _VodRequest):
         )
     await _check_vod_rate(uid)
 
-    vod_id = parse_vod_id(req.vod_url)
+    # A Kick VOD (2026-12-08): kick.com/<channel>/videos/<id>. Twitch's
+    # parser is tried second, so a bare number still means a Twitch VOD.
+    from src.vod.kick_vod import parse_kick_vod
+    kick_ref = parse_kick_vod(req.vod_url)
+    platform, scan_channel = ("kick", kick_ref[0]) if kick_ref else ("twitch", "")
+    vod_id = kick_ref[1] if kick_ref else parse_vod_id(req.vod_url)
     if not vod_id:
-        raise HTTPException(status_code=400, detail="Could not extract a valid VOD ID from the URL")
+        raise HTTPException(status_code=400, detail=(
+            "That is not a VOD link. Paste a Twitch VOD (twitch.tv/videos/...) or a "
+            "Kick VOD (kick.com/<channel>/videos/...)."))
 
     job_id = str(__import__("uuid").uuid4())
     job = {
         "id":          job_id,
         "vod_id":      vod_id,
+        "platform":    platform,
         "vod_url":     req.vod_url,
         "preset":      req.preset,
         "user_id":     uid,
@@ -7547,8 +7559,9 @@ async def start_vod_analysis(request: Request, req: _VodRequest):
         _vod_tasks.pop(job_id, None)
 
     task = asyncio.create_task(
-        run_vod_analysis(vod_id, "", req.preset, uid,
-                         _on_progress, _on_moment, _on_done, _on_error),
+        run_vod_analysis(vod_id, scan_channel, req.preset, uid,
+                         _on_progress, _on_moment, _on_done, _on_error,
+                         platform=platform),
         name=f"vod-{job_id[:8]}",
     )
     _vod_tasks[job_id] = task

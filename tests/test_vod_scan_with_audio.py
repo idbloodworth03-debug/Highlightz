@@ -209,9 +209,22 @@ def test_the_analyzer_only_reads_keys_fetch_vod_info_actually_returns():
             read.add(node.args[0].value)
 
     assert read, "the analyzer stopped reading info at all — has it been renamed?"
-    missing = sorted(read - returned)
+    # Kick VODs (2026-12-08) fill `info` from kick_vod.fetch_kick_vod_info,
+    # so a key may come from either; and every key that one does not return
+    # must be read only on the Kick path, which the Kick tests run end to end.
+    kick_tree = ast.parse(pathlib.Path("src/vod/kick_vod.py").read_text())
+    kick_fetch = next(n for n in ast.walk(kick_tree)
+                      if isinstance(n, (ast.AsyncFunctionDef, ast.FunctionDef))
+                      and n.name == "fetch_kick_vod_info")
+    kick_returned = _returned_keys(kick_fetch)
+    assert kick_returned, "could not read fetch_kick_vod_info's return shape"
+    missing = sorted(read - (returned | kick_returned))
     assert missing == [], \
-        f"run_vod_analysis reads {missing} off info, which fetch_vod_info never returns"
+        f"run_vod_analysis reads {missing} off info, which neither fetch returns"
+    # Read by both paths: both must return it.
+    shared = {"duration", "thumbnail_url", "game", "title", "channel", "url"}
+    assert shared <= returned and shared <= kick_returned, \
+        (shared - returned, shared - kick_returned)
 
 
 def test_the_stub_in_this_file_matches_that_contract():

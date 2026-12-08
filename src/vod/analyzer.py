@@ -505,6 +505,23 @@ def _as_highlight(moment: dict, vc: dict, vod_id: str) -> None:
     moment["suggested_views"] = int(vc.get("view_count") or 0)
 
 
+def _as_kick_highlight(moment: dict, vc: dict) -> None:
+    """A Kick VOD moment viewers clipped IS that Kick clip: a Kick Highlight
+    exactly like the live ones (kick_clip_id + kick_video_url), fetched on
+    demand and then played, downloaded, edited and posted like any clip."""
+    from src.ingestion.platform import kick
+    cid, video = str(vc.get("id") or ""), str(vc.get("video_url") or "")
+    if not kick.CLIP_ID_RE.match(cid) or not kick.clip_video_ok(video):
+        return
+    moment["kick_clip_id"] = cid
+    moment["kick_video_url"] = video
+    if vc.get("thumbnail_url"):
+        moment["thumbnail_url"] = vc["thumbnail_url"]
+    moment["duration_seconds"] = float(vc.get("duration") or 30.0)
+    moment["suggested"] = True
+    moment["suggested_views"] = int(vc.get("view_count") or 0)
+
+
 async def run_vod_analysis(
     vod_id: str,
     channel: str,
@@ -514,17 +531,32 @@ async def run_vod_analysis(
     on_moment,
     on_done,
     on_error,
+    platform: str = "twitch",
 ) -> None:
     """
     Full VOD analysis pipeline.
     Calls async callbacks as it progresses; safe to cancel.
+
+    `platform="kick"` (2026-12-08): `vod_id` is the video's uuid and `channel`
+    its slug (src/vod/kick_vod.py). Same scoring, same ranking and the same
+    Highlights; the details, the chat, the viewer clips and the links come
+    from Kick, and there is no audio pass (Kick hands over no VOD video).
     """
+    kick = platform == "kick"
     try:
-        token = await _get_app_token()
-        info  = await fetch_vod_info(vod_id, token)
-        if not info:
-            await on_error(f"VOD {vod_id} not found or is private")
-            return
+        if kick:
+            from src.vod import kick_vod
+            info = await kick_vod.fetch_kick_vod_info(channel, vod_id)
+            if not info:
+                await on_error("Couldn't find that VOD on Kick. Check the link; the VOD "
+                               "may have been deleted or be too old for Kick to list.")
+                return
+        else:
+            token = await _get_app_token()
+            info  = await fetch_vod_info(vod_id, token)
+            if not info:
+                await on_error(f"VOD {vod_id} not found or is private")
+                return
 
         chan      = channel or info["channel"]
         duration  = info["duration"] or 0.0
@@ -538,8 +570,16 @@ async def run_vod_analysis(
         })
 
         await on_progress(5.0, {"phase": "fetch", "messages": 0})
-        messages = await fetch_vod_chat(vod_id, duration=duration,
-                                        on_progress=on_progress)
+        if kick:
+            try:
+                messages = await kick_vod.fetch_kick_vod_chat(
+                    info["channel_id"], info["start"], duration, on_progress=on_progress)
+            except kick_vod.KickRefused as exc:
+                await on_error(str(exc))
+                return
+        else:
+            messages = await fetch_vod_chat(vod_id, duration=duration,
+                                            on_progress=on_progress)
         if not messages:
             await on_error(
                 f"No chat messages found for VOD {vod_id}. "
@@ -561,7 +601,7 @@ async def run_vod_analysis(
         # real change in what a scan costs on a small box, so it is switched on
         # deliberately rather than inherited.
         audio_scores: dict[int, float] = {}
-        if settings.vod_audio_enabled:
+        if settings.vod_audio_enabled and not kick:
             from src.vod import vod_audio
             await on_progress(12.0, {"phase": "audio", "audio_seconds": 0})
 
@@ -653,6 +693,15 @@ async def run_vod_analysis(
             ts = _fmt_offset(link_offset)
             sig_list = [{"type": k, "value": v} for k, v in breakdown.items()]
             mid = str(uuid.uuid4())
+            # Where the moment plays. A Kick VOD has no embeddable player and
+            # no address for a point in it that has been checked, so the
+            # moment links the VOD page and says the time.
+            links = ({"twitch_url": "", "embed_url": "", "platform": "kick",
+                      "platform_url": info["url"], "vod_url": info["url"]}
+                     if kick else
+                     {"twitch_url": f"https://www.twitch.tv/videos/{vod_id}?t={ts}",
+                      "embed_url": f"https://player.twitch.tv/?video={vod_id}&t={ts}",
+                      "platform": "twitch"})
             moment = {
                 "id":              mid,
                 "offset_seconds":  link_offset,
@@ -663,12 +712,10 @@ async def run_vod_analysis(
                 "clip_title":      f"{chan} — {ts}",
                 "stream_title":    vod_title,
                 "virality_score":  round(peak_sc * 0.7, 1),
-                "twitch_url":      f"https://www.twitch.tv/videos/{vod_id}?t={ts}",
-                "embed_url":       f"https://player.twitch.tv/?video={vod_id}&t={ts}",
+                **links,
                 "thumbnail_url":   thumb,
                 "channel":         chan,
                 "game":            game,
-                "platform":        "twitch",
                 "vod_id":          vod_id,
                 "vod_title":       vod_title,
                 "status":          "pending",
@@ -787,11 +834,15 @@ async def run_vod_analysis(
         # COOLDOWN. Fails soft: an API hiccup leaves the scan untouched.
         viewer_clips: list[dict] = []
         try:
-            from src.output import twitch_clips as _tc
-            _bid = await _tc.resolve_broadcaster_id(chan)
-            if _bid:
-                viewer_clips = await _tc.get_clips_for_vod(
-                    _bid, vod_id, started_at=info.get("created_at", ""))
+            if kick:
+                viewer_clips = await kick_vod.kick_vod_clips(
+                    chan, info["livestream_id"], info["start"], duration)
+            else:
+                from src.output import twitch_clips as _tc
+                _bid = await _tc.resolve_broadcaster_id(chan)
+                if _bid:
+                    viewer_clips = await _tc.get_clips_for_vod(
+                        _bid, vod_id, started_at=info.get("created_at", ""))
         except Exception as exc:
             log.warning("vod_viewer_clips_skipped", vod_id=vod_id, error=str(exc))
         if viewer_clips:
@@ -820,7 +871,10 @@ async def run_vod_analysis(
                 moments[-1]["viewer_clipped"] = True
                 moments[-1]["viewer_clip_views"] = vc["view_count"]
                 moments[-1]["viewer_clip_url"] = vc["url"]
-                _as_highlight(moments[-1], vc, vod_id)
+                if kick:
+                    _as_kick_highlight(moments[-1], vc)
+                else:
+                    _as_highlight(moments[-1], vc, vod_id)
                 taken_v.append(off)
                 merged += 1
             log.info("vod_viewer_clips_merged", vod_id=vod_id,

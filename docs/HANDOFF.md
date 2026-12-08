@@ -11695,6 +11695,39 @@ Tests: `tests/test_audit_nov24.py`, the three journal tests in
 `tests/test_funnel.py` rewritten for the new rule. Browser: every screen for
 Pro, Free and staff at 390 and 1440, no console errors, no failed requests.
 
+## Kick VODs can be scanned (2026-12-08)
+
+Owner: "can we make it so you can scan kick vods". Probed from production
+first (`scripts/kick_vod_probe.py`, read-only): Kick's site gives a channel's
+past broadcasts at `/api/v2/channels/<slug>/videos` (start_time UTC, duration
+in MILLISECONDS, channel_id, `video.uuid` = the id in kick.com/<slug>/videos/
+<uuid>; `source` empty and `/api/v1/video/<uuid>` 405, so no VOD video and no
+audio), chat replay at `/api/v2/channels/<channel_id>/messages?start_time=`
+(about 5 s per request), and clips tagged with `livestream_id` (placement not
+given: a clip is placed by when it was made, so clips cut from the VOD after
+the stream are left out).
+
+- `src/vod/kick_vod.py`: `parse_kick_vod`, `fetch_kick_vod_info`,
+  `fetch_kick_vod_chat` (3 workers over the VOD, de-duplicated by message id,
+  continues from the last message when an answer stops short, paced to
+  REQUESTS_PER_SECOND = 6 across the scan, stops with a sentence after 3
+  refusals: this box watches live Kick channels through the same site, and a
+  scan must never get it blocked), `kick_vod_clips`.
+- `run_vod_analysis(..., platform="kick")`: same scoring, ranking, top-up and
+  Highlights; no audio pass; moments are `platform: kick`, no embed, linked
+  to the VOD page (`platform_url` / `vod_url`; a timestamp address on Kick was
+  not verified, so the window says the time). A placed viewer clip becomes a
+  Kick Highlight (`_as_kick_highlight`: kick_clip_id + kick_video_url,
+  fetched on demand, so downloadable / editable / postable).
+- `/vod/analyze` tries the Kick link first; the videoless-Kick sweep leaves
+  `is_vod_moment` alone; the VOD screen takes either link and says a Kick
+  scan takes a few minutes; the clip window says "At 1h2m in the VOD" with
+  "Open the VOD on Kick".
+- A 3-hour Kick VOD is about 2,200 chat requests: ~6 minutes at the pace.
+
+Tests: `tests/test_kick_vod.py`; the info-keys contract test now covers both
+fetches.
+
 ## VOD scanner brought up to date: Highlight clips that work (2026-12-08)
 
 Owner: "make sure the VOD scanner is up to date with all the changes we have

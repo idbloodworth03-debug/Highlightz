@@ -4179,7 +4179,10 @@ function ClipModal({ clip, onClose, onApprove, onReject, onEdit, onPost, isAdmin
         {fileOnly && !fileSrc && <div style={{display:'flex',alignItems:'center',justifyContent:'center',flexWrap:'wrap',gap:12,padding:'8px 12px',fontSize:12,background:(clip.file_state === 'pending' || (kick && sug)) ? (kick ? 'rgba(83,252,24,.08)' : 'rgba(99,102,241,.10)') : 'rgba(255,255,255,.05)',borderBottom:'1px solid rgba(255,255,255,.06)'}}>
           {/* A Kick Highlight is a viewer's clip that Kick hosts: its video is
               fetched, never cut, so none of the lines below are true of it. */}
-          {kick && sug
+          {kick && clip.is_vod_moment && !sug
+            ? <><span style={{color:'var(--fg-3)'}}><b style={{color:'var(--fg)'}}>At {clip.timestamp} in the VOD.</b> Kick has no player we can show here, so it plays on Kick.</span>
+                {outHref && <a href={outHref} target="_blank" rel="noopener" className="rd-btn sm" style={{textDecoration:'none',flexShrink:0}}>Open the VOD on Kick ↗</a>}</>
+            : kick && sug
             ? ((clip.file_state === 'fetching' || clip.file_state === 'pending')
               ? <span style={{color:'var(--fg-3)'}}><b style={{color:'var(--fg)'}}>Getting the video from Kick.</b> A viewer clipped this on Kick. It plays here in a few seconds, no need to refresh.</span>
               : clip.fetchable
@@ -4321,7 +4324,10 @@ function ClipModal({ clip, onClose, onApprove, onReject, onEdit, onPost, isAdmin
                       this one from {outName} when you ask — a few seconds, then it downloads.</div>
                   </>
                 : <div className="rd-dl-note">
-                    {clip.file_state === 'off'
+                    {clip.is_vod_moment
+                      ? <><b>No video for this moment.</b> It is a point in a past stream that
+                          the VOD scan found, at {clip.timestamp}; it plays in the VOD.</>
+                      : clip.file_state === 'off'
                       ? <><b>No file for this clip.</b> Highlightz was not holding video when
                           this moment was caught, so there is nothing to download. Clips caught
                           from here on come with an MP4.</>
@@ -11378,7 +11384,7 @@ function VodScreen({ clips, me }) {
 
   const analyze = async () => {
     const u = url.trim();
-    if(!u){setErr('Paste a Twitch VOD URL first');return;}
+    if(!u){setErr('Paste a Twitch or Kick VOD link first');return;}
     setErr(''); setScanning(true);
     try {
       const r = await fetch('/vod/analyze', {
@@ -11444,11 +11450,11 @@ function VodScreen({ clips, me }) {
 
         <div className="rd-card glass">
           <h3><span className="si"><Icon name="video" size={17}/></span>Analyze a VOD</h3>
-          <div className="desc">Paste a Twitch VOD URL and the bot will scan it for highlight moments{audioOn?' — chat replay plus the stream\u2019s audio.':' — no video download needed.'}</div>
+          <div className="desc">Paste a Twitch or Kick VOD link and the bot will scan it for highlight moments{audioOn?' — chat replay plus the stream\u2019s audio on Twitch.':' — no video download needed.'} A Kick VOD takes a few minutes: its chat replay comes a few seconds at a time.</div>
           <div style={{display:'flex',flexDirection:'column',gap:12,marginTop:4}}>
             <input
               className="rd-input"
-              placeholder="https://www.twitch.tv/videos/123456789"
+              placeholder="twitch.tv/videos/123456789 or kick.com/channel/videos/…"
               value={url}
               onChange={e=>setUrl(e.target.value)}
               onKeyDown={e=>e.key==='Enter'&&!scanning&&analyze()}
@@ -11534,7 +11540,7 @@ function VodScreen({ clips, me }) {
                           {(m.trigger_signals||[]).filter(s=>s.value>0.1).map(s=>s.type.replace('CHAT_','').replace('_',' ')).join(' · ')}
                         </div>
                       </div>
-                      <a href={m.twitch_url} target="_blank" rel="noopener"
+                      <a href={m.twitch_url || m.vod_url || m.platform_url} target="_blank" rel="noopener"
                          className="rd-btn sm" style={{textDecoration:'none',flexShrink:0}}>
                         <Icon name="play" size={12}/>Watch
                       </a>
@@ -11550,7 +11556,7 @@ function VodScreen({ clips, me }) {
           <div className="rd-grid-empty" style={{paddingTop:32}}>
             <div className="ic"><Icon name="video" size={42}/></div>
             <div className="big">No VOD scans yet</div>
-            <div>Paste a Twitch VOD URL above to find highlight moments from any past stream.</div>
+            <div>Paste a Twitch or Kick VOD link above to find highlight moments from any past stream.</div>
           </div>
         )}
       </div>
