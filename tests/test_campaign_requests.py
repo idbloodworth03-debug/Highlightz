@@ -708,8 +708,10 @@ def test_the_promote_screen_is_wired_live():
     """CLAUDE.md's contract: the event has a handler, the list is in
     refetchAll, and the screen follows access from /me."""
     from src.dashboard.aurora_html import DASHBOARD_HTML as page
-    assert "{id:'promote',label:'Promote',icon:'megaphone',promoteOnly:true}" in page
-    assert "(!n.promoteOnly||canPromoteFor(me))" in page
+    # Promote is the Marketplace's second half (owner, 2026-12-08).
+    assert "{id:'marketplace',label:'Marketplace',icon:'trophy',marketOnly:true}" in page
+    assert "(!n.marketOnly||canCampaignsFor(me)||canPromoteFor(me))" in page
+    assert "else if(view==='marketplace') screen=<PromoteScreen" in page
     assert "(me.features || {}).campaign_requests" in page
     ra = page[page.index("const refetchAll"):page.index("const wsBootstrapped")]
     assert "if(canPromoteFor(data)) refetchPromo();" in ra
@@ -719,9 +721,10 @@ def test_the_promote_screen_is_wired_live():
     assert "refetchPromo()" in cc, "a published request's campaign dates would go stale"
     # The way back from /promote's sign-up and from Stripe's checkout.
     assert "_params.get('view') === 'promote'" in page and "setPromoNew(true)" in page
+    assert "goMarket('promote');" in page[page.index("_params.get('view') === 'promote'"):][:400]
     # A streamer here to fund a campaign never meets "Add a channel to watch".
     gate = page[page.index("const promoting = "):page.index("<FirstRun onAdd")]
-    assert "route === 'promote'" in gate and "!promoting" in gate
+    assert "const promoting = route === 'marketplace'" in page and "!promoting" in gate
     for fn in ("function PromoteScreen(", "function PromoteForm(", "function PromoteCard(", "function pmQuote("):
         assert fn in page, fn
 

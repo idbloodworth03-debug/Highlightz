@@ -73,7 +73,7 @@ def test_the_brief_tells_a_clipper_how_to_join_enter_and_get_paid(flags):
     b = brief()
     camp = flat(section(b, "## Highlightz Campaigns"))
     for said in ("Free to join, on any plan, the Free plan included",
-                 "open the Campaigns tab and join one",
+                 "open the Marketplace and join one",
                  "Post it anywhere, or straight from Highlightz (Pro), then add its link "
                  "on the campaign page (any plan): a clip counts once its link is there",
                  "A tie goes to whoever posted first",

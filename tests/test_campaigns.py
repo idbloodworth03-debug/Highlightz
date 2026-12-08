@@ -287,8 +287,10 @@ def test_a_post_without_a_campaign_is_unchanged(poster_env):
 
 def test_the_dashboard_is_wired_live():
     from src.dashboard.aurora_html import DASHBOARD_HTML as page
-    assert "{id:'campaigns',label:'Campaigns',icon:'trophy',campaignsOnly:true}" in page
-    assert "(!n.campaignsOnly||canCampaignsFor(me))" in page
+    # One Marketplace tab over Campaigns and Promote (owner, 2026-12-08).
+    assert "{id:'marketplace',label:'Marketplace',icon:'trophy',marketOnly:true}" in page
+    assert "(!n.marketOnly||canCampaignsFor(me)||canPromoteFor(me))" in page
+    assert "else if(view==='marketplace' && mTab==='campaigns') screen=<CampaignsScreen" in page
     assert "msg.event==='campaigns_changed'" in page
     ra = page[page.index("const refetchAll"):page.index("const wsBootstrapped")]
     assert "if(canCampaignsFor(data)) { refetchCampaigns(); refetchReach(); }" in ra

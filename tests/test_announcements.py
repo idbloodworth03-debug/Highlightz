@@ -281,7 +281,7 @@ def test_the_popup_and_the_bell_open_the_campaign():
     item = SRC[SRC.index("function InboxItem("):SRC.index("function InboxBell(")]
     assert "item.campaign_id && onOpenCampaign" in item and "onOpenCampaign(item.campaign_id)" in item
     # Offered only to accounts that can see the marketplace; opens that campaign's page.
-    assert "const openCampaign = canCampaigns ? (id=>{ setCampOpen(id); setRoute('campaigns'); }) : null;" in SRC
+    assert "const openCampaign = canCampaigns ? (id=>{ setCampOpen(id); goMarket('campaigns'); }) : null;" in SRC
     assert "openRequest={campOpen} onOpened={()=>setCampOpen('')}" in SRC
     assert "<InboxBell inbox={inbox} onRead={markInboxRead} onOpenCampaign={openCampaign}/>" in SRC
     screen = SRC[SRC.index("function CampaignsScreen("):][:900]

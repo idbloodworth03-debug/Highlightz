@@ -9204,7 +9204,7 @@ async def publish_post_now(request: Request):
         # Entering is for those who joined (and so were shown its rules).
         if not _joined(c, uid):
             raise HTTPException(status_code=400, detail=(
-                "Join this campaign first: open it in Campaigns and press Join."))
+                "Join this campaign first: open it in the Marketplace and press Join."))
         off = [plat.BY_ID[p].label for p in targets if p not in c["platforms"]]
         if off:
             raise HTTPException(status_code=400, detail=(
@@ -13158,7 +13158,7 @@ def _llms_campaigns() -> str:
         out += [
             "For clippers:", "",
             "- Free to join, on any plan, the Free plan included. Sign in, open the",
-            "  Campaigns tab and join one: joining opens its full rules, the hashtags",
+            "  Marketplace and join one: joining opens its full rules, the hashtags",
             "  and mentions every post must carry, and its live leaderboard.",
             "- An entry is your own post of a clip of the campaign's streams, made",
             "  while it is live, on a platform it names, carrying every hashtag and",
@@ -20189,7 +20189,7 @@ function renderRequests(){
   const need = CQ_ROWS.filter(function(r){ return r.status === 'submitted'; }).length;
   document.getElementById('cq-c').textContent = need ? need + ' to review' : CQ_ROWS.length + ' total';
   const sw = [];
-  if(!CQ_SW.requests) sw.push('<b>CAMPAIGN_REQUESTS_ENABLED</b> is off: only admins see the Promote screen and /promote. Set it to true in .env and restart to open them to streamers.');
+  if(!CQ_SW.requests) sw.push('<b>CAMPAIGN_REQUESTS_ENABLED</b> is off: only admins see Promote in the Marketplace and /promote. Set it to true in .env and restart to open them to streamers.');
   if(!CQ_SW.marketplace) sw.push('<b>CAMPAIGNS_ENABLED</b> is off: clippers cannot see the marketplace, so a paid campaign would reach nobody. Turn it on before approving one.');
   if(!CQ_SW.payments) sw.push('Stripe is not configured on this server, so an approved request cannot be paid.');
   document.getElementById('cq-switch').innerHTML = sw.map(function(s){ return '<p class="cq-warn">' + s + '</p>'; }).join('');
@@ -20204,7 +20204,7 @@ function renderRequests(){
   wrap.className = '';
   if(!rows.length){
     wrap.innerHTML = '<p class="sub">' + (CQ_ROWS.length ? 'Nothing here. Try another filter.'
-      : 'No requests yet. Streamers send them from the Promote screen in the dashboard.') + '</p>';
+      : 'No requests yet. Streamers send them from Promote in the Marketplace in the dashboard.') + '</p>';
     return;
   }
   wrap.innerHTML = '<div class="cp-list">' + rows.map(cqRow).join('') + '</div>';

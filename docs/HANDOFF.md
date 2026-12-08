@@ -11695,6 +11695,28 @@ Tests: `tests/test_audit_nov24.py`, the three journal tests in
 `tests/test_funnel.py` rewritten for the new rule. Browser: every screen for
 Pro, Free and staff at 390 and 1440, no console errors, no failed requests.
 
+## Dashboard: Campaigns and Promote are one tab, the Marketplace (2026-12-08)
+
+Owner: "combine the campaign and promote pages and call it marketplace instead".
+
+- One nav item, `marketplace` ("Marketplace", trophy), shown to an account
+  that can use either half (`canCampaignsFor` or `canPromoteFor`). One HEAD
+  entry. Inside, `MarketTabs` switches between Campaigns and "Promote your
+  stream" ("Promote" on a phone), shown only when the account can use both;
+  `mTab` falls back to the half it can use.
+- `goMarket(tab)` is the one way in, used by every link that named either old
+  screen: `?view=campaigns` (landing "Browse the campaigns"), `?view=promote`
+  (the /promote sign-up, Stripe's return), announcements' "See the campaign",
+  "See it in the Marketplace" on a published request. A tab saved on the old
+  `campaigns`/`promote` routes reloads into the Marketplace. Only the section
+  survives a reload (the editor rule in `test_iphone_black_screen.py`), so a
+  reload opens on Campaigns.
+- Words: "See it in the Marketplace", "Live in the Marketplace until",
+  "open it in the Marketplace and press Join", the AI brief's "open the
+  Marketplace and join one", /promote's "listed in the Marketplace inside
+  Highlightz". The public site's "Campaigns" link (to /promote) is unchanged.
+- Held by `tests/test_marketplace_tab.py`.
+
 ## Campaigns marketplace: Reach's live campaigns under ours (2026-12-08)
 
 Owner: "is there a way we can show people in the clipping marketplace current

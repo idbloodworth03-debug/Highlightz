@@ -821,7 +821,15 @@ body.hz-player .rd-sugbadge{animation:none;box-shadow:0 3px 14px -3px rgba(184,1
 .apx-fail{font-size:14px;color:var(--danger);background:var(--danger-soft);border-radius:12px;padding:12px 16px}
 .apx-fail{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .apx-fail > span{flex:1;min-width:200px}
-/* ── Campaigns marketplace ── */
+/* ── The Marketplace: Campaigns and Promote, one tab ── */
+.mk-tabs{align-self:flex-start;display:inline-flex;gap:4px;padding:4px;border-radius:14px;
+  background:rgba(255,255,255,.04);border:1px solid var(--hair)}
+.mk-tabs button{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:8px;padding:8px 16px;
+  border-radius:10px;font-size:14px;font-weight:700;color:var(--fg-2);transition:background var(--dur-fast),color var(--dur-fast)}
+.mk-tabs button:hover{color:var(--fg)}
+.mk-tabs button.on{background:var(--grad);color:#fff}
+.mk-tabs button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media(max-width:520px){ .mk-tabs{align-self:stretch} .mk-tabs button{flex:1;justify-content:center;padding:8px 12px} .mk-long{display:none} }
 .cmp{max-width:1180px;margin:0 auto;padding:8px 0 48px;display:flex;flex-direction:column;gap:24px}
 .cmp-top{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap}
 .cmp-top h2{margin:0;font-size:24px;font-weight:800;letter-spacing:-.02em}
@@ -6256,7 +6264,7 @@ function TutorialScreen({ doc, onGo }){
   );
 }
 
-const NAV=[{id:'streams',label:'Live Streams',icon:'radio'},{id:'review',label:'Clip Review',icon:'grid'},{id:'library',label:'Clip Library',icon:'film'},{id:'vod',label:'VOD Scanner',icon:'video'},{id:'uploads',label:'Clip Editor',icon:'upload'},{id:'schedule',label:'Scheduler',icon:'clock'},{id:'autopilot',label:'Autopilot',icon:'zap'},{id:'campaigns',label:'Campaigns',icon:'trophy',campaignsOnly:true},{id:'promote',label:'Promote',icon:'megaphone',promoteOnly:true},{id:'training',label:'Training',icon:'sparkles',labelerOnly:true},{id:'landing',label:'Landing Page',icon:'trending',adminOnly:true},{id:'tutorial',label:'Tutorial',icon:'book'},{id:'settings',label:'Settings',icon:'cog'},{id:'feedback',label:'Feedback',icon:'chat'}];
+const NAV=[{id:'streams',label:'Live Streams',icon:'radio'},{id:'review',label:'Clip Review',icon:'grid'},{id:'library',label:'Clip Library',icon:'film'},{id:'vod',label:'VOD Scanner',icon:'video'},{id:'uploads',label:'Clip Editor',icon:'upload'},{id:'schedule',label:'Scheduler',icon:'clock'},{id:'autopilot',label:'Autopilot',icon:'zap'},{id:'marketplace',label:'Marketplace',icon:'trophy',marketOnly:true},{id:'training',label:'Training',icon:'sparkles',labelerOnly:true},{id:'landing',label:'Landing Page',icon:'trending',adminOnly:true},{id:'tutorial',label:'Tutorial',icon:'book'},{id:'settings',label:'Settings',icon:'cog'},{id:'feedback',label:'Feedback',icon:'chat'}];
 // Tabs that close on Kick WHEN `kickOpen` (in the app) is false. Kick
 // monitoring went live on 2026-09-15 (chat + audio + viewers, clips cut from
 // live capture — no Kick-hosted clip, no Highlight clips) as an admin-only
@@ -6270,7 +6278,7 @@ const KICK_BLOCKED=['review','streams','library','vod','uploads','schedule','aut
 // How long the platform-switch sweep runs. Mirrors the .plat-wipe animation
 // duration in the stylesheet; the screen swaps at the halfway point.
 const PLAT_SWEEP_MS=800;
-const HEAD={streams:['Live Streams','Add channels and watch them score in real time'],review:['Clip Review','Approve or reject the highlights the bot caught'],library:['Clip Library','Every clip you have approved, and every edit'],vod:['VOD Scanner','Find highlight moments in finished streams'],uploads:['Clip Editor','Bring clips in and cut them for vertical'],schedule:['Scheduler','Everything you have exported, posted for you at the time you set'],autopilot:['Autopilot','Accept a clip and it is edited and scheduled for you'],campaigns:['Campaigns','Clipping campaigns: dates, prizes, rules and the streamers in them'],promote:['Promote','Fund a clipping campaign for your stream'],training:['Training Studio','Blind-score clips to calibrate the formula'],landing:['Landing Page','Curate the example clips visitors see'],tutorial:['Tutorial','How every screen works, start to finish'],settings:['Settings','Your channels, defaults, plan and connected accounts'],feedback:['Feedback','Questions, bugs & suggestions']};
+const HEAD={streams:['Live Streams','Add channels and watch them score in real time'],review:['Clip Review','Approve or reject the highlights the bot caught'],library:['Clip Library','Every clip you have approved, and every edit'],vod:['VOD Scanner','Find highlight moments in finished streams'],uploads:['Clip Editor','Bring clips in and cut them for vertical'],schedule:['Scheduler','Everything you have exported, posted for you at the time you set'],autopilot:['Autopilot','Accept a clip and it is edited and scheduled for you'],marketplace:['Marketplace','Campaigns to clip for prizes and pay, or one to fund for your stream'],training:['Training Studio','Blind-score clips to calibrate the formula'],landing:['Landing Page','Curate the example clips visitors see'],tutorial:['Tutorial','How every screen works, start to finish'],settings:['Settings','Your channels, defaults, plan and connected accounts'],feedback:['Feedback','Questions, bugs & suggestions']};
 
 function TrainingScreen() {
   // Blind scoring studio: the queue endpoint strips every bot judgment
@@ -13138,7 +13146,21 @@ function CampaignPage({ c, onBack, onPostFor, canPost, postingOpen, flash, onRef
   );
 }
 
-function CampaignsScreen({ campaigns, reach, watching, onWatch, onFind, onPostFor, canPost, postingOpen, flash, onRefresh, openRequest, onOpened }) {
+// The Marketplace's two halves (see the nav): shown on both screens when the
+// account can use both, nothing when it can use one.
+function MarketTabs({ tab, onGo, canCampaigns, canPromote }) {
+  if (!(canCampaigns && canPromote) || !onGo) return null;
+  return (
+    <div className="mk-tabs" role="tablist" aria-label="Marketplace">
+      <button role="tab" aria-selected={tab === 'campaigns'} className={tab === 'campaigns' ? 'on' : ''}
+        onClick={() => onGo('campaigns')}><Icon name="trophy" size={14}/>Campaigns</button>
+      <button role="tab" aria-selected={tab === 'promote'} className={tab === 'promote' ? 'on' : ''}
+        onClick={() => onGo('promote')}><Icon name="megaphone" size={14}/>Promote<span className="mk-long">&nbsp;your stream</span></button>
+    </div>
+  );
+}
+
+function CampaignsScreen({ campaigns, reach, watching, onWatch, onFind, onPostFor, canPost, postingOpen, flash, onRefresh, openRequest, onOpened, tabs = null }) {
   const [show, setShow] = useState('open');     // which statuses the grid lists
   const [openId, setOpenId] = useState(null);
   // Sent here to one campaign (an announcement's "See the campaign"): open
@@ -13148,7 +13170,7 @@ function CampaignsScreen({ campaigns, reach, watching, onWatch, onFind, onPostFo
   // Derived from the live list, so an admin's edit shows here as it happens and
   // a deleted campaign drops back to the grid rather than a stale page.
   const open = openId ? rows.find(c => c.id === openId) : null;
-  if (campaigns === null) return <div className="rd-scroll"><div className="cmp"><p className="cmp-muted">Loading campaigns…</p></div></div>;
+  if (campaigns === null) return <div className="rd-scroll"><div className="cmp">{tabs}<p className="cmp-muted">Loading campaigns…</p></div></div>;
   if (open) return <div className="rd-scroll"><CampaignPage c={open} onBack={() => setOpenId(null)} onPostFor={onPostFor} canPost={canPost}
     postingOpen={postingOpen} flash={flash} onRefresh={onRefresh}/></div>;
   // A prize waiting on its winner, above everything: an ended campaign is
@@ -13161,6 +13183,7 @@ function CampaignsScreen({ campaigns, reach, watching, onWatch, onFind, onPostFo
   return (
     <div className="rd-scroll">
       <div className="cmp">
+        {tabs}
         <div className="cmp-top">
           <div>
             <h2>Campaigns</h2>
@@ -13485,7 +13508,7 @@ function PromoteCard({ r, busy, payments, onPay, onEdit, onWithdraw, canCampaign
       {r.status === 'approved' && <p className="pm-msg">Approved. Pay <b>{pmMoney(r.quote.total)}</b> to publish it: {pmMoney(r.quote.budget)} prize
         pool and a {pmMoney(r.quote.fees)} fee.{payments ? '' : ' Card payments are not switched on yet; we will email you when you can pay.'}</p>}
       {r.status === 'published' && <p className="pm-msg">
-        {live ? 'Live in the Campaigns marketplace until ' + campDate(c.end_at) + '. '
+        {live ? 'Live in the Marketplace until ' + campDate(c.end_at) + '. '
             + (c.views_until ? 'Views keep counting until ' + campDate(c.views_until) + '. ' : '')
           : soon ? 'It goes live in the marketplace ' + campDate(c.start_at) + '. '
           : counting ? 'Posting closed ' + campDate(c.end_at) + '. The entries keep gaining views until '
@@ -13501,7 +13524,7 @@ function PromoteCard({ r, busy, payments, onPay, onEdit, onWithdraw, canCampaign
           <button className="rd-btn grad" disabled={busy} onClick={() => onPay(r)}><Icon name="card" size={14}/>{busy ? 'Opening checkout…' : 'Pay ' + pmMoney(r.quote.total)}</button>}
         {editable && <button className={'rd-btn' + (r.status === 'changes_requested' ? ' grad' : ' sm')} disabled={busy} onClick={() => onEdit(r)}>Edit</button>}
         {r.status === 'published' && canCampaigns &&
-          <button className="rd-btn sm" onClick={onOpenCampaigns}><Icon name="trophy" size={13}/>See it in Campaigns</button>}
+          <button className="rd-btn sm" onClick={onOpenCampaigns}><Icon name="trophy" size={13}/>See it in the Marketplace</button>}
         <button className="rd-btn sm" onClick={() => setOpen(o => !o)}>{open ? 'Hide details' : 'Details'}</button>
         {(editable || r.status === 'approved') && <button className="rd-btn sm" disabled={busy} onClick={() => onWithdraw(r)}>Withdraw</button>}
       </div>
@@ -13795,12 +13818,12 @@ function PromoteForm({ data, row, flash, onDone }) {
   );
 }
 
-function PromoteScreen({ data, startNew, onStarted, onRefresh, flash, canCampaigns, onOpenCampaigns }) {
+function PromoteScreen({ data, startNew, onStarted, onRefresh, flash, canCampaigns, onOpenCampaigns, tabs = null }) {
   const [editing, setEditing] = useState(null);     // null (the list), 'new', or a request id
   const [busy, setBusy] = useState('');             // the request an action is running on
   // ?view=promote&new=1 (back from signing up on /promote) opens the form.
   useEffect(() => { if (startNew && data) { setEditing('new'); if (onStarted) onStarted(); } }, [startNew, !!data]);
-  if (!data) return <div className="rd-scroll"><div className="pm"><p className="cmp-muted">Loading your campaign requests…</p></div></div>;
+  if (!data) return <div className="rd-scroll"><div className="pm">{tabs}<p className="cmp-muted">Loading your campaign requests…</p></div></div>;
   const rows = data.rows || [];
   // The row being edited comes from the live list, so a review that lands
   // while the form is open is reflected in it at once.
@@ -13834,6 +13857,7 @@ function PromoteScreen({ data, startNew, onStarted, onRefresh, flash, canCampaig
   return (
     <div className="rd-scroll">
       <div className="pm">
+        {tabs}
         <div className="cmp-top">
           <div>
             <h2>Promote your stream</h2>
@@ -13906,6 +13930,7 @@ class ErrorBoundary extends React.Component {
 function savedRoute() {
   try {
     const r = sessionStorage.getItem('hz_route');
+    if (r === 'campaigns' || r === 'promote') return 'marketplace';   // before the Marketplace (2026-12-08)
     if (r && Object.prototype.hasOwnProperty.call(HEAD, r)) return r;
   } catch (e) {}
   return 'review';
@@ -14045,7 +14070,16 @@ function RdApp() {
   // opened on that campaign's page. Null for an account that cannot see the
   // marketplace, so those buttons are not offered to it.
   const [campOpen, setCampOpen] = useState('');
-  const openCampaign = canCampaigns ? (id=>{ setCampOpen(id); setRoute('campaigns'); }) : null;
+  // THE MARKETPLACE (owner, 2026-12-08: "combine the campaign and promote
+  // pages and call it marketplace instead"): one tab, two halves. `marketTab`
+  // is the half chosen; goMarket is the one way in, used by every link that
+  // used to open either screen (?view=campaigns, ?view=promote, the /promote
+  // sign-up, "See the campaign"). Only the section survives a reload (the
+  // editor rule, test_iphone_black_screen), so a reload opens on Campaigns;
+  // a tab last left on the old Promote screen opens on Promote.
+  const [marketTab, setMarketTab] = useState(()=>{ try { return sessionStorage.getItem('hz_route') === 'promote' ? 'promote' : ''; } catch (e) { return ''; } });
+  const goMarket = tab=>{ setMarketTab(tab); setRoute('marketplace'); };
+  const openCampaign = canCampaigns ? (id=>{ setCampOpen(id); goMarket('campaigns'); }) : null;
   // Promote: this account's own campaign requests (streamers fund campaigns).
   // null until loaded; only fetched for accounts that can see the screen. In
   // refetchAll, re-read on campaign_request_updated, and on campaigns_changed
@@ -14277,7 +14311,7 @@ function RdApp() {
       // Back from signing up on /promote (new=1 opens the request form), or
       // back from Stripe's checkout. The request's new state arrives over
       // the socket and from refetchAll; this lands them on the screen.
-      setRoute('promote');
+      goMarket('promote');
       if (_params.get('new')) setPromoNew(true);
       if (_params.get('campaign_paid')) flash('Payment received. Your campaign is in the marketplace.');
       else if (_params.get('campaign_pay') === 'pending') flash('Stripe has your payment. It shows here the moment it is confirmed.');
@@ -14295,7 +14329,7 @@ function RdApp() {
     } else if (_params.get('view') === 'campaigns') {
       // The landing page's "Browse the campaigns", through sign-in. The route
       // falls back to the review queue if the marketplace is closed to them.
-      setRoute('campaigns');
+      goMarket('campaigns');
       history.replaceState(null,'',location.pathname);
     }
   },[]);
@@ -14983,8 +15017,10 @@ function RdApp() {
   // neither a future deep link nor a restored route may walk into one of
   // these. Falls back to the review queue.
   const view = (adminOnlyTabs.includes(route) && !(me && me.is_admin)) ? 'review'
-             : (route === 'campaigns' && !canCampaigns) ? 'review'
-             : (route === 'promote' && !canPromote) ? 'review' : route;
+             : (route === 'marketplace' && !canCampaigns && !canPromote) ? 'review' : route;
+  // The Marketplace's half: the one chosen if this account can use it, else
+  // the one it can (Campaigns first).
+  const mTab = (marketTab === 'promote' && canPromote) || !canCampaigns ? 'promote' : 'campaigns';
   // Which section a crash report came from (hzReport, at the top of the page).
   useEffect(()=>{ window.hzWhere = view; }, [view]);
 
@@ -14993,6 +15029,7 @@ function RdApp() {
   const postForCamp = postFor && (campaigns||[]).find(c=>c.id===postFor && c.status==='live' && !c.locked);
   const postForBanner = postForCamp ? <CampaignPostBanner c={postForCamp} onDone={()=>setPostFor('')}/> : null;
 
+  const marketTabs = <MarketTabs tab={mTab} onGo={goMarket} canCampaigns={canCampaigns} canPromote={canPromote}/>;
   let screen;
   // Kick is open to everyone (owner, 2026-09-16: "open kick to all users";
   // it was an admin-only beta from 2026-09-15). `kickOpen` stays as the one
@@ -15007,14 +15044,14 @@ function RdApp() {
       onApprove:approveClip,onReject:rejectClip,onOpen:setModalClip,onEdit:onEditClip,onGoReview:()=>setRoute('review')}}/>;
   else if(view==='library') screen=<LibraryScreen {...{clips:platformClips,onOpen:setModalClip,onDelete:deleteClip,onEdit:onEditClip,onPost:onPostClip,onGoReview:()=>setRoute('review'),banner:postForBanner,
       uploadsOn,editorOn,queue,onEditUpload:clipTabOn?(u=>{ setEditorTarget(u); setRoute('uploads'); }):null}}/>;
-  else if(view==='campaigns') screen=<CampaignsScreen campaigns={campaigns} reach={reachCamps} watching={watchingSet}
+  else if(view==='marketplace' && mTab==='campaigns') screen=<CampaignsScreen campaigns={campaigns} reach={reachCamps} watching={watchingSet}
       onWatch={watchChannel}
       onFind={name=>{ setAddPrefill({q: name, at: Date.now()}); setRoute('streams'); }}
       canPost={!!onPostClip} postingOpen={uploadsOn}
       onPostFor={id=>{ setPostFor(id); setRoute('library'); }} flash={flash} onRefresh={refetchCampaigns}
-      openRequest={campOpen} onOpened={()=>setCampOpen('')}/>;
-  else if(view==='promote') screen=<PromoteScreen data={promo} startNew={promoNew} onStarted={()=>setPromoNew(false)}
-      onRefresh={refetchPromo} flash={flash} canCampaigns={canCampaigns} onOpenCampaigns={()=>setRoute('campaigns')}/>;
+      openRequest={campOpen} onOpened={()=>setCampOpen('')} tabs={marketTabs}/>;
+  else if(view==='marketplace') screen=<PromoteScreen data={promo} startNew={promoNew} onStarted={()=>setPromoNew(false)}
+      onRefresh={refetchPromo} flash={flash} canCampaigns={canCampaigns} onOpenCampaigns={()=>goMarket('campaigns')} tabs={marketTabs}/>;
   else if(view==='vod') screen=<VodScreen clips={platformClips} me={me}/>;
   else if(view==='tutorial') screen=<TutorialScreen doc={tutorial} onGo={setRoute}/>;
   else if(view==='schedule') screen=<ScheduleScreen me={me} queue={queue} clips={clips} platforms={platforms} connections={connections} uploadsOn={uploadsOn}
@@ -15065,7 +15102,7 @@ function RdApp() {
   // Nor on Campaigns: a clipper sent there from the landing page looks at
   // the campaigns before choosing which channels to add, and the screen
   // links there for one who lands here instead.
-  const promoting = route === 'promote' || (route === 'campaigns' && canCampaigns)
+  const promoting = route === 'marketplace'
     || !!(promo && promo.rows && promo.rows.length);
   if (me && me.user_id && listsLoaded && me.platforms && me.platforms.twitch
       && Object.keys(streams).length === 0
@@ -15089,7 +15126,7 @@ function RdApp() {
       <div className={'rd-navscrim'+(navOpen?' open':'')} onClick={()=>setNavOpen(false)}/>
       <nav className={'rd-nav'+(navOpen?' open':'')}>
         <span className="logo"><img src="/static/logo-mark.png" alt="Highlightz"/></span>
-        {NAV.filter(n=>(!n.labelerOnly||(me&&(me.is_labeler||me.is_admin)))&&(!n.adminOnly||(me&&me.is_admin))&&(!n.campaignsOnly||canCampaignsFor(me))&&(!n.promoteOnly||canPromoteFor(me))).map(n=>{
+        {NAV.filter(n=>(!n.labelerOnly||(me&&(me.is_labeler||me.is_admin)))&&(!n.adminOnly||(me&&me.is_admin))&&(!n.marketOnly||canCampaignsFor(me)||canPromoteFor(me))).map(n=>{
           // On Kick every platform-specific tab is closed off, so the button is
           // genuinely disabled — not just visually dimmed. `disabled` is what
           // actually stops the click; the class only makes that visible.

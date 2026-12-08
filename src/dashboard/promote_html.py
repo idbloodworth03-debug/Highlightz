@@ -161,7 +161,7 @@ def _faq() -> list[tuple[str, str]]:
          "to the platforms you picked and with every hashtag and tag you required, "
          "count. When it ends we judge the entries and pay the winners."),
         ("How do clippers find my campaign?",
-         "It is listed in the Campaigns marketplace inside Highlightz from the day "
+         "It is listed in the Marketplace inside Highlightz from the day "
          "it starts to the day it ends, with your picture, dates, rules, prizes and "
          "posting requirements. A clipper posting from Highlightz gets your "
          "hashtags, tags and caption filled in for them."),
