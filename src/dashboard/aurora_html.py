@@ -364,6 +364,7 @@ a.rd-btn{text-decoration:none}
 .hz-salestrip-x{background:none;border:none;color:inherit;opacity:.7;font-size:16px;cursor:pointer;padding:4px 8px}
 .hz-salestrip-x:hover{opacity:1}
 .hz-saleline{margin-top:8px;font-size:12px;line-height:1.5;color:#ffe3a3}
+.hz-was{opacity:.75;text-decoration:line-through;text-decoration-color:#ffe3a3}
 .pn-line{margin-top:8px;font-size:12px;line-height:1.5;color:var(--fg-2)}
 .pn-line b{color:var(--fg)}
 .rd-streams{display:flex;flex-direction:column;gap:8px;overflow-y:auto;padding-right:4px;min-height:0}
@@ -10360,6 +10361,12 @@ function useSale(me) {
 }
 function SaleLine({ me, plan = 'pro' }) {
   const sale = useSale(me);
+  // The holiday strip's new-prices form (2026-12-08: "keep the christmas
+  // theme just advertise the new prices instead").
+  if (sale && sale.kind === 'prices') {
+    const q = (sale.plans || []).find(x => x.key === plan);
+    return q ? <div className="hz-saleline"><b>Holiday price drop:</b> <s className="hz-was">{q.was}</s> {q.now}, for good.</div> : null;
+  }
   const p = sale && (sale.plans || []).find(x => x.key === plan);
   // No code to advertise (2026-12-08: "advertise the new pricing" instead):
   // the plan's new, lower price with the old one struck, while it is lower.
@@ -10371,7 +10378,8 @@ function SaleLine({ me, plan = 'pro' }) {
 }
 function SaleStrip({ me }) {
   const sale = useSale(me);
-  const code = sale ? sale.code : '';
+  // What "hide" remembers: the code, or the new prices (which have none).
+  const code = sale ? (sale.code || ('prices:' + (sale.plans || []).map(p => p.now).join(','))) : '';
   const readHidden = () => { try { return !!code && localStorage.getItem('hz_sale_hidden') === code; } catch { return false; } };
   const [hidden, setHidden] = useState(readHidden);
   useEffect(()=>{ setHidden(readHidden()); }, [code]);
@@ -10380,7 +10388,15 @@ function SaleStrip({ me }) {
   const copy = async () => {
     try { await navigator.clipboard.writeText(sale.code); setCopied(true); setTimeout(()=>setCopied(false), 1600); } catch {}
   };
-  const hide = () => { try { localStorage.setItem('hz_sale_hidden', sale.code); } catch {} setHidden(true); };
+  const hide = () => { try { localStorage.setItem('hz_sale_hidden', code); } catch {} setHidden(true); };
+  if (sale.kind === 'prices') return (
+    <div className="hz-salestrip" role="region" aria-label="Holiday price drop">
+      <span className="hz-salestrip-t"><b>Holiday price drop:</b> {(sale.plans || []).map((p, i) =>
+        <span key={p.key}>{i ? ' · ' : ''}{p.label} <s className="hz-was">{p.was}</s> <b>{p.now}</b></span>)}. For good, not just the holidays.</span>
+      <a className="rd-btn sm grad" href="/billing/paywall" style={{textDecoration:'none'}}>See plans</a>
+      <button className="hz-salestrip-x" aria-label="Hide the holiday price drop" onClick={hide}>×</button>
+    </div>
+  );
   return (
     <div className="hz-salestrip" role="region" aria-label="Holiday sale">
       <span className="hz-salestrip-t"><b>Holiday sale:</b> {sale.headline} with code <b className="hz-salestrip-code">{sale.code}</b> at checkout, until {sale.last_day}.</span>

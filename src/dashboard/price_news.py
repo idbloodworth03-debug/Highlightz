@@ -9,6 +9,12 @@ scripts write in the same .env write as the Stripe price, so this never
 advertises a price nobody is charged. With no lower price there is nothing
 here, and the holiday sale's placeholders go to nothing too.
 
+IN THE HOLIDAY LOOK until HOLIDAY_SALE_LAST_DAY (owner, 2026-12-08: "keep
+the christmas theme just advertise the new prices instead"): the red ribbon
+with its lights, the gift tag, the wrapped present in Pricing, snow, "Happy
+holidays", all from holiday_sale.py, with the prices where the code was
+(`apply_holiday`). After that day the plain version below takes over.
+
 WHERE, in the sale's own places so the page keeps its proven layout: a bar
 above the nav (the nav-height script already measures `.hz-ribbon`), a pill
 above the headline, a card at the top of Pricing (id="new-prices"), the first
@@ -102,16 +108,125 @@ def pieces(news: dict | None) -> dict[str, str]:
     return out
 
 
-def paywall_pieces(news: dict | None) -> dict[str, str]:
+def paywall_pieces(news: dict | None, holiday: bool = False) -> dict[str, str]:
     """The plans page: one line above the plans (the cards strike the old
-    price themselves)."""
+    price themselves), in the sale's red while the holiday look lasts."""
     keys = ["<!--SALE_PAYWALL-->"] + [f"<!--SALE_PAYWALL_{k}-->" for k in ("pro", "studio")]
     out = dict.fromkeys(keys, "")
     if news:
         out["<!--SALE_PAYWALL-->"] = (
-            '<p class="sale-top pn-top"><b>New lower prices:</b> '
+            ('<p class="sale-top pn-holiday"><b>Holiday price drop:</b> ' if holiday else
+             '<p class="sale-top pn-top"><b>New lower prices:</b> ')
             + "; ".join(_struck(p) for p in news["plans"]) + '.</p>')
     return out
+
+
+# ── the holiday look (until HOLIDAY_SALE_LAST_DAY) ───────────────────────────
+
+def holiday_ribbon(news: dict) -> str:
+    from src.dashboard.holiday_sale import SNOWFLAKE
+    first = news["plans"][0]
+    return ('<div class="hz-ribbon hz-only">'
+            '<a class="hz-ribbon-in" href="#holiday">' + SNOWFLAKE
+            + '<b class="hz-r-k">Holiday price drop</b>'
+            '<span class="hz-r-long">'
+            + ' <span aria-hidden="true">&middot;</span> '.join(_struck(p, short=True) for p in news["plans"])
+            + '</span>'
+            f'<span class="hz-r-short">{first["label"]} now <b>{first["now_short"]}</b></span>'
+            '<span class="hz-r-go" aria-hidden="true">&rarr;</span></a>'
+            '<div class="hz-lights" aria-hidden="true">' + "<i></i>" * 96 + '</div>'
+            '<span class="hz-sr" aria-live="polite" data-hz-said></span>'
+            '</div>')
+
+
+def holiday_pieces(news: dict, end) -> dict[str, str]:
+    """The holiday sale's pieces, each saying the new prices where it said
+    the code. No countdown: the prices are not a sale and do not end."""
+    from src.dashboard.holiday_sale import BOW, HOLLY, SCRIPT, SNOWFLAKE
+    out = pieces(None)
+    plans = news["plans"]
+    first = plans[0]
+    rest = plans[1:]
+    out["<!--SALE_HERO-->"] = (
+        '<a class="proof-new hz-new hz-only" href="#holiday"><b>Holiday price drop </b><span>'
+        f'{first["label"]} is now {first["now_short"]}</span> <span aria-hidden="true">&rarr;</span></a>')
+    out["<!--SALE_TAG-->"] = (
+        '<aside class="hz-tag hz-only" aria-label="Holiday price drop">'
+        '<div class="hz-tag-card"><span class="hz-tag-hole" aria-hidden="true"></span>'
+        '<p class="hz-tag-k">' + SNOWFLAKE + 'Holiday price drop</p>'
+        f'<p class="hz-tag-big">{first["now_short"].split("/")[0]}</p>'
+        f'<p class="hz-tag-sub">{first["label"]}, a {"year" if first["now"].endswith("year") else "month"}. '
+        f'It was {first["was_short"].split("/")[0]}.</p>'
+        + "".join(f'<div class="hz-tag-code"><span>{p["label"]}</span><b>{p["now_short"]}</b></div>'
+                  for p in rest)
+        + '<a class="hz-copy" href="#holiday">See the new prices</a></div></aside>')
+    flakes = "".join(
+        f'<span class="hz-flake" style="{pos}">{SNOWFLAKE}</span>'
+        for pos in ("top:var(--s-5);right:var(--s-7)", "bottom:var(--s-6);right:30%",
+                    "top:40%;right:var(--s-5)"))
+    out["<!--SALE_PRICING-->"] = (
+        '<div class="hz-deal hz-only" id="holiday">' + BOW + flakes
+        + '<div class="hz-deal-in">'
+        '<p class="hz-deal-script">' + HOLLY + 'Happy holidays</p>'
+        '<h3 class="hz-deal-h">New lower prices, for good.</h3>'
+        f'<p class="hz-deal-p">{_sentence(news)}. Everything each plan includes is unchanged, '
+        'and you can cancel from the Settings tab whenever you like.</p>'
+        '<div class="hz-deal-row">'
+        + "".join(f'<div class="hz-deal-code"><span>{p["label"]}</span>'
+                  f'<s><span class="pn-sr">was </span>{p["was_short"]}</s>'
+                  f'<span class="pn-sr">, now</span><b>{p["now_short"]}</b></div>' for p in plans)
+        + f'<a class="btn btn-go btn-lg" href="/login?next={first["key"]}">'
+        f'Get {first["label"]} for {first["now_short"]}</a></div>'
+        '<p class="hz-deal-fine">Not a sale: these are the prices from now on. If you already '
+        'pay for Pro or yearly Studio, your next bill is at the new price.</p>'
+        '</div></div>')
+    for p in plans:
+        out[f"<!--SALE_PLAN_{p['key']}-->"] = (
+            '<p class="hz-plan hz-only"><span class="hz-plan-k">Holiday</span>'
+            '<span>New lower price, <b>for good</b></span></p>')
+    out["<!--SALE_FAQ-->"] = (
+        '    <div class="faq-group hz-faq hz-only">\n'
+        '      <h3 class="faq-h">Holiday price drop</h3>\n'
+        '      <details class="faq-item" open>\n'
+        '        <summary class="faq-q">Did the prices change?</summary>\n'
+        f'        <p class="faq-a">Yes, they went down, and they stay down. {_sentence(news)}. '
+        'Every plan includes exactly what it did before. If you already pay for Pro or yearly '
+        'Studio, your next bill is at the new price, with nothing to do.</p>\n'
+        '      </details>\n'
+        '    </div>\n')
+    out["<!--SALE_END_K-->"] = '<p class="hz-end-k hz-only">Happy holidays</p>'
+    out["<!--SALE_END-->"] = (
+        '<p class="hz-end-line hz-only"><span>New lower prices:</span> '
+        + ' <span aria-hidden="true">&middot;</span> '.join(_struck(p) for p in plans) + '</p>')
+    out["<!--SALE_FOOT-->"] = '<span class="hz-foot hz-only">Happy holidays from Highlightz</span>'
+    out["<!--SALE_SCRIPT-->"] = SCRIPT.replace("__END_MS__", str(int(end.timestamp() * 1000)))
+    return out
+
+
+def apply_holiday(html: str, news: dict, end) -> str:
+    from src.dashboard.holiday_sale import STYLE as HOLIDAY_STYLE
+    for k, v in holiday_pieces(news, end).items():
+        html = html.replace(k, v)
+    return html.replace("</head>\n<body>",
+                        HOLIDAY_STYLE + HOLIDAY_EXTRA + "\n</head>\n<body class=\"hz-sale\">\n"
+                        + holiday_ribbon(news), 1)
+
+
+# The prices on the holiday colours: struck in the cream, the new price white.
+HOLIDAY_EXTRA = """<style>
+  .pn-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .hz-ribbon-in s,.hz-deal-code s,.hz-end-line s{color:rgba(255,227,163,.7);
+    text-decoration-color:var(--cream);text-decoration-thickness:2px}
+  .hz-ribbon-in .hz-r-long b,.hz-ribbon-in .hz-r-short b{color:#fff}
+  .hz-deal-code s{font-family:var(--mono);font-size:16px}
+  .hz-end-line b{color:#fff;font-weight:600}
+  .hz-tag a.hz-copy{text-decoration:none}
+  @media(max-width:700px){
+    .hz-deal-code b{font-size:18px;letter-spacing:.02em}
+    .hz-deal-code span{letter-spacing:.06em}
+    .hz-deal-code s{font-size:14px}
+  }
+</style>"""
 
 
 def note(news: dict | None) -> str:

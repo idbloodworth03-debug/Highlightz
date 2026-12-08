@@ -11,6 +11,8 @@ advertised at all.
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
+
 import pytest
 
 from src.billing import plans
@@ -25,8 +27,13 @@ def lower(monkeypatch):
     monkeypatch.setattr(settings, "studio_interval", "year")
 
 
-def _landing():
-    return holiday_sale.apply(api.LANDING_HTML)
+# The holiday look runs to HOLIDAY_SALE_LAST_DAY (2027-01-01 by default).
+XMAS = datetime(2026, 12, 10, tzinfo=timezone.utc)
+AFTER = datetime(2027, 1, 5, tzinfo=timezone.utc)
+
+
+def _landing(now=AFTER):
+    return holiday_sale.apply(api.LANDING_HTML, now=now)
 
 
 def test_the_code_is_off_by_default():
@@ -51,7 +58,7 @@ def test_with_nothing_lower_nothing_is_advertised():
 
 
 def test_the_new_prices_are_on_the_landing_page(lower):
-    page = _landing()
+    page = _landing(AFTER)
     assert 'class="hz-ribbon pn-ribbon"' in page and 'id="new-prices"' in page
     assert "<s><span class=\"pn-sr\">was </span>$25/mo</s>" in page          # the bar
     assert "<s><span class=\"pn-sr\">was </span>$250/year</s>" in page       # the card
@@ -63,11 +70,48 @@ def test_the_new_prices_are_on_the_landing_page(lower):
 
 def test_the_code_stays_off_while_the_new_prices_show(lower, monkeypatch):
     monkeypatch.setattr(api.settings, "holiday_sale_code", "CLIPPER")
-    assert "CLIPPER" not in _landing()
-    assert holiday_sale.for_app({"subscription_status": "none"}) is None
-    pieces = holiday_sale.paywall_pieces(None)
-    assert "CLIPPER" not in "".join(pieces.values())
-    assert "New lower prices:" in pieces["<!--SALE_PAYWALL-->"]
+    for now in (XMAS, AFTER):
+        assert "CLIPPER" not in _landing(now)
+        assert "CLIPPER" not in "".join(holiday_sale.paywall_pieces(None, now=now).values())
+        assert "code" not in (holiday_sale.for_app({"subscription_status": "none"}, now=now) or {})
+    assert "New lower prices:" in holiday_sale.paywall_pieces(None, now=AFTER)["<!--SALE_PAYWALL-->"]
+
+
+# ── the Christmas look, with the prices where the code was ──────────────────
+
+def test_over_the_holidays_the_christmas_look_says_the_new_prices(lower):
+    page = _landing(XMAS)
+    for piece in ('class="hz-ribbon hz-only"', 'class="hz-lights"', 'class="hz-tag hz-only"',
+                  'class="hz-deal hz-only" id="holiday"', "Happy holidays", 'class="hz-bow"',
+                  "Holiday price drop", "New lower prices, for good.", "Did the prices change?"):
+        assert piece in page, piece
+    assert "<s><span class=\"pn-sr\">was </span>$25/mo</s>" in page
+    assert 'class="hz-clock"' not in page, "the prices do not count down"
+    assert "data-hz-copy=\"" not in page and "CLIPPER" not in page
+    assert 'class="hz-ribbon pn-ribbon"' not in page and "<!--SALE_" not in page
+    assert page.count("<section") == api.LANDING_HTML.count("<section")
+
+
+def test_after_the_holidays_the_plain_look_takes_over(lower):
+    page = _landing(AFTER)
+    assert 'class="hz-ribbon pn-ribbon"' in page and "Happy holidays" not in page
+    assert 'class="hz-lights"' not in page
+
+
+def test_the_plans_page_is_red_over_the_holidays(lower):
+    top = holiday_sale.paywall_pieces(None, now=XMAS)["<!--SALE_PAYWALL-->"]
+    assert 'class="sale-top pn-holiday"' in top and "Holiday price drop:" in top
+
+
+def test_the_app_gets_the_prices_in_the_holiday_strip(lower):
+    s = holiday_sale.for_app({"subscription_status": "none"}, now=XMAS)
+    assert s["kind"] == "prices" and s["last_day"] == "January 1"
+    assert [(p["key"], p["was"], p["now"]) for p in s["plans"]] == [
+        ("pro", "$25/month", "$15/month"), ("studio", "$250/year", "$100/year")]
+    assert holiday_sale.for_app({"subscription_status": "active"}, now=XMAS) is None
+    assert holiday_sale.for_app({"subscription_status": "none"}, now=AFTER) is None
+    from src.dashboard.aurora_html import DASHBOARD_HTML
+    assert "sale.kind === 'prices'" in DASHBOARD_HTML and "Holiday price drop:" in DASHBOARD_HTML
 
 
 def test_the_plans_page_says_the_new_prices(lower):

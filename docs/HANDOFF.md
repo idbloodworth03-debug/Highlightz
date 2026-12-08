@@ -11726,6 +11726,17 @@ new pricing".
   "from", the sign-in note) reads the live price; the app's `SaleLine` shows
   "New lower price: ~~$25/month~~ $15/month" under upgrade buttons. The
   CLIPPER code itself still works in Stripe until it is switched off there.
+- **The Christmas look stays** (owner, same day: "keep the christmas theme
+  just advertise the new prices instead"). Until HOLIDAY_SALE_LAST_DAY
+  (`holiday_sale.theme_end`, independent of the code) the lowered prices use
+  the holiday pieces (`price_news.apply_holiday`): the red ribbon with
+  lights ("Holiday price drop"), the hero pill, the gift tag ($15, "It was
+  $25", Studio $100/yr), the wrapped present in Pricing (`id="holiday"`,
+  "New lower prices, for good.", no countdown), a "Holiday" tag on the
+  lowered columns, the FAQ, "Happy holidays", snow, the red line on the plans
+  page (`pn-holiday`), and in the app the holiday strip and lines with the
+  struck prices (`/me.sale.kind == "prices"`, non-paying accounts, ends with
+  the theme). After that day the plain look above takes over by itself.
 
 Tests: `tests/test_studio_price_100.py`, `tests/test_price_news.py`.
 Browser: landing at 1440 and 360 with both prices lowered, no overflow.

@@ -51,6 +51,16 @@ def _money(x: float) -> str:
     return "$" + (f"{x:,.0f}" if float(x).is_integer() else f"{x:,.2f}")
 
 
+def theme_end(now: datetime | None = None) -> datetime | None:
+    """When the holiday LOOK ends, or None once it has (or with no readable
+    last day). Separate from the code (owner, 2026-12-08: "keep the christmas
+    theme just advertise the new prices instead"): the theme runs to
+    HOLIDAY_SALE_LAST_DAY with or without a code to show in it."""
+    end = ends_at(settings.holiday_sale_last_day)
+    now = now or datetime.now(timezone.utc)
+    return end if end is not None and now < end else None
+
+
 def current(now: datetime | None = None) -> dict | None:
     """The sale as the page shows it, or None when there is none to show."""
     code = (settings.holiday_sale_code or "").strip().upper()
@@ -210,8 +220,19 @@ def for_app(user: dict | None, now: datetime | None = None) -> dict | None:
     paying is not offered it. Staff always see it, to check how it looks.
     No account (a visitor on the plans page) counts as somebody new."""
     from src.dashboard import price_news
-    if price_news.current():
-        return None             # the new prices are advertised instead (2026-12-08)
+    news = price_news.current()
+    if news:
+        # The new prices in the holiday strip instead of a code (2026-12-08),
+        # while the theme lasts; after it, the upgrade lines say them plainly.
+        end = theme_end(now)
+        if end is None or (user and not user.get("is_admin")
+                           and (user.get("subscription_status") or "none") in _PAYING):
+            return None
+        last = (end - timedelta(days=1)).date()
+        return {"kind": "prices", "ends_ms": int(end.timestamp() * 1000),
+                "last_day": f"{last:%B} {last.day}",
+                "plans": [{"key": p["key"], "label": p["label"], "now": p["now"], "was": p["was"]}
+                          for p in news["plans"]]}
     sale = current(now)
     if not sale:
         return None
@@ -229,7 +250,7 @@ def paywall_pieces(user: dict | None, now: datetime | None = None) -> dict[str, 
     from src.dashboard import price_news
     news = price_news.current()
     if news:
-        return price_news.paywall_pieces(news)
+        return price_news.paywall_pieces(news, holiday=theme_end(now) is not None)
     keys = ["<!--SALE_PAYWALL-->"] + [f"<!--SALE_PAYWALL_{k}-->" for k in ("pro", "studio")]
     out = dict.fromkeys(keys, "")
     s = for_app(user, now)
@@ -351,6 +372,9 @@ def apply(html: str, now: datetime | None = None) -> str:
     from src.dashboard import price_news
     news = price_news.current()
     if news:
+        end = theme_end(now)
+        if end is not None:
+            return price_news.apply_holiday(html, news, end)
         return price_news.apply(html, news)
     sale = current(now)
     for k, v in pieces(sale).items():

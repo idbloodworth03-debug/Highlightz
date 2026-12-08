@@ -17246,6 +17246,8 @@ PAYWALL_HTML = """<!DOCTYPE html>
   .sale-top.pn-top{background:rgba(247,167,69,.12);border-color:rgba(247,167,69,.45)}
   .pn-top s{color:#b9aec4;text-decoration-color:#f7a745;text-decoration-thickness:2px}
   .pn-top b{color:#fff}
+  .pn-holiday s{color:#d9cbb0;text-decoration-color:#ffe3a3;text-decoration-thickness:2px}
+  .pn-holiday b{color:#fff}
   .pn-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
   .plan-feats{list-style:none;margin:0 0 16px;padding:0;flex:1}
   .plan-feats li{font-size:12px;color:#b9aec4;padding:4px 0 4px 16px;position:relative}
