@@ -27,7 +27,11 @@ def test_each_frame_is_a_fast_seek_and_a_small_cover_crop():
     assert "scale=128:72:force_original_aspect_ratio=increase,crop=128:72" in cmd
 
 
-def _fake_ffmpeg(monkeypatch, calls, fail_at=()):
+def _fake_ffmpeg(monkeypatch, calls, fail=lambda t, exact: False, peak=None):
+    """A stand-in ffmpeg. `calls` gets (t, exact) per frame cut; `fail` picks
+    which cuts fail; `peak` records the most cuts running at once."""
+    running = [0]
+
     class Proc:
         def __init__(self, args):
             self.args = args
@@ -35,8 +39,15 @@ def _fake_ffmpeg(monkeypatch, calls, fail_at=()):
         async def communicate(self):
             if self.args[0] == "ffprobe":
                 return b"58.0\n", b""
-            calls.append(float(self.args[self.args.index("-ss") + 1]))
-            if len(calls) - 1 in fail_at:
+            t = float(self.args[self.args.index("-ss") + 1])
+            exact = "-skip_frame" not in self.args
+            calls.append((t, exact))
+            running[0] += 1
+            if peak is not None:
+                peak[0] = max(peak[0], running[0])
+            await asyncio.sleep(0.01)
+            running[0] -= 1
+            if fail(t, exact):
                 self.returncode = 1
                 return b"", b""
             return b"\xff\xd8jpeg\xff\xd9", b""
@@ -46,18 +57,36 @@ def _fake_ffmpeg(monkeypatch, calls, fail_at=()):
     monkeypatch.setattr(T.asyncio, "create_subprocess_exec", fake_exec)
 
 
-def test_the_strip_is_cut_one_frame_at_a_time_and_cached(monkeypatch, tmp_path):
+def test_the_strip_is_cut_from_keyframes_a_few_at_a_time_and_cached(monkeypatch, tmp_path):
+    """Owner, 2026-12-08: "the editor still works slow". Keyframes only, four
+    at a time: 4.2s -> 0.6s for a 3-minute clip, measured. Never sixteen
+    decoders at once on a 2 GB box."""
     src = tmp_path / "a.mp4"; src.write_bytes(b"x")
-    calls = []
-    _fake_ffmpeg(monkeypatch, calls, fail_at=(3,))
+    calls, peak = [], [0]
+    _fake_ffmpeg(monkeypatch, calls, peak=peak)
     out = asyncio.run(T.strip(src))
     assert len(out) == 16 and len(calls) == 16
+    assert all(not exact for _t, exact in calls), "a tile decoded exactly when a keyframe would do"
+    assert 1 < peak[0] <= T.AT_ONCE, f"{peak[0]} cuts ran at once"
     assert out[0].startswith("data:image/jpeg;base64,")
-    assert out[3] == "", "a frame that could not be cut is left plain, not black"
     assert T.cache_path(src).exists()
     calls.clear()
     assert asyncio.run(T.strip(src)) == out
     assert calls == [], "the cache was not used"
+
+
+def test_a_tile_without_a_keyframe_is_cut_exactly_and_one_that_fails_both_is_left_plain(monkeypatch, tmp_path):
+    src = tmp_path / "a.mp4"; src.write_bytes(b"x")
+    ts = [round(t, 3) for t in T.times(58.0)]     # as the command writes them
+    calls = []
+    # Tile 3: the keyframe cut fails, the exact one works. Tile 5: both fail.
+    _fake_ffmpeg(monkeypatch, calls,
+                 fail=lambda t, exact: t == ts[5] or (t == ts[3] and not exact))
+    out = asyncio.run(T.strip(src))
+    assert out[3].startswith("data:image/jpeg;base64,"), "the exact retry did not run"
+    assert out[5] == "", "a frame that could not be cut is left plain, not black"
+    assert (ts[3], True) in calls and (ts[5], True) in calls
+    assert sum(1 for _t, exact in calls if exact) == 2
 
 
 def test_the_endpoint_is_the_owners_and_the_sidecar_goes_with_the_upload(monkeypatch, tmp_path):

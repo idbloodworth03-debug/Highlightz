@@ -72,3 +72,15 @@ def test_a_loading_note_shows_while_the_video_catches_up():
     for ev in ("['seeking', start]", "['waiting', start]", "['seeked', stop]", "['canplay', stop]"):
         assert ev in ed, ev
     assert "setTimeout(() => { if (v.seeking || v.readyState < 3) setWaiting(true); }, 300);" in ed
+
+
+def test_upload_videos_stream_through_nginx_and_stay_in_the_browser():
+    """Every seek is a range "from here to the end"; nginx buffers proxied
+    responses by default and pulled the rest of the file into a temp file for
+    each one. X-Accel-Buffering: no streams it through instead, and a private
+    cache lets a reopened clip skip the download (an upload never changes
+    under its id)."""
+    api = Path("src/dashboard/api.py").read_text()
+    body = api[api.index("async def get_upload_file("):api.index("async def get_upload_file(") + 3500]
+    assert '"X-Accel-Buffering": "no"' in body
+    assert '"Cache-Control": "private, max-age=86400"' in body

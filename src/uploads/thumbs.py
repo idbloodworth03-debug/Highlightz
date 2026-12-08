@@ -11,10 +11,18 @@ and drew after a 1.5s timeout whether or not a frame had arrived, so "no
 frame yet" and "black frame" looked the same.
 
 The server has ffmpeg and the file on local disk, so it cuts the sixteen
-frames itself: one short ffmpeg run per frame, SEQUENTIAL on purpose — one
+frames itself: one short ffmpeg run per frame, never sixteen at once — one
 process with sixteen inputs would hold sixteen 1080p decoders at once on a
-2 GB box. Each run seeks by keyframe (-ss before -i) and decodes a frame or
-two, so the whole strip is a few seconds, once, then cached beside the file.
+2 GB box. Then cached beside the file.
+
+KEYFRAMES ONLY, FOUR AT A TIME (owner, 2026-12-08: "the editor still works
+slow"). An exact seek decodes every frame from the keyframe before `t` up to
+it, a whole GOP per tile: 4.2s for a 3-minute clip, measured. A filmstrip
+does not need the exact frame, so each run takes the nearest keyframe at or
+before `t` and decodes that one frame (-skip_frame nokey -noaccurate_seek),
+and four small runs go at once: about 0.5s for the same clip. A tile that
+comes back empty (a file whose keyframes ffmpeg cannot single out) is cut
+again the exact way, so nothing is lost but time.
 """
 
 from __future__ import annotations
@@ -31,6 +39,7 @@ log = structlog.get_logger(__name__)
 THUMB_N = 16                 # must match THUMB_N in aurora_html.py
 TW, TH = 128, 72             # the same size the browser strip draws at
 _locks: dict[str, asyncio.Lock] = {}
+AT_ONCE = 4                  # small keyframe decodes in parallel, never sixteen
 
 
 def cache_path(src: Path) -> Path:
@@ -49,9 +58,11 @@ async def _duration(src: Path) -> float:
         return 0.0
 
 
-def command(src: Path, t: float) -> list[str]:
-    """One frame at `t`, cover-cropped to the strip's tile, as a JPEG on stdout."""
-    return ["ffmpeg", "-v", "error", "-threads", "1",
+def command(src: Path, t: float, exact: bool = False) -> list[str]:
+    """One frame at `t`, cover-cropped to the strip's tile, as a JPEG on
+    stdout: the keyframe at or before `t`, or with `exact` the frame at `t`."""
+    fast = [] if exact else ["-skip_frame", "nokey", "-noaccurate_seek"]
+    return ["ffmpeg", "-v", "error", "-threads", "1", *fast,
             "-ss", f"{t:.3f}", "-i", str(src), "-frames:v", "1",
             "-vf", f"scale={TW}:{TH}:force_original_aspect_ratio=increase,crop={TW}:{TH}",
             "-f", "image2pipe", "-c:v", "mjpeg", "-q:v", "5", "-"]
@@ -81,17 +92,30 @@ async def strip(src: Path) -> list[str]:
         dur = await _duration(src)
         if dur <= 0:
             return []
-        out: list[str] = []
-        for t in times(dur):
-            try:
-                proc = await asyncio.create_subprocess_exec(
-                    *command(src, t), stdout=asyncio.subprocess.PIPE,
-                    stderr=asyncio.subprocess.DEVNULL)
-                jpg, _ = await asyncio.wait_for(proc.communicate(), timeout=20)
-                out.append("data:image/jpeg;base64," + base64.b64encode(jpg).decode()
-                           if proc.returncode == 0 and jpg else "")
-            except Exception:
-                out.append("")
+        gate = asyncio.Semaphore(AT_ONCE)
+
+        async def cut(t: float, exact: bool) -> str:
+            async with gate:
+                proc = None
+                try:
+                    proc = await asyncio.create_subprocess_exec(
+                        *command(src, t, exact), stdout=asyncio.subprocess.PIPE,
+                        stderr=asyncio.subprocess.DEVNULL)
+                    jpg, _ = await asyncio.wait_for(proc.communicate(), timeout=20)
+                    return ("data:image/jpeg;base64," + base64.b64encode(jpg).decode()
+                            if proc.returncode == 0 and jpg else "")
+                except Exception:
+                    if proc is not None and proc.returncode is None:
+                        try:
+                            proc.kill()
+                        except ProcessLookupError:
+                            pass
+                    return ""
+
+        async def tile(t: float) -> str:
+            return await cut(t, False) or await cut(t, True)
+
+        out: list[str] = list(await asyncio.gather(*(tile(t) for t in times(dur))))
         if any(out):
             try:
                 cache.write_text(json.dumps({"thumbs": out}))

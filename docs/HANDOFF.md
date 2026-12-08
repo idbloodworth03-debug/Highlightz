@@ -11695,6 +11695,30 @@ Tests: `tests/test_audit_nov24.py`, the three journal tests in
 `tests/test_funnel.py` rewritten for the new rule. Browser: every screen for
 Pro, Free and staff at 390 and 1440, no console errors, no failed requests.
 
+## Clip Editor speed: filmstrip, nginx buffering, browser cache (2026-12-08)
+
+Owner: "the editor still works slow is there any way to make it so its faster
+for the user". Measured on a 3-minute 720p60 file at 25 Mbps / 60 ms: first
+frame 0.55 s, seeks 0.15-0.7 s, 60 fps playback, app range responses 2-5 ms.
+So the editor itself is quick on a good line; what was slow or wasteful:
+- **Filmstrip** 4.2 s: sixteen exact seeks, each decoding a whole GOP. Now
+  keyframe-only (`-skip_frame nokey -noaccurate_seek`), four at a time, with an
+  exact retry for a tile that comes back empty: 0.6 s (`src/uploads/thumbs.py`).
+- **nginx buffering (unverified on prod).** Each seek is an open-ended range
+  ("bytes=N-"); nginx's default `proxy_buffering on` pulls the rest of the file
+  from the app into a temp file per request. `/uploads/{id}/file` now sends
+  `X-Accel-Buffering: no`, which nginx honours per response. Confirm with
+  `sudo venv/bin/python scripts/editor_speed_check.py` (read-only: load,
+  nginx buffering lines, and the newest big videos' bitrate / keyframe spacing /
+  index position, no names).
+- **Reopening a clip** downloaded it again: the file now carries
+  `Cache-Control: private, max-age=86400` (an upload never changes under its id).
+
+Next lever if it is still slow (not built): a light preview copy for long or
+high-bitrate files (540p, keyframe every second), used for scrubbing while the
+export still reads the original. It costs server CPU per file, so the check
+above should come first.
+
 ## Clip Editor on big videos: trim handles grab, the stage never goes black (2026-12-08)
 
 Owner, on a 3-minute 1280x720 clip: "I went to trim the video and it would not

@@ -7841,7 +7841,20 @@ async def get_upload_file(request: Request, upload_id: str, download: int = 0):
         # A fixed safe type either way: the browser plays or saves it rather
         # than being invited to sniff it into something executable.
         headers={"Content-Disposition": f'{disposition}; filename="{name}"',
-                 "X-Content-Type-Options": "nosniff"},
+                 "X-Content-Type-Options": "nosniff",
+                 # BIG VIDEOS IN THE EDITOR (owner, 2026-12-08: "the editor
+                 # still works slow"). Every seek is a byte range "from here to
+                 # the end", and nginx buffers proxied responses by default: it
+                 # pulled the rest of the file from the app into a temp file on
+                 # disk for each one, a hundred MB per jump on a 3-minute clip,
+                 # while the browser wanted two. This header (nginx honours it
+                 # per response) streams straight through instead.
+                 "X-Accel-Buffering": "no",
+                 # An upload's file never changes under its id (an edit or an
+                 # export is a new upload), so the browser may keep what it
+                 # has fetched: reopening a clip does not download it again.
+                 # Private: it is one account's file, never a shared cache's.
+                 "Cache-Control": "private, max-age=86400"},
     )
 
 
