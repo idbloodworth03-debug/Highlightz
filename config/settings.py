@@ -673,7 +673,16 @@ class Settings(BaseSettings):
     stripe_price_id: str = ""
     # Two-tier prices (recurring Price IDs from the Stripe dashboard).
     stripe_price_id_starter: str = ""   # $10/month (no longer sold; existing subscribers)
-    stripe_price_id_pro: str = ""       # $25/month
+    stripe_price_id_pro: str = ""       # $PRO_PRICE/month
+    # Pro's price, in dollars a month (owner, 2026-12-08: "make the permanant
+    # price for pro 15$ and lets also put a slash through the old 25$ price").
+    # Every page reads it (plans.PLAN_LIMITS). scripts/pro_price_15.py writes
+    # PRO_PRICE=15 together with the $15 price id above, so the words and the
+    # charge can never disagree; 25 until it runs.
+    pro_price: int = 25
+    # Pro's $25 price, once $15 replaced it: not sold, and the script moves
+    # everyone off it, but anyone still on it is Pro (plan_for_price).
+    stripe_price_id_pro_old: str = ""
     stripe_price_id_studio: str = ""    # $250 a STUDIO_INTERVAL (2026-11-03)
     # Studio yearly (owner, 2026-11-24: "change the 250$ one to be a yearly
     # subscription now too instead ... keep the same price"). How often a NEW
