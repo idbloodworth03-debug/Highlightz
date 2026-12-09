@@ -163,7 +163,7 @@ def test_the_loop_starts_with_the_server_and_broadcasts_to_everyone_on_a_change(
 def test_the_dashboard_shows_them_and_keeps_them_live():
     js = Path("src/dashboard/aurora_html.py").read_text()
     assert "fetch('/campaigns/reach')" in js
-    assert "if(canCampaignsFor(data)) { refetchCampaigns(); refetchReach(); }" in js, "not in refetchAll"
+    assert "if(canCampaignsFor(data)) { refetchCampaigns(); refetchReach(); refetchClipt(); }" in js, "not in refetchAll"
     assert "msg.event==='reach_campaigns_changed'" in js
     assert "<ReachCampaigns data={reach} watching={watching} onWatch={onWatch} onFind={onFind}/>" in js
     assert "reach={reachCamps}" in js

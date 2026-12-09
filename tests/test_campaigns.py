@@ -293,7 +293,7 @@ def test_the_dashboard_is_wired_live():
     assert "else if(view==='marketplace' && mTab==='campaigns') screen=<CampaignsScreen" in page
     assert "msg.event==='campaigns_changed'" in page
     ra = page[page.index("const refetchAll"):page.index("const wsBootstrapped")]
-    assert "if(canCampaignsFor(data)) { refetchCampaigns(); refetchReach(); }" in ra
+    assert "if(canCampaignsFor(data)) { refetchCampaigns(); refetchReach(); refetchClipt(); }" in ra
     assert "function CampaignsScreen(" in page and "function CampaignPage(" in page
     dlg = page[page.index("function PostNowDialog("):page.index("function PostNowDialog(") + 9000]
     assert "campaign_id: camp ? camp.id : undefined" in dlg and "campMissing.length === 0" in dlg

@@ -1242,6 +1242,8 @@ async def main() -> None:
         # Reach's live campaigns, shown under ours in the marketplace
         # (src/campaigns/reach.py): read every 30 minutes. Never raises.
         asyncio.create_task(dashboard_api.reach_campaigns_task(), name="reach-campaigns"),
+        # And Clipt's (src/campaigns/clipt.py), the same way. Never raises.
+        asyncio.create_task(dashboard_api.clipt_campaigns_task(), name="clipt-campaigns"),
         asyncio.create_task(_autopilot_runner.sweep_task(), name="autopilot-sweep"),
         # Webhooks are the only writer of subscription state, so a delivery
         # missed during a deploy would otherwise be wrong forever.

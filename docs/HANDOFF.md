@@ -13502,3 +13502,44 @@ section where you can turn on autopilot and mess with the settings there".
 Checked in Chromium, signed in on a throwaway local admin: nav, switch on and
 off, Settings, both old ways in, phone width, no console errors.
 Tests: `tests/test_autopilot_label.py` (section, ways in, old route).
+
+## Campaigns marketplace: Clipt's open campaigns under Reach's (2026-12-09)
+
+Owner: "I found a site called clipt.ai that runs some campaigns they look
+smaller so it could be a good idea to add the to our marketplace", then
+"one problem is there is only a few gamers on here so make sure it is known".
+
+- The campaigns are Clipt's at **www.cliptai.com**. clipt.ai is a different
+  product (an AI video maker). The dev container cannot reach either.
+  `scripts/clipt_campaigns_check.py` (read-only, run from the fetched branch
+  with no deploy; `detail` for the markup) showed on production:
+  - `/marketplace/campaigns` answers signed out (200, Vercel, ~9 KB of
+    server-rendered HTML);
+  - robots.txt allows it (only /api/, /admin and sign-in paths are not);
+  - the terms say nothing about automated access;
+  - under `<h2>Open campaigns</h2>`, one `<li>` per campaign: a link to
+    `/c/<creator>/<campaign>` with the title, a `<p>` description, and a `<p>`
+    "$1.25 per 1,000 views. Budget $1,000" (or "Budget $1,600" alone).
+  - No pictures; 5 open campaigns that day, one of them gaming.
+- `src/campaigns/clipt.py` reads that page every 30 minutes
+  (`clipt_campaigns_task`, started in `src/main.py`), saves
+  `clipt_campaigns.json`, and broadcasts `clipt_campaigns_changed` to
+  everyone when the list changes. As with Reach: a read that parses to
+  nothing keeps the last good list, a list older than 6 hours is not shown,
+  and failures log at INFO. Links only to `www.cliptai.com/c/...`.
+- `GET /campaigns/clipt` (marketplace access, declared before
+  `/campaigns/{campaign_id}`). The Campaigns tab shows "Paying now on Clipt"
+  under Reach's (Live and Live & upcoming filters).
+  - Cards are compact, with no picture header (Clipt has none): budget, pay
+    per 1,000 views in cents ("$0.50"), the description, "Rules & join on
+    Clipt".
+  - `gaming` (stream or game words in the title or description) puts a
+    **Gaming** label on a card and lists it first.
+  - One small muted line says most are not gaming or streams and how many
+    are, then to check each campaign's rules on Clipt.
+  - In `refetchAll`, and re-read on the event.
+- If the section goes empty on production: `journalctl -u highlightz | grep
+  clipt_campaigns` says whether the page stopped answering or changed shape;
+  the check script's `detail` shows the new markup.
+
+Tests: `tests/test_clipt_campaigns.py` (parses the production markup).
