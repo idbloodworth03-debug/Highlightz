@@ -12780,6 +12780,7 @@ ones.
 | "The Montage" (v12) | 58.1 s | 2026-12-06: a training-montage parody for the same campaign, announced but not yet open: the drills are the campaign's steps, "start training before the 14th" (below) |
 | "The Goose" | 57.5 s | 2026-12-09: nonsense numbers (a goose that eats a dollar a second becomes mayor), then clipping pays and the Highlightz pitch. Rough cut only: owner, "these are too long people are going to swipe away" |
 | "Pick It Up" (v13) | 21.4 s | 2026-12-09: "If you saw [the prize] lying on the street, would you pick it up? Obviously." Then the Highlightz campaign's prizes, the three steps, the date (below) |
+| "Already Free" (v14) | 19.9 s | 2026-12-09: "You already watch streams for hours. For free." A viewer clips a streamer falling off his chair; "the highlightz dot app campaign" spoken (below) |
 
 **What every ad was allowed to claim** (checked against the code and the
 site's own wording each time; hold any new ad to the same):
@@ -13370,4 +13371,43 @@ upload text says to post it before the 14th.
 **Lesson:** an instrument note rendered to a fixed length needs a release
 fade at its end. A plucked note cut off at 0.35 s left a step the click check
 caught.
+
+### "Already Free" (v14), 2026-12-09: the second short campaign ad
+
+**The brief:** "make another with a similar situation make sure you say
+highlightz.app campaign in the video though".
+
+**How the idea was found (worth keeping):**
+- A first script reused the "Pick It Up" shape with a jacket pocket. Owner:
+  "get more creative".
+- Three gimmick metaphors followed: a claw machine, couch cushions, a vending
+  machine that takes clips. Owner: "nah these are terrible ideas".
+- What worked was a real moment the audience lives: watching streams for
+  hours for nothing, chat spamming "CLIP IT", nobody clipping. Of three such
+  hooks (also "Clip It" and a mom skit) the owner picked "Already Free".
+- **Lesson:** pitch hooks from the viewer's own life on stream, not objects
+  standing in for the campaign.
+
+**Approvals:** the script ("good"), the look ("good"), the rough cut ("yes").
+
+**What is in it** (19.9 s, the "Pick It Up" pipeline):
+- The couch, from 9 p.m. to 3 a.m.
+- "EARNED: $0.00" with a moth out of the wallet.
+- An invented streamer (zane_plays) falls off his chair while chat spams
+  CLIP IT, and the viewer taps Clip.
+- The clip flies out and climbs to 42,000 views, lands in a
+  "HIGHLIGHTZ.APP CAMPAIGN" card, and takes 1st on the leaderboard.
+- The podium, steps, calendar and end card are shared with "Pick It Up".
+- It ends back on the couch with "EARNED: $0.00" and loops.
+- Music: lo-fi on the couch, a dead stop for the stream moment, the groove
+  from the clip, lo-fi again on the last line so the loop is seamless.
+
+**Claims:** as "Pick It Up". The upload text says to post it before the 14th.
+
+**QA:** the full set ran before the rough cut was sent, so the final is the
+approved cut byte for byte. Judgement calls are in the self-check:
+- The pocketsphinx read-back hears "highlightz dot app" as "highlights
+  daughter". The owner was asked to check it by ear.
+- One sentence crosses a cut at a word boundary.
+- The chat column reaches x 1000.
 
