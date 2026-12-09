@@ -15659,10 +15659,12 @@ LANDING_HTML = """<!DOCTYPE html>
      wall loop and the nav loop below cannot drift into showing two different
      numbers for the same thing — there is one writer for these three nodes. */
   function navPaint(best){
-    // One number lights the whole room. Only written when it actually moves —
-    // a custom property on <html> invalidates style for the entire document.
+    // One number lights the whole room. Only written when it actually moves,
+    // and written on the WALL: its top hairline is the only rule that reads
+    // --lit. On <html> every change restyled the entire document, about ten
+    // times a second with nobody touching the page (measured 2026-12-09).
     var lit=clamp((best-58)/34,0,1), q=Math.round(lit*20)/20;
-    if(q!==lastLit){ lastLit=q; root.style.setProperty('--lit',String(q)); }
+    if(q!==lastLit){ lastLit=q; wall.style.setProperty('--lit',String(q)); }
   }
 
   function tick(now){
@@ -15896,8 +15898,12 @@ LANDING_HTML = """<!DOCTYPE html>
      readout, and fires a wash when it crosses the threshold entering a band. */
   var thread = document.getElementById('thread');
   var scoreEl = document.getElementById('thread-score');
+  /* --lit is written on the wall, the one element whose CSS reads it. Written
+     on <html> it restyled the whole document on every scroll frame, which was
+     most of the page's scroll lag (measured 2026-12-09). */
+  var wallEl = document.getElementById('wall');
   var seams = Array.prototype.slice.call(document.querySelectorAll('.seam, .wash'));
-  var ticking = false, lastFired = -1;
+  var ticking = false, lastFired = -1, lastLitW = '';
 
   function frame(){
     ticking = false;
@@ -15906,11 +15912,14 @@ LANDING_HTML = """<!DOCTYPE html>
     var prog = h > 0 ? Math.min(1, Math.max(0, y / h)) : 0;
 
     /* The score is not the scroll position. It rides a wave so it rises and
-       falls the way a real trigger score does, and peaks at section seams. */
+       falls the way a real trigger score does, and peaks at section seams.
+       Every seam is measured HERE, before anything is written: reading a
+       rect after a write makes the browser lay the page out again mid-frame. */
     var mid = window.innerHeight * 0.5;
-    var nearest = 1;
+    var nearest = 1, rects = [];
     for (var i = 0; i < seams.length; i++){
       var r = seams[i].getBoundingClientRect();
+      rects.push(r);
       var d = Math.abs(r.top - mid) / window.innerHeight;
       if (d < nearest) nearest = d;
     }
@@ -15927,7 +15936,8 @@ LANDING_HTML = """<!DOCTYPE html>
        wall sets data-hero on <html> while it is visible; below the fold the
        scroll wave takes over. */
     if (root.getAttribute('data-hero') !== '1'){
-      root.style.setProperty('--lit', lit.toFixed(3));
+      var litW = lit.toFixed(2);
+      if (wallEl && litW !== lastLitW){ lastLitW = litW; wallEl.style.setProperty('--lit', litW); }
       if (scoreEl) scoreEl.textContent = Math.round(lit * 100);
     }
 
@@ -15936,7 +15946,7 @@ LANDING_HTML = """<!DOCTYPE html>
 
     /* Wash the section being entered, once per crossing. */
     for (var j = 0; j < seams.length; j++){
-      var rect = seams[j].getBoundingClientRect();
+      var rect = rects[j];
       var entering = rect.top < window.innerHeight * 0.72 && rect.bottom > window.innerHeight * 0.25;
       seams[j].classList.toggle('lit', entering && over);
     }

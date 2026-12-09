@@ -97,7 +97,7 @@ def test_the_score_is_still_the_one_number_that_lights_the_page():
     """--lit is the page's own mechanic. The wall writes it while it is on
     screen; the scroll wave takes over below the fold. Two writers on one
     variable with no arbitration made the room flicker."""
-    assert "root.style.setProperty('--lit'" in HTML
+    assert "wall.style.setProperty('--lit'" in HTML
     assert "if(q!==lastLit)" in HTML, "--lit is written on every frame again"
     assert "data-hero" in HTML, "the wall no longer claims ownership of --lit"
     assert "root.getAttribute('data-hero') !== '1'" in HTML, \
@@ -478,3 +478,19 @@ def test_the_page_still_has_exactly_one_h1():
 # ── slide 2 is a spread ──────────────────────────────────────────────────────
 
 
+
+
+def test_lit_is_never_written_on_the_whole_page():
+    """--lit is read by the wall's top hairline and nothing else. Written on
+    <html>, every change restyled the entire document: on every scroll frame
+    and about ten times a second at rest, which was most of the landing's
+    scroll lag (measured in Chromium, 2026-12-09). It lives on the wall."""
+    assert "root.style.setProperty('--lit'" not in HTML, \
+        "--lit is written on <html> again: the whole page restyles on every change"
+    assert "wallEl.style.setProperty('--lit'" in HTML
+    # The scroll frame measures every seam before it writes anything, so the
+    # browser never lays the page out twice in one frame.
+    i = HTML.index("var wallEl = document.getElementById('wall');")
+    frame = HTML[i:HTML.index("function onScroll()", i)]
+    assert frame.count("getBoundingClientRect") == 1, \
+        "the scroll frame reads a rect after writing again (forced layout)"

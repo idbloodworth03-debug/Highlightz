@@ -218,5 +218,5 @@ def test_the_signature_is_wired_to_one_number():
         block = CSS[CSS.index(sel):CSS.index("}", CSS.index(sel))]
         assert "var(--lit)" in block, f"{sel[:-1]} no longer reacts to the score"
     # And it is written from the loop, throttled to changes rather than frames.
-    assert "root.style.setProperty('--lit'" in CSS
+    assert "wall.style.setProperty('--lit'" in CSS
     assert "if(q!==lastLit)" in CSS, "--lit is being written on every frame"

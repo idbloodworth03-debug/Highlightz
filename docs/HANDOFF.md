@@ -13447,3 +13447,27 @@ indexing for the four URLs; listings (Product Hunt, AlternativeTo, SaaSHub)
 and bio links for backlinks. Ranking takes weeks.
 
 Tests: `tests/test_bot_pages.py`.
+
+## Landing scroll lag: --lit lives on the wall, not on <html> (2026-12-09)
+
+Owner: "the landing page seems laggy when I scroll or when I hit the links
+fast". Measured in Chromium (Playwright, CPU slowed 4×) on prod's page and
+on local before/after, switching each moving part off in turn.
+
+- **The cause:** the scroll wave wrote `--lit` on `<html>` every scroll frame
+  (unrounded), and the nav loop wrote it about 10 times a second at rest. A
+  custom property on `<html>` restyles the entire document. Its only reader
+  is `.wall`'s top hairline. The scroll frame also read seam rects after
+  that write, forcing a second layout every frame.
+- **The fix:** both writers set `--lit` on the wall element (`wall` /
+  `wallEl`). The scroll frame measures every seam before writing and reuses
+  those rects. Nothing looks different: the wall's border colour is the
+  same before and after (another rule overrides it, which was already so).
+- **Result (local, same machine):** choppy frames while scrolling fast went
+  from 143 to 46, and when clicking the nav links fast from 69 to 15.
+  Style-recalc time while scrolling fell from 7.4 to 2.8 (throttled seconds).
+- **Not the cause:** the holiday snow canvases, the 96 twinkling ribbon
+  lights, the tag swing and box-shadows. Switching them off made no
+  measurable difference after the fix, so they were left alone.
+
+Tests: `test_landing_hero.py::test_lit_is_never_written_on_the_whole_page`.
