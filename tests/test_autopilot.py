@@ -350,15 +350,19 @@ def test_an_approval_kicks_the_runner_and_the_file_hooks_call_it():
 # ── the dashboard ────────────────────────────────────────────────────────────
 
 def test_autopilot_has_its_own_screen_and_the_clip_card_shows_its_state():
-    """Owner, 2026-09-28: "Autopilot has no spot that it sits in." It is a nav
-    tab of its own now, not a card inside the Scheduler."""
+    """Owner, 2026-09-28: "Autopilot has no spot that it sits in." It had a nav
+    tab of its own until 2026-12-09, when it became a section of the Editor
+    ("combine autopilot with the editor call it editor and just have a
+    section where you can turn on autopilot and mess with the settings")."""
     from src.dashboard.aurora_html import DASHBOARD_HTML as h
-    assert "function AutopilotScreen(" in h and "function AutopilotCard(" not in h
-    assert "{id:'autopilot',label:'Autopilot',icon:'zap'}" in h
-    assert "view==='autopilot') screen=<AutopilotScreen" in h
+    assert "function AutopilotSection(" in h and "function AutopilotCard(" not in h
+    assert "function AutopilotScreen(" not in h
+    assert "{id:'autopilot'" not in h, "Autopilot has a nav tab of its own again"
+    assert "{id:'uploads',label:'Editor',icon:'upload'}" in h
+    assert "autopilotSection={<AutopilotSection " in h
     sched_screen = h[h.index("function ScheduleScreen("):h.index("function UploadScreen(")]
     assert "<AutopilotCard" not in sched_screen and "onOpenAutopilot" in sched_screen
-    card = h[h.index("function AutopilotScreen("):h.index("function ScheduleScreen(")]
+    card = h[h.index("function AutopilotSection("):h.index("function ScheduleScreen(")]
     assert "tz_offset_min: -new Date().getTimezoneOffset()" in card, "daily_at would be in server time"
     assert "role=\"switch\"" in card and "fetch('/autopilot/run', {method:'POST'})" in card
     for k in ("['now','Right away',", "['spaced','Spread out',", "['daily','Once a day',"):

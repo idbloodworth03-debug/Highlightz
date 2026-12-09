@@ -337,6 +337,6 @@ def test_the_picker_is_where_people_look_for_it():
     assert "<LanguagePicker me={me}/>" in captions
     assert "capLang !== accountLang" in captions, "old-language captions are not called out"
     assert "autoEditOn={!!(me && me.is_admin)} me={me}/>" in h, "the editor is never given the account"
-    auto = h[h.index("function AutopilotScreen("):]
+    auto = h[h.index("function AutopilotSection("):]
     assert '<LanguagePicker me={me} label="Captions and titles in"/>' in auto
     assert "msg.event==='prefs_changed'" in h, "the picker relies on prefs_changed reaching every tab"

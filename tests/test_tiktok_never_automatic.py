@@ -81,7 +81,7 @@ def test_the_due_nudge_still_reaches_a_scheduled_tiktok():
 def test_the_screens_do_not_offer_tiktok_as_automatic():
     from src.dashboard import aurora_html
     page = aurora_html.DASHBOARD_HTML
-    ap_screen = page[page.index("function AutopilotScreen("):]
+    ap_screen = page[page.index("function AutopilotSection("):]
     ap_screen = ap_screen[:ap_screen.index("\nfunction ", 10)]
     assert "c.id !== 'tiktok'" in ap_screen
     assert "TikTok is posted by you, not by Autopilot" in ap_screen

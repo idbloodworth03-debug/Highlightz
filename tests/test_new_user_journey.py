@@ -316,13 +316,13 @@ def test_the_clip_editor_is_open_to_pro_and_paywalled_for_the_rest(app):
     the PLAN, not the admin flag — otherwise Pro users see the tab and never
     the button, or free users get a button that walks to a paywall."""
     from src.dashboard.aurora_html import DASHBOARD_HTML
-    assert "{id:'uploads',label:'Clip Editor',icon:'upload'}" in DASHBOARD_HTML
+    assert "{id:'uploads',label:'Editor',icon:'upload'}" in DASHBOARD_HTML
     assert "adminOnly:true" not in DASHBOARD_HTML[DASHBOARD_HTML.index("{id:'uploads'"):DASHBOARD_HTML.index("{id:'uploads'") + 60]
     assert "const adminOnlyTabs = [];" in DASHBOARD_HTML, \
         "a released tab is still bounced back to the review queue for non-admins"
     assert "const editorOn = uploadsOn && !!(me && (me.plan_limits?.uploads || me.is_admin));" in DASHBOARD_HTML
     # The paywall screen exists for the plans that do not include it.
-    assert "Clip Editor is a Pro feature" in DASHBOARD_HTML
+    assert "The Editor is a Pro feature" in DASHBOARD_HTML
 
 
 def test_the_scheduler_is_open_to_pro_and_paywalled_for_the_rest(app):

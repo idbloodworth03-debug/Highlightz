@@ -13471,3 +13471,34 @@ on local before/after, switching each moving part off in turn.
   measurable difference after the fix, so they were left alone.
 
 Tests: `test_landing_hero.py::test_lit_is_never_written_on_the_whole_page`.
+
+## Autopilot is a section of the Editor; the tab is called "Editor" (2026-12-09)
+
+Owner: "combine autopilot with the editor call it editor and just have a
+section where you can turn on autopilot and mess with the settings there".
+
+- **Nav:** the Autopilot tab is gone. "Clip Editor" is now **Editor** (route
+  id still `uploads`), with header "Edit clips for vertical, or let Autopilot
+  do it for every clip you accept". Public pages still call the feature the
+  Clip Editor; only the app's tab and in-app pointers changed.
+- **The section** (`AutopilotSection`, was `AutopilotScreen`) sits under the
+  Editor's "Your clips" bar, where `AutopilotStrip` was (the strip is gone).
+  Always in view: the switch, the three counts, Settings, "Go through my
+  accepted clips now", and Clear queue. **Settings** opens the old screen's
+  two tabs ("Posting and activity", "Auto Edit settings"). Open or closed is
+  kept per browser in `hz_ap_open` (listed in the Cookie Policy). The App
+  builds the section with the live state and hands it to `UploadScreen` as
+  `autopilotSection`, so realtime is unchanged (autopilot_changed,
+  clip_updated, refetchAll).
+- **Old ways in:** the Clip Review chip and the Scheduler's button call
+  `openAutopilot()`, which opens the Editor with the section open and
+  scrolled into view (`apFocus`). A tab restored on the old 'autopilot' route
+  (savedRoute) does the same through a route effect. The header reads
+  `HEAD[view]` with a fallback, so an unknown route can no longer throw.
+- **Gates:** the section renders nothing when UPLOADS_ENABLED is off or the
+  plan lacks the editor. The Editor's own "coming soon" and Pro card ("The
+  Editor is a Pro feature", which now mentions Autopilot) cover both.
+
+Checked in Chromium, signed in on a throwaway local admin: nav, switch on and
+off, Settings, both old ways in, phone width, no console errors.
+Tests: `tests/test_autopilot_label.py` (section, ways in, old route).

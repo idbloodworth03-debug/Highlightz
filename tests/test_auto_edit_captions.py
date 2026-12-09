@@ -97,7 +97,7 @@ def test_the_suggested_edit_puts_nothing_at_the_top_by_default():
 def test_the_screens_show_the_stage_and_the_reason():
     from src.dashboard.aurora_html import DASHBOARD_HTML as page
     assert "Writing captions…" in page and "Rendering…" in page
-    act = page[page.index("function AutopilotScreen("):page.index("function ScheduleScreen(")]
+    act = page[page.index("function AutopilotSection("):page.index("function ScheduleScreen(")]
     assert "aptLabel(c)" in act and "c.autopilot.note" in act
     # Admins' switches are the edit_* ones; captions are labelled as bottom, title as top.
     assert "edit_captions" in act and "edit_title" in act

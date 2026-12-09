@@ -372,7 +372,7 @@ def test_the_routes_are_owner_only_and_refuse_a_posted_clip(client, monkeypatch)
 
 def test_the_screen_has_the_x_add_back_and_clear_controls():
     from src.dashboard.aurora_html import DASHBOARD_HTML as page
-    scr = page[page.index("function AutopilotScreen("):page.index("function ScheduleScreen(")]
+    scr = page[page.index("function AutopilotSection("):page.index("function ScheduleScreen(")]
     assert "/autopilot/clips/' + c.id + '/remove'" in scr and "/restore'" in scr and "fetch(url, {method: 'POST'})" in scr
     assert "'/autopilot/clear'" in scr and "Clear queue" in scr and "role=\"alertdialog\"" in scr
     assert "Add back" in scr and "aria-label=\"Remove this clip from Autopilot\"" in scr
@@ -383,10 +383,14 @@ def test_the_screen_has_the_x_add_back_and_clear_controls():
 
 def test_the_coming_soon_page_matches_the_clip_editors():
     """2026-09-30 audit: Autopilot's "coming soon" was a small card with its
-    icon off to the left of centred text; it is now the shared page."""
+    icon off to the left of centred text; it became the shared page. Since
+    2026-12-09 Autopilot is a section of the Editor, so the Editor's own
+    "coming soon" and Pro card speak for both and the section says nothing."""
     from src.dashboard.aurora_html import DASHBOARD_HTML as page
-    screen = page[page.index("function AutopilotScreen("):]
+    screen = page[page.index("function AutopilotSection("):]
     screen = screen[:screen.index("\nfunction ", 10)]
-    gate = screen[screen.index("if (!uploadsOn) {"):][:600]
-    assert '<UnderConstruction theme="violet" icon="zap" title="Autopilot is coming soon">' in gate
+    assert "if (!uploadsOn) return null;" in screen
+    assert "if (me && me.plan_limits && !me.plan_limits.uploads && !isAdmin) return null;" in screen
+    assert '<UnderConstruction theme="violet" title="The Editor is coming soon">' in page
+    assert "The Editor is a Pro feature" in page and "switch on Autopilot" in page
     assert "function UnderConstruction({ theme='kick', title='Kick is coming soon', children, note, icon='cog' })" in page

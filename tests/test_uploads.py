@@ -570,7 +570,7 @@ def test_neither_released_tab_is_admin_only():
     day (owner: "I need the scheduler to be working and integrated now").
     Both are gated by plan on the screen and at the endpoint, the way the VOD
     scanner is — the admin flag is not the gate any more."""
-    for tab in ("Scheduler", "Clip Editor"):
+    for tab in ("Scheduler", "Editor"):
         assert "adminOnly:true" not in _nav_entry(tab), \
             f"the {tab} is hidden from the Pro users it was released to"
 
@@ -578,7 +578,7 @@ def test_neither_released_tab_is_admin_only():
 def test_the_gate_does_not_depend_on_a_release_flag():
     """The whole point. Gating on features.uploads is what let UPLOADS_ENABLED
     =true in prod hand the Editor and Scheduler to every Pro subscriber."""
-    for tab in ("Clip Editor", "Scheduler"):
+    for tab in ("Editor", "Scheduler"):
         entry = _nav_entry(tab)
         assert "needs:" not in entry, f"{tab} is still flag-gated"
 

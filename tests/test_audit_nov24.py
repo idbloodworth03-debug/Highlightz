@@ -179,7 +179,9 @@ def test_the_dashboard_shows_it_where_people_decide():
     jsx = _jsx()
     assert "function SaleStrip(" in jsx and "function SaleLine(" in jsx
     assert "<SaleStrip me={me}/>" in jsx
-    assert jsx.count("<SaleLine me={me}") >= 5, "the line under Upgrade to Pro went missing"
+    # Four: the Autopilot tab's own Pro card went with the tab (2026-12-09);
+    # the Editor's card, which now pitches both, carries the line for it.
+    assert jsx.count("<SaleLine me={me}") >= 4, "the line under Upgrade to Pro went missing"
     # It ends by itself in an open tab: hidden once ends_ms passes.
     assert "ends_ms" in jsx
     # The dismissal is per code, so next year's sale shows again.

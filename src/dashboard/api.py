@@ -18119,6 +18119,7 @@ COOKIES_HTML = """<!DOCTYPE html>
     <tr><td><code>hz_welcome_seen</code></td><td>Remembers that you have already seen the welcome screen, so it is not shown again.</td><td>Until cleared</td><td>Preference</td></tr>
     <tr><td><code>hz_yt_shorts_seen</code></td><td>Remembers that you closed the notice about posting to YouTube Shorts, so it is not shown again.</td><td>Until cleared</td><td>Preference</td></tr>
     <tr><td><code>hz_sale_hidden</code></td><td>Remembers that you hid the holiday sale notice, so it is not shown again.</td><td>Until cleared</td><td>Preference</td></tr>
+    <tr><td><code>hz_ap_open</code></td><td>Remembers whether you left the Autopilot settings open on the Editor page.</td><td>Until cleared</td><td>Preference</td></tr>
   </table>
   <p>We do not use advertising cookies, tracking pixels, or third-party analytics cookies. We do not use Google Analytics or any equivalent service.</p>
 

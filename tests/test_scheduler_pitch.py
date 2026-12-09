@@ -44,7 +44,7 @@ def test_with_tiktok_only_it_promises_tiktok_and_says_the_rest_are_coming():
     assert "Connect YouTube" not in s and "posted for you" not in s
     assert "post it to TikTok with one press." in s
     assert "YouTube and Instagram are coming soon." in s
-    assert s.endswith("Included with Pro, with the Clip Editor and the VOD scanner.")
+    assert s.endswith("Included with Pro, with the Editor and the VOD scanner.")
 
 
 @needs_node

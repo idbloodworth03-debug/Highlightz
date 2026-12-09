@@ -792,6 +792,8 @@ body.hz-player .rd-sugbadge{animation:none;box-shadow:0 3px 14px -3px rgba(184,1
 .ap-toggles{flex-direction:row;flex-wrap:wrap;align-items:center;grid-column:1/-1}
 .apx{max-width:1080px;margin:0 auto;padding:8px 0 48px;display:flex;flex-direction:column;gap:24px}
 .apx .hint{font-size:12px;color:var(--fg-3);line-height:1.5}
+.apx.apx-embed{max-width:none;margin:0;padding:0;scroll-margin-top:16px}
+.apx-more{display:flex;flex-direction:column;gap:24px}
 .apx-tabs{display:inline-flex;gap:4px;padding:4px;border-radius:99px;background:rgba(255,255,255,.05);border:1px solid var(--hair);align-self:flex-start}
 .apx-tabs button{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:8px;padding:8px 16px;border-radius:99px;font-size:14px;font-weight:700;color:var(--fg-3)}
 .apx-tabs button:hover{color:var(--fg)}
@@ -5135,14 +5137,15 @@ const REFUSAL_COPY = {
    (`autopilot` is kept live by autopilot_changed and refetchAll, `me` by
    refetchAll), so the label cannot say "off" beside a switch that is on:
      null  : say nothing. The feature is held back (UPLOADS_ENABLED off, the
-             Autopilot tab says "coming soon"), or its settings have not
+             Editor says "coming soon"), or its settings have not
              arrived yet. A label for something nobody can open is noise.
      'pro' : the plan does not include it. Named anyway: this is the person a
-             label is most use to, and the Autopilot tab says what it costs.
+             label is most use to, and the Editor says what it costs.
      'on' / 'off' : the switch.
-   Pressing it OPENS the Autopilot tab. It does not flip the switch: turning
-   Autopilot on starts it through every clip already approved, and that is a
-   decision for the screen that says so. */
+   Pressing it OPENS the Autopilot section of the Editor (openAutopilot). It
+   does not flip the switch: turning Autopilot on starts it through every clip
+   already approved, and that is a decision for the section that says so. The
+   Editor's own line became that section (2026-12-09). */
 function autopilotState(me, ap, uploadsOn) {
   if (!uploadsOn || !me) return null;
   if (me.plan_limits && !me.plan_limits.uploads && !me.is_admin) return 'pro';
@@ -5167,23 +5170,6 @@ function AutopilotChip({ me, ap, uploadsOn, onOpen }) {
       <Icon name="zap" size={12}/>{AP_LABEL[st].chip}
     </button>);
 }
-// Clip Editor: a line under the header, where there is room to say what it does.
-function AutopilotStrip({ me, ap, uploadsOn, onOpen }) {
-  const st = autopilotState(me, ap, uploadsOn);
-  if (!st) return null;
-  return (
-    <div className="sc-addrow rd-apstrip">
-      <Icon name="zap" size={16}/>
-      <span className="sc-sub">
-        {st === 'on' && <><b>Autopilot is on.</b> Every clip you approve is edited for vertical and added to the Scheduler by itself. Edit one here when you want to do it by hand.</>}
-        {st === 'off' && <><b>Autopilot is off.</b> It can make this edit for you: every clip you approve is edited for vertical and added to the Scheduler.</>}
-        {st === 'pro' && <><b>Autopilot</b> edits every clip you approve and adds it to the Scheduler for you. It is included with Pro.</>}
-      </span>
-      {onOpen && <button type="button" className={'rd-btn sm' + (st === 'off' ? ' grad' : '')} onClick={onOpen}>
-        <Icon name="zap" size={13}/>{AP_LABEL[st].act}</button>}
-    </div>);
-}
-
 function ReviewScreen({ streams, scores, clips, onApprove, onReject, onOpen, onEdit, lost, me, onDismissLost, refusals, onDismissRefusal, onGoTutorial, activePlatform = 'twitch', autopilot = null, uploadsOn = false, onOpenAutopilot = null }) {
   const [showCull, setShowCull] = useState(false);
   const [sortBy, setSortBy] = useState('newest');
@@ -5728,7 +5714,7 @@ function EditedCard({ up, item, onEdit }) {
               : <span key={t.text} className={'edp-tag '+t.cls}>{t.text}</span>)}
           </div>
         </div>
-        {onEdit && <button className="rd-btn sm" onClick={()=>onEdit(up)} title="Open in the Clip Editor">Edit</button>}
+        {onEdit && <button className="rd-btn sm" onClick={()=>onEdit(up)} title="Open in the Editor">Edit</button>}
         <a className="rd-btn sm" href={up.url + '?download=1'} title="Download the edited video" aria-label="Download the edited video">
           <Icon name="download" size={13}/>
         </a>
@@ -6025,7 +6011,7 @@ function SettingsScreen({ streams, profiles = {}, me = null, activePlatform = 't
               while the editor is held back, were shown a switch for a feature
               they do not have (2026-09-30 audit). Follows /me, so an upgrade
               shows it without a reload. */}
-          {canEditor && <Toggle k="auto_editor" label="Send approved clips to the Clip Editor"
+          {canEditor && <Toggle k="auto_editor" label="Send approved clips to the Editor"
             sub="Approving a clip also puts its file in the editor library. Off means the Edit button on the card is the only way in."
             on={prefs.auto_editor !== false} onClick={() => putPref({auto_editor: prefs.auto_editor === false})}/>}
           <Toggle k="reduce_motion" label="Reduce motion"
@@ -6264,7 +6250,7 @@ function TutorialScreen({ doc, onGo }){
   );
 }
 
-const NAV=[{id:'streams',label:'Live Streams',icon:'radio'},{id:'review',label:'Clip Review',icon:'grid'},{id:'library',label:'Clip Library',icon:'film'},{id:'vod',label:'VOD Scanner',icon:'video'},{id:'uploads',label:'Clip Editor',icon:'upload'},{id:'schedule',label:'Scheduler',icon:'clock'},{id:'autopilot',label:'Autopilot',icon:'zap'},{id:'marketplace',label:'Marketplace',icon:'trophy',marketOnly:true},{id:'training',label:'Training',icon:'sparkles',labelerOnly:true},{id:'landing',label:'Landing Page',icon:'trending',adminOnly:true},{id:'tutorial',label:'Tutorial',icon:'book'},{id:'settings',label:'Settings',icon:'cog'},{id:'feedback',label:'Feedback',icon:'chat'}];
+const NAV=[{id:'streams',label:'Live Streams',icon:'radio'},{id:'review',label:'Clip Review',icon:'grid'},{id:'library',label:'Clip Library',icon:'film'},{id:'vod',label:'VOD Scanner',icon:'video'},{id:'uploads',label:'Editor',icon:'upload'},{id:'schedule',label:'Scheduler',icon:'clock'},{id:'marketplace',label:'Marketplace',icon:'trophy',marketOnly:true},{id:'training',label:'Training',icon:'sparkles',labelerOnly:true},{id:'landing',label:'Landing Page',icon:'trending',adminOnly:true},{id:'tutorial',label:'Tutorial',icon:'book'},{id:'settings',label:'Settings',icon:'cog'},{id:'feedback',label:'Feedback',icon:'chat'}];
 // Tabs that close on Kick WHEN `kickOpen` (in the app) is false. Kick
 // monitoring went live on 2026-09-15 (chat + audio + viewers, clips cut from
 // live capture — no Kick-hosted clip, no Highlight clips) as an admin-only
@@ -6274,11 +6260,11 @@ const NAV=[{id:'streams',label:'Live Streams',icon:'radio'},{id:'review',label:'
 // unclickable rather than looking live and then dead-ending; Account,
 // Feedback, the platform switch and Sign out always stay live so Kick is
 // never a trap.
-const KICK_BLOCKED=['review','streams','library','vod','uploads','schedule','autopilot','settings'];
+const KICK_BLOCKED=['review','streams','library','vod','uploads','schedule','settings'];
 // How long the platform-switch sweep runs. Mirrors the .plat-wipe animation
 // duration in the stylesheet; the screen swaps at the halfway point.
 const PLAT_SWEEP_MS=800;
-const HEAD={streams:['Live Streams','Add channels and watch them score in real time'],review:['Clip Review','Approve or reject the highlights the bot caught'],library:['Clip Library','Every clip you have approved, and every edit'],vod:['VOD Scanner','Find highlight moments in finished streams'],uploads:['Clip Editor','Bring clips in and cut them for vertical'],schedule:['Scheduler','Everything you have exported, posted for you at the time you set'],autopilot:['Autopilot','Accept a clip and it is edited and scheduled for you'],marketplace:['Marketplace','Campaigns to clip for prizes and pay, or one to fund for your stream'],training:['Training Studio','Blind-score clips to calibrate the formula'],landing:['Landing Page','Curate the example clips visitors see'],tutorial:['Tutorial','How every screen works, start to finish'],settings:['Settings','Your channels, defaults, plan and connected accounts'],feedback:['Feedback','Questions, bugs & suggestions']};
+const HEAD={streams:['Live Streams','Add channels and watch them score in real time'],review:['Clip Review','Approve or reject the highlights the bot caught'],library:['Clip Library','Every clip you have approved, and every edit'],vod:['VOD Scanner','Find highlight moments in finished streams'],uploads:['Editor','Edit clips for vertical, or let Autopilot do it for every clip you accept'],schedule:['Scheduler','Everything you have exported, posted for you at the time you set'],marketplace:['Marketplace','Campaigns to clip for prizes and pay, or one to fund for your stream'],training:['Training Studio','Blind-score clips to calibrate the formula'],landing:['Landing Page','Curate the example clips visitors see'],tutorial:['Tutorial','How every screen works, start to finish'],settings:['Settings','Your channels, defaults, plan and connected accounts'],feedback:['Feedback','Questions, bugs & suggestions']};
 
 function TrainingScreen() {
   // Blind scoring studio: the queue endpoint strips every bot judgment
@@ -7850,7 +7836,7 @@ function AutoEditSide() {
       <div className="ed-sec-t">Fully automatic</div>
       <div className="ed-note">
         Press <b>Make auto-edit</b> and Highlightz edits the whole clip for you. The look comes
-        from <b>Autopilot &rarr; Auto Edit settings</b>.
+        from <b>Autopilot &rarr; Settings &rarr; Auto Edit settings</b>, on the Editor page.
       </div>
     </div>
   );
@@ -9806,7 +9792,7 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
                                    due_at: 0, duration_s: editSecs, ratio, fmt: ext }) });
         }
         setDone((schedulerOn ? 'Exported and added to your Scheduler.'
-                             : 'Exported and saved to your Clip Editor library.')
+                             : 'Exported and saved to your Editor library.')
                 + (IS_IOS ? ' Tap Save video to keep it on this phone.' : ''));
       } catch (e) {
         // The user still HAS the file: in their downloads, or on an iPhone
@@ -10237,7 +10223,7 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
               </button>
               {!rendering && !aeErr && (!aeJob || aeJob.status !== 'failed') &&
                 <div className="ed-note">Made on our server from the whole video{hw ? ', opening on your hook' : ''} — a few minutes. It lands in your library; nothing is posted.</div>}
-              {rendering && <div className="ed-note">Rendering on the server{aeJob.stage && AE_STAGE[aeJob.stage] ? ' (' + AE_STAGE[aeJob.stage] + ')' : ''}, started {new Date((aeJob.at || Date.now()/1000) * 1000).toLocaleTimeString()}. You can close this; the Clip Editor list shows how it is going, and it lands there on its own.</div>}
+              {rendering && <div className="ed-note">Rendering on the server{aeJob.stage && AE_STAGE[aeJob.stage] ? ' (' + AE_STAGE[aeJob.stage] + ')' : ''}, started {new Date((aeJob.at || Date.now()/1000) * 1000).toLocaleTimeString()}. You can close this; the Editor list shows how it is going, and it lands there on its own.</div>}
               {aeErr && <div className="ed-warn">{aeErr}</div>}
               {aeJob && aeJob.status === 'failed' && <div className="ed-warn">{aeJob.error || 'That render failed.'}</div>}
               {aeJob && aeJob.status === 'ready' && aeJob.result && <div className="ed-row" style={{alignItems:'flex-start'}}>
@@ -11234,22 +11220,21 @@ function ScheduleDrawer({ item, platforms, connections = [], onClose, onDrop, on
 }
 
 
-/* AUTOPILOT, on its own screen (owner, 2026-09-28: "Autopilot has no spot that
-   it sits in. We need a spot for it to sit in where people can activate it and
-   it will pull the clips that you already have accepted and start going
-   through them, auto editing and adding them to the scheduler. Also I need the
-   auto edit to have its own settings spot").
+/* AUTOPILOT, a section of the Editor (owner, 2026-12-09: "combine autopilot
+   with the editor call it editor and just have a section where you can turn on
+   autopilot and mess with the settings there"). It had its own tab from
+   2026-09-28 until then.
 
-   Two sections, one screen. AUTOPILOT: the switch, where and when it posts, and
-   a live count of what it is doing to the clips already accepted. AUTO EDIT:
-   which template the edit uses (or the suggested one) and the title/captions
-   options. Switching it on makes the server start on the accepted clips at once
-   (PUT /autopilot, off -> on); the counts here are read from the App's `clips`
-   state, so every step arrives as that clip's own clip_updated with no refresh,
-   and `ap` is refreshed by autopilot_changed and refetchAll.
+   The switch, the counts and the two actions are always in view at the top of
+   the Editor; "Settings" opens the rest (where and when it posts, the caption,
+   the activity list, and the Auto Edit look). Switching it on makes the server
+   start on the accepted clips at once (PUT /autopilot, off -> on); the counts
+   are read from the App's `clips` state, so every step arrives as that clip's
+   own clip_updated with no refresh, and `ap` is refreshed by autopilot_changed
+   and refetchAll. Every button that used to open the Autopilot tab opens the
+   Editor with this section open and scrolled into view (openAutopilot).
 
-   FULLY AUTOMATIC: nothing here asks for anything per clip. The manual hook
-   picker is gone from the editor's Auto Edit for the same reason. */
+   FULLY AUTOMATIC: nothing here asks for anything per clip. */
 const APT_LABEL = {rendering:'Editing…', scheduled:'Added to the Scheduler', failed:'Needs attention',
                    waiting_file:'Waiting for its video', skipped:'Removed'};
 // A slow step is SEEN: the server marks each stage, so a clip on captions says
@@ -11325,10 +11310,24 @@ function SaleStrip({ me }) {
   );
 }
 
-function AutopilotScreen({ me, ap, onSaved, clips = {}, connections = [], captionsOn = false,
-                           uploadsOn = true, onOpenScheduler = null, queue = [] }) {
+function AutopilotSection({ me, ap, onSaved, clips = {}, connections = [], captionsOn = false,
+                           uploadsOn = true, onOpenScheduler = null, queue = [],
+                           focus = 0, onFocused = null }) {
   const cfg = (ap && ap.config) || null;
   const [tab, setTab]   = useState('autopilot');     // 'autopilot' | 'edit'
+  // Settings open or closed: this viewer's own choice, kept between visits.
+  const [open, setOpen] = useState(()=>{ try { return localStorage.getItem('hz_ap_open') === '1'; } catch { return false; } });
+  const toggleOpen = () => setOpen(v => { try { localStorage.setItem('hz_ap_open', v ? '0' : '1'); } catch {} return !v; });
+  const secRef = useRef(null);
+  // Sent here by a button that used to open the Autopilot tab (the chip on
+  // Clip Review, the Scheduler): open the settings and bring the section into
+  // view, then hand the parent its 0 back so coming back later does not scroll.
+  useEffect(()=>{
+    if (!focus) return;
+    setOpen(true);
+    setTimeout(()=>{ if (secRef.current) secRef.current.scrollIntoView({behavior:'smooth', block:'start'});
+                     if (onFocused) onFocused(); }, 80);
+  }, [focus]);
   const [busy, setBusy] = useState(false);
   const [ran, setRan]   = useState('');
   const [cap, setCap]   = useState(cfg ? cfg.caption_text : '');
@@ -11340,41 +11339,16 @@ function AutopilotScreen({ me, ap, onSaved, clips = {}, connections = [], captio
   useEffect(() => { if (cfg) setCap(cfg.caption_text); }, [cfg ? cfg.caption_text : '']);
   const isAdmin = !!(me && me.is_admin);
 
-  // Held back with the Scheduler it feeds: /autopilot answers 503 while
-  // UPLOADS_ENABLED is off, so without this a regular user would sit on
-  // "Loading Autopilot…" forever. Admins are always through (uploadsOn).
-  // The shared "coming soon" page, like the Clip Editor's (2026-09-30 audit:
-  // this was a small card whose icon sat off to the left of centred text).
-  if (!uploadsOn) {
-    return (
-      <div className="rd-scroll">
-        <UnderConstruction theme="violet" icon="zap" title="Autopilot is coming soon">
-          Accept a clip and Autopilot edits it for vertical, adds captions and puts it in your
-          Scheduler, ready to go out on the accounts you connect. It is built and in testing —
-          we'll switch it on together with the Clip Editor and the Scheduler.
-        </UnderConstruction>
-      </div>
-    );
-  }
-  if (me && me.plan_limits && !me.plan_limits.uploads && !isAdmin) {
-    return (
-      <div className="rd-scroll">
-        <div className="rd-card glass" style={{textAlign:'center',padding:'48px 24px'}}>
-          <div style={{marginBottom:12,color:'var(--acc)'}}><Icon name="zap" size={40}/></div>
-          <h3 style={{fontSize:17,marginBottom:8,justifyContent:'center'}}>Autopilot is a Pro feature</h3>
-          <div className="desc" style={{maxWidth:460,margin:'0 auto 24px'}}>
-            Approve a clip and Autopilot edits it and adds it to the Scheduler, and goes back
-            through the clips you have already accepted. Included with Pro.
-          </div>
-          <a href="/billing/portal" className="rd-btn grad" style={{textDecoration:'none',display:'inline-flex',gap:8,alignItems:'center'}}>
-            <Icon name="zap" size={14}/>Upgrade to Pro — {((me||{}).prices||{}).pro || '$25/month'}
-          </a>
-          <SaleLine me={me}/>
-        </div>
-      </div>
-    );
-  }
-  if (!cfg) return <div className="rd-scroll"><div className="rd-card glass"><div className="desc">Loading Autopilot…</div></div></div>;
+  // Held back with the Scheduler it feeds (/autopilot answers 503 while
+  // UPLOADS_ENABLED is off), or not in this plan: the Editor around it already
+  // says "coming soon" or shows the Pro card, so the section says nothing.
+  // Admins are always through (uploadsOn).
+  if (!uploadsOn) return null;
+  if (me && me.plan_limits && !me.plan_limits.uploads && !isAdmin) return null;
+  if (!cfg) return (
+    <section className="apx apx-embed" id="editor-autopilot" ref={secRef} aria-label="Autopilot">
+      <div className="apx-hero"><div className="hint">Loading Autopilot…</div></div>
+    </section>);
 
   const on = !!cfg.enabled;
   // TikTok is not offered: its rules need the person to choose who can view,
@@ -11472,16 +11446,7 @@ function AutopilotScreen({ me, ap, onSaved, clips = {}, connections = [], captio
                 ['daily','Once a day','At the time you pick']];
 
   return (
-    <div className="rd-scroll">
-      <div className="apx">
-        <div className="apx-tabs" role="tablist">
-          <button className={tab==='autopilot'?'on':''} role="tab" aria-selected={tab==='autopilot'} onClick={()=>setTab('autopilot')}>
-            <Icon name="zap" size={14}/>Autopilot</button>
-          <button className={tab==='edit'?'on':''} role="tab" aria-selected={tab==='edit'} onClick={()=>setTab('edit')}>
-            <Icon name="sparkles" size={14}/>Auto Edit settings</button>
-        </div>
-
-        {tab === 'autopilot' && <>
+    <section className="apx apx-embed" id="editor-autopilot" ref={secRef} aria-label="Autopilot">
           <div className={'apx-hero' + (on ? ' on' : '')}>
             <div className="apx-hero-top">
               <span className="apx-ico"><Icon name="zap" size={24}/></span>
@@ -11505,6 +11470,9 @@ function AutopilotScreen({ me, ap, onSaved, clips = {}, connections = [], captio
               <button className="rd-btn sm" disabled={rowBusy === 'retry'} onClick={retryAll}>Retry {failed.length === 1 ? 'it' : 'all'}</button>
             </div>}
             <div className="apx-actions">
+              <button className={'rd-btn sm' + (open ? ' on' : '')} onClick={toggleOpen}
+                aria-expanded={open} aria-controls="editor-autopilot-more">
+                <Icon name="cog" size={13}/>&nbsp;{open ? 'Hide settings' : 'Settings'}</button>
               <button className="rd-btn sm" onClick={runNow} disabled={busy}
                 title="Every clip accepted in the last 30 days that has a video and is not in the Scheduler yet">
                 Go through my accepted clips now
@@ -11521,6 +11489,15 @@ function AutopilotScreen({ me, ap, onSaved, clips = {}, connections = [], captio
             {msg && <div className="sc-sub">{msg}</div>}
           </div>
 
+        {open && <div className="apx-more" id="editor-autopilot-more">
+        <div className="apx-tabs" role="tablist">
+          <button className={tab==='autopilot'?'on':''} role="tab" aria-selected={tab==='autopilot'} onClick={()=>setTab('autopilot')}>
+            <Icon name="zap" size={14}/>Posting and activity</button>
+          <button className={tab==='edit'?'on':''} role="tab" aria-selected={tab==='edit'} onClick={()=>setTab('edit')}>
+            <Icon name="sparkles" size={14}/>Auto Edit settings</button>
+        </div>
+
+        {tab === 'autopilot' &&
           <div className="apx-cols">
             <div className="apx-card">
               <h3>Setup</h3>
@@ -11613,8 +11590,7 @@ function AutopilotScreen({ me, ap, onSaved, clips = {}, connections = [], captio
                       {showAll ? 'Show fewer' : 'Show all ' + touchedAll.length}</button>}
                   </div>}
             </div>
-          </div>
-        </>}
+          </div>}
 
         {tab === 'edit' && <div className="apx-card">
           <div className="apx-card-h"><div>
@@ -11655,7 +11631,7 @@ function AutopilotScreen({ me, ap, onSaved, clips = {}, connections = [], captio
                   {(isAdmin ? cfg.edit_captions : cfg.captions) ? '✓ ' : ''}Auto-captions at the bottom
                 </button>}
               </div>
-              {isAdmin && <div className="hint">Used by Autopilot and by Auto Edit in the Clip Editor. Captions are on by default; the title is off.</div>}
+              {isAdmin && <div className="hint">Used by Autopilot and by Auto Edit in the Editor. Captions are on by default; the title is off.</div>}
               <LanguagePicker me={me} label="Captions and titles in"/>
               {isAdmin && cfg.edit_captions && ap && ap.captions_available === false && <div className="ed-warn">
                 Captions are switched off on the server (CAPTIONS_ENABLED), so edits are made without them.</div>}
@@ -11663,8 +11639,8 @@ function AutopilotScreen({ me, ap, onSaved, clips = {}, connections = [], captio
           </section>
           {ap && ap.font_ok === false && <div className="ed-warn" style={{marginTop:16}}>The server has no font for titles and captions, so clips render without text. (Admin: set AUTOPILOT_FONT.)</div>}
         </div>}
-      </div>
-    </div>
+        </div>}
+    </section>
   );
 }
 
@@ -11704,7 +11680,7 @@ function schedulerPitch(open) {
   else if (tiktok) s = 'Give every clip you export a time and a caption, and post it to TikTok with one press.';
   else s = 'Give every clip you export a time and a caption, ready for when posting opens.';
   if (soon.length) s += ' ' + pitchList(soon) + (soon.length > 1 ? ' are' : ' is') + ' coming soon.';
-  return s + ' Included with Pro, with the Clip Editor and the VOD scanner.';
+  return s + ' Included with Pro, with the Editor and the VOD scanner.';
 }
 
 function ScheduleScreen({ me, queue = [], clips = {}, platforms = [], connections = [], uploadsOn = true, autopilot = null, onAutopilot = null, captionsOn = false, onPostNow = null, onOpenAutopilot = null }) {
@@ -11794,7 +11770,7 @@ function ScheduleScreen({ me, queue = [], clips = {}, platforms = [], connection
       {/* First run only: the three steps say where clips come from and what
           to do with them. Once there is a clip the calendar says it. */}
       {items.length === 0 && <div className="rd-how">
-        {[['download','1','Export a clip','Anything you export in the Clip Editor lands here.'],
+        {[['download','1','Export a clip','Anything you export in the Editor lands here.'],
           ['chat','2','Write it once','One caption, reused for every platform. We check it fits before it goes out.'],
           ['clock','3','Post it','Click a half hour in the week, or drag a clip onto one. Connected ' + autoPosting(connections).and + ' accounts are posted to for you; TikTok and the rest get a reminder and one-tap share.']
         ].map(([icon,n,title,body])=>(
@@ -11859,7 +11835,7 @@ function AutoEditLine({ job }) {
 }
 
 function UploadScreen({ me, uploadsOn = true, importOn = false, captionsOn = false, platforms = [],
-                        openUpload = null, onOpened = null, autopilot = null, onOpenAutopilot = null }) {
+                        openUpload = null, onOpened = null, autopilotSection = null }) {
   const [uploads, setUploads] = useState([]);
   const [quota, setQuota]     = useState(null);
   const [over, setOver]       = useState(false);
@@ -12015,13 +11991,14 @@ function UploadScreen({ me, uploadsOn = true, importOn = false, captionsOn = fal
     return (
       <div className="rd-scroll">
         <div className="rd-settings">
-          <div className="rd-section-title"><h2>Clip Editor</h2></div>
+          <div className="rd-section-title"><h2>Editor</h2></div>
           <div className="rd-card glass" style={{textAlign:'center',padding:'48px 24px'}}>
             <div style={{marginBottom:12,color:'var(--acc)'}}><Icon name="upload" size={40}/></div>
-            <h3 style={{fontSize:17,marginBottom:8,justifyContent:'center'}}>Clip Editor is a Pro feature</h3>
+            <h3 style={{fontSize:17,marginBottom:8,justifyContent:'center'}}>The Editor is a Pro feature</h3>
             <div className="desc" style={{maxWidth:460,margin:'0 auto 20px'}}>
-              Bring your own clips into Highlightz to edit and publish. Included with
-              Pro, along with the VOD scanner, 10 monitored streams and a 200-clip queue.
+              Edit clips for vertical here, or switch on Autopilot and every clip you accept is
+              edited and added to the Scheduler for you. Included with Pro, along with the VOD
+              scanner, 10 monitored streams and a 200-clip queue.
             </div>
             <a href="/billing/portal" className="rd-btn grad" style={{textDecoration:'none',display:'inline-flex',gap:8,alignItems:'center'}}>
               <Icon name="zap" size={14}/>Upgrade to Pro — {((me||{}).prices||{}).pro || '$25/month'}
@@ -12068,9 +12045,10 @@ function UploadScreen({ me, uploadsOn = true, importOn = false, captionsOn = fal
           </div>
         </div>
 
-        {/* Autopilot does this screen's job by itself; say so where the work
-            is being done by hand (AutopilotStrip). */}
-        <AutopilotStrip me={me} ap={autopilot} uploadsOn={uploadsOn} onOpen={onOpenAutopilot}/>
+        {/* Autopilot does this screen's job by itself, so it lives here: the
+            switch and what it is doing always in view, its settings one press
+            away (AutopilotSection, built by the App with the live state). */}
+        {autopilotSection}
 
         {/* Admins bypass the release flags to exercise features on prod. Say
             so plainly, and name the exact flag still off — previewing a hidden
@@ -12677,7 +12655,7 @@ function KickUnderConstruction() {
 
 function UploadsUnderConstruction() {
   return (
-    <UnderConstruction theme="violet" title="Clip Editor is coming soon">
+    <UnderConstruction theme="violet" title="The Editor is coming soon">
       Bring your own clips in to edit, reframe for vertical, and publish straight to
       TikTok and Instagram. The upload side is built — we're finishing the editing and
       publishing half before switching it on, because half a feature is worse than none.
@@ -13931,6 +13909,9 @@ function savedRoute() {
   try {
     const r = sessionStorage.getItem('hz_route');
     if (r === 'campaigns' || r === 'promote') return 'marketplace';   // before the Marketplace (2026-12-08)
+    // The Autopilot tab became a section of the Editor (2026-12-09). Kept as
+    // 'autopilot' so RdApp's route effect opens that section and scrolls to it.
+    if (r === 'autopilot') return 'autopilot';
     if (r && Object.prototype.hasOwnProperty.call(HEAD, r)) return r;
   } catch (e) {}
   return 'review';
@@ -13946,6 +13927,13 @@ function RdApp() {
     setTimeout(()=>{ const el = document.getElementById('settings-account');
                      if(el) el.scrollIntoView({behavior:'smooth', block:'start'}); }, 80);
   },[]);
+  // The Autopilot tab became a section of the Editor (2026-12-09). Anything
+  // that used to open it opens the Editor with that section open and in view.
+  const [apFocus, setApFocus] = useState(0);
+  const openAutopilot = useCallback(()=>{ setRoute('uploads'); setApFocus(Date.now()); },[]);
+  // A route nobody should hold any more ('autopilot', from an old link) is
+  // sent on, so the header and the nav never meet a section that is gone.
+  useEffect(()=>{ if (route === 'autopilot') openAutopilot(); }, [route]);
   // Mobile nav drawer. Desktop CSS ignores the class entirely (the rail is
   // always visible there), so this state is inert above the breakpoint.
   const [navOpen, setNavOpen] = useState(false);
@@ -15017,7 +15005,8 @@ function RdApp() {
   // neither a future deep link nor a restored route may walk into one of
   // these. Falls back to the review queue.
   const view = (adminOnlyTabs.includes(route) && !(me && me.is_admin)) ? 'review'
-             : (route === 'marketplace' && !canCampaigns && !canPromote) ? 'review' : route;
+             : (route === 'marketplace' && !canCampaigns && !canPromote) ? 'review'
+             : route === 'autopilot' ? 'uploads' : route;
   // The Marketplace's half: the one chosen if this account can use it, else
   // the one it can (Campaigns first).
   const mTab = (marketTab === 'promote' && canPromote) || !canCampaigns ? 'promote' : 'campaigns';
@@ -15038,7 +15027,7 @@ function RdApp() {
   const kickOpen = true;
   if(activePlatform==='kick' && !kickOpen && KICK_BLOCKED.includes(view)) screen=<KickUnderConstruction/>;
   else if(view==='uploads' && !clipTabOn) screen=<UploadsUnderConstruction/>;
-  else if(view==='review') screen=<ReviewScreen {...{streams:platformStreams,scores,clips:platformClips,activePlatform,onApprove:approveClip,onReject:rejectClip,onOpen:setModalClip,onEdit:onEditClip,lost:lostClips,me,onDismissLost:dismissMissNotice,refusals,onDismissRefusal:dismissRefusal,onGoTutorial:()=>setRoute('tutorial'),autopilot,uploadsOn,onOpenAutopilot:()=>setRoute('autopilot')}}/>;
+  else if(view==='review') screen=<ReviewScreen {...{streams:platformStreams,scores,clips:platformClips,activePlatform,onApprove:approveClip,onReject:rejectClip,onOpen:setModalClip,onEdit:onEditClip,lost:lostClips,me,onDismissLost:dismissMissNotice,refusals,onDismissRefusal:dismissRefusal,onGoTutorial:()=>setRoute('tutorial'),autopilot,uploadsOn,onOpenAutopilot:openAutopilot}}/>;
   else if(view==='streams') screen=<StreamsScreen {...{streams:platformStreams,scores,profiles,histories,clips:platformClips,activePlatform,onAdd:addStream,onRemove:removeStream,onForce:forceClip,me,clipMarks,
       prefill:addPrefill,onPrefillUsed:()=>setAddPrefill(null),focus:streamFocus,onFocusUsed:()=>setStreamFocus(null),
       onApprove:approveClip,onReject:rejectClip,onOpen:setModalClip,onEdit:onEditClip,onGoReview:()=>setRoute('review')}}/>;
@@ -15056,13 +15045,12 @@ function RdApp() {
   else if(view==='tutorial') screen=<TutorialScreen doc={tutorial} onGo={setRoute}/>;
   else if(view==='schedule') screen=<ScheduleScreen me={me} queue={queue} clips={clips} platforms={platforms} connections={connections} uploadsOn={uploadsOn}
       autopilot={autopilot} onAutopilot={cfg=>setAutopilot(a=>({...(a||{}), config:cfg}))} captionsOn={captionsOn}
-      onPostNow={onPostClip} onOpenAutopilot={()=>setRoute('autopilot')}/>;
-  else if(view==='autopilot') screen=<AutopilotScreen me={me} ap={autopilot} clips={clips} connections={connections}
-      uploadsOn={uploadsOn} captionsOn={captionsOn} onSaved={cfg=>setAutopilot(a=>({...(a||{}), config:cfg}))}
-      onOpenScheduler={()=>setRoute('schedule')} queue={queue}/>;
+      onPostNow={onPostClip} onOpenAutopilot={openAutopilot}/>;
   else if(view==='uploads') screen=<UploadScreen me={me} uploadsOn={uploadsOn} importOn={importOn} captionsOn={captionsOn} platforms={platforms}
       openUpload={editorTarget} onOpened={()=>setEditorTarget(null)}
-      autopilot={autopilot} onOpenAutopilot={()=>setRoute('autopilot')}/>;
+      autopilotSection={<AutopilotSection me={me} ap={autopilot} clips={clips} connections={connections}
+        uploadsOn={uploadsOn} captionsOn={captionsOn} onSaved={cfg=>setAutopilot(a=>({...(a||{}), config:cfg}))}
+        onOpenScheduler={()=>setRoute('schedule')} queue={queue} focus={apFocus} onFocused={()=>setApFocus(0)}/>}/>;
   else if(view==='training') screen=<TrainingScreen/>;
   else if(view==='landing') screen=<LandingScreen clips={clips} featured={featured} onToggle={toggleFeature} onMove={moveFeature} onGrab={grabFeature} onPlace={setPlacement} myUrls={myClipUrls}/>;
   else if(view==='feedback') screen=<FeedbackScreen onSeen={loadFbUnread}/>;
@@ -15152,7 +15140,7 @@ function RdApp() {
       <div className="rd-frame">
         <header className="rd-header">
           <button className="rd-menubtn" aria-label="Menu" onClick={()=>setNavOpen(o=>!o)}><Icon name="menu" size={19}/></button>
-          <div><div className="htitle">{HEAD[route][0]}</div><div className="hsub">{HEAD[route][1]}</div></div>
+          <div><div className="htitle">{(HEAD[view]||HEAD.review)[0]}</div><div className="hsub">{(HEAD[view]||HEAD.review)[1]}</div></div>
           <div className="spacer"/>
           <div className="plat-switch">
             <div className={'plat-sw-pill '+(activePlatform==='kick'?'kick':'twitch')}/>
@@ -15202,7 +15190,7 @@ function RdApp() {
           if (pro && !todo) return null;
           return (
             <div style={{display:'flex',alignItems:'center',flexWrap:'wrap',gap:8,padding:'8px 24px',background:'var(--grad-soft)',borderBottom:'1px solid var(--hair)',fontSize:12,color:'var(--fg)',fontWeight:600}}>
-              <span>New: Highlightz posts your clips to {pitchList(live.map(p => NEWS[p]))} for you. <span style={{color:'var(--fg-2)',fontWeight:500}}>{pro ? 'Connect your account, then switch on Autopilot.' : 'Included with Pro, with the Clip Editor and Autopilot.'}{f.youtube_note ? ' ' + f.youtube_note : ''}</span></span>
+              <span>New: Highlightz posts your clips to {pitchList(live.map(p => NEWS[p]))} for you. <span style={{color:'var(--fg-2)',fontWeight:500}}>{pro ? 'Connect your account, then switch on Autopilot.' : 'Included with Pro, with the Editor and Autopilot.'}{f.youtube_note ? ' ' + f.youtube_note : ''}</span></span>
               <a href={pro ? '/publish/connect/' + todo.id : '/billing/paywall'} style={{marginLeft:'auto',color:'#fff',background:'#9146ff',textDecoration:'none',padding:'4px 12px',borderRadius:8,fontWeight:700,whiteSpace:'nowrap',flexShrink:0}}>{pro ? 'Connect ' + PITCH_NAMES[todo.id] : 'See Pro'}</a>
               <button onClick={()=>closeYtNew(live)} aria-label="Close" title="Close" style={{background:'none',border:'none',color:'var(--fg-3)',cursor:'pointer',fontSize:16,lineHeight:1,padding:'4px 8px'}}>&times;</button>
             </div>);
