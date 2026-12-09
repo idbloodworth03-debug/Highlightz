@@ -27,6 +27,13 @@ no link whose address says "campaign". So the second question is the page's
 own markup: every link, the cards, and what a campaign's own page holds:
 
     cd /opt/highlightz && git fetch origin && git show origin/claude/handoff-context-n4badl:scripts/clipt_campaigns_check.py | venv/bin/python - detail
+
+The list has no pictures (owner, 2026-12-09: "can we get the pictures too or
+no?"). `pictures` reads each open campaign's own page (/c/<creator>/<slug>)
+and prints the pictures it offers: its share image (og:image, which sites
+publish for link previews) and any <img>:
+
+    cd /opt/highlightz && git fetch origin && git show origin/claude/handoff-context-n4badl:scripts/clipt_campaigns_check.py | venv/bin/python - pictures
 """
 
 from __future__ import annotations
@@ -206,10 +213,40 @@ def detail() -> None:
             print("   text:", text_of(ph)[:1500])
 
 
+def pictures() -> None:
+    """Each open campaign's own page: its share image and its <img>s."""
+    status, _, html, _ = get(LISTS[0])
+    paths = re.findall(r'<li><a href="(/c/[^"]+)">', html)
+    print("==", LISTS[0], "status", status, "| campaigns", len(paths))
+    shares: dict[str, int] = {}
+    for path in paths[:12]:
+        url = "https://www.cliptai.com" + path
+        st, _, page, _ = get(url)
+        title = re.search(r"<title>(.*?)</title>", page, re.S)
+        print("\n--", url, "status", st, "bytes", len(page))
+        print("   title:", (title.group(1).strip() if title else "?")[:140])
+        for prop in ("og:image", "twitter:image"):
+            m = re.search(r'<meta[^>]+(?:property|name)="' + prop + r'"[^>]+content="([^"]+)"', page) or \
+                re.search(r'<meta[^>]+content="([^"]+)"[^>]+(?:property|name)="' + prop + r'"', page)
+            print("  ", prop + ":", m.group(1) if m else "none")
+            if m and prop == "og:image":
+                shares[m.group(1)] = shares.get(m.group(1), 0) + 1
+        imgs = re.findall(r'<img[^>]+src="([^"]+)"', page)
+        print("   <img>:", len(imgs), "|", ", ".join(imgs[:6])[:600] or "none")
+        # Pictures can also sit in JSON inside the page.
+        js_imgs = sorted(set(re.findall(r'https://[^"\'\s<>]+?\.(?:png|jpe?g|webp|gif)', page)))
+        print("   picture addresses anywhere in the page:", len(js_imgs), "|", ", ".join(js_imgs[:6])[:600])
+    print("\n== the share images, and how many pages carry each (one on every page is the site's default):")
+    for u, n in sorted(shares.items(), key=lambda x: -x[1]):
+        print("  ", n, u)
+
+
 if __name__ == "__main__":
     import sys
     if sys.argv[1:] == ["detail"]:
         detail()
+    elif sys.argv[1:] == ["pictures"]:
+        pictures()
     else:
         for u in LISTS:
             show_list(u)
