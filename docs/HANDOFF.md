@@ -1,11 +1,12 @@
 # Session handoff — project state & hard-won knowledge
 
 Read this before making changes. `CLAUDE.md` has the binding engineering
-rules; this file is the context behind them. Last updated: **2026-12-02**.
+rules; this file is the context behind them. Last updated: **2026-12-09**.
 Sections are appended in date order, so **the newest are at the very
 bottom: read those FIRST if you are new to this handoff.** The last code
-change is "Site audit, all five findings fixed (2026-11-24)"; after it the
-only work was marketing videos made outside the repo (the last section).
+change is '"Clipping bot" pages for Google (2026-12-09)', the last section.
+The 2026-12-04 to 12-08 sections sit above "The ad series" section, not
+below it, so read from "Dashboard: Campaigns and Promote" down as well.
 
 **Prod release flags as last read, 2026-09-22 — an old reading; later sections changed what is released (YouTube, TikTok, Instagram: see 2026-11-18/19), so run the grep below before relying on any of it:**
 `UPLOADS_ENABLED=true`, `CLIP_IMPORT_ENABLED=true`, `CAPTIONS_ENABLED=true`
@@ -13411,3 +13412,38 @@ approved cut byte for byte. Judgement calls are in the self-check:
 - One sentence crosses a cut at a word boundary.
 - The chat column reaches x 1000.
 
+
+## "Clipping bot" pages for Google (2026-12-09)
+
+Owner asked how to come up on Google for searches like "twitch clipping bot"
+and "clipping bot", then "yes do it". Nothing on the site used those words,
+and competitors rank with one page per phrase.
+
+**What was added:**
+- Three public pages, one per phrase: `/twitch-clipping-bot`,
+  `/kick-clipping-bot`, `/auto-clipper`. Copy in `bot_content.py`, page in
+  `bot_html.py` (the `/compare` look, its CSS and JS reused). The phrase is in
+  the title, h1 and description of each.
+- Every number on them is computed, never typed:
+  - channels from `PLAN_LIMITS`;
+  - prices from `plans.price_text`, with "(down from …)" while `was_text`
+    has a struck price;
+  - Free's hours from `watch_hours`.
+- The editing sentence shows only once `_shipped()`. "Posts by itself" shows
+  only for platforms that are both `auto_live` and `advertised_live`.
+- The homepage title, description and FAQ now say "clipping bot".
+- A guide, `/blog/best-twitch-clipping-bots`: chat !clip bots, Discord bots
+  and automatic clippers, with sources.
+- A "Clipping bot" footer link on every public page, after
+  `<!--FOOT_CAMPAIGNS-->` (the Campaigns link must stay next to Blog).
+- The pages are in the sitemap, llms.txt, IndexNow and `_OPEN_PATHS`. Their
+  routes are registered above the `/{slug}` catch-all.
+
+**Rules the tests hold:** "AI" appears only as "not AI" or "Is it AI?". No
+real streamers. The Highlight clips mechanism is not described.
+
+**Owner's part (not code):** Search Console → URL Inspection → Request
+indexing for the four URLs; listings (Product Hunt, AlternativeTo, SaaSHub)
+and bio links for backlinks. Ranking takes weeks.
+
+Tests: `tests/test_bot_pages.py`.

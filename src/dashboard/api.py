@@ -80,6 +80,7 @@ app.mount("/static", StaticFiles(directory=str(_STATIC_DIR)), name="static")
 
 from src.dashboard.blog_content import paths as _blog_paths  # noqa: E402
 from src.dashboard.blog_content import all_paths as _blog_all_paths  # noqa: E402
+from src.dashboard.bot_content import paths as _bot_paths  # noqa: E402
 from src.dashboard import indexnow as _indexnow  # noqa: E402
 
 # ── Auth middleware ───────────────────────────────────────────────────────────
@@ -92,6 +93,9 @@ _OPEN_PATHS    = {"/login", "/logout", "/health", "/favicon.ico", "/apple-touch-
                   # file that does not exist. robots.txt and sitemap.xml are
                   # here for the same reason.
                   "/compare", "/llms.txt", "/llms-full.txt",
+                  # The "clipping bot" search pages (bot_content), public so
+                  # they can be found.
+                  *_bot_paths(),
                   # Campaigns, for streamers: the pitch a signed-out streamer
                   # reads before making an account. The handler answers 404
                   # until CAMPAIGN_REQUESTS_ENABLED is on.
@@ -12555,6 +12559,26 @@ async def compare_page(request: Request):
     return HTMLResponse(campaigns_tab(render(), signed_in=_signed_in(request)))
 
 
+async def bot_page(request: Request):
+    """The "clipping bot" search pages: /twitch-clipping-bot,
+    /kick-clipping-bot and /auto-clipper (src/dashboard/bot_content.py).
+    Public, so they can be linked and indexed.
+
+    Registered here, ABOVE `@app.get("/{slug}")`, like /compare — the
+    catch-all matches any single-segment path and FastAPI resolves in
+    declaration order."""
+    from src.dashboard.bot_html import render
+    from src.dashboard.site_nav import campaigns_tab
+    html = render(request.url.path.strip("/"))
+    if html is None:
+        raise HTTPException(status_code=404)
+    return HTMLResponse(campaigns_tab(html, signed_in=_signed_in(request)))
+
+
+for _bot_path in _bot_paths():
+    app.add_api_route(_bot_path, bot_page, methods=["GET"], response_class=HTMLResponse)
+
+
 @app.get("/promote", response_class=HTMLResponse)
 async def promote_page(request: Request):
     """Campaigns, for streamers: what a campaign is, what it costs, where the
@@ -13398,6 +13422,13 @@ More, with the comparison to Opus Clip and Eklipse: https://highlightz.app/compa
   screen works.
 - [Comparison](https://highlightz.app/compare): Highlightz vs Opus Clip vs
   Eklipse on price, credits and features.
+- [Twitch clipping bot](https://highlightz.app/twitch-clipping-bot): how
+  Highlightz clips live Twitch channels by itself, and how it differs from a
+  chat !clip bot.
+- [Kick clipping bot](https://highlightz.app/kick-clipping-bot): clipping
+  live Kick channels, where there is no clip API.
+- [Auto clipper](https://highlightz.app/auto-clipper): clipping while the
+  stream is live rather than from the VOD.
 - [Blog](https://highlightz.app/blog): guides to making money clipping, dated
   and sourced:
 {_blog_pages}
@@ -13603,6 +13634,7 @@ _PAGE_SOURCE = {
     "/opt-out":  "src/dashboard/api.py",
     "/tutorial": "src/dashboard/tutorial_content.py",
     "/compare":  "src/dashboard/compare_content.py",
+    **{p: "src/dashboard/bot_content.py" for p in _bot_paths()},
     "/promote":  "src/dashboard/promote_html.py",
     **{p: "src/dashboard/blog_content.py"
        for p in _blog_all_paths()},
@@ -13629,7 +13661,7 @@ def _page_lastmod(path: str) -> str:
 
 def _sitemap_pages() -> list[str]:
     """Every public page right now: the sitemap, and what IndexNow announces."""
-    return (["/", "/tutorial", "/compare"]
+    return (["/", "/tutorial", "/compare"] + list(_bot_paths())
             + (["/promote"] if settings.campaign_requests_enabled else [])
             + list(_blog_paths())
             + ["/tos", "/privacy", "/cookies", "/opt-out"])
@@ -13867,8 +13899,8 @@ LANDING_HTML = """<!DOCTYPE html>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Highlightz — Automatic Twitch &amp; Kick Clipper | Monitor Up To 10 Channels At Once</title>
-<meta name="description" content="Highlightz watches every Twitch and Kick channel you clip for — up to 10 at once — and catches the clip the moment something pops, then reframes it for vertical and posts it for you. Chat spikes, audio pops, hype moments. Transparent formula, not AI. Free to start — no card, <!--FREETIME_SHORT-->.">
+<title>Highlightz — Twitch &amp; Kick Clipping Bot | Auto-Clip Up To 10 Channels At Once</title>
+<meta name="description" content="Highlightz is a clipping bot for Twitch and Kick: it watches up to 10 channels at once and catches the clip the moment something pops, then reframes it for vertical and posts it for you. Chat spikes, audio pops, hype moments. Transparent formula, not AI. Free to start — no card, <!--FREETIME_SHORT-->.">
 <link rel="icon" type="image/png" href="/static/icon.png">
 <link rel="canonical" href="https://highlightz.app/">
 <!-- Lets Google show a large image preview (results, Discover) instead of
@@ -15189,7 +15221,7 @@ LANDING_HTML = """<!DOCTYPE html>
 
 <footer class="footer">
   <img src="/static/logo-mark.png" alt="Highlightz" width="374" height="501">
-  <nav aria-label="Site"><a href="/tutorial">Tutorial</a><a href="/compare">Compare</a><a href="/blog">Blog</a><!--FOOT_CAMPAIGNS--><a href="/tos">Terms of Service</a><a href="/privacy">Privacy Policy</a><a href="/cookies">Cookie Policy</a><a href="/opt-out">Streamer Opt-Out</a></nav>
+  <nav aria-label="Site"><a href="/tutorial">Tutorial</a><a href="/compare">Compare</a><a href="/blog">Blog</a><!--FOOT_CAMPAIGNS--><a href="/twitch-clipping-bot">Clipping bot</a><a href="/tos">Terms of Service</a><a href="/privacy">Privacy Policy</a><a href="/cookies">Cookie Policy</a><a href="/opt-out">Streamer Opt-Out</a></nav>
   <!--SALE_FOOT-->
   <span class="fl">&copy; 2026 ANTI Technology LLC</span>
 </footer>
@@ -17175,6 +17207,16 @@ def _faq() -> str:
          "No. It runs on a transparent mathematical formula you can read. Watch the score move in "
          "real time on the Live Streams screen, then open any clip to see which signals fired and "
          "how strongly."),
+        # What people type into a search box (owner, 2026-12-09: "twitch
+        # clipping bot", "clipping bot"), answered where the FAQ schema
+        # carries it, with the pages written for those searches.
+        ("Is Highlightz a clipping bot?",
+         "Yes, for Twitch and Kick, though not the kind that sits in chat waiting for someone "
+         "to type !clip. It watches the live stream on our servers and makes the clip itself the "
+         "moment it happens, on any channel, with no mod rights needed. More on the "
+         "<a href=\"/twitch-clipping-bot\">Twitch clipping bot</a> and "
+         "<a href=\"/kick-clipping-bot\">Kick clipping bot</a> pages, and in our guide to "
+         "<a href=\"/blog/best-twitch-clipping-bots\">the kinds of clipping bot</a>."),
         # The two searches the page now advertises in big letters
         # (owner, 2026-12-08), answered here as well, so the FAQ schema built
         # from this markup carries them to search engines.
@@ -17749,7 +17791,7 @@ _LEGAL_NAV = """<nav class="nav">
 
 _LEGAL_FOOT = """<footer class="footer">
   <img src="/static/logo-mark.png" alt="Highlightz" width="374" height="501">
-  <nav aria-label="Site"><a href="/tutorial">Tutorial</a><a href="/compare">Compare</a><a href="/blog">Blog</a><!--FOOT_CAMPAIGNS--><a href="/tos">Terms of Service</a><a href="/privacy">Privacy Policy</a><a href="/cookies">Cookie Policy</a><a href="/opt-out">Streamer Opt-Out</a></nav>
+  <nav aria-label="Site"><a href="/tutorial">Tutorial</a><a href="/compare">Compare</a><a href="/blog">Blog</a><!--FOOT_CAMPAIGNS--><a href="/twitch-clipping-bot">Clipping bot</a><a href="/tos">Terms of Service</a><a href="/privacy">Privacy Policy</a><a href="/cookies">Cookie Policy</a><a href="/opt-out">Streamer Opt-Out</a></nav>
   <span class="fl">&copy; 2026 ANTI Technology LLC</span>
 </footer>"""
 

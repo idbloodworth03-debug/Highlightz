@@ -135,7 +135,8 @@ def test_it_is_honest_about_entering_and_results(flags):
 
 def test_the_blogs_rules_hold_for_the_new_copy(flags):
     flags()
-    known = set(B.paths()) | {"/promote", "/tos#campaigns"}
+    from src.dashboard.bot_content import paths as bot_paths
+    known = set(B.paths()) | set(bot_paths()) | {"/promote", "/tos#campaigns", "/compare", "/tutorial"}
     for a in B.articles():
         texts = [b[1] for b in a.blocks if b[0] in ("p", "note")]
         texts += [x for b in a.blocks if b[0] == "list" for x in b[1]]

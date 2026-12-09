@@ -51,6 +51,13 @@ UPDATED = "2026-12-08"
 
 NOT_PUBLISHED = "Not published"
 
+# The guide to clipping bots (owner, 2026-12-09: "How can I get my site to
+# come up on google when people search ... 'twitch clipping bot' or
+# 'clipping bot'"), checked and published that day.
+BOTS_SLUG = "best-twitch-clipping-bots"
+BOTS_CHECKED = "9 December 2026"
+BOTS_PUBLISHED = "2026-12-09"
+
 # The questions every platform profile answers, in this order.
 REQ_FIELDS = (
     "Audience needed",
@@ -842,6 +849,75 @@ ARTICLES = (
         checked=UPDATED_ON,
         modified=UPDATED,
     ),
+    # What people mean when they search "Twitch clipping bot": three kinds of
+    # tool, honestly, and which one fits whom. Ours is the third kind; the
+    # keyword pages (bot_content) say the rest.
+    Article(
+        slug=BOTS_SLUG,
+        title="Twitch clipping bots in 2026: chat bots, Discord bots and auto clippers",
+        description=("What people mean by a Twitch clipping bot: chat !clip bots, Discord "
+                     "clip bots and automatic clippers that watch the stream live, what "
+                     "each one does, and which to pick."),
+        kicker="Tools",
+        lead=("“Clipping bot” means three different things. Which one you want depends on "
+              "whether you are the streamer or the person doing the clipping."),
+        blocks=(
+            ("h", "1. Chat !clip bots"),
+            ("p", "A bot joins a streamer's chat and makes a clip through Twitch's Create "
+                  "Clip API when someone types a command such as !clip. Open-source ones "
+                  "like TwitchClip run on your own machine, and some only fire when enough "
+                  "people type the command at once."),
+            ("list", (
+                "Good for: a streamer who wants their own community to clip.",
+                "Limits: the bot has to be added to the channel, somebody has to notice the "
+                "moment and type, Twitch rate-limits clip creation, and it is Twitch only.",
+            )),
+            ("h", "2. Discord clip bots"),
+            ("p", "Most of these do not make clips at all. They watch a list of channels for "
+                  "new clips and post each one into a Discord server, so a community sees "
+                  "every clip in one place. A few newer Discord bots clip on their own as well."),
+            ("list", (
+                "Good for: sharing clips with a community.",
+                "Limits: most only repost clips that somebody else already made.",
+            )),
+            ("h", "3. Automatic clippers"),
+            ("p", "These decide when to clip by themselves. Some watch the stream live: "
+                  "Klypra, for example, reads a channel's chat as a bot account while it is "
+                  "on air. Others, like Eklipse and Opus Clip, work through a stream after it "
+                  "ends. [Our comparison](/compare) sets out what each one does and costs."),
+            ("list", (
+                "Good for: clippers who follow many channels, and anyone clipping for "
+                "campaigns, where the first good post usually gets the views.",
+                "Watch for: credits or minutes that run out, whether it works on Kick as "
+                "well as Twitch, and whether it clips live or only after the stream.",
+            )),
+            ("h", "Which one to pick"),
+            ("list", (
+                "You are the streamer and want your chat to clip: a chat !clip bot.",
+                "You run a community Discord and want every clip in one channel: a Discord "
+                "clip bot.",
+                "You clip other people's streams, for campaigns or your own channels: an "
+                "automatic clipper that works live.",
+            )),
+            ("h", "Where Highlightz fits"),
+            ("p", "Highlightz is the third kind, for Twitch and Kick, and it works live. "
+                  "The [Twitch clipping bot](/twitch-clipping-bot) and "
+                  "[Kick clipping bot](/kick-clipping-bot) pages say how."),
+            ("highlightz",),
+            ("shot", "live"),
+            ("note", "Checked on " + BOTS_CHECKED + "."),
+        ),
+        sources=(
+            Source("GitHub — TwitchClip, a self-hosted chat clip bot", "https://github.com/gorgarp/TwitchClip"),
+            Source("Twitch Developer Forums — Create Clip rate limit questions", "https://discuss.dev.twitch.com/t/create-clip-rate-limit-questions/17472"),
+            Source("GitHub — clipbot, posts new Twitch clips to Discord", "https://www.github.com/keyboardmedicNL/clipbot"),
+            Source("Discord Bot List — Automatic Clipper", "https://discordbotlist.com/bots/automatic-clipper/upvote"),
+            Source("SimilarLabs — Klypra", "https://similarlabs.com/p/klypra-twitch-vod-highlights-clipper"),
+            Source("Eklipse — Auto clipper", "https://eklipse.gg/features/auto-clipper/"),
+        ),
+        checked=BOTS_CHECKED,
+        published=BOTS_PUBLISHED,
+    ),
     Article(
         slug="clipping-platforms",
         title="The 6 biggest clipping platforms, and every requirement they publish",
@@ -1322,6 +1398,9 @@ KEYWORDS = {
         "YouTube Shorts monetization, YouTube Partner Program, reused content, Content ID, clip channel"),
     "find-streamer-campaigns": (
         "streamer clipping campaigns, clipping programs, clipping Discord, get paid to clip streamers"),
+    BOTS_SLUG: (
+        "twitch clipping bot, clipping bot, clip bot, twitch clip bot, kick clipping bot, "
+        "auto clipper, discord clip bot, !clip command"),
     CAMPAIGNS_SLUG: (
         "Highlightz Campaigns, clipping prize pool, clipping competition, streamer campaign"),
 }

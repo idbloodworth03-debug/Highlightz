@@ -130,7 +130,7 @@ def test_an_unconfirmed_answer_is_shown_as_such_not_hidden():
 def test_every_article_is_dated_and_sourced():
     for a in B.ARTICLES:
         html = H.render_article(a.slug)
-        assert B.CHECKED_ON in html, a.slug
+        assert a.checked in html, a.slug
         assert a.sources, a.slug
         srcs = re.search(r'<ol class="srcs">(.*?)</ol>', html, re.S).group(1)
         assert srcs.count("<li>") == len(a.sources), a.slug
@@ -143,7 +143,10 @@ def test_every_outbound_link_is_nofollow():
 
 
 def test_inline_links_only_point_at_real_articles():
-    known = set(B.paths())
+    from src.dashboard.bot_content import paths as bot_paths
+    # The guides may link to the site's other public pages too, never to one
+    # that does not exist.
+    known = set(B.paths()) | set(bot_paths()) | {"/compare", "/tutorial"}
     for a in B.ARTICLES:
         texts = [b[1] for b in a.blocks if b[0] in ("p", "note")]
         texts += [x for b in a.blocks if b[0] == "list" for x in b[1]]
