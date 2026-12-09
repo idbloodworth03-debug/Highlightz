@@ -13530,9 +13530,21 @@ smaller so it could be a good idea to add the to our marketplace", then
 - `GET /campaigns/clipt` (marketplace access, declared before
   `/campaigns/{campaign_id}`). The Campaigns tab shows "Paying now on Clipt"
   under Reach's (Live and Live & upcoming filters).
-  - Cards are compact, with no picture header (Clipt has none): budget, pay
-    per 1,000 views in cents ("$0.50"), the description, "Rules & join on
-    Clipt".
+  - Cards: budget, pay per 1,000 views in cents ("$0.50"), the description,
+    "Rules & join on Clipt".
+  - **Pictures** (owner: "can we get the pictures too or no?"). The list has
+    none, but each campaign page publishes its own share image
+    (`og:image`, `www.cliptai.com/api/og/campaign?id=...`). That was one
+    per campaign on production; `pictures` in the check script prints them.
+    - Each campaign page is read once, then daily (`PAGE_TTL_S`), for that
+      address only, and only https on cliptai.com is kept.
+    - An image on most pages counts as the site's default and is dropped.
+    - The browser loads the picture straight from Clipt with no referrer;
+      our server never fetches it. (Clipt's robots.txt disallows /api/ for
+      crawlers. Our server does not crawl it; a share image is published
+      for exactly this kind of display.)
+    - No picture, or one that fails to load: the card has no header at
+      all, since an empty one read as a placeholder.
   - `gaming` (stream or game words in the title or description) puts a
     **Gaming** label on a card and lists it first.
   - One small muted line says most are not gaming or streams and how many

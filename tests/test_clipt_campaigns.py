@@ -25,13 +25,33 @@ PROD_PAGE = """<html><head><title>Browse Clip Campaigns on Clipt</title></head><
 @pytest.fixture(autouse=True)
 def fresh_state(tmp_path, monkeypatch):
     monkeypatch.setattr(clipt, "_FILE", tmp_path / "clipt_campaigns.json")
-    monkeypatch.setattr(clipt, "_state", {"rows": [], "checked_at": 0.0})
+    monkeypatch.setattr(clipt, "_state", {"rows": [], "checked_at": 0.0, "pages": {}})
 
 
-def _fetch(page):
+def _fetch(page, pages=None, log=None):
+    known = dict(pages or {})
+    known[clipt.LIST] = page
+
     async def get(url):
-        return page if url == clipt.LIST else ""
+        if log is not None:
+            log.append(url)
+        return known.get(url, "")
     return get
+
+
+# A campaign's own page, as production read it on 2026-12-09
+# (scripts/clipt_campaigns_check.py pictures): its share image is its own.
+def _campaign_page(uuid, v):
+    return ('<html><head><title>Clip for x</title><meta property="og:image" '
+            f'content="https://www.cliptai.com/api/og/campaign?id={uuid}&amp;v={v}">'
+            '<link rel="icon" href="https://www.cliptai.com/logo.png"></head><body></body></html>')
+
+
+PAGES = {
+    "https://www.cliptai.com/c/maestro/gta-6": _campaign_page("112e455f-20ac-42f6-80cf-18ea92a17674", "10q80q"),
+    "https://www.cliptai.com/c/vvv/medicine": _campaign_page("a24c6ff7-c7ce-4694-a02b-62252b037941", "1xd2yew"),
+    "https://www.cliptai.com/c/tylerferdfan1/blueprint-episode-3": _campaign_page("c31652d3-6aed-4e46-bc2b-e1a86ab10d86", "1l9bfw6"),
+}
 
 
 def test_the_production_page_gives_every_open_campaign_with_its_facts():
@@ -95,6 +115,51 @@ def test_a_restart_shows_the_saved_list():
     clipt._state.update(rows=[], checked_at=0.0)
     clipt.load()
     assert len(clipt.rows()["rows"]) == 5
+
+
+# ── pictures (owner, 2026-12-09: "can we get the pictures too or no?") ─────────
+
+def test_each_campaign_gets_its_own_share_image_and_the_rest_none():
+    asyncio.run(clipt.refresh(_fetch(PROD_PAGE, PAGES)))
+    by = {r["url"]: r["image"] for r in clipt.rows()["rows"]}
+    assert by["https://www.cliptai.com/c/maestro/gta-6"] == \
+        "https://www.cliptai.com/api/og/campaign?id=112e455f-20ac-42f6-80cf-18ea92a17674&v=10q80q", \
+        "the &amp; in the page was not undone"
+    assert by["https://www.cliptai.com/c/vickyderosa/eternal-glow-body"] == "", "a page that was not read got a picture"
+
+
+def test_only_a_picture_on_clipts_own_site_over_https_is_kept():
+    assert clipt.share_image('<meta property="og:image" content="https://evil.example/x.png">') == ""
+    assert clipt.share_image('<meta property="og:image" content="http://www.cliptai.com/x.png">') == ""
+    assert clipt.share_image('<meta content="https://www.cliptai.com/a.png" property="og:image">') == \
+        "https://www.cliptai.com/a.png"
+    assert clipt.share_image("<html>no image</html>") == ""
+
+
+def test_the_sites_default_picture_is_not_a_campaigns():
+    same = {u: _campaign_page("x", "1").replace("api/og/campaign?id=x&amp;v=1", "social-card.png") for u in PAGES}
+    asyncio.run(clipt.refresh(_fetch(PROD_PAGE, same)))
+    assert all(r["image"] == "" for r in clipt.rows()["rows"])
+
+
+def test_a_campaign_page_is_read_once_a_day_not_every_half_hour():
+    seen = []
+    asyncio.run(clipt.refresh(_fetch(PROD_PAGE, PAGES, seen)))
+    first = [u for u in seen if "/c/" in u]
+    assert len(first) == 5
+    seen.clear()
+    asyncio.run(clipt.refresh(_fetch(PROD_PAGE, PAGES, seen)))
+    # Half an hour later only the two pages that could not be read are tried again.
+    assert sorted(u for u in seen if "/c/" in u) == ["https://www.cliptai.com/c/vickyderosa/eternal-glow-body",
+                                                     "https://www.cliptai.com/c/zlarpofficial/larp-apps"]
+
+
+def test_the_card_shows_it_without_telling_clipt_who_is_looking():
+    js = Path("src/dashboard/aurora_html.py").read_text()
+    card = js[js.index("function CliptCampaigns("):js.index("function CampaignPostBanner(")]
+    assert '<img src={r.image} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer"' in card
+    assert "{r.image && <a className=\"cmp-img rch-img\"" in card, "an empty picture header came back"
+    assert "e.currentTarget.parentElement.style.display = 'none'" in card
 
 
 # ── the route, the loop, the dashboard ───────────────────────────────────────

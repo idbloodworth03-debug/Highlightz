@@ -13288,8 +13288,8 @@ function ReachCampaigns({ data, watching, onWatch, onFind }) {
 // Clipt's campaigns are mostly music, brands and creators' videos, so the
 // one small line says so, the ones built on streams or games carry a Gaming
 // label and come first. Each card goes to the campaign on Clipt, where it is
-// joined and paid. Clipt's list shows no pictures, so these cards have no
-// picture header either: an empty one read as a placeholder.
+// joined and paid. The picture is the campaign page's own share image; a card
+// without one has no picture header, since an empty one read as a placeholder.
 // A pay rate in cents the way Clipt writes it: "$1.25", "$0.50", "$1".
 const cliptRate = n => '$' + (n % 1 ? Number(n).toFixed(2) : String(n));
 function CliptCampaigns({ data }) {
@@ -13314,6 +13314,14 @@ function CliptCampaigns({ data }) {
       <div className="cmp-grid">
         {rows.map(r => (
           <div key={r.url} className="cmp-card rch-card clp-card">
+            {/* The campaign's own share image, from Clipt (src/campaigns/clipt.py),
+                loaded with no referrer. No picture, or one that fails to load:
+                no header at all, since an empty one reads as a placeholder. */}
+            {r.image && <a className="cmp-img rch-img" href={r.url} target="_blank" rel="noopener noreferrer" tabIndex={-1} aria-hidden="true">
+              <img src={r.image} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer"
+                onError={e => { e.currentTarget.parentElement.style.display = 'none'; }}/>
+              <span className="cmp-status live">Open</span>
+            </a>}
             <div className="cmp-body">
               <span className="rch-on">On Clipt</span>
               <a className="cmp-title rch-title" href={r.url} target="_blank" rel="noopener noreferrer">{r.title}</a>

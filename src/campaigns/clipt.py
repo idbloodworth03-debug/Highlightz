@@ -20,7 +20,17 @@ signed-out visitor (scripts/clipt_campaigns_check.py):
     or "Budget $1,600" alone).
 
 So: read it every REFRESH_S and keep what was read with the time it was
-read. Facts and a link out, in our own layout. `gaming` marks the campaigns
+read. Facts and a link out, in our own layout.
+
+Pictures (owner, 2026-12-09: "can we get the pictures too or no?"): the list
+has none, but each campaign's own page publishes a share image of its own
+(og:image, www.cliptai.com/api/og/campaign?id=...: one per campaign on
+production that day, `pictures` in the check script). It is what sites
+publish for exactly this, a link to the page shown with its picture. Our
+server reads each campaign page once a day for that address only; the
+picture itself is loaded by the visitor's browser from Clipt with no
+referrer, never fetched or copied by our server. One image on most pages
+would be the site's default, not a campaign's, and is dropped. `gaming` marks the campaigns
 built on streams or games: Clipt's are mostly music, brands and creators'
 videos, and the marketplace says so and labels the few that are not.
 
@@ -33,11 +43,13 @@ down is not something to email the owner about.
 
 from __future__ import annotations
 
+import asyncio
 import html as _html
 import json
 import re
 import time
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import httpx
 import structlog
@@ -61,8 +73,14 @@ _GAMING = re.compile(
     r"\b(?:streams?|streamers?|streaming|twitch|kick|gameplay|gaming|gamers?|games?|esports?|gta"
     r"|fortnite|valorant|minecraft|warzone|apex|roblox|league of legends|counter-strike|cs2)\b", re.I)
 
+# Each campaign page is read once, then again every day, for its picture.
+PAGE_TTL_S = 24 * 3600
+PAGE_READS_AT_ONCE = 3
+_HOSTS = {"www.cliptai.com", "cliptai.com"}
+
 _FILE = Path(settings.local_storage_path) / "clipt_campaigns.json"
-_state: dict = {"rows": [], "checked_at": 0.0}
+# `pages`: {campaign page URL: {"at": when read, "img": its share image}}
+_state: dict = {"rows": [], "checked_at": 0.0, "pages": {}}
 
 
 def _text(markup: str) -> str:
@@ -112,6 +130,52 @@ def parse(page: str) -> list[dict]:
     return out
 
 
+def share_image(page: str) -> str:
+    """A campaign page's own share image, https and on Clipt's site, or ""."""
+    m = (re.search(r'<meta[^>]+(?:property|name)="og:image"[^>]+content="([^"]+)"', page)
+         or re.search(r'<meta[^>]+content="([^"]+)"[^>]+(?:property|name)="og:image"', page))
+    if not m:
+        return ""
+    url = _html.unescape(m.group(1)).strip()
+    p = urlsplit(url)
+    return url if p.scheme == "https" and p.hostname in _HOSTS else ""
+
+
+def _site_default_images(pages: dict) -> set[str]:
+    """An image on most of the pages is the site's own, not a campaign's."""
+    seen: dict[str, int] = {}
+    for v in pages.values():
+        if v.get("img"):
+            seen[v["img"]] = seen.get(v["img"], 0) + 1
+    return {u for u, n in seen.items() if n >= 3 and n * 2 > len(pages)}
+
+
+def attach_images(rows_: list[dict], pages: dict) -> list[dict]:
+    default = _site_default_images(pages)
+    for r in rows_:
+        img = (pages.get(r["url"]) or {}).get("img", "")
+        r["image"] = "" if img in default else img
+    return rows_
+
+
+async def _read_pages(get, rows_: list[dict]) -> None:
+    """Each campaign's page, read when new or a day old, for its picture."""
+    now = time.time()
+    pages = _state.setdefault("pages", {})
+    todo = [r for r in rows_ if now - (pages.get(r["url"]) or {}).get("at", 0) > PAGE_TTL_S]
+    gate = asyncio.Semaphore(PAGE_READS_AT_ONCE)
+
+    async def one(r: dict) -> None:
+        async with gate:
+            page = await get(r["url"]) if urlsplit(r["url"]).hostname in _HOSTS else ""
+            if page:                             # an unreadable page is tried again next time
+                pages[r["url"]] = {"at": now, "img": share_image(page)}
+    await asyncio.gather(*(one(r) for r in todo))
+    live = {r["url"] for r in rows_}
+    for url in [u for u in pages if u not in live and now - pages[u].get("at", 0) > PAGE_TTL_S]:
+        pages.pop(url, None)                     # ended campaigns, a day after they end
+
+
 def rows(now: float | None = None) -> dict:
     """What the marketplace shows: nothing when the last good read is stale."""
     now = time.time() if now is None else now
@@ -123,7 +187,8 @@ def load() -> None:
     try:
         d = json.loads(_FILE.read_text())
         if isinstance(d.get("rows"), list):
-            _state.update(rows=d["rows"], checked_at=float(d.get("checked_at") or 0))
+            _state.update(rows=d["rows"], checked_at=float(d.get("checked_at") or 0),
+                          pages=d.get("pages") if isinstance(d.get("pages"), dict) else {})
     except (OSError, ValueError):
         pass
 
@@ -157,6 +222,8 @@ async def _refresh(get) -> bool:
         # own after STALE_S) rather than empty a working section.
         log.info("clipt_campaigns_empty", bytes=len(page))
         return False
+    await _read_pages(get, new)
+    attach_images(new, _state["pages"])
     before = rows()
     _state.update(rows=new, checked_at=time.time())
     try:
@@ -164,5 +231,6 @@ async def _refresh(get) -> bool:
         atomic_write_json(_FILE, _state)
     except OSError:
         pass
-    log.info("clipt_campaigns_read", count=len(new), gaming=sum(1 for r in new if r["gaming"]))
+    log.info("clipt_campaigns_read", count=len(new), gaming=sum(1 for r in new if r["gaming"]),
+             with_picture=sum(1 for r in new if r.get("image")))
     return before["rows"] != new or not before["checked_at"]
