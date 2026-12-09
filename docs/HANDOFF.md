@@ -12778,6 +12778,8 @@ ones.
 | "Clipping Pays" (v10) | 59.8 s | 2026-12-04: "in this town, clipping pays"; the reveal explains the Campaigns marketplace and announces a real streamer's upcoming campaign (below) |
 | "The Heist" (v11) | 58.8 s | 2026-12-05: a heist parody for that streamer's live campaign: the "heist" is the campaign's own steps, and the hard part is adding every clip's link (below) |
 | "The Montage" (v12) | 58.1 s | 2026-12-06: a training-montage parody for the same campaign, announced but not yet open: the drills are the campaign's steps, "start training before the 14th" (below) |
+| "The Goose" | 57.5 s | 2026-12-09: nonsense numbers (a goose that eats a dollar a second becomes mayor), then clipping pays and the Highlightz pitch. Rough cut only: owner, "these are too long people are going to swipe away" |
+| "Pick It Up" (v13) | 21.4 s | 2026-12-09: "If you saw [the prize] lying on the street, would you pick it up? Obviously." Then the Highlightz campaign's prizes, the three steps, the date (below) |
 
 **What every ad was allowed to claim** (checked against the code and the
 site's own wording each time; hold any new ad to the same):
@@ -13311,3 +13313,61 @@ starts." (`CampaignMyEntries` in `aurora_html.py`).
   its camera in front of the garage door's plane (z 4.4 or less here).
 - **Show full-width app screens at 80%** (`UIK = .8`): the rings around their
   cards then fit inside x 80-920, which "The Heist" left as a judgement call.
+
+### "Pick It Up" (v13), 2026-12-09: a 21-second ad for the campaign
+
+**The brief:** "make it like 'if you saw [the prize] laying on the ground in
+the street would you pick it up? Obviously' then mention highlightz campaign
+and how we are basically giving away [the prize] for free to the guy in first
+place", then "also mention that 2nd and 3rd get money too", then "dont have
+awkward pausing in the voice over". It came after "The Goose" (2D, 57.5 s,
+Kokoro Adam), whose rough cut the owner turned down as too long. The prize
+amount is in the ad and stays out of this file, as before.
+
+**Approvals, in order** (each a real stop): the script (11 lines, with the
+2nd-and-3rd line added), the look (two contact sheets, "approved"), the rough
+cut ("yes"). Three open questions got no answer and were settled by default,
+and told to the owner: the streamer is not named ("the Highlightz
+campaign"), the date line stays, and 2nd and 3rd show no amounts.
+
+**What is in it:** 2D, drawn in code (the Goose pipeline: Canvas in headless
+Chromium, rendered frame by frame into ffmpeg; Kokoro am_adam at 1.045).
+- The cash lying on the asphalt.
+- A passer-by stops; a hand snatches it on "Obviously".
+- The Highlightz campaign card.
+- The gold medal and its prize, then a leaderboard where "your clip" climbs
+  to 1st.
+- A podium with silver and bronze landing.
+- The three steps ticking off: join free, post with #clippedbyhighlightz,
+  add the link.
+- The calendar torn to the 14th, then the end card.
+- The last shot is framed like the first, so it loops.
+
+**Claims:** the same as "The Montage" (posting opens the 14th, free with no
+card, one hashtag is enough, a clip counts once its link is added, most views
+on one clip wins), plus the owner's own brief that 2nd and 3rd are paid. The
+upload text says to post it before the 14th.
+
+**New ways of working, now in the house rules' ad adjustments:**
+- Ads run about 20–25 s.
+- Each sentence is one TTS take, cut into beats at word boundaries, with
+  pauses capped at 0.15 s. Joining half-sentences ("The Goose" did) is what
+  makes the pauses sound awkward.
+
+**QA before and after the rough cut:**
+- Captions, cue sync (36/36 within a frame), loudness (−14.0 LUFS, −1.5 dBTP)
+  and the loop all passed before it was sent.
+- After approval the full set ran: A/V sync 0 ms, band-audibility
+  intelligibility per take, music 15–20 dB under, clicks.
+- That found the ka-ching covering "Obviously" (0.78 → 0.97 once moved
+  after the word) and two pizzicato notes cut off without a fade.
+- So the final's sound differs slightly from the approved cut; the owner was
+  told. The picture is the same.
+- Judgement calls are in the self-check delivered with it. Pocketsphinx
+  stood in for sherpa-onnx and read back 88% (it hears "dot app" as
+  "daughter"), and forced alignment matched every word.
+
+**Lesson:** an instrument note rendered to a fixed length needs a release
+fade at its end. A plucked note cut off at 0.35 s left a step the click check
+caught.
+

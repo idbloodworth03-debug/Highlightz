@@ -28,6 +28,20 @@ adjustments; everything not listed here applies as written.
 - The ad's claims rules still hold (docs/HANDOFF.md, "The ad series"): a
   transparent formula, never AI; Twitch and Kick watched live; Approve posts to
   YouTube Shorts by itself; no real streamers, no platform logos.
+- **Length: about 20–25 s** (owner, 2026-12-09: "these are too long people
+  are going to swipe away"). This replaces the 56–59 s runtime (A1, D3) and
+  the 50–60 s hard limits; the cut count scales with it (about one cut every
+  2 s). Say it in one hook, one payoff, the pitch and the CTA.
+- **No awkward pauses in the voice-over** (owner, 2026-12-09: "dont have
+  awkward pausing in the voice over"):
+  - Record each SENTENCE as one Kokoro take, never half-sentences joined
+    together. Split a long sentence into beats afterwards, at a word
+    boundary, from the measured word times; the sentence may run across
+    that cut.
+  - Cap every pause inside a take at 0.15 s (4 ms crossfades).
+  - Gaps between sentences 0.12–0.3 s, a punchline included (the rules'
+    0.4–0.8 s before a punchline does not apply). No sound-only beats that
+    leave the voice silent for long.
 
 ## The rules, as the owner wrote them
 
