@@ -17,6 +17,16 @@ Read-only; it changes nothing and prints only public page facts. Run it from
 the fetched branch without deploying anything:
 
     cd /opt/highlightz && git fetch origin && git show origin/claude/handoff-context-n4badl:scripts/clipt_campaigns_check.py | venv/bin/python -
+
+First run on production (2026-12-09): the list answers the server signed out
+(200, Vercel, about 9 KB of server-rendered HTML), robots.txt allows it (only
+/api/, /admin and sign-in paths are disallowed), and the terms say nothing
+about automated access. clipt.ai itself is a different product (an AI video
+maker). The campaigns are plain text in the page, with no embedded JSON and
+no link whose address says "campaign". So the second question is the page's
+own markup: every link, the cards, and what a campaign's own page holds:
+
+    cd /opt/highlightz && git fetch origin && git show origin/claude/handoff-context-n4badl:scripts/clipt_campaigns_check.py | venv/bin/python - detail
 """
 
 from __future__ import annotations
@@ -151,8 +161,57 @@ def show_rules() -> None:
         break
 
 
+def detail() -> None:
+    """The campaign list's own markup, its links, the sitemap's campaign
+    pages, and one campaign page: what a reader has to parse."""
+    url = LISTS[0]
+    status, _, html, _ = get(url)
+    print("==", url, "status", status, "bytes", len(html))
+    if status != 200:
+        return
+    body = html[html.find("<body"):] if "<body" in html else html
+    body = re.sub(r"<script.*?</script>|<style.*?</style>|<svg.*?</svg>|<!--.*?-->", "", body, flags=re.S)
+    print("\n-- every link on the page (address | text)")
+    seen = set()
+    for h_, t in re.findall(r'<a[^>]+href="([^"]+)"[^>]*>(.*?)</a>', body, re.S):
+        t = re.sub(r"<[^>]+>|\s+", " ", t).strip()
+        if (h_, t) not in seen:
+            seen.add((h_, t))
+            print("  ", h_[:120], "|", t[:120])
+    print("\n-- images:", ", ".join(sorted(set(re.findall(r'<img[^>]+src="([^"]+)"', body))))[:1500] or "none")
+    print("\n-- the page's markup, scripts and styles removed (first 9000 characters)")
+    print(re.sub(r"\s+", " ", body)[:9000])
+    # Where each campaign lives: the sitemap usually lists them.
+    for sm in ("https://www.cliptai.com/sitemap.xml",):
+        st, _, xml, _ = get(sm)
+        locs = re.findall(r"<loc>([^<]+)</loc>", xml)
+        print("\n==", sm, "status", st, "| addresses", len(locs))
+        nested = [u for u in locs if u.endswith(".xml")]
+        for n in nested[:5]:
+            locs += re.findall(r"<loc>([^<]+)</loc>", get(n)[2])
+        camp = [u for u in locs if re.search(r"campaign|marketplace|/c/|job", u, re.I)]
+        print("   campaign-like addresses:", len(camp))
+        for u in camp[:25]:
+            print("    ", u)
+        page = next((u for u in camp if u.rstrip("/") not in (LISTS[0], LISTS[1])), "")
+        if page:
+            st, _, ph, _ = get(page)
+            print("\n== one campaign page:", page, "status", st, "bytes", len(ph))
+            t = re.search(r"<title>(.*?)</title>", ph, re.S)
+            print("   title:", (t.group(1).strip() if t else "?")[:160])
+            og = re.search(r'<meta[^>]+property="og:image"[^>]+content="([^"]+)"', ph)
+            print("   og:image:", og.group(1) if og else "none")
+            chans = sorted(set(re.findall(r"https?://(?:www\.)?(?:twitch\.tv|kick\.com|youtube\.com|tiktok\.com)/[^\"'\s<>]+", ph)))
+            print("   stream/social links:", ", ".join(chans[:12]) or "none")
+            print("   text:", text_of(ph)[:1500])
+
+
 if __name__ == "__main__":
-    for u in LISTS:
-        show_list(u)
-    show_rules()
+    import sys
+    if sys.argv[1:] == ["detail"]:
+        detail()
+    else:
+        for u in LISTS:
+            show_list(u)
+        show_rules()
     print("\nNOTHING WAS CHANGED.")
