@@ -184,10 +184,10 @@ def test_an_unknown_slug_is_never_treated_as_a_referral(monkeypatch):
     """The bare-slug route must behave as if it does not exist for anything
     that is not a referrer, or it shadows every future single-segment page.
 
-    Signed OUT, an unknown path is a redirect to /login — that is the auth
-    middleware doing its long-standing job, not this route. The tell is WHERE
-    it redirects: this route always sends you to "/". Signed in, the middleware
-    steps aside and the route must 404.
+    Signed OUT, an unknown path is the site's 404 page (site audit,
+    2026-12-14; it was a redirect to /login before). The tell is that it does
+    not redirect to "/", where this route always sends a referral. Signed in,
+    the middleware steps aside and the route must 404.
     """
     import base64, json as _j
     from fastapi.testclient import TestClient
@@ -196,7 +196,7 @@ def test_an_unknown_slug_is_never_treated_as_a_referral(monkeypatch):
 
     c = TestClient(api.app)
     out = c.get("/pricing", follow_redirects=False)
-    assert out.headers.get("location", "").startswith("/login"), \
+    assert out.status_code == 404 and out.headers.get("location") is None, \
         f"an unknown slug was swallowed by the referral route: {out.headers.get('location')}"
 
     # The session must name a real account: a cookie for a deleted (or

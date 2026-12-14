@@ -42,7 +42,9 @@ class Media:
     usable with sound off, and it is rendered visibly beneath every video
     rather than hidden in an attribute.
     """
-    src:     str                 # "04-add-stream.png" — bare filename
+    src:     str                 # "04-add-stream.webp" — bare filename. Screenshots are
+                                 # WebP (site audit, 2026-12-14: the PNGs made /tutorial
+                                 # 2.1 MB); the PNGs stay so old links still resolve.
     alt:     str                 # real alt text, never "screenshot"
     kind:    str = "image"       # "image" | "video"
     caption: str = ""            # shown under video; required for kind="video"
@@ -88,7 +90,7 @@ HERO_LEAD = (
 # has none of those problems — it is pixel-exact, loads instantly, and a reader
 # following along wants to compare a still against their own screen anyway.
 HERO_MEDIA = Media(
-    src="00-overview.png",
+    src="00-overview.webp",
     alt="The Highlightz dashboard on the Live Streams tab: a monitored channel with "
         "a live trigger score of 94, its score chart climbing past the threshold, "
         "and the clips it has caught listed below.",
@@ -125,7 +127,7 @@ QUICKSTART: tuple[Section, ...] = (
             "Twitch asks you to authorise Highlightz. Approve it.",
         ),
         media=Media(
-            src="01-signin.png",
+            src="01-signin.webp",
             alt="The Highlightz sign-in card with a Continue with Twitch button and a "
                 "badge reading free to start, no card required.",
         ),
@@ -148,7 +150,7 @@ QUICKSTART: tuple[Section, ...] = (
             "Click **Start clipping** to dismiss it.",
         ),
         media=Media(
-            src="02-welcome.png",
+            src="02-welcome.webp",
             alt="The welcome overlay listing five numbered points about how Highlightz "
                 "scores a stream, with a Start clipping button.",
         ),
@@ -169,7 +171,7 @@ QUICKSTART: tuple[Section, ...] = (
             "Click **Monitor stream**.",
         ),
         media=Media(
-            src="03-add-stream.png",
+            src="03-add-stream.webp",
             alt="The Add a stream panel with a channel typed into the search box, the "
                 "preset dropdown open, and the Monitor stream button below it.",
         ),
@@ -193,7 +195,7 @@ QUICKSTART: tuple[Section, ...] = (
             "Click **Approve** to keep it, or **Reject** to bin it.",
         ),
         media=Media(
-            src="04-approve.png",
+            src="04-approve.webp",
             alt="A pending clip in the review queue with its trigger score, title and "
                 "channel, and the Approve and Reject buttons beneath it.",
         ),
@@ -228,7 +230,7 @@ FEATURES: tuple[Section, ...] = (
             "To stop watching a channel, remove it from that list.",
         ),
         media=Media(
-            src="05-live-streams.png",
+            src="05-live-streams.webp",
             alt="The Live Streams tab showing a monitored channel with a live trigger "
                 "score and a chart of the score over time.",
         ),
@@ -262,7 +264,7 @@ FEATURES: tuple[Section, ...] = (
             "Click **Approve** or **Reject** on each clip.",
         ),
         media=Media(
-            src="06-clip-review.png",
+            src="06-clip-review.webp",
             alt="The Clip Review queue with pending clips, filter buttons for All, "
                 "Pending and Approved, and Approve and Reject buttons on each clip.",
         ),
@@ -333,7 +335,7 @@ FEATURES: tuple[Section, ...] = (
             "Open any clip to watch it or copy its Twitch link.",
         ),
         media=Media(
-            src="07-clip-library.png",
+            src="07-clip-library.webp",
             alt="The Clip Library grid showing approved clips with their titles, "
                 "channel names and trigger scores.",
         ),
@@ -361,7 +363,7 @@ FEATURES: tuple[Section, ...] = (
             "Each moment it finds links straight to that timestamp.",
         ),
         media=Media(
-            src="08-vod-scanner.png",
+            src="08-vod-scanner.webp",
             alt="The VOD Scanner tab with a Twitch VOD URL pasted into the field and "
                 "the Scan VOD button beside it.",
         ),
@@ -389,7 +391,7 @@ FEATURES: tuple[Section, ...] = (
             "Review storage and workflow options.",
         ),
         media=Media(
-            src="09-settings.png",
+            src="09-settings.webp",
             alt="The Settings tab showing trigger, storage and workflow controls.",
         ),
         tip=(
@@ -419,7 +421,7 @@ FEATURES: tuple[Section, ...] = (
             "**Delete my account** removes your data permanently.",
         ),
         media=Media(
-            src="10-account.png",
+            src="10-account.webp",
             alt="The account section of Settings showing plan status, a membership summary, and "
                 "buttons to upgrade and manage billing.",
         ),

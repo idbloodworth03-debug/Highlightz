@@ -538,7 +538,7 @@ def render(cta_href: str) -> str:
 <body>
 
 <nav class="nav">
-  <a href="/" class="nav-logo"><img src="/static/logo-mark.png" alt="Highlightz"><span>Highlightz</span></a>
+  <a href="/" class="nav-logo"><img src="/static/logo-mark.png" alt=""><span>Highlightz</span></a>
   <div class="nav-links">
     <a href="/#catches" class="nav-link">What it catches</a>
     <a href="/#score" class="nav-link">How it scores</a>
@@ -555,6 +555,7 @@ def render(cta_href: str) -> str:
   </div>
 </nav>
 
+<main id="main">
 <header class="pr-hero">
   <div class="wrap pr-hero-in">
     <div>
@@ -625,6 +626,8 @@ def render(cta_href: str) -> str:
     <div class="note">No card needed to ask</div>
   </div>
 </section>
+
+</main>
 
 <footer class="footer">
   <img src="/static/logo-mark.png" alt="Highlightz" width="374" height="501">

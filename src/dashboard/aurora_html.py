@@ -11889,7 +11889,12 @@ function UploadScreen({ me, uploadsOn = true, importOn = false, captionsOn = fal
   // still shows on its card (owner, 2026-12-07). Read on open and on every
   // reconnect (hz_refetch); followed live over upload_auto_edit in between.
   const [aeJobs, setAeJobs] = useState({});    // upload id -> {status, stage, at, error}
+  // Only for an account the Editor is open to, like load() above: a plan
+  // without it was refused (403) on every open and every reconnect (site
+  // audit, 2026-12-14; the November audit's rule, broken on 2026-12-07).
+  const editorOpen = !!(uploadsOn && me && ((me.plan_limits && me.plan_limits.uploads) || me.is_admin));
   useEffect(()=>{
+    if(!editorOpen) return;
     let gone = false;
     const loadJobs = ()=>{
       fetch('/uploads/auto-edits').then(r=>r.ok?r.json():null)
@@ -11898,7 +11903,7 @@ function UploadScreen({ me, uploadsOn = true, importOn = false, captionsOn = fal
     loadJobs();
     window.addEventListener('hz_refetch', loadJobs);
     return ()=>{ gone = true; window.removeEventListener('hz_refetch', loadJobs); };
-  },[]);
+  },[editorOpen]);
 
   // Live updates from the user's OTHER tabs — upload on your laptop, see it
   // appear on your phone without a refresh.

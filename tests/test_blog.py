@@ -240,7 +240,8 @@ def test_every_page_carries_parseable_blog_schema():
 def test_every_h2_is_in_the_display_voice_outside_the_article_body():
     for html in _all_pages():
         body = re.sub(r'<div class="art-body">.*?</main>', "", html, flags=re.S)
-        assert body.count('<h2 class="disp">') == body.count("<h2 "), \
+        # Visually hidden h2s (class="sr") are for the heading outline only.
+        assert body.count('<h2 class="disp">') == body.count("<h2 ") - body.count('<h2 class="sr"'), \
             "an h2 is set outside the display voice"
 
 

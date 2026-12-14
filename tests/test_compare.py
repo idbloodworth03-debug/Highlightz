@@ -270,7 +270,9 @@ def test_the_big_titles_are_the_display_voice_like_the_rest_of_the_site():
         "the display voice is not defined on this page"
     for tag in ('<h1 class="disp">', '<h2 class="disp">'):
         assert tag in html, f"a big title is not in the display voice: {tag}"
-    assert html.count('<h2 class="disp">') == html.count("<h2 "), \
+    # A visually hidden h2 (class="sr", for the heading outline; site audit,
+    # 2026-12-14) is never seen, so it has no voice to be in.
+    assert html.count('<h2 class="disp">') == html.count("<h2 ") - html.count('<h2 class="sr"'), \
         "an h2 is set outside the display voice"
 
 

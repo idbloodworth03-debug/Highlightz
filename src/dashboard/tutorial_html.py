@@ -140,8 +140,10 @@ def _section(section: "C.Section", level: int = 2) -> str:
             if section.plan else "")
     body = '<p class="tut-body">' + _bold(section.body) + "</p>" if section.body else ""
     note = '<p class="tut-note">' + _bold(section.note) + "</p>" if section.note else ""
-    tip = ('<aside class="tut-tip"><span class="tut-tip-k">Tip</span><p>'
-           + _bold(section.tip) + "</p></aside>") if section.tip else ""
+    # A note in the step, not a page-level sidebar: <aside> inside <main> was
+    # read out as a separate landmark for every tip (site audit, 2026-12-14).
+    tip = ('<div class="tut-tip" role="note"><span class="tut-tip-k">Tip</span><p>'
+           + _bold(section.tip) + "</p></div>") if section.tip else ""
     return (
         '<section class="tut-sec" id="' + section.id + '">'
         + "<" + h + ' class="tut-h disp">' + escape(section.title) + plan + "</" + h + ">"
@@ -201,7 +203,7 @@ _CSS = """
     --void:#0E0B11;
     --ink:#F2EAF7; --ink-2:#B9AEC4; --ink-3:#9C90A6;
     --hair:rgba(242,234,247,.085);
-    --paper:#F4F4F2; --paper-ink:#0A0A0C; --paper-ink-2:#4B4A50; --paper-ink-3:#77767C;
+    --paper:#F4F4F2; --paper-ink:#0A0A0C; --paper-ink-2:#4B4A50; --paper-ink-3:#6A6970;
     --paper-hair:rgba(10,10,12,.14);
     --white:#FFFFFF; --ember:#F7A745;
     --mono:'Plex',ui-monospace,SFMono-Regular,Menlo,monospace;
@@ -329,7 +331,7 @@ _CSS = """
     align-items:center;gap:var(--s-3);flex-wrap:wrap;scroll-margin-top:calc(var(--nav-h) + var(--s-5))}
   h3.tut-h{font-size:clamp(22px,2.4vw,30px);margin-top:var(--s-7)}
   .tut-plan{font-family:var(--mono);font-weight:600;font-size:12px;letter-spacing:.14em;
-    text-transform:uppercase;color:var(--ember);border:1px solid var(--ember);
+    text-transform:uppercase;color:#9A5600;border:1px solid #9A5600;
     border-radius:3px;padding:4px 8px;letter-spacing:.12em}
   .tut-body{margin-top:var(--s-4);font-size:17px;color:var(--paper-ink-2);max-width:var(--measure);line-height:1.55}
   .tut-body b,.tut-steps b,.tut-note b,.tut-tip b{color:var(--paper-ink);font-weight:700}
@@ -342,13 +344,13 @@ _CSS = """
   .tut-steps li:last-child{border-bottom:1px solid var(--paper-hair)}
   .tut-steps li::before{content:"0" counter(tstep);position:absolute;left:0;top:12px;
     font-family:var(--mono);font-weight:600;font-size:12px;letter-spacing:.12em;line-height:2;
-    color:var(--ember)}
+    color:#9A5600}
   .tut-note{margin-top:var(--s-4);font-size:14px;color:var(--paper-ink-3);max-width:var(--measure);line-height:1.6}
 
   .tut-tip{margin-top:var(--s-5);max-width:var(--measure);border-left:2px solid var(--ember);
     padding:8px 0 8px 16px;display:flex;gap:var(--s-3);align-items:flex-start}
   .tut-tip-k{font-family:var(--mono);font-weight:600;font-size:12px;letter-spacing:.16em;
-    text-transform:uppercase;color:var(--ember);flex-shrink:0;padding-top:4px}
+    text-transform:uppercase;color:#9A5600;flex-shrink:0;padding-top:4px}
   .tut-tip p{font-size:15px;color:var(--paper-ink-2);line-height:1.55}
 
   /* ── Media: a product screen in the landing page's frame. ── */
@@ -373,7 +375,7 @@ _CSS = """
     border-radius:8px;background:#fff;display:flex;flex-direction:column;
     align-items:center;justify-content:center;gap:8px;padding:24px;text-align:center}
   .tm-ph-k{font-family:var(--mono);font-weight:600;font-size:12px;letter-spacing:.16em;
-    text-transform:uppercase;color:var(--ember)}
+    text-transform:uppercase;color:#9A5600}
   .tm-ph-f{font-family:var(--mono);font-size:12px;color:var(--paper-ink-3)}
   .tm-ph-a{font-size:14px;color:var(--paper-ink-3);max-width:44ch;line-height:1.5}
 
@@ -681,7 +683,7 @@ def render() -> str:
 <body>
 
 <nav class="nav">
-  <a href="/" class="nav-logo"><img src="/static/logo-mark.png" alt="Highlightz"><span>Highlightz</span></a>
+  <a href="/" class="nav-logo"><img src="/static/logo-mark.png" alt=""><span>Highlightz</span></a>
   <div class="nav-links">
     <!-- The landing page's links, in the landing page's order, then this page
          and its sibling. -->
@@ -750,7 +752,7 @@ def render() -> str:
   </div>
 </div>
 
-<section class="tut-cta">
+<section class="tut-cta" aria-label="Start clipping">
   <div class="wrap">
     <h2 class="disp">""" + escape(C.CTA_TITLE) + """</h2>
     <p>""" + escape(C.CTA_BODY) + """</p>

@@ -165,7 +165,7 @@ PAGES = {
     ),
     "auto-clipper": Page(
         slug="auto-clipper",
-        title="Auto Clipper for Twitch & Kick — Clips While the Stream Is Live | Highlightz",
+        title="Auto Clipper for Live Twitch & Kick Streams | Highlightz",
         desc=("Highlightz is an auto clipper for live streams: it watches Twitch and Kick "
               "channels, clips the big moments as they happen and turns them into vertical "
               "videos ready to post. A transparent formula, not AI. Free to start, no card."),

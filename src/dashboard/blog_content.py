@@ -536,6 +536,10 @@ class Article:
     checked:     str = CHECKED_ON      # the date its facts were checked
     published:   str = PUBLISHED       # ISO, for the structured data
     modified:    str = ""              # ISO, when it was last rewritten
+    # The <title> when `title` is too long for a search result (about 60
+    # characters show); the page's own headline stays `title`. Site audit,
+    # 2026-12-14.
+    seo_title:   str = ""
 
 
 ARTICLES = (
@@ -549,6 +553,7 @@ ARTICLES = (
     Article(
         slug="how-clippers-make-money",
         title="How to make money clipping in 2026: where to get paid, and clips that get views",
+        seo_title="How to Make Money Clipping in 2026: Where to Get Paid",
         description=("Where clippers get paid in 2026, what 1,000 views is worth, and how to "
                      "make clips that get views: hooks, blurred backgrounds, captions, "
                      "covers and hashtags, how TikTok, Shorts and Reels pick what to show, "

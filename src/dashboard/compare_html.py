@@ -46,6 +46,8 @@ _CSS = BASE_CSS + """
   .cmp-cards{padding:var(--s-9) 0 var(--s-8)}
   .cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(24px,3vw,48px);align-items:start}
   .card{display:flex;flex-direction:column;min-width:0;border-top:2px solid var(--paper-ink);padding-top:var(--s-5)}
+  /* Read by screen readers, not shown: the level a heading outline needs (site audit, 2026-12-14). */
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
   .card.ours{border-top-color:var(--ember);position:relative}
   /* OURS, CIRCLED (owner, 2026-12-08: "circle highlightz as the best option
      on the top where it compares all 3"). A marker ring drawn OUTSIDE the
@@ -163,7 +165,9 @@ _CSS = BASE_CSS + """
   .wgrid{margin-top:var(--s-6);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:clamp(24px,4vw,64px)}
   .wpt{display:grid;grid-template-columns:40px minmax(0,1fr);gap:var(--s-3);padding:var(--s-5) 0;
     border-top:1px solid var(--paper-hair)}
-  .wpt .n{font-family:var(--mono);font-weight:600;font-size:14px;color:var(--ember);padding-top:4px}
+  /* Darker amber on paper: the bright ember was 1.8:1 there (site audit,
+     2026-12-14); 4.5:1 is the minimum for text this size. */
+  .wpt .n{font-family:var(--mono);font-weight:600;font-size:14px;color:#9A5600;padding-top:4px}
   .wpt b{display:block;font-size:18px;line-height:1.3;color:var(--paper-ink);margin-bottom:var(--s-2)}
   .wpt span{color:var(--paper-ink-2);font-size:15px;line-height:1.55}
 
@@ -275,7 +279,7 @@ def _matrix() -> str:
 def _credits() -> str:
     """The credit rules, three columns of prose on hairline rows, with the
     help-centre sources and the date they were read shown underneath."""
-    head = ('<thead><tr><th>&nbsp;</th><th>Highlightz</th><th>Opus Clip</th>'
+    head = ('<thead><tr><td></td><th>Highlightz</th><th>Opus Clip</th>'
             '<th>Eklipse</th></tr></thead>')
     rows = []
     for label, ours, opus, ekl in C.CREDITS["rows"]:
@@ -422,7 +426,7 @@ def render() -> str:
 <body>
 
 <nav class="nav">
-  <a href="/" class="nav-logo"><img src="/static/logo-mark.png" alt="Highlightz"><span>Highlightz</span></a>
+  <a href="/" class="nav-logo"><img src="/static/logo-mark.png" alt=""><span>Highlightz</span></a>
   <div class="nav-links">
     <a href="/#catches" class="nav-link">What it catches</a>
     <a href="/#score" class="nav-link">How it scores</a>
@@ -439,6 +443,7 @@ def render() -> str:
   </div>
 </nav>
 
+<main id="main">
 <header class="cmp-hero">
   <div class="wrap">
     <div class="k">Comparison</div>
@@ -447,8 +452,9 @@ def render() -> str:
   </div>
 </header>
 
-<section class="cmp-cards">
+<section class="cmp-cards" aria-labelledby="cards-h">
   <div class="wrap">
+    <h2 class="sr" id="cards-h">The three, side by side</h2>
     <div class="cards" style="--rows:""" + str(_card_rows()) + """">""" + "".join(_card(p) for p in C.PRODUCTS) + """</div>
     """ + caveat + """
   </div>
@@ -516,6 +522,8 @@ def render() -> str:
     <div class="note">""" + escape(C.CLOSER["cta_note"]) + """</div>
   </div>
 </section>
+
+</main>
 
 <footer class="footer">
   <img src="/static/logo-mark.png" alt="Highlightz" width="374" height="501">

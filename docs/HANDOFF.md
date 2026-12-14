@@ -13555,3 +13555,81 @@ smaller so it could be a good idea to add the to our marketplace", then
   the check script's `detail` shows the new markup.
 
 Tests: `tests/test_clipt_campaigns.py` (parses the production markup).
+
+## Site audit, code findings fixed (2026-12-14)
+
+Owner: "do an audit on the site full audit", then "Fix the code items".
+Measured on production's public pages in Chromium (axe-core 4.10 for
+accessibility); the dashboard locally as an admin and a Free account.
+Healthy and unchanged: all 19 sitemap pages 200, gzip HTML, canonicals,
+valid JSON-LD, no broken links, no console errors, no phone overflow, HTTPS
+and security headers, nothing private exposed, every dashboard tab, 65/65
+socket events handled.
+
+- **/static cached and compressed** (`src/dashboard/static_files.py`,
+  `CachedStaticFiles`). There was no Cache-Control, and the dashboard script
+  (611 KB) went over the wire whole: production's nginx gzips HTML only.
+  - Versioned (`?v=`, as `bundle.py` writes the script) means a year,
+    immutable; anything else a day.
+  - Text files of 1 KB or more are gzipped once per file version and kept
+    in memory (the script: 611 KB down to 152 KB). Images and fonts are
+    left alone.
+  - Same ETag, `Vary: Accept-Encoding`, so 304s still work.
+- **Unknown addresses are a 404 page, not /login.** AuthMiddleware sends a
+  signed-out request to `/login` only if a route would serve its path
+  (`_route_exists`, ignoring the `/{slug}` catch-all and a trailing slash).
+  Otherwise it serves `NOT_FOUND_HTML`, which now carries noindex, a
+  `<main>` and "Back to Highlightz". `/blog/<anything not published>` is a
+  404 too. API callers still get 401 JSON.
+- **Tutorial screenshots are WebP** (quality 88): 4.75 MB down to 0.55 MB
+  for all 11, and /tutorial from 2.1 MB to about 0.3 MB. The PNGs stay so
+  old links resolve. `tutorial_content` names the .webp.
+- **Free accounts no longer GET /uploads/auto-edits.** The Editor's
+  Auto Edit jobs fetch is gated like `load()` (`editorOpen`). It had come
+  back on 2026-12-07 and broke the November audit's rule.
+- **Contrast on paper (light) sections, to 4.5:1:**
+  - `--paper-ink-3` is #6A6970 (was #77767C, 4.08:1), in api.py's two token
+    blocks and tutorial_html.
+  - Orange text on paper is #9A5600 (the ember is 1.8:1 there): /compare
+    and clipping-bot step numbers, blog list numbers and "!" markers,
+    tutorial step numbers, "Tip" labels and plan tags, legal kickers.
+  - Blog fit labels lost their opacity, and /opt-out's grey line is
+    #8a8a9a.
+  - The ember stays on dark sections and for borders.
+  - Left as is, on purpose: the landing's signal list and the wall's
+    inactive tiles, dim until lit by the animation.
+- **Landmarks and headings:**
+  - `<main>` on the landing, /compare, the clipping-bot pages, /promote,
+    the blog index and /opt-out.
+  - Blog "Sources", "More guides" and the closer, and the tutorial's CTA,
+    are named regions (aria-label).
+  - Tutorial tips are `<div role="note">`, not `<aside>`.
+  - Visually hidden level-2 headings (`.sr`) on /compare's cards and the
+    platforms guide's list. `test_compare` and `test_blog` allow
+    `class="sr"` h2s.
+  - The nav logo's alt is empty where "Highlightz" follows it.
+  - /compare's empty corner `<th>` is a `<td>`.
+  - The opt-out "Log in here" link is underlined.
+- **Search titles:**
+  - Homepage: "Highlightz — Twitch & Kick Clipping Bot That Clips Live".
+  - Homepage description: 152 characters. It keeps "then reframes it for
+    vertical and posts it for you", which `_SOCIAL_SWAPS` rewrites while
+    posting is held.
+  - /auto-clipper: "Auto Clipper for Live Twitch & Kick Streams | Highlightz".
+  - Articles can set `seo_title` (the <title> only; the h1 stays). The
+    money guide uses it.
+- **Permissions-Policy:** camera, microphone, geolocation, payment and usb
+  are off. Clipboard, autoplay and fullscreen (the Twitch player) are left
+  alone.
+
+**Not code, the owner's:**
+- www.highlightz.app has no DNS record, and the certificate covers the apex
+  only. To add it: an A record for `www`, then certbot for both names and a
+  redirect to the apex.
+- nginx shows its version (`server_tokens off`).
+- `unsafe-eval` stays in the CSP: the in-browser compile fallback for a
+  stale bundle needs it.
+
+Tests: `tests/test_static_cache.py`, `tests/test_not_found_page.py`, plus
+updated `test_referrals`, `test_landing_hero`, `test_compare` and
+`test_blog`.

@@ -83,7 +83,8 @@ _CSS = BASE_CSS + """
   .post{display:grid;grid-template-columns:48px minmax(0,1fr) auto;column-gap:var(--s-5);align-items:baseline;
     padding:var(--s-5) 0;border-top:1px solid var(--paper-hair)}
   .posts li:last-child .post{border-bottom:1px solid var(--paper-hair)}
-  .post .n{font-family:var(--mono);font-weight:600;font-size:12px;letter-spacing:.12em;color:var(--ember)}
+  /* Darker amber on paper: the bright ember is 1.8:1 here (site audit, 2026-12-14). */
+  .post .n{font-family:var(--mono);font-weight:600;font-size:12px;letter-spacing:.12em;color:#9A5600}
   .post .pk{font-family:var(--mono);font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--paper-ink-3)}
   .post h3{font-family:var(--sans);font-weight:800;font-size:clamp(20px,2vw,26px);letter-spacing:-.025em;
     line-height:1.15;color:var(--paper-ink);margin-top:var(--s-1)}
@@ -131,7 +132,7 @@ _CSS = BASE_CSS + """
   .fit.strong{color:#8A4B00}
   .fit.good{color:var(--paper-ink)}
   .fit.limited{color:var(--paper-ink-3)}
-  .fit .fk{font-weight:400;opacity:.8}
+  .fit .fk{font-weight:400}
 
   /* ── the article ── */
   .art{padding:var(--s-9) 0}
@@ -165,6 +166,8 @@ _CSS = BASE_CSS + """
   .plat{margin-top:var(--s-8);padding-top:var(--s-6);border-top:2px solid var(--paper-ink);
     scroll-margin-top:calc(var(--nav-h) + var(--s-5))}
   .plat.strong{border-top-color:var(--ember)}
+  /* Read by screen readers, not shown (site audit, 2026-12-14). */
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
   .plat-h{display:flex;align-items:center;gap:var(--s-4);flex-wrap:wrap}
   .plat-h h3{font-family:var(--sans);font-weight:800;font-size:clamp(26px,2.8vw,36px);letter-spacing:-.035em;
     line-height:1;color:var(--paper-ink);margin:0}
@@ -183,7 +186,7 @@ _CSS = BASE_CSS + """
   .watch{margin-top:var(--s-3);list-style:none;max-width:var(--measure)}
   .watch li{position:relative;padding:var(--s-2) 0 var(--s-2) var(--s-5);font-size:15px;line-height:1.55;color:var(--paper-ink-2)}
   .watch li::before{content:"!";position:absolute;left:0;top:8px;font-family:var(--mono);font-weight:600;font-size:14px;
-    color:var(--ember)}
+    color:#9A5600}
   .fitbox{margin-top:var(--s-6);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s-5)}
   .fitbox > div{border-left:2px solid var(--ember);padding:var(--s-1) 0 var(--s-1) var(--s-4)}
   .fitbox > div.plain{border-left-color:var(--paper-ink)}
@@ -493,7 +496,7 @@ def _block(b: tuple) -> str:
         return _chart()
     if kind == "platforms":
         ours = B.campaigns_platform()
-        return (_glance("") + (_platform(ours) if ours else "")
+        return ('<h2 class="sr">The platforms, one by one</h2>' + _glance("") + (_platform(ours) if ours else "")
                 + "".join(_platform(p) for p in B.PLATFORMS))
     if kind == "highlightz":
         return _highlightz()
@@ -607,7 +610,7 @@ def _nav(on_index: bool) -> str:
     cur = ' class="nav-link on" aria-current="page"' if on_index else ' class="nav-link on"'
     return """
 <nav class="nav">
-  <a href="/" class="nav-logo"><img src="/static/logo-mark.png" alt="Highlightz"><span>Highlightz</span></a>
+  <a href="/" class="nav-logo"><img src="/static/logo-mark.png" alt=""><span>Highlightz</span></a>
   <div class="nav-links">
     <a href="/#catches" class="nav-link">What it catches</a>
     <a href="/#score" class="nav-link">How it scores</a>
@@ -627,7 +630,7 @@ def _nav(on_index: bool) -> str:
 
 
 _TAIL = """
-<section class="closer">
+<section class="closer" aria-label="Start clipping">
   <div class="wrap">
     <h2 class="disp">Be first to the moment.</h2>
     <p>Highlightz watches the channels you clip while they are live and hands you the moments as they happen. Free to start, no card needed.</p>
@@ -786,6 +789,7 @@ def render_index() -> str:
         _head(B.INDEX_TITLE + " — the Highlightz blog", B.INDEX_DESC, "/blog", "website", schema)
         + _nav(True)
         + """
+<main id="main">
 <header class="blog-hero">
   <div class="wrap">
     <div class="k">Blog</div>
@@ -819,6 +823,7 @@ def render_index() -> str:
     """ + _chart() + """
   </div>
 </section>
+</main>
 """ + _TAIL)
 
 
@@ -833,7 +838,7 @@ def render_article(slug: str) -> str | None:
     post["citation"] = [s.url for s in a.sources]
     others = [x for x in B.articles() if x.slug != a.slug]
     return (
-        _head(a.title, a.description, path, "article", _schema(post))
+        _head(a.seo_title or a.title, a.description, path, "article", _schema(post))
         + _nav(False)
         + """
 <header class="blog-hero">
@@ -855,7 +860,7 @@ def render_article(slug: str) -> str | None:
   </div>
 </main>
 
-<section class="blog-sec" id="sources">
+<section class="blog-sec" id="sources" aria-label="Sources">
   <div class="wrap">
     <div class="k">Sources</div>
     <h2 class="disp">Where these figures come from</h2>
@@ -865,7 +870,7 @@ def render_article(slug: str) -> str | None:
   </div>
 </section>
 
-<section class="blog-sec end" id="more">
+<section class="blog-sec end" id="more" aria-label="More guides">
   <div class="wrap">
     <div class="k">Keep reading</div>
     <h2 class="disp">More guides</h2>

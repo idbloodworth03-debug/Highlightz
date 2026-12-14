@@ -350,7 +350,9 @@ def test_the_site_opens_on_the_proof_section_with_only_the_bar_over_it():
         "something renders before the proof section"
     assert live.count("<nav") == 1 and "<div" not in live.split("<nav")[0], \
         "the nav is not the only thing before the proof section"
-    assert live.split("</nav>")[-1].strip() == "", \
+    # The <main> landmark opens here (site audit, 2026-12-14): a wrapper,
+    # nothing that renders.
+    assert live.split("</nav>")[-1].replace('<main id="main">', "").strip() == "", \
         "something sits between the bar and the proof section"
     nav = re.search(r"\n  \.nav\{([^}]*)\}", HTML).group(1)
     assert "position:fixed" in nav and "top:0" in nav, \

@@ -27,7 +27,6 @@ import uuid
 from html import escape as html_escape, unescape
 from typing import Any, NamedTuple
 from pathlib import Path
-from fastapi.staticfiles import StaticFiles
 
 import structlog
 from fastapi import (FastAPI, WebSocket, WebSocketDisconnect, HTTPException,
@@ -76,7 +75,9 @@ log = structlog.get_logger(__name__)
 app = FastAPI(title="Highlightz Dashboard", version="1.0.0")
 
 _STATIC_DIR = Path(__file__).parent / "static"
-app.mount("/static", StaticFiles(directory=str(_STATIC_DIR)), name="static")
+# Cached and, for text files, gzipped (site audit, 2026-12-14): see static_files.py.
+from src.dashboard.static_files import CachedStaticFiles  # noqa: E402
+app.mount("/static", CachedStaticFiles(directory=str(_STATIC_DIR)), name="static")
 
 from src.dashboard.blog_content import paths as _blog_paths  # noqa: E402
 from src.dashboard.blog_content import all_paths as _blog_all_paths  # noqa: E402
@@ -269,6 +270,29 @@ def _is_api_request(request: Request) -> bool:
     return False
 
 
+def _route_exists(scope) -> bool:
+    """Whether any route would serve this path, for any method. The bare
+    `/{slug}` catch-all does not count: it serves only referral codes,
+    verification files and the IndexNow key, which AuthMiddleware lets
+    through before it asks."""
+    from starlette.routing import Match
+    scopes = [scope]
+    p = scope.get("path", "")
+    if len(p) > 1 and p.endswith("/"):           # /admin/ is still /admin's business
+        scopes.append({**scope, "path": p.rstrip("/")})
+    for route in app.router.routes:
+        if getattr(route, "path", None) == "/{slug}":
+            continue
+        for sc in scopes:
+            try:
+                match, _ = route.matches(sc)
+            except Exception:                   # a route that cannot judge this scope
+                continue
+            if match is not Match.NONE:
+                return True
+    return False
+
+
 class AuthMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
         # THE PATH THE ROUTER WILL RUN, not request.url.path. Starlette builds
@@ -308,6 +332,16 @@ class AuthMiddleware(BaseHTTPMiddleware):
             # A script gets an error it can act on; a person gets the page.
             if _is_api_request(request):
                 return JSONResponse({"detail": "Not authenticated"}, status_code=401)
+            # An address nothing serves is "not found", not "sign in" (site
+            # audit, 2026-12-14): a typo, a removed article or /index.html used
+            # to land on /login, which reads to a search engine as a soft 404
+            # and to a person as a dead end. Real pages behind sign-in (/admin,
+            # /me ...) still go to /login, so this tells nobody which private
+            # pages exist that the redirect did not already.
+            # /blog/<anything>: every article is public, so one that is not in
+            # _OPEN_PATHS does not exist (blog_article 404s it the same way).
+            if not _route_exists(request.scope) or path.startswith("/blog/"):
+                return HTMLResponse(NOT_FOUND_HTML, status_code=404)
             return RedirectResponse("/login", status_code=302)
         # Refresh is_admin and subscription state from DB on every request
         from src.auth import users as user_store
@@ -486,6 +520,10 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"]        = "DENY"
         response.headers["Referrer-Policy"]        = "strict-origin-when-cross-origin"
+        # Browser features the site never uses, switched off for it and every
+        # frame in it (site audit, 2026-12-14). Clipboard, autoplay and
+        # fullscreen (the Twitch player) are used, so they are left alone.
+        response.headers["Permissions-Policy"]     = "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; "
             "script-src 'self' https://unpkg.com 'unsafe-inline' 'unsafe-eval'; "
@@ -13925,8 +13963,8 @@ LANDING_HTML = """<!DOCTYPE html>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Highlightz — Twitch &amp; Kick Clipping Bot | Auto-Clip Up To 10 Channels At Once</title>
-<meta name="description" content="Highlightz is a clipping bot for Twitch and Kick: it watches up to 10 channels at once and catches the clip the moment something pops, then reframes it for vertical and posts it for you. Chat spikes, audio pops, hype moments. Transparent formula, not AI. Free to start — no card, <!--FREETIME_SHORT-->.">
+<title>Highlightz — Twitch &amp; Kick Clipping Bot That Clips Live</title>
+<meta name="description" content="Highlightz is a clipping bot for Twitch and Kick: it clips the moment something pops, then reframes it for vertical and posts it for you. Free, no card.">
 <link rel="icon" type="image/png" href="/static/icon.png">
 <link rel="canonical" href="https://highlightz.app/">
 <!-- Lets Google show a large image preview (results, Discover) instead of
@@ -14462,7 +14500,7 @@ LANDING_HTML = """<!DOCTYPE html>
   /* ── Tokens the sheet adds ── */
   :root{
     --paper:#F4F4F2; --paper-2:#EAEAE6;
-    --paper-ink:#0A0A0C; --paper-ink-2:#4B4A50; --paper-ink-3:#77767C;
+    --paper-ink:#0A0A0C; --paper-ink-2:#4B4A50; --paper-ink-3:#6A6970;
     --paper-hair:rgba(10,10,12,.14);
     --white:#FFFFFF;
   }
@@ -15011,7 +15049,7 @@ LANDING_HTML = """<!DOCTYPE html>
      gone: the bar has no border of its own, and it wears the hero band's own
      top tone so the nav and the wall below it are one unbroken surface. -->
 <nav class="nav">
-  <a href="/" class="nav-logo"><img src="/static/logo-mark.png" alt="Highlightz"><span>Highlightz</span></a>
+  <a href="/" class="nav-logo"><img src="/static/logo-mark.png" alt=""><span>Highlightz</span></a>
   <div class="nav-links">
     <!-- ORDER MATTERS AND IT IS THE PAGE'S ORDER. A nav that lists sections in
          a different sequence to the one you scroll through makes the page feel
@@ -15043,6 +15081,7 @@ LANDING_HTML = """<!DOCTYPE html>
      visitor lands on the product. What it carried moved here or already
      lived below: the page's h1 is this headline, the campaigns line sits
      above it, and the live clip count is in the figures under this section. -->
+<main id="main">
 <section class="proof" id="proof" aria-labelledby="proof-h">
   <div class="proof-bg"><!--FRAME_HERO--></div>
   <div class="proof-in wrap">
@@ -15232,6 +15271,8 @@ LANDING_HTML = """<!DOCTYPE html>
     <!--SALE_END-->
   </div>
 </section>
+
+</main>
 
 <div class="exl" id="exl" style="display:none" role="dialog" aria-modal="true">
   <div class="exl-bg" id="exl-bg"></div>
@@ -17728,7 +17769,7 @@ _LEGAL_STYLE = """
   @font-face{font-family:'Plex';font-style:normal;font-weight:600;font-display:swap;src:url(/static/fonts/plexmono-600.woff2) format('woff2')}
   :root{
     --ink:#F2EAF7; --ink-2:#B9AEC4; --ink-3:#9C90A6; --hair:rgba(242,234,247,.085);
-    --paper:#F4F4F2; --paper-ink:#0A0A0C; --paper-ink-2:#4B4A50; --paper-ink-3:#77767C;
+    --paper:#F4F4F2; --paper-ink:#0A0A0C; --paper-ink-2:#4B4A50; --paper-ink-3:#6A6970;
     --paper-hair:rgba(10,10,12,.14); --white:#FFFFFF; --ember:#F7A745;
     --mono:'Plex',ui-monospace,SFMono-Regular,Menlo,monospace;
     --sans:'Sora','Sora Fallback',system-ui,sans-serif;
@@ -17759,7 +17800,7 @@ _LEGAL_STYLE = """
   .btn-go{background:var(--ember);border-color:var(--ember);color:#0A0A0C}
   .btn-go:hover{background:#FFB65A;border-color:#FFB65A}
   .legal{max-width:760px;margin:0 auto;padding:calc(var(--nav-h) + var(--s-8)) clamp(20px,4.5vw,72px) var(--s-9)}
-  .legal .k{font-family:var(--mono);font-weight:600;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--ember)}
+  .legal .k{font-family:var(--mono);font-weight:600;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:#9A5600}
   .legal h1{font-family:var(--sans);font-weight:800;letter-spacing:-.04em;line-height:.98;font-size:clamp(36px,5.2vw,64px);
     color:var(--paper-ink);margin:var(--s-3) 0 var(--s-4)}
   .legal .meta{font-family:var(--mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--paper-ink-3);
@@ -17808,7 +17849,7 @@ _LEGAL_STYLE = """
 """
 
 _LEGAL_NAV = """<nav class="nav">
-  <a href="/" class="nav-logo"><img src="/static/logo-mark.png" alt="Highlightz"><span>Highlightz</span></a>
+  <a href="/" class="nav-logo"><img src="/static/logo-mark.png" alt=""><span>Highlightz</span></a>
   <div class="nav-links">
     <a href="/#catches" class="nav-link">What it catches</a>
     <a href="/#score" class="nav-link">How it scores</a>
@@ -22423,6 +22464,7 @@ NOT_FOUND_HTML = """<!DOCTYPE html>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>404 — Highlightz</title>
+<meta name="robots" content="noindex">
 <link rel="icon" type="image/png" href="/static/icon.png">
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
@@ -22437,12 +22479,12 @@ NOT_FOUND_HTML = """<!DOCTYPE html>
 </style>
 </head>
 <body>
-<div class="wrap">
+<main class="wrap">
   <div class="code">404</div>
   <h1>Page not found</h1>
   <p>The page you're looking for doesn't exist or was moved.</p>
-  <a href="/">&#8592; Back to dashboard</a>
-</div>
+  <a href="/">&#8592; Back to Highlightz</a>
+</main>
 </body>
 </html>"""
 
@@ -22497,7 +22539,7 @@ _OPTOUT_LANDING_HTML = """<!DOCTYPE html>
 <style>""" + _OPTOUT_BASE_STYLE + """</style>
 </head>
 <body>
-<div class="card">
+<main class="card">
   <div class="logo">Highlightz</div>
   <h1>Streamer Opt-Out</h1>
   <p>Highlightz lets users automatically clip live Twitch and Kick streams: on Twitch it creates clips using Twitch's official Clips API, and on both it records the clipped moment from the live public broadcast so it can be edited and posted. If you are a streamer and do not want your channel to be clipped or recorded through this platform, you can opt out below.</p>
@@ -22516,8 +22558,8 @@ _OPTOUT_LANDING_HTML = """<!DOCTYPE html>
   <!--KICK_OPTOUT-->
   </div>
   <div class="divider"></div>
-  <p style="font-size:12px;color:#6b6b7b;margin-bottom:0">Already a Highlightz user? <a href="/login" style="color:#b86adc;text-decoration:none">Log in here</a></p>
-</div>
+  <p style="font-size:12px;color:#8a8a9a;margin-bottom:0">Already a Highlightz user? <a href="/login" style="color:#b86adc;text-decoration:underline">Log in here</a></p>
+</main>
 </body>
 </html>"""
 
