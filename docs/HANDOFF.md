@@ -11414,6 +11414,17 @@ as now. Until that stage the switch must not be turned on in production.
      - **The restart that loads this is still stopped by the old code**, so
        it logs one last false death; `all`'s gate (no death in the last hour)
        clears an hour after it.
+   - **RESUMED (owner, 2026-12-15: "I want to get the cores sorted out").**
+     The split had been on hold since 2026-11-23 with the trial left on.
+     Worker-side code changed since then only for Kick Highlights and the VOD
+     scanner. Both go through `host` (`watchers_of` gained `platform` on all
+     three sides: host, Remote, `Ingest.h_watchers`), and no new dashboard
+     import exists outside src/dashboard. The split, worker, Kick Highlight,
+     stream_cost and loop_profile tests all pass. The owner was given ONE
+     command: deploy, then `split_trial.py all`, with
+     `|| systemctl restart highlightz` so that a refusal still restarts for
+     the deploy, and a success restarts only once. `all`'s own gate
+     (`not_ready`) is still what decides whether it goes ahead.
 
 
 ## Sign-in audit (2026-11-21); fixed: signed in looked signed out, and 7-day sign-ins
