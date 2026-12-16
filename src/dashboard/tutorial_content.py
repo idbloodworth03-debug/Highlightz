@@ -587,7 +587,7 @@ SUPPORT_TITLE = "Still stuck?"
 SUPPORT_BODY = (
     "Use the <b>Feedback</b> tab inside the dashboard — pick "
     "<b>Question</b> or <b>Bug report</b> and it comes straight to us. "
-    'Not signed in? Email <a href="mailto:support@highlightz.app">support@highlightz.app</a>.'
+    'Not signed in? Email <a href="mailto:business@highlightz.app">business@highlightz.app</a>.'
 )
 
 

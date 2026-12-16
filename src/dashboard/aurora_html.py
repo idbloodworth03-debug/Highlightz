@@ -6753,8 +6753,8 @@ function AccountScreen({ me, connections = [], accountsOn = false, embedded = fa
             </a>
           </div>}
           {me.plan_limits && me.plan_limits.direct_support && <div className="rd-field">
-            <div><div className="fl">Direct support</div><div className="fd">Email support@highlightz.app with Studio in the subject and it comes straight to the founder.</div></div>
-            <a href="mailto:support@highlightz.app?subject=Studio%20support" className="rd-btn sm" style={{textDecoration:'none'}}>Email us</a>
+            <div><div className="fl">Direct support</div><div className="fd">Email business@highlightz.app with Studio in the subject and it comes straight to the founder.</div></div>
+            <a href="mailto:business@highlightz.app?subject=Studio%20support" className="rd-btn sm" style={{textDecoration:'none'}}>Email us</a>
           </div>}
           {/* Two kinds of trial, opposite advice. A card-up-front trial is
               already a subscription and converts on its own — telling that

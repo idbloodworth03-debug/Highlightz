@@ -360,7 +360,7 @@ def test_portal_endpoint_shows_friendly_page_not_500():
     # If Stripe is truly down, a paying user clicking "Manage billing" gets a
     # branded explanation with a way back — never a bare 500 dead end.
     from src.dashboard import api
-    assert "support@highlightz.app" in api._PORTAL_ERROR_HTML
+    assert "business@highlightz.app" in api._PORTAL_ERROR_HTML
     assert 'href="/"' in api._PORTAL_ERROR_HTML
     assert '<meta name="robots" content="noindex">' in api._PORTAL_ERROR_HTML
 

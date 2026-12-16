@@ -38,7 +38,7 @@ _TITLE = "Campaigns for streamers: get your stream clipped — Highlightz"
 _DESC = ("Fund a clipping campaign and clippers compete to post the best moments of "
          "your Twitch or Kick streams to TikTok, YouTube Shorts and Instagram. You set "
          "the budget and the rules; the whole budget is paid to the winners.")
-CONTACT = "support@highlightz.app"
+CONTACT = "business@highlightz.app"
 _EXAMPLE_BUDGETS = (250, 500, 1000, 5000)
 _CHIPS = (250, 500, 1000, 2500, 5000)
 _DEFAULT_BUDGET = 1000

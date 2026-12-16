@@ -5,7 +5,7 @@
 **No purchase necessary to enter or win.** A free Highlightz account can enter.
 
 ## 1. Who runs it
-The competition is run by **[LEGAL NAME / COMPANY]** ("Highlightz", "we"), contact **support@highlightz.app**. It is not sponsored, endorsed or administered by TikTok, Instagram, Twitch or Kick.
+The competition is run by **[LEGAL NAME / COMPANY]** ("Highlightz", "we"), contact **business@highlightz.app**. It is not sponsored, endorsed or administered by TikTok, Instagram, Twitch or Kick.
 
 ## 2. Dates
 - **Starts:** [DATE, TIME, TIME ZONE]

@@ -13852,3 +13852,14 @@ leave YouTube out); the owner chose "Try a spare account".
   out kills the cookies); paste the file into youtube_signin.py.
 - Sign-ins expire (weeks): when the check or, later, the service logs
   `youtube_blocked`, the fix is a fresh export through the same script.
+
+## One contact address: business@highlightz.app (2026-12-16)
+
+Owner (screenshot of ToS section 16): "change this and any other spot that
+asks about an email to business@highlightz.app". Every `support@highlightz.app`
+is now `business@highlightz.app`: ToS, Privacy (rights requests), cookies
+page, the 404/portal error pages, the "Studio not open" message, llms.txt,
+the Organization JSON-LD contact point, the tutorial, /promote, the
+opt-out confirmation, and Settings' Studio "Direct support" row. Older
+sections of this file still say support@; they are history. Use business@
+in anything new, and make sure that mailbox is the one being read.

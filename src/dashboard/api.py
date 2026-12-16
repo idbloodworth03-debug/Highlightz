@@ -3508,7 +3508,7 @@ async def paywall_page(request: Request, unavailable: str = ""):
     if unavailable in SELLABLE_PLANS:
         # Checkout bounced here because this tier's Stripe price is not set yet.
         copy["note"] = (PLAN_LIMITS[unavailable]["label"] + " is not open for checkout "
-                        "yet. Email support@highlightz.app and we will set you up.")
+                        "yet. Email business@highlightz.app and we will set you up.")
     import html as _html
     from src.dashboard import holiday_sale
     page = PAYWALL_HTML
@@ -3792,7 +3792,7 @@ a{display:inline-block;padding:12px 24px;border-radius:10px;background:linear-gr
 color:#fff;text-decoration:none;font-weight:600}</style></head><body><div class="card">
 <h1>Billing portal is temporarily unavailable</h1>
 <p>Your subscription is fine — nothing has changed. Please try again in a few
-minutes, or email <b>support@highlightz.app</b> and we'll sort it out.</p>
+minutes, or email <b>business@highlightz.app</b> and we'll sort it out.</p>
 <a href="/">Back to dashboard</a></div></body></html>"""
 
 # Shown to accounts with access but no Stripe subscription behind it (admin,
@@ -3803,7 +3803,7 @@ _PORTAL_NO_BILLING_HTML = _PORTAL_ERROR_HTML.replace(
     "<h1>No billing on this account</h1>",
 ).replace(
     "<p>Your subscription is fine — nothing has changed. Please try again in a few\n"
-    "minutes, or email <b>support@highlightz.app</b> and we'll sort it out.</p>",
+    "minutes, or email <b>business@highlightz.app</b> and we'll sort it out.</p>",
     "<p>This account's access is granted in-app (admin, trainer, or trial) — it "
     "isn't billed through Stripe, so there's no subscription to manage or "
     "cancel. Paying subscribers land in the Stripe billing portal here.</p>",
@@ -13685,7 +13685,7 @@ More, with the comparison to Opus Clip and Eklipse: https://highlightz.app/compa
   there is no Kick-hosted clip). Kick is open on every plan, and you can sign
   in with a Kick account or a Twitch account (a Kick account connects Twitch
   from the Settings tab to clip Twitch channels). {hl_where}
-- Highlightz is operated by ANTI Technology LLC. Support: support@highlightz.app.
+- Highlightz is operated by ANTI Technology LLC. Support: business@highlightz.app.
 """
 
 
@@ -16565,13 +16565,13 @@ def _org_schema() -> str:
            "url": SITE_ORIGIN + "/",
            "logo": {"@type": "ImageObject",
                     "url": SITE_ORIGIN + "/static/logo-mark.png"},
-           "email": "support@highlightz.app",
+           "email": "business@highlightz.app",
            "foundingDate": "2026",
            "address": {"@type": "PostalAddress",
                        "addressRegion": "NJ", "addressCountry": "US"},
            "contactPoint": {"@type": "ContactPoint",
                             "contactType": "customer support",
-                            "email": "support@highlightz.app",
+                            "email": "business@highlightz.app",
                             "availableLanguage": "English"}}
     if ORG_PROFILES:
         org["sameAs"] = list(ORG_PROFILES)
@@ -18225,7 +18225,7 @@ TOS_HTML = """<!DOCTYPE html>
   <h2>16. Contact</h2>
   <p>Questions about these Terms? Contact us at:<br>
   <strong>ANTI Technology LLC</strong><br>
-  Email: <a href="mailto:support@highlightz.app">support@highlightz.app</a></p>
+  Email: <a href="mailto:business@highlightz.app">business@highlightz.app</a></p>
 
 </main>
 """ + _LEGAL_FOOT + """
@@ -18304,7 +18304,7 @@ PRIVACY_HTML = """<!DOCTYPE html>
   <p>A campaign request that was never paid is deleted with your account. A paid one is kept after you delete your account, with the contact details you gave for it, because it is the record of a payment and of prizes owed; ask us once its prizes are settled and we will remove the contact details.</p>
 
   <h2>5. Your Rights</h2>
-  <p>You may request access to, correction of, or deletion of your personal data at any time by contacting us at <a href="mailto:support@highlightz.app">support@highlightz.app</a>, or by deleting your account directly from the Account settings page within the dashboard.</p>
+  <p>You may request access to, correction of, or deletion of your personal data at any time by contacting us at <a href="mailto:business@highlightz.app">business@highlightz.app</a>, or by deleting your account directly from the Account settings page within the dashboard.</p>
   <p>If you are in the European Economic Area (EEA) or United Kingdom, you have additional rights under GDPR/UK GDPR, including the right to data portability and the right to lodge a complaint with your local supervisory authority.</p>
 
   <h2>6. Security</h2>
@@ -18332,7 +18332,7 @@ PRIVACY_HTML = """<!DOCTYPE html>
   <h2>9. Contact</h2>
   <p>Privacy questions or requests:<br>
   <strong>ANTI Technology LLC</strong><br>
-  Email: <a href="mailto:support@highlightz.app">support@highlightz.app</a></p>
+  Email: <a href="mailto:business@highlightz.app">business@highlightz.app</a></p>
 
 </main>
 """ + _LEGAL_FOOT + """
@@ -18439,7 +18439,7 @@ COOKIES_HTML = """<!DOCTYPE html>
   <p>We may update this Cookie Policy from time to time. Material changes will be posted at this URL with an updated effective date.</p>
 
   <h2>Contact</h2>
-  <p>Questions? Contact us at <a href="mailto:support@highlightz.app">support@highlightz.app</a></p>
+  <p>Questions? Contact us at <a href="mailto:business@highlightz.app">business@highlightz.app</a></p>
 
 </main>
 """ + _LEGAL_FOOT + """
@@ -23046,7 +23046,7 @@ _OPTOUT_SUCCESS_HTML = """<!DOCTYPE html>
   <div class="success-icon">✅</div>
   <h1>You've been opted out</h1>
   <p>Your channel has been added to the Highlightz blacklist. No users on this platform will be able to monitor or clip your stream going forward.</p>
-  <p style="font-size:13px">If you change your mind in the future, contact <a href="mailto:support@highlightz.app" style="color:#b86adc;text-decoration:none">support@highlightz.app</a> to be removed.</p>
+  <p style="font-size:13px">If you change your mind in the future, contact <a href="mailto:business@highlightz.app" style="color:#b86adc;text-decoration:none">business@highlightz.app</a> to be removed.</p>
 </div>
 </body>
 </html>"""
