@@ -13785,3 +13785,46 @@ payouts, terms):
 - The admin page has no socket; every action re-reads the tab.
 - Tests: `tests/test_affiliate_program.py` (payouts, owed, accounts, admin
   only), `tests/test_growth_hub.py` (the tab).
+
+## YouTube Live, step 1: a server check before building (2026-12-16)
+
+Owner: "can we get youtube live on our platform that would be very nice"
+(after reading about a competitor that watches Twitch, Kick and YouTube).
+
+**Not offered to users yet.** `_VALID_PLATFORMS` is still `{"twitch",
+"kick"}` and `tests/test_youtube_live.py` pins that. YouTube is switched on
+only after `scripts/youtube_live_check.py` passes ON PROD, because YouTube
+often refuses servers in data centres ("sign in to confirm you're not a bot"),
+and the dev container cannot reach YouTube at all (blocked by its network),
+so nothing here has touched the real site yet.
+
+- **No Data API.** The initial-commit `youtube.py` / `youtube_chat.py` used it
+  and were never reachable. Its quota cannot pay for live monitoring
+  (`search.list` is 100 units against 10,000 a day; liveChatMessages at a 5 s
+  poll is several days' quota per stream per day). Both files are rewritten:
+  - `src/ingestion/platform/youtube.py`: reads `youtube.com/@handle/live` (or
+    `/channel/UC.../live`) and `parse_live_page()` sorts it into live /
+    offline / upcoming / **blocked** / unknown. Blocked raises
+    `YouTubeBlocked` and unknown raises RuntimeError, so a refusal is never
+    shown as "offline". Viewers from `originalViewCount`.
+  - `src/chat/platform/youtube_chat.py`: the chat pop-out's continuation
+    token, then `youtubei/v1/live_chat/get_live_chat`, choosing "Live chat"
+    (every message) over "Top chat". Super Chats, stickers, new and gifted
+    memberships go to `hype_cb` (wired to `notify_sub_raid` in
+    stream_worker). No chat on a broadcast: run() waits and retries rather
+    than returning, since returning would end the capture session.
+- **The check** (owner runs it; changes nothing, no restart):
+  `cd /opt/highlightz && git fetch origin && git reset --hard origin/claude/handoff-context-n4badl && venv/bin/python scripts/youtube_live_check.py`
+  It finds a channel live around the clock (Lofi Girl, Sky News, Al Jazeera,
+  ABC News), then runs the page reader, streamlink for 12 s as the recorder
+  runs it, and the chat reader for 20 s, and prints one RESULT line.
+- **Step 2, once it passes:** clips are capture-only, like Kick (YouTube has no
+  clip API). To do: `_VALID_PLATFORMS` and the other two platform checks in
+  api.py plus main.py; channel names with a dot (YouTube handles allow one,
+  `_CHANNEL_RE` does not); opt-out for YouTube; the recorder is already
+  URL-driven; thumbnails from our own video (the Kick way); add-channel UI and
+  FirstRun accepting youtube.com links; Clip Review links; then the public
+  copy that says "Twitch and Kick" (landing, llms, compare, legal), which
+  only changes once it works on prod. If the check says blocked, the options
+  are cookies from a signed-in account or a residential proxy: the owner's
+  call, not ours.

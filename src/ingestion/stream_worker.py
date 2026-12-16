@@ -469,7 +469,11 @@ class StreamWorker:
             from src.chat.platform.kick_chat import KickChatMonitor
             monitor = KickChatMonitor(info.broadcaster_id, on_message, slug=info.channel)
         else:
-            monitor = YouTubeChatMonitor(info.chat_channel_id, on_message)
+            # Super Chats and memberships count as hype, like Twitch subs.
+            monitor = YouTubeChatMonitor(
+                info.chat_channel_id, on_message,
+                hype_cb=lambda _: self._engine.notify_sub_raid() if self._engine else None,
+            )
 
         await monitor.run()
 
