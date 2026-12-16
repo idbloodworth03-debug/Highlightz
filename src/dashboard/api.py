@@ -13082,6 +13082,9 @@ def render_landing(html: str | None = None) -> str:
     # machines read, so the two can never disagree.
     total = get_clip_counter()
     html = html.replace("<!--BIGNUMS-->", _bignums_html(total), 1)
+    # Published reviews (consented by the user AND approved in /admin), per
+    # request so publishing one in the admin Reviews tab shows on the next load.
+    html = html.replace("<!--REVIEWS-->", _reviews_block(), 1)
     # The holiday sale, while it runs (src/dashboard/holiday_sale.py). Per
     # request, so it starts and ends with no deploy.
     from src.dashboard import holiday_sale
@@ -14668,6 +14671,21 @@ LANDING_HTML = """<!DOCTYPE html>
     .bignums{grid-template-columns:minmax(0,1fr);gap:var(--s-7)}
     .bign-n{font-size:clamp(48px,15vw,72px)}
   }
+  /* What users say (owner, 2026-12-16): published reviews under the figures.
+     Rendered per request by _reviews_block(); absent until one is published. */
+  .revs{margin-top:var(--s-9);padding-top:var(--s-8);border-top:1px solid var(--hair)}
+  .revs-h{margin:0;color:var(--ink-3)}
+  .revs-agg{margin:var(--s-3) 0 0;font-size:15px;color:var(--ink-2)}
+  .revs-agg b{color:var(--ink);font-weight:700}
+  .revs-list{list-style:none;margin:var(--s-6) auto 0;padding:0;display:flex;flex-wrap:wrap;
+    justify-content:center;gap:var(--s-5);max-width:1100px}
+  .rev{flex:1 1 280px;max-width:360px;min-width:0;text-align:left;padding:var(--s-5);
+    border:1px solid var(--hair);border-radius:12px;background:rgba(242,234,247,.03)}
+  .rev-stars,.revs-agg .rev-stars{color:var(--ember);letter-spacing:.12em;font-size:16px}
+  .rev-q{margin:var(--s-3) 0 0;font-size:16px;line-height:1.55;color:var(--ink);white-space:pre-line;
+    overflow-wrap:anywhere}
+  .rev-n{display:block;margin-top:var(--s-3);font-family:var(--mono);font-size:12px;
+    letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3)}
   /* The poster-size pair under the figures, and the one line under the plans. */
   .guides{margin-top:var(--s-9);padding-top:var(--s-8);border-top:1px solid var(--hair);
     display:grid;gap:var(--s-7);justify-items:center}
@@ -15113,7 +15131,7 @@ LANDING_HTML = """<!DOCTYPE html>
      Black. One line, then the figures. Rendered per request from the clip
      counter (BIGNUMS); the digits count up on entry. -->
 <section class="numbers" id="numbers" aria-label="By the numbers">
-  <div class="wrap"><!--BIGNUMS-->
+  <div class="wrap"><!--BIGNUMS--><!--REVIEWS-->
     <div class="guides">
       <a class="guide" href="/blog/how-clippers-make-money"><span class="k guide-k">Free guide</span><span class="guide-t">How to make money clipping <span aria-hidden="true">&rarr;</span></span></a>
       <a class="guide" href="/compare"><span class="k guide-k">Side by side</span><span class="guide-t">How we compare to others <span aria-hidden="true">&rarr;</span></span></a>
@@ -16589,6 +16607,43 @@ def _shelf_html(frames: list[dict]) -> str:
                    + '<div class="card-t"><span class="card-k">' + html_escape(titles[key]) + "</span><h3>"
                    + html_escape(title) + "</h3><p>" + meta + "</p></div></a>")
     return "".join(out)
+
+
+def _reviews_block() -> str:
+    """The reviews under the landing figures (owner, 2026-12-16: "lets post our
+    reviews to our page even though we only have a few").
+
+    Only reviews.published(): the user ticked the consent box AND an admin
+    approved it in the Reviews tab. Newest first, every published one up to
+    six, never picked by star count. The average is over exactly the reviews
+    shown, so the number a visitor reads matches what they can check. No
+    published review, no block: an empty "What clippers say" says the opposite.
+    Comments and names are the users' own words, so everything is escaped.
+    """
+    import html as _h
+    from src.feedback import reviews as _rv
+    try:
+        pub = [r for r in _rv.published() if (r.comment or "").strip()][:6]
+    except Exception:
+        log.warning("landing_reviews_failed", exc_info=True)
+        return ""
+    if not pub:
+        return ""
+    def stars(n: int) -> str:
+        n = max(1, min(5, int(n)))
+        return ('<span class="rev-stars" role="img" aria-label="' + str(n) + ' out of 5 stars">'
+                + "\u2605" * n + "\u2606" * (5 - n) + "</span>")
+    avg = round(sum(r.stars for r in pub) / len(pub), 1)
+    items = "".join(
+        '<li class="rev">' + stars(r.stars)
+        + '<blockquote class="rev-q">' + _h.escape(r.comment.strip()) + "</blockquote>"
+        + '<span class="rev-n">' + _h.escape((r.display_name or "").strip() or "Highlightz user") + "</span></li>"
+        for r in pub)
+    n = len(pub)
+    return ('<div class="revs" aria-labelledby="revs-h"><h2 class="k revs-h" id="revs-h">What clippers say</h2>'
+            '<p class="revs-agg">' + stars(round(avg)) + " <b>" + f"{avg:.1f}" + "</b> from " + str(n)
+            + (" review" if n == 1 else " reviews") + "</p>"
+            '<ul class="revs-list">' + items + "</ul></div>")
 
 
 def _bignums_html(total: int) -> str:

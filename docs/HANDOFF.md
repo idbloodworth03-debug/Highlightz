@@ -13644,3 +13644,24 @@ socket events handled.
 Tests: `tests/test_static_cache.py`, `tests/test_not_found_page.py`, plus
 updated `test_referrals`, `test_landing_hero`, `test_compare` and
 `test_blog`.
+
+## Reviews on the landing page (2026-12-16)
+
+Owner: "lets post our reviews to our page even though we only have a few put
+it on our landing page". `_reviews_block()` in `src/dashboard/api.py` renders
+them per request into the `numbers` section (under the big figures, above the
+guides), as "What clippers say" with the average. Inside an existing section
+on purpose: the page keeps its eight sections.
+
+- **Only `reviews.published()`**: the user ticked the consent box AND it was
+  published in /admin → Reviews. The admin tab cannot publish a review without
+  consent, and that stays (someone's words on a public page is their call).
+- Newest first, up to six, never chosen by stars. Star-only reviews (no
+  comment) are not shown and not averaged: the average is over exactly the
+  cards a visitor reads. Nothing published = no block at all.
+- Users' text and names are escaped; the account name never appears, only the
+  display name they chose ("Highlightz user" when blank).
+- No `aggregateRating` JSON-LD: Google treats a site's reviews of itself as
+  self-serving, so the stars stay visible text only.
+- Server-rendered, so crawlers read it. The landing page is not a live app;
+  publishing shows on the next load. Tests: `tests/test_landing_reviews.py`.
