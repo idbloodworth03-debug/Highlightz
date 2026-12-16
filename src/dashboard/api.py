@@ -2184,6 +2184,9 @@ async def me(request: Request):
         # live case; this handles a tab opened after the milestone was crossed,
         # and a reconnect (refetchAll pulls /me).
         "review_prompt":       _review_prompt_due(uid),
+        # The one free VOD scan (Free plan, unused). Kept current by the
+        # `free_vod_changed` event; this is the reload/reconnect.
+        "free_vod_scan":       _free_vod_available(user),
         # Free's weekly watching hours (src/billing/watch_hours.py): what is
         # left, when it resets, the packs. None on a plan with no meter. Kept
         # current by the `watch_hours` event; this is the reload/reconnect.
@@ -7607,16 +7610,35 @@ class _VodRequest(BaseModel):
         return v
 
 
+def _free_vod_available(user: dict | None) -> bool:
+    """One free VOD scan for an account whose plan has no VOD scanner
+    (owner, 2026-12-16). It gets a new user clips from a past stream when
+    nothing they watch is live, which is the first clip pushed harder."""
+    from src.billing.plans import limits_for
+    return bool(user) and not limits_for(user)["vod"] and not user.get("free_vod_used_at")
+
+
+async def _give_back_free_vod(job: dict) -> None:
+    """A free scan that found nothing because it failed or was cancelled was
+    not a scan anybody got: hand it back, and tell their open tabs."""
+    from src.auth import users as user_store
+    if job.get("free") and not job.get("moments") and not job.get("free_returned"):
+        job["free_returned"] = True
+        user_store.set_free_vod_used(job["user_id"], None)
+        await broadcast({"event": "free_vod_changed"}, user_id=job["user_id"])
+
+
 @app.post("/vod/analyze", status_code=201)
 async def start_vod_analysis(request: Request, req: _VodRequest):
     from src.vod.analyzer import parse_vod_id, run_vod_analysis
     from src.billing.plans import limits_for
     from src.auth import users as user_store
     uid = _current_user_id(request)
-    if not limits_for(user_store.get_by_id(uid))["vod"]:
+    free = not limits_for(user_store.get_by_id(uid))["vod"]
+    if free and not _free_vod_available(user_store.get_by_id(uid)):
         raise HTTPException(
             status_code=403,
-            detail="The VOD scanner is a Pro feature — upgrade to scan past broadcasts.",
+            detail="You have used your free scan. The VOD scanner is a Pro feature — upgrade to scan every past broadcast.",
         )
     await _check_vod_rate(uid)
 
@@ -7631,9 +7653,17 @@ async def start_vod_analysis(request: Request, req: _VodRequest):
             "That is not a VOD link. Paste a Twitch VOD (twitch.tv/videos/...) or a "
             "Kick VOD (kick.com/<channel>/videos/...)."))
 
+    if free:
+        # Checked again and claimed with no await in between, so two clicks
+        # (or two tabs) cannot both get the one free scan.
+        if not _free_vod_available(user_store.get_by_id(uid)):
+            raise HTTPException(status_code=403, detail="You have used your free scan.")
+        user_store.set_free_vod_used(uid, time.time())
+
     job_id = str(__import__("uuid").uuid4())
     job = {
         "id":          job_id,
+        "free":        free,
         "vod_id":      vod_id,
         "platform":    platform,
         "vod_url":     req.vod_url,
@@ -7690,6 +7720,7 @@ async def start_vod_analysis(request: Request, req: _VodRequest):
         job["error"]  = msg
         await broadcast({"event": "vod_error", "job_id": job_id, "error": msg}, user_id=uid)
         _vod_tasks.pop(job_id, None)
+        await _give_back_free_vod(job)
 
     task = asyncio.create_task(
         run_vod_analysis(vod_id, scan_channel, req.preset, uid,
@@ -7698,8 +7729,29 @@ async def start_vod_analysis(request: Request, req: _VodRequest):
         name=f"vod-{job_id[:8]}",
     )
     _vod_tasks[job_id] = task
-    log.info("vod_analysis_started", job_id=job_id, vod_id=vod_id, user_id=uid)
+    log.info("vod_analysis_started", job_id=job_id, vod_id=vod_id, user_id=uid, free=free)
+    if free:
+        await broadcast({"event": "free_vod_changed"}, user_id=uid)
     return job
+
+
+@app.get("/vod/latest")
+async def latest_vod(request: Request, channel: str = "", platform: str = "twitch"):
+    """A channel's newest past stream, so "scan their last stream" is one tap
+    instead of a hunt for a VOD link (owner, 2026-12-16). Read-only."""
+    _current_user_id(request)
+    name = "".join(c for c in (channel or "").strip().lower() if c.isalnum() or c in "_-")[:60]
+    if not name:
+        raise HTTPException(status_code=400, detail="Which channel?")
+    if platform == "kick":
+        from src.vod.kick_vod import latest_kick_vod
+        vod = await latest_kick_vod(name)
+    else:
+        from src.vod.analyzer import latest_twitch_vod
+        vod = await latest_twitch_vod(name)
+    if not vod:
+        raise HTTPException(status_code=404, detail=f"{name} has no past stream to scan.")
+    return vod
 
 
 @app.get("/vod/jobs")
@@ -7729,6 +7781,11 @@ async def cancel_vod_job(request: Request, job_id: str):
     _vod_jobs.pop(job_id, None)
     # Realtime: the scan disappears from this user's other open tabs too.
     await broadcast({"event": "vod_cancelled", "job_id": job_id}, user_id=uid)
+    # Cancelled before it found anything: the free scan goes back. Only while
+    # it was still running — removing a finished scan from the list is not a
+    # cancel, and a free scan that ran and found nothing was still a scan.
+    if job.get("status") == "running":
+        await _give_back_free_vod(job)
 
 
 # ── Clip Editor library ───────────────────────────────────────────────────────

@@ -184,8 +184,11 @@ def test_a_free_user_is_refused_the_vod_scanner(client):
     # malformed payload returns 422 without ever reaching the plan gate — and
     # the test would pass with no gate at all. (The first draft of this sent
     # {"url": ...} and did exactly that.)
-    r = client.login("fresh").post(
-        "/vod/analyze", json={"vod_url": "https://www.twitch.tv/videos/123456789"})
+    # Past the one free scan (owner, 2026-12-16; tests/test_first_clip.py).
+    c = client.login("fresh")
+    from src.auth import users as user_store
+    user_store.get_by_id("fresh")["free_vod_used_at"] = 1.0
+    r = c.post("/vod/analyze", json={"vod_url": "https://www.twitch.tv/videos/123456789"})
     assert r.status_code == 403, r.status_code
 
 

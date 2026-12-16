@@ -13665,3 +13665,36 @@ on purpose: the page keeps its eight sections.
   self-serving, so the stars stay visible text only.
 - Server-rendered, so crawlers read it. The landing page is not a live app;
   publishing shows on the next load. Tests: `tests/test_landing_reviews.py`.
+
+## The first clip, pushed (2026-12-16)
+
+Owner: "how can I push that first good clip harder", then "build all of them
+including the free vod scan". The admin Funnel's "Added a channel" → "Got a
+clip" step is the number this is meant to move.
+
+- **Live picks on the first screen** (`LivePicks` in aurora_html): 4 busy live
+  Twitch channels and 2 Kick ones from `/streams/suggest`'s popular list, one
+  tap each through the same add path. Still one input and one button on that
+  screen and still **no platform switch** (the 2026-09 decision): the one input
+  now also takes a kick.com link. `addOnSide` switches to the side the channel
+  streams on so a Kick pick is not added out of sight.
+- **The empty Clip Review waits with them** (`FirstClipWait`): each watched
+  channel's live score against its clip line (same numbers as the Live Streams
+  card), "nothing you watch is live right now" with live picks, the free scan,
+  and "Notify me when my first clip lands" (sets the existing `notify_clips`
+  pref). Review still never adds a stream: a pick goes through `watchChannel`,
+  the hand-off a campaign card's Watch uses (test_dashboard_contract records
+  the exception).
+- **One free VOD scan per Free account.** `/vod/analyze` lets a plan without
+  the scanner through once: claimed (`users.free_vod_used_at`) only after the
+  link parses, with no await between the check and the claim; given back if
+  the scan fails or is cancelled while running before it finds anything.
+  `/me.free_vod_scan` says whether it is there; every change broadcasts
+  `free_vod_changed` (handler refetches /me). `/vod/latest?channel=&platform=`
+  finds a channel's newest past stream so the scan is one tap. Cost: one scan
+  of server time per new Free account (max 12 moments, same caps as Pro).
+- **A background tab calls them back**: "(1) New clip" in the title until the
+  tab is looked at, and a soft ping for anyone with `notify_clips` on (no email:
+  there is no mail service yet).
+- Tests: `tests/test_first_clip.py`; the free-tier VOD tests now start past
+  the free scan.

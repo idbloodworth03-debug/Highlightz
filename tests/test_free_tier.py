@@ -95,6 +95,10 @@ def test_free_users_are_still_refused_the_paid_features(client):
     """Open the door, keep the rooms locked. These are the two features that
     cost real CPU and real disk."""
     c = client.login("free_user")
+    # The one free VOD scan (owner, 2026-12-16) is already used here: past it,
+    # the scanner is locked again. tests/test_first_clip.py covers the scan.
+    from src.auth import users as user_store
+    user_store.get_by_id("free_user")["free_vod_used_at"] = 1.0
     # A VALID body on purpose: FastAPI validates before the handler runs, so a
     # malformed payload returns 422 and never reaches the plan gate — the test
     # would pass without the gate existing at all.

@@ -91,6 +91,40 @@ async def fetch_vod_info(vod_id: str, token: str) -> dict:
     }
 
 
+async def latest_twitch_vod(login: str) -> dict:
+    """The channel's newest past broadcast as {url, title, duration}, or {}
+    when it has none (or keeps none). For the one-tap "scan their last
+    stream" (owner, 2026-12-16)."""
+    import aiohttp
+    login = (login or "").strip().lower()
+    if not login:
+        return {}
+    try:
+        token = await _get_app_token()
+        hdrs = {"Client-ID": settings.twitch_client_id, "Authorization": f"Bearer {token}"}
+        async with aiohttp.ClientSession() as session:
+            async with session.get("https://api.twitch.tv/helix/users", headers=hdrs,
+                                   params={"login": login}) as resp:
+                if resp.status != 200:
+                    return {}
+                users = (await resp.json()).get("data", [])
+            if not users:
+                return {}
+            async with session.get("https://api.twitch.tv/helix/videos", headers=hdrs,
+                                   params={"user_id": users[0]["id"], "type": "archive", "first": "1"}) as resp:
+                if resp.status != 200:
+                    return {}
+                vids = (await resp.json()).get("data", [])
+    except Exception as exc:
+        log.warning("latest_twitch_vod_failed", login=login, error=str(exc))
+        return {}
+    if not vids:
+        return {}
+    v = vids[0]
+    return {"url": f"https://www.twitch.tv/videos/{v['id']}", "title": v.get("title", ""),
+            "duration": _parse_duration(v.get("duration", "0s"))}
+
+
 _GQL_URL        = "https://gql.twitch.tv/gql"
 # Twitch's web-app client ID — used by every public Twitch VOD tool (yt-dlp,
 # streamlink, TwitchDownloaderCLI) since there's no official Helix endpoint

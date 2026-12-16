@@ -95,6 +95,40 @@ DASHBOARD_HTML = """<!DOCTYPE html>
 @media(max-width:520px){
   .fr-row{flex-direction:column}
 }
+/* ══ THE FIRST CLIP, PUSHED (owner, 2026-12-16: "build all of them including
+   the free vod scan"). A platform switch on the first screen, one-tap live
+   channels under it and on the empty Clip Review, the channel's score against
+   its clip line while a new user waits, and the one free VOD scan. ══ */
+.lp{margin-top:var(--s-6);text-align:left}
+.lp-h{font-size:var(--t-caption);font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--fg-3);margin-bottom:var(--s-2)}
+.lp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s-2)}
+.lp-item{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:var(--s-2);min-width:0;
+  padding:var(--s-2) var(--s-3);border-radius:12px;border:1px solid var(--hair);background:rgba(255,255,255,.03)}
+.lp-item:hover{border-color:var(--hair-2);background:rgba(255,255,255,.06)}
+.lp-item:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.lp-item[disabled]{opacity:.5;cursor:default}
+.lp-dot{width:8px;height:8px;border-radius:50%;background:var(--live);flex-shrink:0;box-shadow:0 0 8px var(--live)}
+.lp-txt{flex:1;min-width:0}
+.lp-n{display:block;font-weight:700;font-size:var(--t-small);color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lp-g{display:block;font-size:var(--t-caption);color:var(--fg-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lp-go{font-size:var(--t-caption);font-weight:700;color:var(--acc);flex-shrink:0}
+.lp-pf{font-size:var(--t-caption);font-weight:700;color:var(--fg-3);text-transform:uppercase;letter-spacing:.06em}
+.lp-pf.kick{color:#53fc18}
+@media(max-width:520px){ .lp-grid{grid-template-columns:minmax(0,1fr)} }
+.fw{width:100%;max-width:560px;margin:var(--s-5) auto 0;text-align:left;display:flex;flex-direction:column;gap:var(--s-3)}
+.fw-row{padding:var(--s-3) var(--s-4);border-radius:14px;border:1px solid var(--hair);background:rgba(255,255,255,.03)}
+.fw-top{display:flex;align-items:center;gap:var(--s-2);font-size:var(--t-small)}
+.fw-top b{color:var(--fg);font-weight:700}
+.fw-st{margin-left:auto;font-size:var(--t-caption);font-weight:700;color:var(--fg-3)}
+.fw-st.live{color:var(--live)}
+.fw-bar{position:relative;height:8px;margin-top:var(--s-2);border-radius:99px;background:rgba(255,255,255,.06);overflow:hidden}
+.fw-bar i{position:absolute;inset:0;border-radius:99px;background:var(--grad);transform-origin:0 50%;transition:transform var(--dur-slow) ease}
+.fw-bar em{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--fg);opacity:.8}
+.fw-note{margin-top:var(--s-2);font-size:var(--t-caption);color:var(--fg-3);line-height:1.5}
+.fw-box{padding:var(--s-4);border-radius:14px;border:1px solid rgba(247,167,69,.35);background:rgba(247,167,69,.06);font-size:var(--t-small);color:var(--fg-2);line-height:1.6}
+.fw-box b{color:var(--fg)}
+.fw-acts{display:flex;flex-wrap:wrap;gap:var(--s-2);margin-top:var(--s-3)}
+.fw-err{margin-top:var(--s-2);font-size:var(--t-small);color:var(--danger)}
 
 /* ══ THE WAKE ═════════════════════════════════════════════════════════════
    What happens between "a channel was added" and "the dashboard is running".
@@ -5172,7 +5206,7 @@ function AutopilotChip({ me, ap, uploadsOn, onOpen }) {
       <Icon name="zap" size={12}/>{AP_LABEL[st].chip}
     </button>);
 }
-function ReviewScreen({ streams, scores, clips, onApprove, onReject, onOpen, onEdit, lost, me, onDismissLost, refusals, onDismissRefusal, onGoTutorial, activePlatform = 'twitch', autopilot = null, uploadsOn = false, onOpenAutopilot = null }) {
+function ReviewScreen({ streams, scores, clips, onApprove, onReject, onOpen, onEdit, lost, me, onDismissLost, refusals, onDismissRefusal, onGoTutorial, activePlatform = 'twitch', autopilot = null, uploadsOn = false, onOpenAutopilot = null, profiles = {}, onWatch = null }) {
   const [showCull, setShowCull] = useState(false);
   const [sortBy, setSortBy] = useState('newest');
   const [sortDir, setSortDir] = useState('desc');
@@ -5425,7 +5459,8 @@ function ReviewScreen({ streams, scores, clips, onApprove, onReject, onOpen, onE
                 ? <div className="rd-grid-empty"><div className="ic"><Icon name="check" size={42}/></div>
                     <div className="big">You are all caught up</div>
                     <div>Nothing is waiting on you. New highlights land here the moment they fire — the {approvedElsewhere} clip{approvedElsewhere===1?'':'s'} you kept {approvedElsewhere===1?'is':'are'} in your Clip Library.</div></div>
-              : <div className="rd-grid-empty"><div className="ic"><Icon name="film" size={42}/></div><div className="big">Waiting for clips</div><div>Add a channel on the Live Streams tab — clips appear here the moment a highlight fires.</div>
+              : <div className="rd-grid-empty"><div className="ic"><Icon name="film" size={42}/></div><div className="big">Waiting for clips</div><div>{streamsArr.length ? 'Clips appear here the moment a highlight fires.' : 'Add a channel on the Live Streams tab — clips appear here the moment a highlight fires.'}</div>
+                  {onWatch && <FirstClipWait streams={streams} scores={scores} profiles={profiles} me={me} onWatch={onWatch} activePlatform={activePlatform}/>}
                   {/* New here? This is the one screen a first-time user reliably
                       lands on with nothing to do, so it is where the walkthrough
                       belongs. It used to open /tutorial in a NEW TAB, because the
@@ -12330,7 +12365,9 @@ function VodScreen({ clips, me }) {
   // /vod/analyze); the UI mirrors it with an upgrade card instead of a form
   // that errors. Checked here — after every hook — so hook order stays stable
   // while /me loads.
-  if (me && me.plan_limits && !me.plan_limits.vod) {
+  const vodLocked = !!(me && me.plan_limits && !me.plan_limits.vod);
+  const freeScan = vodLocked && !!(me && me.free_vod_scan);
+  if (vodLocked && !freeScan && jobs.length === 0) {
     return (
       <div className="rd-scroll">
         <div className="rd-settings">
@@ -12360,8 +12397,17 @@ function VodScreen({ clips, me }) {
       <div className="rd-settings rd-vod">
         <div className="rd-section-title"><h2>Past Streams</h2><span className="cnt">Scan finished streams for highlights</span></div>
 
-        <div className="rd-card glass">
+        {vodLocked && !freeScan
+          ? <div className="rd-card glass" style={{textAlign:'center'}}>
+              <h3 style={{justifyContent:'center'}}>That was your free scan</h3>
+              <div className="desc" style={{maxWidth:440,margin:'0 auto 16px'}}>Pro scans every past stream, with 10 monitored streams and a 200-clip review queue.</div>
+              <a href="/billing/portal" className="rd-btn grad" style={{textDecoration:'none',display:'inline-flex',gap:8,alignItems:'center'}}>
+                <Icon name="zap" size={14}/>Upgrade to Pro — {((me||{}).prices||{}).pro || '$25/month'}</a>
+              <SaleLine me={me}/>
+            </div>
+          : <div className="rd-card glass">
           <h3><span className="si"><Icon name="video" size={17}/></span>Analyze a VOD</h3>
+          {freeScan && <div className="desc" style={{color:'var(--fg)'}}><b>One free scan, on us.</b> Paste any past stream and its best moments land in your review queue. More scans come with Pro.</div>}
           <div className="desc">Paste a Twitch or Kick VOD link and the bot will scan it for highlight moments{audioOn?' — chat replay plus the stream\u2019s audio on Twitch.':' — no video download needed.'} A Kick VOD takes longer, about five minutes for every hour of stream: Kick hands its chat over a few seconds at a time.</div>
           <div style={{display:'flex',flexDirection:'column',gap:12,marginTop:4}}>
             <input
@@ -12388,7 +12434,7 @@ function VodScreen({ clips, me }) {
           <div style={{marginTop:16,padding:'12px 16px',borderRadius:12,background:'rgba(255,255,255,.03)',border:'1px solid var(--hair)',fontSize:14,color:'var(--fg-3)',lineHeight:1.6}}>
             <strong style={{color:'var(--fg-2)'}}>How it works:</strong> The bot pulls the VOD{audioOn?' chat replay and its audio track':' chat replay'}, then scans second-by-second with the same scoring engine as live monitoring — chat velocity, keywords, sentiment{audioOn?', and audio spikes':''}. When the score crosses the threshold, a moment is found. Each moment links to that exact timestamp in the VOD, and lands in your review queue automatically.{audioOn?' Audio scans take a few minutes; nothing is recorded or stored — only loudness is measured.':''}
           </div>
-        </div>
+        </div>}
 
         {shown.length>0 && shown.map(job=>(
           <div key={job.id} className="rd-card glass">
@@ -12479,6 +12525,137 @@ function VodScreen({ clips, me }) {
   );
 }
 
+/* ── THE FIRST CLIP, PUSHED (owner, 2026-12-16) ──────────────────────────────
+   A new account's first clip only comes from a channel that is live and busy,
+   so these put live, busy channels one tap away (LivePicks), say so plainly
+   when nothing watched is live, show the score climbing toward the clip line
+   while they wait, and offer the one free VOD scan (FirstClipWait). */
+// Two short soft notes. Best effort: a browser that will not play audio in a
+// background tab simply stays quiet.
+function hzPing(){
+  try{
+    const AC = window.AudioContext || window.webkitAudioContext; if(!AC) return;
+    const ac = hzPing.ac || (hzPing.ac = new AC()); const t = ac.currentTime;
+    [880, 1320].forEach((f,i)=>{ const o = ac.createOscillator(), g = ac.createGain(); o.type='sine'; o.frequency.value=f;
+      g.gain.setValueAtTime(0.0001, t+i*.12); g.gain.exponentialRampToValueAtTime(0.16, t+i*.12+.02); g.gain.exponentialRampToValueAtTime(0.0001, t+i*.12+.35);
+      o.connect(g); g.connect(ac.destination); o.start(t+i*.12); o.stop(t+i*.12+.4); });
+  }catch{}
+}
+function fmtViewers(n){ n = Number(n)||0; return n>=1e6 ? (n/1e6).toFixed(1).replace('.0','')+'M' : n>=1e3 ? (n/1e3).toFixed(1).replace('.0','')+'K' : String(n); }
+function LivePicks({ platforms = ['twitch'], per = {twitch: 6, kick: 6}, onPick, title = 'Live right now', busyName = '' }) {
+  const [rows, setRows] = useState(null);
+  const key = platforms.join(',');
+  useEffect(()=>{
+    let dead = false;
+    const one = pf => fetch('/streams/suggest?platform=' + encodeURIComponent(pf))
+      .then(r=>r.ok?r.json():{}).then(d=>((d&&d.popular)||[]).slice(0, per[pf]||6).map(r=>({...r, platform: pf})))
+      .catch(()=>[]);
+    const load = ()=>Promise.all(platforms.map(one)).then(lists=>{ if(!dead) setRows([].concat(...lists)); });
+    setRows(null); load();
+    // The list is "live right now": a reconnect after a sleep re-reads it.
+    window.addEventListener('hz_refetch', load);
+    return ()=>{ dead = true; window.removeEventListener('hz_refetch', load); };
+  },[key]);
+  if (!rows || rows.length === 0) return null;
+  return (
+    <div className="lp">
+      <div className="lp-h">{title}</div>
+      <div className="lp-grid">
+        {rows.map(r=>(
+          <button key={r.platform+r.login} type="button" className="lp-item" disabled={!!busyName}
+            onClick={()=>onPick(r.login, r.platform)} title={'Watch '+(r.name||r.login)+' on '+(r.platform==='kick'?'Kick':'Twitch')}>
+            <span className="lp-dot"/>
+            <span className="lp-txt"><span className="lp-n">{r.name||r.login}</span>
+              <span className="lp-g">{platforms.length > 1 && <span className={'lp-pf'+(r.platform==='kick'?' kick':'')}>{r.platform} · </span>}{[r.game, r.viewers ? fmtViewers(r.viewers)+' watching' : ''].filter(Boolean).join(' · ')}</span></span>
+            <span className="lp-go">{busyName===r.login ? 'Starting…' : 'Watch'}</span>
+          </button>))}
+      </div>
+    </div>
+  );
+}
+/* Where a new account waits: the empty Clip Review. Each watched channel with
+   its live score against the line it clips at (the same numbers as the Live
+   Streams card), a plain "nothing you watch is live" with live channels to
+   pick, the one free VOD scan, and a way to be told when the clip lands. */
+function FirstClipWait({ streams, scores, profiles = {}, me, onWatch, activePlatform = 'twitch' }) {
+  const arr = Object.values(streams||{});
+  const live = arr.filter(s=>s.status==='live');
+  const prefs = (me && me.prefs) || {};
+  const [perm, setPerm] = useState(()=>typeof Notification!=='undefined' ? Notification.permission : 'unsupported');
+  const [picking, setPicking] = useState('');
+  const [scan, setScan] = useState({state:'idle', msg:''});
+  const notifyOn = !!prefs.notify_clips && perm === 'granted';
+  const askNotify = async ()=>{
+    if (typeof Notification === 'undefined') return;
+    let p = Notification.permission;
+    if (p === 'default') { try { p = await Notification.requestPermission(); } catch { p = 'denied'; } }
+    setPerm(p);
+    // The pref is the user's; it rides /prefs and comes back as prefs_changed.
+    if (p === 'granted') { try { await fetch('/prefs', {method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify({notify_clips:true})}); } catch {} }
+  };
+  // A pick hands off to Live Streams (watchChannel, like a campaign card's
+  // Watch): the channel is watched there and shown there, so adding channels
+  // still lives on one screen.
+  const pick = async (login, platform)=>{
+    setPicking(login);
+    try { await onWatch(login, platform); } finally { setPicking(''); }
+  };
+  // The free scan: the newest past stream of a channel they watch (offline
+  // ones first, since a live one will clip on its own), one tap.
+  const scanTarget = (arr.find(s=>s.status!=='live') || arr[0] || null);
+  const freeScan = async ()=>{
+    if (!scanTarget || scan.state==='busy') return;
+    setScan({state:'busy', msg:''});
+    try {
+      const pf = scanTarget.platform || activePlatform;
+      const r = await fetch('/vod/latest?platform=' + encodeURIComponent(pf) + '&channel=' + encodeURIComponent(scanTarget.channel));
+      const v = await r.json().catch(()=>({}));
+      if (!r.ok || !v.url) { setScan({state:'err', msg: v.detail || 'No past stream found for that channel.'}); return; }
+      const a = await fetch('/vod/analyze', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({vod_url: v.url, preset: 'default'})});
+      const d = await a.json().catch(()=>({}));
+      if (!a.ok) { setScan({state:'err', msg: d.detail || 'Could not start the scan.'}); return; }
+      setScan({state:'running', msg: (v.title ? '“'+v.title+'”' : 'Their last stream') + ' is being scanned. Clips land here as they are found.'});
+    } catch { setScan({state:'err', msg:'Could not reach the server.'}); }
+  };
+  return (
+    <div className="fw">
+      {arr.slice(0, 4).map(s=>{
+        const sc = (scores && scores[s.channel]) || {};
+        const score = Number(sc.score)||0, thr = sc.breakdown && sc.breakdown._threshold;
+        const p = profiles[s.channel] || {};
+        const calibrating = s.status==='live' && !p.is_calibrated;
+        const calPct = p.calibration_pct != null ? p.calibration_pct : 0;
+        return (
+          <div key={s.channel} className="fw-row">
+            <div className="fw-top"><b>{s.channel}</b><span className={'fw-st'+(s.status==='live'?' live':'')}>{s.status==='live' ? 'LIVE' : (s.status||'offline')}</span></div>
+            {s.status==='live' && (calibrating
+              ? <><div className="fw-bar"><i style={{transform:'scaleX(' + Math.max(.02, Math.min(1, calPct/100)) + ')'}}/></div>
+                  <div className="fw-note">Learning this channel’s normal · {Math.round(calPct)}%. Nothing clips until it knows, so the first few minutes are quiet on purpose.</div></>
+              : <><div className="fw-bar"><i style={{transform:'scaleX(' + Math.max(.02, Math.min(1, score/100)) + ')'}}/>{thr!=null && <em style={{left:Math.min(thr, 99)+'%'}}/>}</div>
+                  <div className="fw-note">Score {score.toFixed(0)}{thr!=null ? ' · clips at ' + Math.round(thr) : ''}. When chat, audio and viewers spike past the line, the clip lands here.</div></>)}
+          </div>);
+      })}
+      {live.length === 0 && (
+        <div className="fw-box">
+          <b>{arr.length ? 'Nothing you watch is live right now.' : 'You are not watching a channel yet.'}</b> Clips only come from live streams, so a busy live channel gets you your first one fastest.
+          <LivePicks platforms={[activePlatform]} onPick={pick} busyName={picking} title="Live right now · one tap to watch"/>
+        </div>)}
+      {me && me.free_vod_scan && scanTarget && scan.state!=='running' && (
+        <div className="fw-box">
+          <b>Or get clips right now: scan {scanTarget.channel}’s last stream.</b> One free scan, on us. It finds the best moments of their most recent past stream and puts them here.
+          <div className="fw-acts"><button className="rd-btn grad sm" onClick={freeScan} disabled={scan.state==='busy'}>
+            <Icon name="zap" size={13}/>{scan.state==='busy' ? 'Starting…' : 'Scan their last stream free'}</button></div>
+          {scan.state==='err' && <div className="fw-err">{scan.msg}</div>}
+        </div>)}
+      {scan.state==='running' && <div className="fw-box">{scan.msg}</div>}
+      {perm !== 'unsupported' && !notifyOn && perm !== 'denied' && (
+        <div className="fw-acts" style={{justifyContent:'center'}}>
+          <button className="rd-btn sm" onClick={askNotify}><Icon name="bell" size={13}/>Notify me when my first clip lands</button>
+        </div>)}
+    </div>
+  );
+}
+
 /* ONE INPUT, ONE BUTTON. See the .fr note in the stylesheet for what this
    replaced and why. It deliberately renders INSTEAD of the app shell rather
    than inside it: a nav rail and a platform switch are answers to questions
@@ -12489,11 +12666,35 @@ function VodScreen({ clips, me }) {
 function FirstRun({ onAdd, promoteHref, campaignsHref }) {
   const [ch, setCh] = useState('');
   const [busy, setBusy] = useState(false);
+  const [picking, setPicking] = useState('');
   const [err, setErr] = useState('');
   const inputRef = useRef(null);
   useEffect(()=>{ if(inputRef.current) inputRef.current.focus(); },[]);
+  // One tap on a live channel: the same add path as typing a name.
+  const pick = async (login, platform) => {
+    setPicking(login); setErr('');
+    const ok = await onAdd(login, 'default', platform);
+    if (ok === false) setErr('Could not start watching that channel.');
+    setPicking('');
+  };
   const submit = async (e) => {
     if (e) e.preventDefault();
+    // A kick.com link means Kick; anything else is a Twitch name or link.
+    // No platform switch on this screen (it answers a question somebody with
+    // no channels has not asked), so the one input takes either.
+    const kcut = ch.trim().lastIndexOf('kick.com/');
+    if (kcut >= 0) {
+      const raw = ch.trim().slice(kcut + 9).split('/')[0].split('?')[0];
+      const kname = Array.from(raw).filter(c =>
+        (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+        (c >= '0' && c <= '9') || c === '_' || c === '-').join('');
+      if (!kname) { setErr('Enter a Kick channel name.'); return; }
+      setBusy(true); setErr('');
+      const ok = await onAdd(kname, 'default', 'kick');
+      if (ok === false) setErr('Could not start watching that channel.');
+      setBusy(false);
+      return;
+    }
     // Deliberately written without a regex. This whole file is a Python
     // triple-quoted string, so a JS regex literal escaping a dot is an
     // invalid PYTHON escape — today a warning, and slated to become a
@@ -12516,10 +12717,10 @@ function FirstRun({ onAdd, promoteHref, campaignsHref }) {
       <div className="fr-in">
         <img className="fr-mark" src="/static/logo-mark.png" alt="Highlightz"/>
         <h1>Add a channel to watch.</h1>
-        <p className="fr-sub">Any live Twitch channel. Yours, or someone else&rsquo;s.</p>
+        <p className="fr-sub">Any live Twitch channel, or paste a kick.com link. Yours, or someone else&rsquo;s.</p>
         <form className="fr-row" onSubmit={submit}>
           <input ref={inputRef} className="rd-input" value={ch} placeholder="twitch.tv/"
-            onChange={e=>setCh(e.target.value)} aria-label="Twitch channel name"
+            onChange={e=>setCh(e.target.value)} aria-label="Twitch channel name or Kick link"
             autoComplete="off" spellCheck="false"/>
           <button className="rd-btn grad" type="submit" disabled={busy||!ch.trim()}>
             <Icon name="zap" size={15}/>{busy?'Starting':'Watch'}
@@ -12527,6 +12728,8 @@ function FirstRun({ onAdd, promoteHref, campaignsHref }) {
         </form>
         {err && <div className="fr-err">{err}</div>}
         <div className="fr-note">Scoring starts within seconds of the channel going live.</div>
+        <LivePicks platforms={['twitch', 'kick']} per={{twitch: 4, kick: 2}} onPick={pick} busyName={picking}
+          title="Or pick one that is live now · busy streams clip fastest"/>
         {/* A link, not a second button: this screen still does one thing.
             It is the way out for a streamer who came to fund a campaign. */}
         {promoteHref && <a className="fr-alt" href={promoteHref}>
@@ -14041,6 +14244,26 @@ function RdApp() {
   // The Settings tab's preferences, readable from socket handlers and event
   // callbacks without a stale closure. Kept in step with `me` below.
   const prefsRef = useRef({});
+  // THE TAB TITLE AS A CALL-BACK (owner, 2026-12-16: the first clip, pushed).
+  // A clip landing while this tab is in the background puts a count in the
+  // title ("(1) New clip"), cleared the moment the tab is looked at, and a
+  // soft ping for anyone who asked to be notified. Somebody who added a
+  // channel and went to another tab is exactly who would otherwise miss it.
+  const unseenRef = useRef(0);
+  const baseTitleRef = useRef(typeof document!=='undefined' ? document.title : 'Highlightz');
+  const bumpUnseen = useCallback(()=>{
+    try{
+      if(!document.hidden) return;
+      unseenRef.current += 1;
+      document.title = '(' + unseenRef.current + ') New clip · ' + baseTitleRef.current;
+      if(prefsRef.current.notify_clips) hzPing();
+    }catch{}
+  },[]);
+  useEffect(()=>{
+    const onVis = ()=>{ if(!document.hidden && unseenRef.current){ unseenRef.current = 0; document.title = baseTitleRef.current; } };
+    document.addEventListener('visibilitychange', onVis);
+    return ()=>document.removeEventListener('visibilitychange', onVis);
+  },[]);
   const switchPlatform = p => {
     if(p===activePlatform || (platFx && platFx.to===p)) return;
     try{localStorage.setItem('hz_platform',p);}catch{}
@@ -14453,6 +14676,9 @@ function RdApp() {
         // missed. The toast is the only notice a user watching another screen
         // gets, so it says which of the two just happened.
         if(msg.event==='clip_ready'){setClips(p=>({...p,[msg.clip.id]:msg.clip}));
+          // Somebody waiting on another tab sees "(1) New clip" in the tab
+          // strip, and hears a soft ping if they asked to be notified.
+          bumpUnseen();
           if(msg.clip && msg.clip.channel) setClipMarks(p=>({...p,[msg.clip.channel]:[...(p[msg.clip.channel]||[]).slice(-19), Date.now()]}));
           // Settings → "Notify me when a clip fires": a desktop notification
           // only when this tab is in the background (a visible tab already
@@ -14674,6 +14900,11 @@ function RdApp() {
           // follow without a reload.
           fetch('/me').then(r=>r.json()).then(setMe).catch(()=>{});
         }
+        else if(msg.event==='free_vod_changed'){
+          // The one free VOD scan was used here or in another tab, or given
+          // back because it failed or was cancelled before finding anything.
+          fetch('/me').then(r=>r.json()).then(setMe).catch(()=>{});
+        }
         else if(msg.event==='billing_changed'){
           // The subscription's state changed and the plan did not: a card
           // started failing, or a failing one went through. Nothing is taken
@@ -14777,6 +15008,13 @@ function RdApp() {
   // the other side would otherwise be added out of sight, since Live Streams
   // lists the side you are on.
   const [streamFocus, setStreamFocus] = useState(null);
+  // Add from the first screen or a live pick, then show the side it streams
+  // on, so a Kick pick made while on Twitch is not added out of sight.
+  const addOnSide = async(login, preset, platform='twitch')=>{
+    const ok = await addStream(login, preset, platform);
+    if (ok && platform!==activePlatform) switchPlatform(platform);
+    return ok;
+  };
   const watchChannel = async(login, platform)=>{
     const ch = String(login||'').toLowerCase();
     const have = Object.values(streams).some(s=>(s.platform||'twitch')===platform && String(s.channel||'').toLowerCase()===ch);
@@ -15108,7 +15346,7 @@ function RdApp() {
   const kickOpen = true;
   if(activePlatform==='kick' && !kickOpen && KICK_BLOCKED.includes(view)) screen=<KickUnderConstruction/>;
   else if(view==='uploads' && !clipTabOn) screen=<UploadsUnderConstruction/>;
-  else if(view==='review') screen=<ReviewScreen {...{streams:platformStreams,scores,clips:platformClips,activePlatform,onApprove:approveClip,onReject:rejectClip,onOpen:setModalClip,onEdit:onEditClip,lost:lostClips,me,onDismissLost:dismissMissNotice,refusals,onDismissRefusal:dismissRefusal,onGoTutorial:()=>setRoute('tutorial'),autopilot,uploadsOn,onOpenAutopilot:openAutopilot}}/>;
+  else if(view==='review') screen=<ReviewScreen {...{streams:platformStreams,scores,profiles,onWatch:watchChannel,clips:platformClips,activePlatform,onApprove:approveClip,onReject:rejectClip,onOpen:setModalClip,onEdit:onEditClip,lost:lostClips,me,onDismissLost:dismissMissNotice,refusals,onDismissRefusal:dismissRefusal,onGoTutorial:()=>setRoute('tutorial'),autopilot,uploadsOn,onOpenAutopilot:openAutopilot}}/>;
   else if(view==='streams') screen=<StreamsScreen {...{streams:platformStreams,scores,profiles,histories,clips:platformClips,activePlatform,onAdd:addStream,onRemove:removeStream,onForce:forceClip,me,clipMarks,
       prefill:addPrefill,onPrefillUsed:()=>setAddPrefill(null),focus:streamFocus,onFocusUsed:()=>setStreamFocus(null),
       onApprove:approveClip,onReject:rejectClip,onOpen:setModalClip,onEdit:onEditClip,onGoReview:()=>setRoute('review')}}/>;
@@ -15181,7 +15419,7 @@ function RdApp() {
     // here because adding a channel reports its errors through flash(), and
     // without it a refused channel on this screen would fail in silence.
     return <>
-      <FirstRun onAdd={addStream} promoteHref={canPromote ? '/?view=promote' : ''}
+      <FirstRun onAdd={addOnSide} promoteHref={canPromote ? '/?view=promote' : ''}
         campaignsHref={canCampaigns ? '/?view=campaigns' : ''}/>
       <RdToast msg={toast}/>
       {needsFoundUs && <FoundUsModal preview={onbPreview} onDone={foundUsDone}/>}

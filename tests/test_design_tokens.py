@@ -441,7 +441,11 @@ def test_the_onboarding_modal_asks_rather_than_explains():
 
 
 def test_first_run_does_one_thing():
-    """One input, one button, one line saying what happens next."""
+    """One input, one button, one line saying what happens next. Since
+    2026-12-16 the live picks sit under it (owner: "build all of them": busy
+    live channels one tap away push the first clip), in their own component;
+    the screen itself still has one input and one button, and no platform
+    switch — the input takes a kick.com link instead."""
     d = _dash()
     assert "function FirstRun(" in d
     assert "Add a channel to watch." in d
@@ -459,7 +463,7 @@ def test_first_run_replaces_the_shell_rather_than_sitting_inside_it():
     # The prefix: a streamer's link to Promote rides along as a second prop.
     # Not "return <FirstRun" since 2026-10-26: the first-run screen is returned
     # together with the found-us question that sits over it.
-    gate = d.index("<FirstRun onAdd={addStream}")
+    gate = d.index("<FirstRun onAdd={addOnSide}")
     shell = d.index("<nav className={'rd-nav'")
     assert gate < shell, "the shell is constructed before the first-run gate"
 
@@ -540,7 +544,7 @@ def test_a_refused_channel_on_first_run_says_why():
     """addStream reports a refusal through flash(), and the toast lives in the
     shell. Without its own toast the first-run screen failed in silence."""
     d = _dash()
-    branch = d[d.index("<FirstRun onAdd={addStream}"):]
+    branch = d[d.index("<FirstRun onAdd={addOnSide}"):]
     branch = branch[:branch.index("</>")]
     assert "<RdToast msg={toast}/>" in branch
 

@@ -987,6 +987,22 @@ def set_review_prompt_state(user_id: str, state: dict) -> None:
             return
 
 
+def set_free_vod_used(user_id: str, at: float | None) -> None:
+    """The one free VOD scan a Free account gets (owner, 2026-12-16: "build
+    all of them including the free vod scan"). `at` is when it was used;
+    None gives it back (a scan that failed or was cancelled before finding
+    anything was not a scan anybody got)."""
+    users = _load()
+    for u in users:
+        if u["id"] == user_id:
+            if at is None:
+                u.pop("free_vod_used_at", None)
+            else:
+                u["free_vod_used_at"] = float(at)
+            _save(users)
+            return
+
+
 # WHEN AN ACCOUNT STARTED PAYING (`paying_since`). Owner, 2026-11-18: "Give me
 # a paying section that shows the different paying users from the different
 # time increments". Nothing recorded it: the record held a status, not the day

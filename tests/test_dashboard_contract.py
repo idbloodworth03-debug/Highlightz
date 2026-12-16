@@ -297,11 +297,17 @@ def test_adding_a_stream_lives_on_live_streams_not_clip_review():
     Review is now purely for judging clips; adding and monitoring channels is
     Live Streams. The add panel must exist in exactly one place, or the split
     is cosmetic.
+
+    One exception since 2026-12-16 (the first clip, pushed): the EMPTY Review
+    of a new account offers live channels, and a pick hands off to Live
+    Streams through watchChannel, the same hand-off a campaign card's Watch
+    uses. Review still never adds a stream itself.
     """
     review = SRC[SRC.index("function ReviewScreen({"):SRC.index("function StreamsScreen({")]
     for gone in ("Add a stream", "Monitor stream", "streams/suggest", "Monitored streams"):
         assert gone not in review, f"Clip Review still owns the add-stream UI ({gone!r})"
     assert "onAdd" not in review, "Clip Review can still add streams"
+    assert "onWatch:watchChannel" in SRC, "the empty Review's live picks must hand off to Live Streams"
 
     streams = SRC[SRC.index("function StreamsScreen({"):SRC.index("function LibraryScreen({")]
     assert "AddStreamPanel" in streams, "Live Streams has no add-stream panel"

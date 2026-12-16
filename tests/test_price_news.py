@@ -126,7 +126,8 @@ def test_the_app_shows_the_new_price_under_upgrade_buttons():
     assert "Upgrade to Pro — $25/month" not in DASHBOARD_HTML
     # Three: the Autopilot tab's own Pro card went with the tab (2026-12-09);
     # the Editor's card pitches both now.
-    assert DASHBOARD_HTML.count("Upgrade to Pro — {((me||{}).prices||{}).pro || '$25/month'}") == 3
+    # Four since 2026-12-16: the card after the one free VOD scan has one too.
+    assert DASHBOARD_HTML.count("Upgrade to Pro — {((me||{}).prices||{}).pro || '$25/month'}") == 4
 
 
 def test_the_search_price_range_tops_out_at_studio():

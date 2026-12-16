@@ -174,6 +174,29 @@ async def fetch_kick_vod_info(slug: str, uuid: str) -> dict:
     return {}
 
 
+async def latest_kick_vod(slug: str) -> dict:
+    """The channel's newest past stream as {url, title, duration}, or {} when
+    it has none listed. For the one-tap "scan their last stream" (owner,
+    2026-12-16), so a new user need not go and find a VOD link."""
+    slug = (slug or "").strip().lower()
+    if not slug:
+        return {}
+    status, body = await _get(f"{SITE}/{slug}/videos")
+    rows = body if isinstance(body, list) else (body or {}).get("data") if isinstance(body, dict) else None
+    if status != 200 or not isinstance(rows, list):
+        return {}
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        video = row.get("video") if isinstance(row.get("video"), dict) else {}
+        uuid = str(video.get("uuid") or "").lower()
+        if uuid and parse_kick_vod(f"https://kick.com/{slug}/videos/{uuid}"):
+            return {"url": f"https://kick.com/{slug}/videos/{uuid}",
+                    "title": str(row.get("session_title") or ""),
+                    "duration": float(row.get("duration") or 0) / 1000.0}
+    return {}
+
+
 class _Pace:
     """At most `rate` requests a second, however many workers ask; slower
     after a refusal, a step faster after a run of answers."""
