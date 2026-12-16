@@ -4,7 +4,7 @@ Owner, 2026-12-09: "lets try vyro and if you can do it put it right below
 reach". Vyro (vyro.com, MrBeast's clipping marketplace) has no public feed;
 third-party write-ups say its homepage lists live campaigns, while app.vyro.com
 is the signed-in app. The dev container cannot reach it, so this asks the
-server, as scripts/reach_campaigns_check.py and clipt_campaigns_check.py did:
+server, as scripts/reach_campaigns_check.py did:
 
   1. Which page, if any, shows the campaigns to a signed-out visitor, and
      where in it they sit (embedded JSON, the Next.js payload, or links)?
@@ -37,7 +37,7 @@ PAGES = (
 ROBOTS = ("https://vyro.com/robots.txt", "https://app.vyro.com/robots.txt")
 TERMS = ("https://vyro.com/terms", "https://vyro.com/terms-of-service", "https://vyro.com/legal/terms",
          "https://vyro.com/tos")
-# The same name the Reach and Clipt readers send.
+# The same name the Reach reader sends.
 UA = "Mozilla/5.0 (compatible; HighlightzCampaigns/1.0; +https://highlightz.app)"
 
 

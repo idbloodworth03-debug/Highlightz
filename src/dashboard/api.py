@@ -11219,32 +11219,6 @@ async def reach_campaigns_task() -> None:
         await asyncio.sleep(reach.REFRESH_S)
 
 
-# Clipt's open campaigns, under Reach's (owner, 2026-12-09: "add the to our
-# marketplace if possible to give our clippers even more options to pick
-# from"). Read from Clipt's public list every 30 minutes by
-# clipt_campaigns_task (src/campaigns/clipt.py). Declared before
-# /campaigns/{campaign_id}, which would otherwise take "clipt" as an id.
-@app.get("/campaigns/clipt")
-async def clipt_campaigns(request: Request):
-    from src.campaigns import clipt
-    _campaign_viewer(request)
-    return clipt.rows()
-
-
-async def clipt_campaigns_task() -> None:
-    """Reads Clipt's list now and every 30 minutes (started from src/main.py);
-    tells every open marketplace when what it shows changed."""
-    from src.campaigns import clipt
-    clipt.load()
-    while True:
-        try:
-            if await clipt.refresh():
-                await broadcast({"event": "clipt_campaigns_changed"}, user_id=None)
-        except Exception as exc:                       # never kill the loop
-            log.info("clipt_campaigns_error", error=str(exc)[:200])
-        await asyncio.sleep(clipt.REFRESH_S)
-
-
 @app.get("/campaigns/{campaign_id}")
 async def get_campaign(request: Request, campaign_id: str):
     from src import campaigns as camp

@@ -13348,7 +13348,7 @@ function MarketTabs({ tab, onGo, canCampaigns, canPromote }) {
   );
 }
 
-function CampaignsScreen({ campaigns, reach, clipt = null, watching, onWatch, onFind, onPostFor, canPost, postingOpen, flash, onRefresh, openRequest, onOpened, tabs = null }) {
+function CampaignsScreen({ campaigns, reach, watching, onWatch, onFind, onPostFor, canPost, postingOpen, flash, onRefresh, openRequest, onOpened, tabs = null }) {
   const [show, setShow] = useState('open');     // which statuses the grid lists
   const [openId, setOpenId] = useState(null);
   // Sent here to one campaign (an announcement's "See the campaign"): open
@@ -13392,7 +13392,6 @@ function CampaignsScreen({ campaigns, reach, clipt = null, watching, onWatch, on
               <span>{rows.length ? 'Try another filter.' : 'New campaigns appear here the moment they are announced.'}</span></div>
           : <div className="cmp-grid">{shown.map(c => <CampaignCard key={c.id} c={c} onOpen={setOpenId}/>)}</div>}
         {(show === 'open' || show === 'live') && <ReachCampaigns data={reach} watching={watching} onWatch={onWatch} onFind={onFind}/>}
-        {(show === 'open' || show === 'live') && <CliptCampaigns data={clipt}/>}
       </div>
     </div>
   );
@@ -13480,67 +13479,6 @@ function ReachCampaigns({ data, watching, onWatch, onFind }) {
                         <Icon name="search" size={12}/>Find {r.find}</button>
                     : null}
                 <a className="rch-go" href={r.url} target="_blank" rel="noopener noreferrer">Rules &amp; join on Reach <Icon name="link" size={12}/></a>
-              </div>
-            </div>
-          </div>))}
-      </div>
-    </section>
-  );
-}
-
-// CLIPT, UNDER REACH (owner, 2026-12-09: "add the to our marketplace if
-// possible to give our clippers even more options to pick from", then "one
-// problem is there is only a few gamers on here so make sure it is known").
-// Read from Clipt's public list every 30 minutes on the server
-// (src/campaigns/clipt.py); nothing shows when that read is stale or empty.
-// Clipt's campaigns are mostly music, brands and creators' videos, so the
-// one small line says so, the ones built on streams or games carry a Gaming
-// label and come first. Each card goes to the campaign on Clipt, where it is
-// joined and paid. The picture is the campaign page's own share image; a card
-// without one has no picture header, since an empty one read as a placeholder.
-// A pay rate in cents the way Clipt writes it: "$1.25", "$0.50", "$1".
-const cliptRate = n => '$' + (n % 1 ? Number(n).toFixed(2) : String(n));
-function CliptCampaigns({ data }) {
-  const rows = ((data && data.rows) || []).map((r, i) => ({...r, i}))
-    .sort((a, b) => (b.gaming ? 1 : 0) - (a.gaming ? 1 : 0) || a.i - b.i);
-  if (!rows.length) return null;
-  const gaming = rows.filter(r => r.gaming).length;
-  return (
-    <section className="rch">
-      <div className="cmp-top">
-        <div>
-          <h3>Paying now on Clipt</h3>
-          <p className="cmp-muted">Open clipping campaigns on Clipt, another clipping marketplace. They pay for the views
-            your clips get; you join and submit on Clipt.</p>
-        </div>
-        <span className="rch-when">{rows.length} open · checked {reachAgo(data.checked_at)}</span>
-      </div>
-      <p className="rch-note">
-        {gaming === 0 ? "None of these are gaming or stream campaigns right now: they are music, brands and creators' videos."
-          : "Most of these are not gaming or streams: the " + (gaming === 1 ? "one that is says" : gaming + " that are say") + " Gaming."}
-        {" "}Make sure to check each campaign's rules on Clipt before you post to it.</p>
-      <div className="cmp-grid">
-        {rows.map(r => (
-          <div key={r.url} className="cmp-card rch-card clp-card">
-            {/* The campaign's own share image, from Clipt (src/campaigns/clipt.py),
-                loaded with no referrer. No picture, or one that fails to load:
-                no header at all, since an empty one reads as a placeholder. */}
-            {r.image && <a className="cmp-img rch-img" href={r.url} target="_blank" rel="noopener noreferrer" tabIndex={-1} aria-hidden="true">
-              <img src={r.image} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer"
-                onError={e => { e.currentTarget.parentElement.style.display = 'none'; }}/>
-              <span className="cmp-status live">Open</span>
-            </a>}
-            <div className="cmp-body">
-              <span className="rch-on">On Clipt</span>
-              <a className="cmp-title rch-title" href={r.url} target="_blank" rel="noopener noreferrer">{r.title}</a>
-              <div className="cmp-meta">
-                {r.budget != null && <><span className="cmp-pool">{campMoney(r.budget)}</span><span>budget</span></>}
-                {r.rate != null && <>{r.budget != null && <span className="cmp-dot"/>}<span>{cliptRate(r.rate)} per 1,000 views</span></>}
-              </div>
-              {r.about && <p className="clp-about">{r.about}</p>}
-              {r.gaming && <div className="cmp-streamers"><span className="cmp-chip clp-game">Gaming</span></div>}
-              <div className="rch-acts">
-                <a className="rch-go" href={r.url} target="_blank" rel="noopener noreferrer">Rules &amp; join on Clipt <Icon name="link" size={12}/></a>
               </div>
             </div>
           </div>))}
@@ -14334,12 +14272,6 @@ function RdApp() {
   const refetchReach = useCallback(()=>{
     fetch('/campaigns/reach').then(r=>r.ok?r.json():null).then(d=>{ if(d) setReachCamps(d); }).catch(()=>{});
   },[]);
-  // And Clipt's (src/campaigns/clipt.py), the same way: with the marketplace,
-  // in refetchAll, and again on clipt_campaigns_changed.
-  const [cliptCamps, setCliptCamps] = useState(null);
-  const refetchClipt = useCallback(()=>{
-    fetch('/campaigns/clipt').then(r=>r.ok?r.json():null).then(d=>{ if(d) setCliptCamps(d); }).catch(()=>{});
-  },[]);
   // Every channel this account watches, on either platform, for the
   // campaign cards' "Watching" (it follows streams, which is live).
   const watchingSet = new Set(Object.values(streams).map(s=>
@@ -14352,7 +14284,6 @@ function RdApp() {
   canCampaignsRef.current = canCampaigns;
   useEffect(()=>{ if(canCampaigns && campaigns === null) refetchCampaigns(); },[canCampaigns]);
   useEffect(()=>{ if(canCampaigns && reachCamps === null) refetchReach(); },[canCampaigns]);
-  useEffect(()=>{ if(canCampaigns && cliptCamps === null) refetchClipt(); },[canCampaigns]);
   // "See the campaign" on an announcement (popup or bell): the Campaigns tab,
   // opened on that campaign's page. Null for an account that cannot see the
   // marketplace, so those buttons are not offered to it.
@@ -14513,7 +14444,7 @@ function RdApp() {
       if(!data) return;
       setMe(data);
       if(canPublishFor(data)) refetchPublishing();
-      if(canCampaignsFor(data)) { refetchCampaigns(); refetchReach(); refetchClipt(); }
+      if(canCampaignsFor(data)) { refetchCampaigns(); refetchReach(); }
       if(canPromoteFor(data)) refetchPromo();
       // An account that signed up with Kick starts on Kick, unless it has
       // already chosen a platform in this browser.
@@ -14924,11 +14855,6 @@ function RdApp() {
           // every socket with no payload; only accounts that can see the
           // marketplace re-read it.
           if(canCampaignsRef.current) refetchReach();
-        }
-        else if(msg.event==='clipt_campaigns_changed'){
-          // Clipt's list was read again and something on it changed. Sent to
-          // every socket with no payload, like Reach's.
-          if(canCampaignsRef.current) refetchClipt();
         }
         else if(msg.event==='campaign_join_count'){
           // Someone joined a campaign: the new number of clippers in it, for
@@ -15352,7 +15278,7 @@ function RdApp() {
       onApprove:approveClip,onReject:rejectClip,onOpen:setModalClip,onEdit:onEditClip,onGoReview:()=>setRoute('review')}}/>;
   else if(view==='library') screen=<LibraryScreen {...{clips:platformClips,onOpen:setModalClip,onDelete:deleteClip,onEdit:onEditClip,onPost:onPostClip,onGoReview:()=>setRoute('review'),banner:postForBanner,
       uploadsOn,editorOn,queue,onEditUpload:clipTabOn?(u=>{ setEditorTarget(u); setRoute('uploads'); }):null}}/>;
-  else if(view==='marketplace' && mTab==='campaigns') screen=<CampaignsScreen campaigns={campaigns} reach={reachCamps} clipt={cliptCamps} watching={watchingSet}
+  else if(view==='marketplace' && mTab==='campaigns') screen=<CampaignsScreen campaigns={campaigns} reach={reachCamps} watching={watchingSet}
       onWatch={watchChannel}
       onFind={name=>{ setAddPrefill({q: name, at: Date.now()}); setRoute('streams'); }}
       canPost={!!onPostClip} postingOpen={uploadsOn}

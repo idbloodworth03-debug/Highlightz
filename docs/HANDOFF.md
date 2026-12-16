@@ -13514,7 +13514,17 @@ Checked in Chromium, signed in on a throwaway local admin: nav, switch on and
 off, Settings, both old ways in, phone width, no console errors.
 Tests: `tests/test_autopilot_label.py` (section, ways in, old route).
 
-## Campaigns marketplace: Clipt's open campaigns under Reach's (2026-12-09)
+## Campaigns marketplace: Clipt's open campaigns under Reach's (2026-12-09) — REMOVED 2026-12-16
+
+**Removed (owner, 2026-12-16: "in the marketplace lets remove the clipt
+section their campagins are lame get rid of all of it").** Gone: the "Paying
+now on Clipt" section, `GET /campaigns/clipt`, `clipt_campaigns_task` (no
+longer started in `src/main.py`), `src/campaigns/clipt.py`, the
+`clipt_campaigns_changed` event and its handler, `refetchClipt` in
+`refetchAll`, `scripts/clipt_campaigns_check.py` and its tests. Nothing reads
+or writes `clipt_campaigns.json` any more; the old file on the server is
+harmless and can be deleted. What follows is the history of what it was.
+
 
 Owner: "I found a site called clipt.ai that runs some campaigns they look
 smaller so it could be a good idea to add the to our marketplace", then
