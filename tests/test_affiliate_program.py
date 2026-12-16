@@ -164,3 +164,14 @@ def test_the_page_is_public_and_in_every_footer(client):
     from src.dashboard import api
     assert '<a href="/affiliates">Affiliates</a>' in api.render_landing()
     assert '<a href="/affiliates">Affiliates</a>' in client.get("/compare").text
+
+
+def test_the_page_is_in_every_top_bar(client):
+    """Owner, 2026-12-16: "add it to the top menu bar"."""
+    client.cookies.clear()
+    from src.dashboard import api
+    tab = '<a href="/affiliates" class="nav-link">Affiliates</a>'
+    assert tab in api.render_landing()
+    for path in ("/compare", "/tutorial", "/blog", "/tos"):
+        assert tab in client.get(path).text, path
+    assert '<a href="/affiliates" class="nav-link on" aria-current="page">Affiliates</a>' in client.get("/affiliates").text

@@ -12717,7 +12717,8 @@ async def affiliates_page(request: Request):
     from src.dashboard.affiliates_html import render
     from src.dashboard.site_nav import campaigns_tab
     _capture_ref(request)
-    return HTMLResponse(campaigns_tab(render(signed_in=_signed_in(request)), signed_in=_signed_in(request)))
+    return HTMLResponse(campaigns_tab(render(signed_in=_signed_in(request)), signed_in=_signed_in(request),
+                                      aff_current=True))
 
 
 async def bot_page(request: Request):
@@ -14331,7 +14332,7 @@ LANDING_HTML = """<!DOCTYPE html>
      the room allows (the links collapse at 1240). `.nav .nav-right .btn`
      rather than `.nav .btn`: that rule comes later in the sheet and would
      otherwise win. */
-  @media(min-width:1480px){
+  @media(min-width:1600px){
     .nav{padding:16px 32px 24px;gap:24px}
     .nav-logo{gap:12px}
     .nav-logo img{height:28px}
@@ -14341,6 +14342,10 @@ LANDING_HTML = """<!DOCTYPE html>
     .nav-right{gap:12px}
     .nav .nav-right .btn{font-size:16px;padding:12px 24px}
   }
+  /* Affiliates joined the bar (2026-12-16): between the collapse and the wide
+     bar the links sit closer, and the wide bar starts at 1600 (it needs about
+     1570px at reading size now). */
+  @media(max-width:1599px){ .nav-links{gap:0;margin-left:8px} .nav-link{padding:8px 8px} }
   @media(max-width:1240px){ .nav-links{display:none} }
   @media(max-width:700px){
     .nav{padding:12px 16px 16px;gap:8px}
@@ -17989,7 +17994,7 @@ _LEGAL_STYLE = """
      needs 1457px at this size and 1216px at the one above, where the links
      collapse at 1240. `.nav .nav-right .btn` rather than `.nav .btn`: that
      rule comes later in the sheet and would otherwise win. */
-  @media(min-width:1480px){
+  @media(min-width:1600px){
     .nav{padding:16px 32px 24px;gap:24px}
     .nav-logo{gap:12px}
     .nav-logo img{height:28px}
@@ -17999,6 +18004,10 @@ _LEGAL_STYLE = """
     .nav-right{gap:12px}
     .nav .nav-right .btn{font-size:16px;padding:12px 24px}
   }
+  /* Affiliates joined the bar (2026-12-16): between the collapse and the wide
+     bar the links sit closer, and the wide bar starts at 1600 (it needs about
+     1570px at reading size now). */
+  @media(max-width:1599px){ .nav-links{gap:0;margin-left:8px} .nav-link{padding:8px 8px} }
   @media(max-width:1240px){ .nav-links{display:none} }
   @media(max-width:700px){ .nav-logo span{display:none} .footer .fl{margin-left:0} }
   @media(prefers-reduced-motion:reduce){ html{scroll-behavior:auto} }

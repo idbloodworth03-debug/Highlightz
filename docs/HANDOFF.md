@@ -13744,5 +13744,11 @@ $25, PAYOUT_METHOD PayPal.** The page, the portal, Settings (`/me
   `affiliate_payout_email` (private: the affiliate and the admin only).
 - Settings → Account has an "Earn with Highlightz" card (new tab, so the
   dashboard's socket survives).
+- **In every top bar too** (owner, same day: "add it to the top menu bar"):
+  `site_nav.AFF_TAB` at the NAV marker after Campaigns, marked current on
+  /affiliates. To fit, the links sit closer from 1241 to 1599px and the wide
+  reading-size bar starts at 1600 (was 1480; it needs ~1570px now), in all
+  three copies of the bar's CSS (landing, legal shell, tutorial BASE_CSS).
+  Measured: nothing touches or passes the right edge from 1241 to 1920.
 - Tests: `tests/test_affiliate_program.py`; /affiliates added to the public
   surface and SEO lists.

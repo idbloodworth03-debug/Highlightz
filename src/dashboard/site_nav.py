@@ -19,10 +19,14 @@ NAV_TAB = '<a href="/promote" class="nav-link">Campaigns</a>'
 NAV_TAB_ON = '<a href="/promote" class="nav-link on" aria-current="page">Campaigns</a>'
 FOOT_LINK = '<a href="/promote">Campaigns</a>'
 AFF_LINK = '<a href="/affiliates">Affiliates</a>'
+# In the bar too (owner, 2026-12-16: "add it to the top menu bar"), after
+# Campaigns, on every public page; marked current on /affiliates itself.
+AFF_TAB = '<a href="/affiliates" class="nav-link">Affiliates</a>'
+AFF_TAB_ON = '<a href="/affiliates" class="nav-link on" aria-current="page">Affiliates</a>'
 
 
 def campaigns_tab(html: str, *, current: bool = False, show: bool | None = None,
-                  signed_in: bool = False) -> str:
+                  signed_in: bool = False, aff_current: bool = False) -> str:
     """`html` with the Campaigns tab in its bar and footer, or without it.
     `current` marks it as the page being read (only /promote); `show` forces
     it either way (an admin previewing /promote before launch). `signed_in`:
@@ -31,7 +35,8 @@ def campaigns_tab(html: str, *, current: bool = False, show: bool | None = None,
     nav = (NAV_TAB_ON if current else NAV_TAB) if show else ""
     # The affiliate programme rides the same footer marker (2026-12-16), on
     # every public page whether or not Campaigns is open.
-    html = html.replace(NAV_MARK, nav).replace(FOOT_MARK, (FOOT_LINK if show else "") + AFF_LINK)
+    html = (html.replace(NAV_MARK, nav + (AFF_TAB_ON if aff_current else AFF_TAB))
+                .replace(FOOT_MARK, (FOOT_LINK if show else "") + AFF_LINK))
     return for_visitor(html, signed_in)
 
 

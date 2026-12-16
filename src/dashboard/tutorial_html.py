@@ -255,7 +255,7 @@ _CSS = """
      the room allows (the links collapse at 1240). `.nav .nav-right .btn`
      rather than `.nav .btn`: that rule comes later in the sheet and would
      otherwise win. */
-  @media(min-width:1480px){
+  @media(min-width:1600px){
     .nav{padding:16px 32px 24px;gap:24px}
     .nav-logo{gap:12px}
     .nav-logo img{height:28px}
@@ -267,6 +267,10 @@ _CSS = """
   }
   /* 1240, the landing page's number: the bar needs 1216px with its links on
      one line since the Campaigns tab joined it. */
+  /* Affiliates joined the bar (2026-12-16): between the collapse and the wide
+     bar the links sit closer, and the wide bar starts at 1600 (it needs about
+     1570px at reading size now). */
+  @media(max-width:1599px){ .nav-links{gap:0;margin-left:8px} .nav-link{padding:8px 8px} }
   @media(max-width:1240px){
     .nav-links{display:none}
   }
