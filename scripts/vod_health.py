@@ -5,7 +5,7 @@ working the best". Before anything is changed, this collects the facts that
 only production has. It changes nothing: it reads the journal, and scans a
 short stretch of a real Twitch and a real Kick VOD without saving anything.
 
-    venv/bin/python scripts/vod_health.py            # last 30 days of scans + live checks
+    venv/bin/python scripts/vod_health.py            # last 14 days of scans + live checks
     venv/bin/python scripts/vod_health.py --days=7
     venv/bin/python scripts/vod_health.py --no-live  # the journal only
 
@@ -30,7 +30,9 @@ from datetime import datetime
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-DAYS = 30
+DAYS = 14
+JOURNAL_SECS = 180      # the box is small and the journal is big: stop reading after this
+PATTERN = r"vod_(analysis|gql|cancelled|percentile|moments)|kick_vod_(chat_refused|list_unusable)"
 for a in sys.argv[1:]:
     if a.startswith("--days="):
         DAYS = int(a.split("=", 1)[1])
@@ -48,12 +50,34 @@ def journal():
     print("=" * 72)
     print(f"1. SCANS PEOPLE RAN (last {DAYS} days, from the journal)")
     print("=" * 72)
-    try:
-        out = subprocess.run(["journalctl", "-u", "highlightz", "--since", f"{DAYS} days ago",
-                              "-o", "cat", "--no-pager"], capture_output=True, text=True, timeout=300).stdout
-    except Exception as exc:
-        print(f"  could not read the journal: {exc}")
-        return
+    # journalctl filters by pattern itself (-g), niced, streamed, and cut off
+    # after JOURNAL_SECS: the first version read the whole month into memory
+    # and timed out after five minutes on this box. Without -g support it
+    # falls back to grep.
+    print(f"  reading the journal (up to {JOURNAL_SECS // 60} min) ...", flush=True)
+    base = ["nice", "-n", "15", "journalctl", "-u", "highlightz", "--since", f"{DAYS} days ago", "-o", "cat", "--no-pager"]
+    lines, partial = [], False
+    for cmd, shell in ((base + ["-g", PATTERN], False),
+                       (" ".join(base) + f" | grep -E '{PATTERN}'", True)):
+        try:
+            proc = subprocess.Popen(cmd, shell=shell, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        except Exception as exc:
+            print(f"  could not read the journal: {exc}")
+            return
+        deadline = time.time() + JOURNAL_SECS
+        for line in proc.stdout:
+            lines.append(line)
+            if time.time() > deadline:
+                partial = True
+                proc.kill()
+                break
+        proc.wait()
+        err = proc.stderr.read() if proc.stderr else ""
+        if lines or partial or (proc.returncode in (0, 1) and "pattern" not in err.lower()):
+            break
+    if partial:
+        print(f"  (stopped after {JOURNAL_SECS // 60} min: what follows is the part read so far)")
+    out = "".join(lines)
     want = {"vod_analysis_started", "vod_analysis_complete", "vod_analysis_error", "vod_gql_failed",
             "vod_gql_parse_error", "kick_vod_chat_refused", "kick_vod_list_unusable", "vod_percentile_topup",
             "vod_cancelled", "vod_moments_trimmed"}
@@ -130,24 +154,26 @@ async def _twitch_vod():
 def twitch_live():
     print()
     print("=" * 72)
-    print("2. TWITCH, LIVE: the first 20 minutes of a busy channel's latest VOD")
+    print("2. TWITCH, LIVE: the first 10 minutes of a busy channel's latest VOD")
     print("=" * 72)
     login, v = asyncio.run(_twitch_vod())
     if not v:
         print("  could not find a busy channel with a VOD (Twitch credentials?)")
         return
-    print(f"  channel {login}: {v['url']}  ({v['duration'] / 3600:.1f} h)")
+    from config.settings import settings
+    print(f"  channel {login}: {v['url']}  ({v['duration'] / 3600:.1f} h)   VOD audio pass: {'ON' if settings.vod_audio_enabled else 'off'}")
+    print("  scanning now; its own progress lines follow, with the time since it started ...", flush=True)
     t = time.time()
-    r = subprocess.run([sys.executable, str(ROOT / "scripts/verify_vod_scan.py"), v["url"], "--minutes=20"],
-                       capture_output=True, text=True, timeout=1800)
+    # Streamed, not captured: the first version showed nothing until the end,
+    # which looked like a hang.
+    proc = subprocess.Popen(["nice", "-n", "10", sys.executable, "-u", str(ROOT / "scripts/verify_vod_scan.py"),
+                             v["url"], "--minutes=10"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    for line in proc.stdout:
+        if line.strip() and not line.startswith("="):
+            print(f"  [{time.time() - t:5.0f}s] {line.rstrip()}", flush=True)
+    proc.wait()
     took = time.time() - t
-    keep = [l for l in r.stdout.splitlines() if l.strip().startswith(("PASS", "FAIL", "..")) or "score=" in l
-            or "VOD SCANNER" in l or "VOD:" in l]
-    for l in keep:
-        print("  " + l.strip())
-    if r.returncode != 0 and r.stderr:
-        print("  stderr: " + r.stderr.strip().splitlines()[-1][:200])
-    print(f"  20 minutes of VOD took {took:.0f} s, so about {took * 3 / 60:.1f} min per hour of a stream this busy")
+    print(f"  10 minutes of VOD took {took:.0f} s, so about {took * 6 / 60:.1f} min per hour of a stream this busy")
 
 
 async def _kick():
@@ -179,10 +205,14 @@ def kick_live():
     print("=" * 72)
     print("3. KICK, LIVE: the first 10 minutes of a busy channel's latest VOD chat")
     print("=" * 72)
+    print("  finding a busy Kick channel with a VOD ...", flush=True)
     asyncio.run(_kick())
 
 
-journal()
+try:
+    journal()
+except KeyboardInterrupt:
+    print("  (journal skipped)")
 if LIVE:
     try:
         twitch_live()
