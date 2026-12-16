@@ -173,3 +173,100 @@ def test_youtube_is_not_offered_to_users_yet():
     # Switched on only after scripts/youtube_live_check.py passes on the server.
     from src.dashboard import api
     assert "youtube" not in api._VALID_PLATFORMS
+
+
+# ── Signed in with a spare account (owner, 2026-12-16: "Try a spare account"),
+# after the first check on prod was refused by YouTube's bot check. ─────────
+
+COOKIES_TXT = (
+    "# Netscape HTTP Cookie File\n"
+    "# This is a generated file! Do not edit.\n"
+    "\n"
+    ".youtube.com\tTRUE\t/\tTRUE\t1900000000\tSID\tsid-value\n"
+    "#HttpOnly_.youtube.com\tTRUE\t/\tTRUE\t1900000000\t__Secure-3PSID\tpsid\n"
+    ".youtube.com\tTRUE\t/\tTRUE\t1900000000\tSAPISID\tsap/isid\n"
+    ".youtube.com TRUE / TRUE 1900000000 PREF f6=40000000\n"
+    ".google.com\tTRUE\t/\tTRUE\t1900000000\tNID\tnot-ours\n"
+)
+
+
+def test_a_cookies_file_is_read_for_youtube_only():
+    c = Y.parse_cookies_txt(COOKIES_TXT)
+    assert c == {"SID": "sid-value", "__Secure-3PSID": "psid", "SAPISID": "sap/isid", "PREF": "f6=40000000"}
+    assert Y.is_signed_in(c) and not Y.is_signed_in({"PREF": "x"})
+    assert Y.parse_cookies_txt("hello\nnot a cookie file") == {}
+
+
+def test_saved_cookies_go_with_every_request(tmp_path, monkeypatch):
+    from config.settings import settings
+    f = tmp_path / "yc.txt"
+    monkeypatch.setattr(settings, "youtube_cookies_file", str(f))
+    assert Y.load_cookies() == {} and Y.request_cookies() == Y.COOKIES, "signed out without a file"
+    f.write_text(COOKIES_TXT)
+    sent = Y.request_cookies()
+    assert sent["SID"] == "sid-value" and sent["SOCS"] == "CAI"
+
+    async def jar():
+        p = Y.YouTubePlatform()
+        s = await p._ensure_session()
+        names = {c.key for c in s.cookie_jar}
+        await p.close()
+        return names
+    assert {"SID", "SAPISID", "CONSENT"} <= asyncio.run(jar())
+
+
+def test_the_signed_in_api_header():
+    import hashlib
+    h = Y.auth_headers({"SAPISID": "abc"})
+    ts, digest = h["Authorization"].split(" ", 1)[1].split("_")
+    assert digest == hashlib.sha1(f"{ts} abc https://www.youtube.com".encode()).hexdigest()
+    assert h["X-Origin"] == "https://www.youtube.com" and Y.auth_headers({"SID": "x"}) == {}
+
+
+def test_streamlink_gets_the_cookies_in_a_private_file(tmp_path):
+    import os
+    p = Y.streamlink_config({"SID": "s", "PREF": "f6=4"}, tmp_path / "sl.conf")
+    assert p.read_text() == "http-cookie=SID=s\nhttp-cookie=PREF=f6=4\n"
+    assert os.stat(p).st_mode & 0o077 == 0, "owner-only"
+
+
+def _signin():
+    import importlib.util
+    import pathlib
+    spec = importlib.util.spec_from_file_location(
+        "youtube_signin", pathlib.Path(__file__).resolve().parent.parent / "scripts" / "youtube_signin.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_the_paste_ends_after_the_cookies_not_at_the_header_gap():
+    import io
+    S = _signin()
+    text = S.read_paste(io.StringIO(COOKIES_TXT + "\nthis line is after the paste\n"))
+    assert "SAPISID" in text and "after the paste" not in text
+    assert "NID" in S.read_paste(io.StringIO(COOKIES_TXT)), "end of input ends it too"
+
+
+def test_signin_refuses_what_is_not_a_signed_in_export(tmp_path, monkeypatch):
+    import io
+    import os
+    from config.settings import settings
+    S = _signin()
+    assert S.check("just some words")[1], "not a cookies file"
+    signed_out = ".youtube.com\tTRUE\t/\tTRUE\t1900000000\tPREF\tx\n"
+    assert "NOT signed in" in S.check(signed_out)[1][0]
+    f = tmp_path / "yc.txt"
+    monkeypatch.setattr(settings, "youtube_cookies_file", str(f))
+    monkeypatch.setattr("sys.stdin", io.StringIO(signed_out))
+    with pytest.raises(SystemExit):
+        S.main()
+    assert not f.exists(), "a refusal writes nothing"
+    monkeypatch.setattr("sys.stdin", io.StringIO(COOKIES_TXT))
+    S.main()
+    assert f.read_text() == COOKIES_TXT and os.stat(f).st_mode & 0o007 == 0, "not world-readable"
+
+
+def test_the_cookies_file_is_never_committed():
+    import pathlib
+    assert "youtube_cookies.txt" in (pathlib.Path(__file__).resolve().parent.parent / ".gitignore").read_text()

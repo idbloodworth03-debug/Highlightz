@@ -13828,3 +13828,27 @@ so nothing here has touched the real site yet.
   only changes once it works on prod. If the check says blocked, the options
   are cookies from a signed-in account or a residential proxy: the owner's
   call, not ours.
+
+### YouTube Live, step 1b: the check was refused; signing in with a spare account
+
+The first prod run: `@LofiGirl: blocked (Sign in to confirm you're not a
+bot)`. Options given to the owner (spare account's cookies, a paid proxy, or
+leave YouTube out); the owner chose "Try a spare account".
+
+- `scripts/youtube_signin.py`: asks for the cookies.txt exported from a
+  browser signed in to a SPARE Google account (never the one connected for
+  Shorts posting), refuses ("NOTHING WAS CHANGED") anything that is not a
+  signed-in youtube.com export, and saves it to `settings.youtube_cookies_file`
+  (default `youtube_cookies.txt` at the repo root, `640 root:highlightz`,
+  gitignored: it is a sign-in, treat it like `.env`). Never prints a cookie.
+- `youtube.py`: `load_cookies()` (re-read when the file changes),
+  `request_cookies()` on every page request, `auth_headers()` (SAPISIDHASH)
+  on the chat API, `streamlink_config()` writes them to an owner-only
+  streamlink `--config` file so they never show in `ps`.
+- The check prints "Signed in: yes/no" first and uses the cookies in all
+  three steps. Owner's steps: new Google account; Chrome extension "Get
+  cookies.txt LOCALLY" allowed in Incognito; sign in to youtube.com in an
+  Incognito window; export; close the window WITHOUT signing out (signing
+  out kills the cookies); paste the file into youtube_signin.py.
+- Sign-ins expire (weeks): when the check or, later, the service logs
+  `youtube_blocked`, the fix is a fresh export through the same script.

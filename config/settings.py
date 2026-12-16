@@ -198,6 +198,11 @@ class Settings(BaseSettings):
 
     # YouTube
     youtube_api_key: str = ""
+    # A spare YouTube account's sign-in cookies (Netscape cookies.txt), which
+    # get this server past YouTube's "not a bot" check (2026-12-16). Written
+    # by scripts/youtube_signin.py; relative paths are from the repo root.
+    # Never committed (.gitignore).
+    youtube_cookies_file: str = "youtube_cookies.txt"
 
     # Redis
     redis_url: str = "redis://localhost:6379/0"

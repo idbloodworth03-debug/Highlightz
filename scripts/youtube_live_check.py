@@ -13,6 +13,9 @@ that is live around the clock:
 
 Changes nothing and needs no restart. Takes about a minute. An optional
 argument checks a channel of your own (an @handle or a UC... channel id).
+
+Signed in (2026-12-16): when scripts/youtube_signin.py has saved a spare
+account's cookies, every step sends them, and the first line says so.
 """
 
 import asyncio
@@ -73,14 +76,21 @@ def streamlink_bin():
 
 def step_video(video_id):
     from config.settings import settings
+    from src.ingestion.platform.youtube import load_cookies, streamlink_config
     sl = streamlink_bin()
     if not sl:
         say("   streamlink is not installed where the server looks for it")
         return False
     url = f"https://www.youtube.com/watch?v={video_id}"
-    out = pathlib.Path(tempfile.mkdtemp()) / "yt.ts"
-    cmd = [sl, "--loglevel", "warning", "--hls-duration", "00:00:12",
-           "-o", str(out), url, settings.clip_capture_quality]
+    work = pathlib.Path(tempfile.mkdtemp())
+    out = work / "yt.ts"
+    cmd = [sl]
+    cookies = load_cookies()
+    if cookies:
+        # In a file, not on the command line, where `ps` would show them.
+        cmd += ["--config", str(streamlink_config(cookies, work / "streamlink.conf"))]
+    cmd += ["--loglevel", "warning", "--hls-duration", "00:00:12",
+            "-o", str(out), url, settings.clip_capture_quality]
     t0 = time.time()
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=90)
@@ -88,7 +98,7 @@ def step_video(video_id):
         say("   streamlink ran for 90 seconds without finishing")
         return False
     size = out.stat().st_size if out.exists() else 0
-    shutil.rmtree(out.parent, ignore_errors=True)
+    shutil.rmtree(work, ignore_errors=True)
     if size > 100_000:
         say(f"   recorded {size / 1e6:.1f} MB in {time.time() - t0:.0f} s (quality {settings.clip_capture_quality})")
         return True
@@ -124,8 +134,16 @@ async def step_chat(video_id, seconds=20):
 
 
 async def main():
+    from src.ingestion.platform.youtube import cookies_path, is_signed_in, load_cookies
     channels = [a.lstrip("@") for a in sys.argv[1:]] or ALWAYS_LIVE
     say("YouTube Live check, run from this server")
+    cookies = load_cookies()
+    if cookies and is_signed_in(cookies):
+        say(f"Signed in: yes, with the spare account's cookies ({len(cookies)} of them)")
+    elif cookies:
+        say("Signed in: NO. The saved cookies are from a signed-out browser: run youtube_signin.py again")
+    else:
+        say(f"Signed in: no (no cookies saved at {cookies_path()})")
     say()
     say("1. The live page")
     page, problem = await step_page(channels)
@@ -134,8 +152,11 @@ async def main():
         if problem and problem["state"] == "unreachable":
             say("RESULT: this server could not reach YouTube at all. Paste this to Claude.")
         elif problem and problem["state"] == "blocked":
-            say("RESULT: YouTube is refusing this server (its bot check).")
-            say("YouTube Live cannot be watched from here as things stand. Paste this to Claude.")
+            if cookies:
+                say("RESULT: YouTube is refusing this server even signed in. Paste this to Claude.")
+            else:
+                say("RESULT: YouTube is refusing this server (its bot check).")
+                say("YouTube Live cannot be watched from here as things stand. Paste this to Claude.")
         elif problem:
             say("RESULT: the page came back in a shape the code does not read. Paste this to Claude.")
         else:

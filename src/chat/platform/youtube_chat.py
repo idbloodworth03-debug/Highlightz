@@ -30,7 +30,7 @@ from typing import Awaitable, Callable
 import aiohttp
 import structlog
 
-from src.ingestion.platform.youtube import COOKIES, HEADERS, json_after
+from src.ingestion.platform.youtube import HEADERS, auth_headers, json_after, request_cookies
 
 log = structlog.get_logger(__name__)
 
@@ -142,6 +142,7 @@ class YouTubeChatMonitor:
         self.hype_cb = hype_cb
         self._running = False
         self._session: aiohttp.ClientSession | None = None
+        self._cookies: dict[str, str] = {}
         self.received = 0          # messages seen, for the server check script
 
     async def _open(self) -> dict | None:
@@ -157,7 +158,7 @@ class YouTubeChatMonitor:
                                        "hl": "en", "gl": "US"}},
                 "continuation": token}
         headers = {"X-Youtube-Client-Name": "1", "X-Youtube-Client-Version": cfg["client_version"],
-                   "Origin": "https://www.youtube.com"}
+                   "Origin": "https://www.youtube.com", **auth_headers(self._cookies)}
         async with self._session.post(CHAT_API, params=params, json=body, headers=headers) as resp:
             resp.raise_for_status()
             return await resp.json(content_type=None)
@@ -169,7 +170,8 @@ class YouTubeChatMonitor:
 
     async def run(self) -> None:
         self._running = True
-        self._session = aiohttp.ClientSession(headers=HEADERS, cookies=COOKIES,
+        self._cookies = request_cookies()
+        self._session = aiohttp.ClientSession(headers=HEADERS, cookies=self._cookies,
                                               timeout=aiohttp.ClientTimeout(total=20))
         failures = 0
         try:

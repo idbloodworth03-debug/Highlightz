@@ -21,12 +21,22 @@ What can go wrong, and what each looks like here:
     reason, and the caller treats it as an error, never as offline.
 
 `scripts/youtube_live_check.py` runs all of this on the server for real.
+
+SIGNED IN (2026-12-16). The first run on prod was refused by the bot check,
+and the owner chose to sign the server in with a SPARE YouTube account (never
+the one that posts their Shorts). `scripts/youtube_signin.py` saves its
+cookies to `settings.youtube_cookies_file`; every YouTube request here, the
+chat reader and streamlink send them. Without the file, requests go out
+signed out, as before.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
+import pathlib
 import re
+import time
 
 import aiohttp
 import structlog
@@ -50,6 +60,93 @@ COOKIES = {"CONSENT": "YES+cb", "SOCS": "CAI"}
 
 _CHANNEL_ID_RE = re.compile(r"UC[A-Za-z0-9_-]{22}")
 _HANDLE_RE = re.compile(r"[A-Za-z0-9._-]{3,30}")
+
+
+ROOT = pathlib.Path(__file__).resolve().parents[3]
+SIGNED_IN_COOKIES = ("SID", "__Secure-3PSID", "LOGIN_INFO")
+_cookie_cache: dict = {"key": None, "cookies": {}}
+
+
+def cookies_path() -> pathlib.Path:
+    from config.settings import settings
+    p = pathlib.Path(settings.youtube_cookies_file or "youtube_cookies.txt")
+    return p if p.is_absolute() else ROOT / p
+
+
+def parse_cookies_txt(text: str) -> dict[str, str]:
+    """name -> value for the youtube.com cookies in a Netscape cookies.txt.
+
+    Tabs are the format's separator, but a terminal paste can turn them into
+    spaces, so a line that does not split into seven on tabs is split on
+    whitespace (cookie names and values never contain spaces)."""
+    out: dict[str, str] = {}
+    for raw in text.splitlines():
+        line = raw.strip()
+        if line.startswith("#HttpOnly_"):
+            line = line[len("#HttpOnly_"):]
+        elif not line or line.startswith("#"):
+            continue
+        parts = line.split("\t")
+        if len(parts) != 7:
+            parts = line.split(None, 6)
+        if len(parts) != 7:
+            continue
+        domain, _flag, _path, _secure, _expires, name, value = parts
+        if domain.lstrip(".").endswith("youtube.com") and name:
+            out[name] = value.strip()
+    return out
+
+
+def load_cookies() -> dict[str, str]:
+    """The saved cookies (empty when there are none), re-read when the file
+    changes so a refreshed sign-in takes effect without a restart."""
+    p = cookies_path()
+    try:
+        st = p.stat()
+    except OSError:
+        return {}
+    key = (str(p), st.st_mtime, st.st_size)
+    if _cookie_cache["key"] != key:
+        try:
+            _cookie_cache["cookies"] = parse_cookies_txt(p.read_text(errors="replace"))
+        except OSError:
+            _cookie_cache["cookies"] = {}
+        _cookie_cache["key"] = key
+    return dict(_cookie_cache["cookies"])
+
+
+def is_signed_in(cookies: dict[str, str]) -> bool:
+    return any(name in cookies for name in SIGNED_IN_COOKIES)
+
+
+def request_cookies() -> dict[str, str]:
+    """What every YouTube request sends: the consent answer, plus the spare
+    account's cookies when they are saved."""
+    return {**COOKIES, **load_cookies()}
+
+
+def auth_headers(cookies: dict[str, str], origin: str = "https://www.youtube.com") -> dict:
+    """The SAPISIDHASH header YouTube's own pages send with signed-in API
+    calls. Empty when signed out."""
+    sapisid = cookies.get("SAPISID") or cookies.get("__Secure-3PAPISID")
+    if not sapisid:
+        return {}
+    ts = str(int(time.time()))
+    digest = hashlib.sha1(f"{ts} {sapisid} {origin}".encode()).hexdigest()
+    return {"Authorization": f"SAPISIDHASH {ts}_{digest}", "X-Origin": origin,
+            "X-Goog-AuthUser": "0"}
+
+
+def streamlink_config(cookies: dict[str, str], path: pathlib.Path) -> pathlib.Path:
+    """A streamlink config file carrying the cookies, written owner-only, so
+    they never appear on a command line (which `ps` shows)."""
+    import os
+    lines = [f"http-cookie={k}={v}" for k, v in cookies.items()
+             if "\n" not in k + v and "=" not in k]
+    fd = os.open(str(path), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        f.write("\n".join(lines) + "\n")
+    return path
 
 
 class YouTubeBlocked(RuntimeError):
@@ -144,7 +241,7 @@ class YouTubePlatform(BasePlatform):
     async def _ensure_session(self) -> aiohttp.ClientSession:
         if self._session is None or self._session.closed:
             self._session = aiohttp.ClientSession(
-                headers=HEADERS, cookies=COOKIES,
+                headers=HEADERS, cookies=request_cookies(),
                 timeout=aiohttp.ClientTimeout(total=20))
         return self._session
 
