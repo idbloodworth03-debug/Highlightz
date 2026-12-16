@@ -28,6 +28,18 @@ adjustments; everything not listed here applies as written.
 - The ad's claims rules still hold (docs/HANDOFF.md, "The ad series"): a
   transparent formula, never AI; Twitch and Kick watched live; Approve posts to
   YouTube Shorts by itself; no real streamers, no platform logos.
+- **Say "highlightz.app", not "Highlightz"** (owner, 2026-12-16: "make sure
+  going forward you say highlightz.app"). Every time the voice-over names
+  the product it says "highlightz dot app" (Kokoro reads it from the text
+  "highlights dot app"), so the name a viewer hears is the address they
+  type. Lines can refer back to it as "it". On-screen text and captions
+  write it HIGHLIGHTZ.APP.
+- **Ad-style ads** (owner, 2026-12-16: "make some actual ad style videos ...
+  use kokoro adam ... use your best judgement for everything"): direct
+  response, 15–20 s. Hook, the problem, the product's own screens, approve,
+  posted, then "Start free at highlightz dot app". Kokoro `am_adam` 1.045.
+  The owner said to use best judgement and send finished videos with no
+  approval stops for these.
 - **Length: about 20–25 s** (owner, 2026-12-09: "these are too long people
   are going to swipe away"). This replaces the 56–59 s runtime (A1, D3) and
   the 50–60 s hard limits; the cut count scales with it (about one cut every
