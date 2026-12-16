@@ -12690,6 +12690,8 @@ followers, average likes, everything like this".
 - **Tabs:** Growth is now the hub. The old Growth content (invite links,
   affiliates, referrals, promo codes) is unchanged under a new **Referrals**
   tab beside it (`panel-referrals`, `tc-referrals`). Nothing was removed.
+  (2026-12-16: that tab is now **Affiliates**; see the affiliate programme
+  section. Invite links and promo codes moved to the bottom of Users.)
 - **Who is in it** (`src/campaigns/growth.py`, store
   `streamer_growth.json`):
   - Every streamer a campaign names is listed by themselves, matched by
@@ -13752,3 +13754,34 @@ $25, PAYOUT_METHOD PayPal.** The page, the portal, Settings (`/me
   Measured: nothing touches or passes the right edge from 1241 to 1920.
 - Tests: `tests/test_affiliate_program.py`; /affiliates added to the public
   surface and SEO lists.
+
+### The admin Affiliates tab (2026-12-16)
+
+Owner: "remove the referrals section in the admin portal and redo to
+specifically monitor affiliates and just call it affiliates. Put everything
+we need in there". The Referrals tab is now **Affiliates** (`panel-affiliates`,
+`tc-affiliates`), all from one read of `/admin/affiliates` (rows, summary,
+payouts, terms):
+
+- **Tiles**: affiliates, signups (30 days), paying, estimated this month,
+  owed (earned less paid), ready to pay.
+- **Ready to pay**: owed at least PAYOUT_MIN with a PayPal email, a Copy
+  button for the email and **Mark paid** (prompts for the amount, default the
+  amount owed, and a note such as the PayPal transaction id). It records the
+  payout: `POST /admin/affiliates/{user_id}/payout` →
+  `users.add_affiliate_payout` (`affiliate_payouts` on the affiliate's record).
+  `affiliates.paid_total` / `owed` take it off, here and in their portal ("Paid
+  to you so far", "Owed now"). Those over the minimum with no email are named.
+- **Every affiliate**: code, account (and PayPal email), since
+  (`affiliate_since`, set when a code is first given), signups, last 30d,
+  connected, paying, kept week 2, earned, paid, owed. Buttons: Accounts (who
+  they brought in, `GET /admin/affiliates/{user_id}/accounts`, with each
+  account's estimated commission from `affiliates.account_commission`), Copy
+  link, Mark paid, Remove. The assign-a-code form stays.
+- **Payouts sent**: the history, newest first.
+- **Referral links with no account**: the hard-coded REFERRERS that no
+  affiliate owns (not "direct").
+- **Invite links and promo codes** moved, unchanged, to the bottom of Users.
+- The admin page has no socket; every action re-reads the tab.
+- Tests: `tests/test_affiliate_program.py` (payouts, owed, accounts, admin
+  only), `tests/test_growth_hub.py` (the tab).

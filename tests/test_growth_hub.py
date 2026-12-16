@@ -316,23 +316,29 @@ def test_the_whole_flow_through_the_api(client):
     assert c.delete(f"/admin/growth/streamers/{SID}").status_code == 404
 
 
-def test_the_admin_page_has_the_hub_under_growth_and_referrals_beside_it():
+def test_the_admin_page_has_the_hub_under_growth_and_affiliates_beside_it():
     from src.dashboard import api
     html = api.ADMIN_HTML
     tabs = html[html.index('<div class="tabs" id="tabs">'):]
     tabs = tabs[:tabs.index("</div>")]
-    assert 'data-tab="growth">Growth' in tabs and 'data-tab="referrals">Referrals' in tabs
-    hub = html[html.index('id="panel-growth"'):html.index('id="panel-referrals"')]
+    assert 'data-tab="growth">Growth' in tabs and 'data-tab="affiliates">Affiliates' in tabs
+    assert 'data-tab="referrals"' not in html
+    hub = html[html.index('id="panel-growth"'):html.index('id="panel-affiliates"')]
     assert 'id="gh-wrap"' in hub and 'id="gh-pick"' in hub and 'id="gh-new"' in hub and "Streamer growth" in hub
     # One form: a date and a row per platform with two boxes; details folded away.
     assert "function ghAddForm(v)" in html and "GH.details = !GH.details" in html
     assert "function ghPlats(v){ return [v.stream_platform, 'tiktok', 'youtube', 'instagram']; }" in html
     assert "'<table class=\"gh-in\"><thead><tr><th></th><th>Followers</th><th>Average views</th></tr></thead><tbody>'" in html
     assert "/readings', 'POST'" in html
-    refs = html[html.index('id="panel-referrals"'):html.index('id="panel-clips"')]
-    for kept in ("Invite links", "Affiliates", "Referrals", "Promo codes"):
-        assert kept in refs, kept
-    assert "document.getElementById('tc-referrals').textContent = rows.length;" in html
+    # The Referrals tab became Affiliates (2026-12-16); invite links and promo
+    # codes moved to the Users tab, so nothing was lost.
+    aff = html[html.index('id="panel-affiliates"'):html.index('id="panel-clips"')]
+    for kept in ("Ready to pay", "Every affiliate", "Payouts sent", "Referral links with no account"):
+        assert kept in aff, kept
+    users = html[html.index('id="panel-users"'):html.index('id="panel-funnel"')]
+    for kept in ("Invite links", "Promo codes"):
+        assert kept in users, kept
+    assert "document.getElementById('tc-affiliates').textContent = AFFILIATES.length;" in html
     assert "if(b.dataset.tab === 'growth') loadGrowth();" in html
     script = [b for b in re.findall(r"<script>(.*?)</script>", html, re.S) if "rvEsc" in b][0]
     hubjs = script[script.index("// ── growth: the streamer growth hub"):script.index("// ── announcements")]

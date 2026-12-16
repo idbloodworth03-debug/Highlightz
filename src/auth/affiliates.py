@@ -249,32 +249,49 @@ def commission_for(code: str, users: list[dict] | None = None, now: float | None
     estimate, said so wherever it is shown: discounts, refunds and accounts
     that paid and left are not in it, and Stripe is checked before a payout.
     """
-    import math
     import time as _time
     from src.auth import users as user_store
-    from src.billing.plans import PLAN_LIMITS, get_plan, is_paid
+    from src.billing.plans import is_paid
     now = now or _time.time()
     users = user_store.get_all() if users is None else users
-    MONTH = 30.44 * 86400
     total = this_month = 0.0
     paying = 0
     for u in users:
         if (u.get("ref") or "") != code or not is_paid(u):
             continue
         paying += 1
-        plan = get_plan(u)
-        price = float(PLAN_LIMITS.get(plan, {}).get("price") or 0)
-        cut = price * COMMISSION_PCT / 100.0
-        since = float(u.get("paying_since") or now)
-        age = max(0.0, now - since)
-        if plan == "studio":                       # billed once a year
-            total += cut
-            this_month += cut if age < MONTH else 0.0
-        else:
-            payments = min(COMMISSION_MONTHS, int(math.floor(age / MONTH)) + 1)
-            total += cut * payments
-            this_month += cut if age < COMMISSION_MONTHS * MONTH else 0.0
+        t, m = account_commission(u, now)
+        total += t
+        this_month += m
     return {"paying": paying, "estimated_total": round(total, 2),
             "estimated_month": round(this_month, 2),
             "pct": COMMISSION_PCT, "months": COMMISSION_MONTHS,
             "payout_min": PAYOUT_MIN, "payout_method": PAYOUT_METHOD}
+
+
+def account_commission(u: dict, now: float | None = None) -> tuple[float, float]:
+    """(earned so far, earned this month) from ONE referred account, by the
+    rule in commission_for. Zero for an account not paying now."""
+    import math
+    import time as _time
+    from src.billing.plans import PLAN_LIMITS, get_plan, is_paid
+    now = now or _time.time()
+    if not is_paid(u):
+        return 0.0, 0.0
+    MONTH = 30.44 * 86400
+    plan = get_plan(u)
+    cut = float(PLAN_LIMITS.get(plan, {}).get("price") or 0) * COMMISSION_PCT / 100.0
+    age = max(0.0, now - float(u.get("paying_since") or now))
+    if plan == "studio":                           # billed once a year
+        return cut, (cut if age < MONTH else 0.0)
+    payments = min(COMMISSION_MONTHS, int(math.floor(age / MONTH)) + 1)
+    return cut * payments, (cut if age < COMMISSION_MONTHS * MONTH else 0.0)
+
+
+def paid_total(u: dict | None) -> float:
+    """What has been paid out to this affiliate, from the payouts recorded."""
+    return round(sum(float(p.get("amount") or 0) for p in (u or {}).get("affiliate_payouts") or []), 2)
+
+
+def owed(u: dict | None, estimated_total: float) -> float:
+    return round(max(0.0, float(estimated_total) - paid_total(u)), 2)

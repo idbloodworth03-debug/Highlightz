@@ -1121,6 +1121,20 @@ def set_admin(user_id: str, on: bool) -> bool:
     return False
 
 
+def add_affiliate_payout(user_id: str, amount: float, note: str = "") -> list | None:
+    """Record a commission payout sent to this affiliate (the admin pays in
+    PayPal, then records it here so it comes off what they are owed). Returns
+    the account's payouts, or None if there is no such account."""
+    users = _load()
+    for u in users:
+        if u["id"] == user_id:
+            u.setdefault("affiliate_payouts", []).append(
+                {"at": time.time(), "amount": round(float(amount), 2), "note": str(note or "")[:120]})
+            _save(users)
+            return list(u["affiliate_payouts"])
+    return None
+
+
 def set_affiliate_payout(user_id: str, email: str | None) -> bool:
     """Where an affiliate wants their commission sent (PayPal email). Private:
     shown only to them and to the admin. Validation lives in affiliates.py."""
@@ -1146,9 +1160,13 @@ def set_affiliate_code(user_id: str, code: str | None) -> bool:
     for u in users:
         if u["id"] == user_id:
             if code:
+                # When they became an affiliate, for the admin Affiliates tab.
+                if not u.get("affiliate_code"):
+                    u["affiliate_since"] = time.time()
                 u["affiliate_code"] = code
             else:
                 u.pop("affiliate_code", None)
+                u.pop("affiliate_since", None)
             _save(users)
             return True
     return False

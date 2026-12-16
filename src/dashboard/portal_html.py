@@ -224,6 +224,10 @@ function render(d){
           + '<div class="card"><h2>Get paid</h2>'
           + '<p class="lede">Payouts go out monthly by ' + esc(T.payout_method) + ' once you are owed $' + T.payout_min
           + ' or more. Each one is checked against real payments first; discounts and refunds come off.</p>'
+          // What has been sent and what is still to come (2026-12-16): the
+          // admin records each payout, so the two always add up to "Earned".
+          + '<p class="lede">Paid to you so far: <b style="color:var(--ink)">' + money(c.paid) + '</b>. '
+          + 'Owed now: <b style="color:var(--ink)">' + money(c.owed) + '</b>.</p>'
           + '<div class="linkrow"><input class="field" id="pay" type="email" maxlength="254" placeholder="your ' + esc(T.payout_method) + ' email" value="' + esc(d.payout_email || '') + '">'
           + '<button class="btn" id="paysave">Save</button></div>'
           + '<div class="okmsg" id="paymsg"></div></div>';

@@ -9650,7 +9650,10 @@ async def affiliate_portal_stats(request: Request):
     if code:
         out["stats"] = affiliates.stats_for(
             code, users=users, last_active=_user_last_active)
-        out["commission"] = affiliates.commission_for(code, users=users)
+        com = affiliates.commission_for(code, users=users)
+        com["paid"] = affiliates.paid_total(me)
+        com["owed"] = affiliates.owed(me, com["estimated_total"])
+        out["commission"] = com
     else:
         out["suggest"] = affiliates.suggest_code(me.get("username"))
 
@@ -9711,17 +9714,86 @@ async def admin_affiliates(request: Request):
     from src.auth import users as user_store
     _require_admin(request)
     users = user_store.get_all()
-    rows = []
+    rows, payouts = [], []
     for u in affiliates.all_affiliates():
         st = affiliates.stats_for(u["affiliate_code"], users=users,
                                   last_active=_user_last_active)
         com = affiliates.commission_for(u["affiliate_code"], users=users)
+        paid = affiliates.paid_total(u)
         rows.append({**st, "user_id": u["id"],
                      "username": u.get("username") or "",
                      "email": u.get("email") or "",
+                     "since": u.get("affiliate_since") or 0,
                      "payout_email": u.get("affiliate_payout_email") or "",
-                     "est_total": com["estimated_total"], "est_month": com["estimated_month"]})
-    return {"rows": sorted(rows, key=lambda r: -r["signups"])}
+                     "paying": com["paying"],
+                     "est_total": com["estimated_total"], "est_month": com["estimated_month"],
+                     "paid_total": paid, "owed": affiliates.owed(u, com["estimated_total"])})
+        for p in u.get("affiliate_payouts") or []:
+            payouts.append({**p, "code": u["affiliate_code"], "username": u.get("username") or "",
+                            "user_id": u["id"]})
+    rows.sort(key=lambda r: (-r["owed"], -r["signups"]))
+    payouts.sort(key=lambda p: -float(p.get("at") or 0))
+    ready = [r for r in rows if r["owed"] >= affiliates.PAYOUT_MIN and r["payout_email"]]
+    summary = {
+        "affiliates": len(rows),
+        "signups": sum(r["signups"] for r in rows),
+        "signups_30": sum(r["last_30"] for r in rows),
+        "paying": sum(r["paying"] for r in rows),
+        "est_month": round(sum(r["est_month"] for r in rows), 2),
+        "est_total": round(sum(r["est_total"] for r in rows), 2),
+        "paid_total": round(sum(r["paid_total"] for r in rows), 2),
+        "owed": round(sum(r["owed"] for r in rows), 2),
+        "ready": len(ready),
+        "ready_amount": round(sum(r["owed"] for r in ready), 2),
+    }
+    terms = {"pct": affiliates.COMMISSION_PCT, "months": affiliates.COMMISSION_MONTHS,
+             "payout_min": affiliates.PAYOUT_MIN, "payout_method": affiliates.PAYOUT_METHOD}
+    return {"rows": rows, "summary": summary, "payouts": payouts[:200], "terms": terms}
+
+
+class _AffiliatePayout(BaseModel):
+    amount: float = Field(gt=0, le=100000)
+    note: str = Field(default="", max_length=120)
+
+
+@app.post("/admin/affiliates/{user_id}/payout")
+async def admin_affiliate_payout(request: Request, user_id: str, body: _AffiliatePayout):
+    """Record a payout the admin has sent (in PayPal), so it comes off what the
+    affiliate is owed in the admin tab and their portal."""
+    from src.auth import affiliates
+    from src.auth import users as user_store
+    _require_admin(request)
+    if not affiliates.code_for(user_id):
+        raise HTTPException(status_code=404, detail="Not an affiliate")
+    if user_store.add_affiliate_payout(user_id, body.amount, body.note) is None:
+        raise HTTPException(status_code=404, detail="No such account")
+    log.info("affiliate_payout_recorded", user_id=user_id, amount=round(body.amount, 2))
+    return {"status": "ok", "paid_total": affiliates.paid_total(user_store.get_by_id(user_id))}
+
+
+@app.get("/admin/affiliates/{user_id}/accounts")
+async def admin_affiliate_accounts(request: Request, user_id: str):
+    """The accounts one affiliate brought in, newest first, with what each has
+    earned them (estimated)."""
+    from src.auth import affiliates
+    from src.auth import users as user_store
+    from src.billing.plans import get_plan, is_paid
+    _require_admin(request)
+    code = affiliates.code_for(user_id)
+    if not code:
+        raise HTTPException(status_code=404, detail="Not an affiliate")
+    now = time.time()
+    out = []
+    for u in user_store.get_all():
+        if (u.get("ref") or "") != code:
+            continue
+        earned, month = affiliates.account_commission(u, now)
+        out.append({"username": u.get("username") or u.get("id"), "joined": u.get("created_at") or 0,
+                    "plan": get_plan(u), "paying": is_paid(u), "paying_since": u.get("paying_since") or 0,
+                    "connected": bool(u.get("twitch_id") or u.get("kick_id")),
+                    "earned": round(earned, 2), "month": round(month, 2)})
+    out.sort(key=lambda r: -float(r["joined"] or 0))
+    return {"code": code, "accounts": out}
 
 
 class _AffiliateCodeRequest(BaseModel):
@@ -18701,6 +18773,8 @@ ADMIN_HTML = """<!DOCTYPE html>
   .btn-key:hover{background:#FFB65A;border-color:#FFB65A;color:var(--bone)}
   .btn-good{color:var(--good);border-color:rgba(74,222,128,.35)}
   .btn-good:hover{color:var(--good);border-color:var(--good)}
+  /* The Affiliates tab's row buttons: two to a line beside the numbers. */
+  .af-acts{display:flex;flex-wrap:wrap;gap:var(--s-1);max-width:200px}
   .btn-bad{color:var(--bad);border-color:rgba(255,122,138,.3)}
   .btn-bad:hover{color:var(--bad);border-color:var(--bad)}
   select.btn{font-family:var(--mono);font-size:12px;letter-spacing:.04em;background:var(--wall);
@@ -18974,7 +19048,7 @@ ADMIN_HTML = """<!DOCTYPE html>
     <button class="tab on" data-tab="users">Users<span class="c" id="tc-users"></span></button>
     <button class="tab" data-tab="funnel">Funnel<span class="c" id="tc-funnel"></span></button>
     <button class="tab" data-tab="growth">Growth<span class="c" id="tc-growth"></span></button>
-    <button class="tab" data-tab="referrals">Referrals<span class="c" id="tc-referrals"></span></button>
+    <button class="tab" data-tab="affiliates">Affiliates<span class="c" id="tc-affiliates"></span></button>
     <button class="tab" data-tab="clips">Clip record<span class="c" id="tc-clips"></span></button>
     <button class="tab" data-tab="downloads">Downloads<span class="c" id="tc-downloads"></span></button>
     <button class="tab" data-tab="accounts">Accounts<span class="c" id="tc-accounts"></span></button>
@@ -19014,6 +19088,30 @@ ADMIN_HTML = """<!DOCTYPE html>
       <span class="spacer" id="u-count"></span>
     </div>
     <div class="tw"><div id="u-wrap" class="loading">Loading&hellip;</div></div>
+    <!-- Invite links and promo codes: here since the Referrals tab became
+         Affiliates (2026-12-16). -->
+    <div class="block">
+      <div class="block-head"><h2>Invite links</h2><span class="c" id="iv-c"></span></div>
+      <p class="lede">
+        Hand someone a membership without ever showing them a price. They click
+        the link, sign in with Twitch, and the plan is already on their account
+        when the dashboard loads &mdash; no payment page, nothing to cancel.
+        <b>Single use and 30-day expiry by default</b>, because a link that
+        grants Pro to everyone who sees it is one screenshot from being public.
+      </p>
+      <div class="toolbar">
+        <select class="btn" id="iv-plan"></select>
+        <select class="btn" id="iv-days"></select>
+        <input class="field" id="iv-note" placeholder="Who is it for? (optional)" maxlength="80">
+        <button class="btn btn-key" id="iv-make">Create link</button>
+      </div>
+      <div class="tw"><div id="iv-wrap" class="loading">Loading&hellip;</div></div>
+    </div>
+    <div class="block">
+      <div class="block-head"><h2>Promo codes</h2><span class="c" id="pr-c"></span></div>
+      <p class="lede">Signups attributed to each promo code (recorded from Stripe at checkout). Payouts are manual &mdash; Stripe's redemption count stays the source of truth.</p>
+      <div class="tw"><div id="pr-wrap" class="loading">Loading&hellip;</div></div>
+    </div>
   </div>
 
   <!-- ── FUNNEL ── -->
@@ -19055,58 +19153,49 @@ ADMIN_HTML = """<!DOCTYPE html>
     <div id="gh-wrap" class="loading">Loading&hellip;</div>
   </div>
 
-  <!-- ── REFERRALS: invite links, affiliates, referrals and promo codes (the
-       Growth tab until 2026-12-04, when Growth became the streamer hub).
-       They answer the same question, so they stay one tab. ── -->
-  <div class="panel" id="panel-referrals">
-    <div class="block">
-      <div class="block-head"><h2>Invite links</h2><span class="c" id="iv-c"></span></div>
-      <p class="lede">
-        Hand someone a membership without ever showing them a price. They click
-        the link, sign in with Twitch, and the plan is already on their account
-        when the dashboard loads &mdash; no payment page, nothing to cancel.
-        <b>Single use and 30-day expiry by default</b>, because a link that
-        grants Pro to everyone who sees it is one screenshot from being public.
-      </p>
-      <div class="toolbar">
-        <select class="btn" id="iv-plan"></select>
-        <select class="btn" id="iv-days"></select>
-        <input class="field" id="iv-note" placeholder="Who is it for? (optional)" maxlength="80">
-        <button class="btn btn-key" id="iv-make">Create link</button>
-      </div>
-      <div class="tw"><div id="iv-wrap" class="loading">Loading&hellip;</div></div>
-    </div>
+  <!-- ── AFFILIATES (owner, 2026-12-16: "remove the referrals section in the
+       admin portal and redo to specifically monitor affiliates and just call
+       it affiliates. Put everything we need in there"). The programme at a
+       glance, who to pay, every affiliate with their accounts, the payouts
+       sent, and the old hand-made links. Invite links and promo codes moved
+       to the Users tab. ── -->
+  <div class="panel" id="panel-affiliates">
     <div class="block">
       <div class="block-head"><h2>Affiliates</h2><span class="c" id="af-c"></span></div>
-      <p class="lede">
-        Give somebody a code and they get their own page at
-        <code>/portal</code> &mdash; they sign in with Twitch like anyone else and see
-        only their own numbers. <b>The code lives on their account</b>, so there is no
-        second password to issue and nothing to revoke but the code itself.
-        Codes are 3&ndash;24 characters and must be unique.
+      <p class="lede" id="af-terms">
+        Anyone can join at <a href="/affiliates" target="_blank" rel="noopener">/affiliates</a> and claim a code in
+        <a href="/portal" target="_blank" rel="noopener">/portal</a>. Earnings here are <b>estimates</b> from the
+        accounts paying now (no discounts or refunds in them): check Stripe before you pay.
       </p>
+      <div class="af-tiles" id="af-tiles"></div>
+    </div>
+    <div class="block">
+      <div class="block-head"><h2>Ready to pay</h2><span class="c" id="afp-c"></span></div>
+      <p class="lede">Owed at least the payout minimum, with a PayPal email. Pay them in PayPal, then press
+        <b>Mark paid</b> so it comes off what they are owed here and in their portal.</p>
+      <div class="tw"><div id="afp-wrap" class="loading">Loading&hellip;</div></div>
+    </div>
+    <div class="block">
+      <div class="block-head"><h2>Every affiliate</h2><span class="c" id="afa-c"></span></div>
+      <p class="lede">Sorted by what they are owed. <b>Accounts</b> lists who each one brought in.
+        Give a code to an account yourself here, or let them claim one in their portal.</p>
       <div class="toolbar">
         <select class="btn" id="af-user"><option value="">Loading accounts&hellip;</option></select>
         <input class="field" id="af-code" placeholder="Code, e.g. tommy" maxlength="24">
         <button class="btn btn-key" id="af-set">Assign code</button>
       </div>
       <div class="tw"><div id="af-wrap" class="loading">Loading&hellip;</div></div>
+      <div id="af-detail"></div>
     </div>
     <div class="block">
-      <div class="block-head"><h2>Referrals</h2><span class="c" id="rf-c"></span></div>
-      <p class="lede">
-        Signups per person, from <code>?ref=</code> links and typed codes alike.
-        <b>Still active wk2</b> is the column that matters &mdash; signups say who
-        is good at getting attention, retention says whose lane brought people who
-        actually needed this. Users who signed up less than 7 days ago are
-        excluded from that column entirely rather than counted as churned.
-      </p>
+      <div class="block-head"><h2>Payouts sent</h2><span class="c" id="afh-c"></span></div>
+      <div class="tw"><div id="afh-wrap" class="loading">Loading&hellip;</div></div>
+    </div>
+    <div class="block">
+      <div class="block-head"><h2>Referral links with no account</h2><span class="c" id="rf-c"></span></div>
+      <p class="lede">The older hand-made links. They still count signups, but nobody is paid for them until
+        that person claims the same code on their own account.</p>
       <div class="tw"><div id="rf-wrap" class="loading">Loading&hellip;</div></div>
-    </div>
-    <div class="block">
-      <div class="block-head"><h2>Promo codes</h2><span class="c" id="pr-c"></span></div>
-      <p class="lede">Signups attributed to each promo code (recorded from Stripe at checkout). Payouts are manual &mdash; Stripe's redemption count stays the source of truth.</p>
-      <div class="tw"><div id="pr-wrap" class="loading">Loading&hellip;</div></div>
     </div>
   </div>
 
@@ -22254,42 +22343,197 @@ document.getElementById('iv-wrap').addEventListener('click', async e => {
   }
 });
 
-// ── growth: referrals + promo codes ─────────────────────────────────────────
 // ── affiliates ──────────────────────────────────────────────────────────────
+// The Affiliates tab (2026-12-16): the programme at a glance, who is ready to
+// be paid, every affiliate with the accounts they brought in, the payouts
+// sent, and the older hand-made referral links. Everything comes from
+// /admin/affiliates in one read, so the tiles and tables never disagree.
 let AFFILIATES = [];
+let AF_TERMS = {pct: 30, months: 12, payout_min: 25, payout_method: 'PayPal'};
+let AF_OPEN = '';
+const usd = n => '$' + Number(n || 0).toFixed(2);
 
 async function loadAffiliates(){
-  const wrap = document.getElementById('af-wrap');
   let d;
-  try { d = await api('/admin/affiliates'); } catch(e){ fail('af-wrap', 'affiliates'); return; }
+  try { d = await api('/admin/affiliates'); }
+  catch(e){ ['af-wrap', 'afp-wrap', 'afh-wrap'].forEach(id => fail(id, 'affiliates')); return; }
   AFFILIATES = d.rows || [];
-  document.getElementById('af-c').textContent = AFFILIATES.length + ' with a code';
-  if(!AFFILIATES.length){
+  AF_TERMS = d.terms || AF_TERMS;
+  document.getElementById('tc-affiliates').textContent = AFFILIATES.length;
+  renderAffTerms();
+  renderAffTiles(d.summary || {});
+  renderAffReady();
+  renderAffAll();
+  renderAffPayouts(d.payouts || []);
+  // After the rows, because it leaves out the codes that belong to an account.
+  loadReferrals();
+  if(AF_OPEN) showAffAccounts(AF_OPEN, true);
+}
+
+function renderAffTerms(){
+  const t = AF_TERMS;
+  document.getElementById('af-terms').innerHTML =
+      '<b>' + t.pct + '% of every payment for ' + t.months + ' months</b>, paid by '
+    + esc(t.payout_method) + ' once someone is owed $' + t.payout_min + ' or more. '
+    + 'Anyone can join at <a href="/affiliates" target="_blank" rel="noopener">/affiliates</a> and claim a code in '
+    + '<a href="/portal" target="_blank" rel="noopener">/portal</a>. Earnings here are <b>estimates</b> from the '
+    + 'accounts paying now (no discounts or refunds in them): check Stripe before you pay.';
+}
+
+function renderAffTiles(s){
+  const cell = (v, k, sub, hot) =>
+      '<div class="cell' + (hot ? ' hot' : '') + '"><div class="v">' + v + '</div>'
+    + '<div class="k">' + k + '</div><div class="s">' + sub + '</div></div>';
+  const conv = s.signups ? Math.round(100 * (s.paying || 0) / s.signups) + '% of their signups' : 'Nobody yet';
+  document.getElementById('af-c').textContent = (s.affiliates || 0) + ' with a code';
+  document.getElementById('af-tiles').innerHTML = '<div class="rail">'
+    + cell(s.affiliates || 0, 'Affiliates', 'Accounts with a code')
+    + cell(s.signups || 0, 'Signups', (s.signups_30 || 0) + ' in the last 30 days')
+    + cell(s.paying || 0, 'Paying', conv)
+    + cell(usd(s.est_month), 'This month', 'Estimated commission', true)
+    + cell(usd(s.owed), 'Owed', usd(s.est_total) + ' earned, ' + usd(s.paid_total) + ' paid', true)
+    + cell(s.ready || 0, 'Ready to pay', s.ready ? usd(s.ready_amount) + ' to send' : 'Nobody is over $' + AF_TERMS.payout_min)
+    + '</div>';
+}
+
+function renderAffReady(){
+  const min = AF_TERMS.payout_min;
+  const ready = AFFILIATES.filter(r => r.owed >= min && r.payout_email);
+  const noEmail = AFFILIATES.filter(r => r.owed >= min && !r.payout_email);
+  const wrap = document.getElementById('afp-wrap');
+  document.getElementById('afp-c').textContent = ready.length
+    ? ready.length + ' to pay, ' + usd(ready.reduce((a, r) => a + r.owed, 0)) : '';
+  const note = noEmail.length
+    ? '<p class="lede" style="margin-top:var(--s-3)">' + noEmail.length
+      + (noEmail.length === 1 ? ' more is' : ' more are') + ' over $' + min
+      + ' but has not added a PayPal email in their portal yet: '
+      + noEmail.map(r => '<b>' + esc(r.code) + '</b> (' + usd(r.owed) + ')').join(', ') + '.</p>'
+    : '';
+  if(!ready.length){
     wrap.className = 'empty';
-    wrap.textContent = 'Nobody has a code yet. Assign one above.';
+    wrap.innerHTML = 'Nobody to pay right now.' + note;
     return;
   }
   wrap.className = '';
-  wrap.innerHTML = '<table><thead><tr><th>Code</th><th>Account</th><th>Signups</th>'
-    + '<th>Connected</th><th>Paying</th><th>Last 7d</th><th>Earned (est.)</th><th>Pay to</th><th>Link</th><th></th>'
-    + '</tr></thead><tbody>'
-    + AFFILIATES.map(r =>
-        '<tr>'
+  wrap.innerHTML = '<table><thead><tr><th>Code</th><th>Account</th><th>PayPal email</th>'
+    + '<th>Owed</th><th></th></tr></thead><tbody>'
+    + ready.map(r => '<tr>'
       + '<td><b class="mono">' + esc(r.code) + '</b></td>'
       + '<td>' + esc(r.username || r.user_id) + '</td>'
-      + '<td class="mono">' + r.signups + '</td>'
-      + '<td class="mono">' + r.connected + '</td>'
-      + '<td class="mono">' + (r.paid ? '<b style="color:var(--good)">' + r.paid + '</b>' : '0') + '</td>'
-      + '<td class="mono">' + r.last_7 + '</td>'
-      // The commission estimate (src/auth/affiliates.commission_for): check
-      // it against Stripe before paying.
-      + '<td class="mono">$' + Number(r.est_total || 0).toFixed(2) + '</td>'
-      + '<td class="mono dim">' + esc(r.payout_email || '—') + '</td>'
-      + '<td class="mono dim">' + esc(r.link) + '</td>'
-      + '<td><button class="btn" data-af-clear="' + esc(r.user_id) + '">Remove</button></td>'
+      + '<td class="mono">' + esc(r.payout_email)
+      + ' <button class="btn" data-af-copy="' + esc(r.payout_email) + '">Copy</button></td>'
+      + '<td class="num" style="color:var(--ember)">' + usd(r.owed) + '</td>'
+      + '<td><button class="btn btn-key" data-af-pay="' + esc(r.user_id) + '">Mark paid</button></td>'
       + '</tr>').join('')
+    + '</tbody></table>' + note;
+}
+
+function renderAffAll(){
+  const wrap = document.getElementById('af-wrap');
+  document.getElementById('afa-c').textContent = AFFILIATES.length ? AFFILIATES.length + ' affiliates' : '';
+  if(!AFFILIATES.length){
+    wrap.className = 'empty';
+    wrap.textContent = 'Nobody has a code yet. They can claim one in their portal, or assign one above.';
+    return;
+  }
+  wrap.className = '';
+  wrap.innerHTML = '<table><thead><tr><th>Code</th><th>Account</th><th>Since</th><th>Signups</th>'
+    + '<th>Last 30d</th><th>Connected</th><th>Paying</th><th>Kept wk 2</th><th>Earned (est.)</th>'
+    + '<th>Paid</th><th>Owed</th><th></th></tr></thead><tbody>'
+    + AFFILIATES.map(r => '<tr>'
+      + '<td><b class="mono">' + esc(r.code) + '</b></td>'
+      // The PayPal email rides under the name: one column fewer, so the
+      // buttons fit without scrolling the table sideways.
+      + '<td>' + esc(r.username || r.user_id)
+      + (r.payout_email ? '<div class="mono dim">' + esc(r.payout_email) + '</div>'
+                        : '<div class="dim" style="font-size:12px">No PayPal email</div>') + '</td>'
+      + '<td class="dim" style="white-space:nowrap">' + fmt(r.since) + '</td>'
+      + '<td class="num">' + r.signups + '</td>'
+      + '<td class="num">' + r.last_30 + '</td>'
+      + '<td class="num">' + r.connected + '</td>'
+      + '<td class="num">' + (r.paying ? '<b style="color:var(--good)">' + r.paying + '</b>' : '0') + '</td>'
+      + '<td class="num">' + (r.retention_eligible ? r.retained_wk2 + '/' + r.retention_eligible : '—') + '</td>'
+      + '<td class="num">' + usd(r.est_total) + '</td>'
+      + '<td class="num">' + usd(r.paid_total) + '</td>'
+      + '<td class="num"' + (r.owed > 0 ? ' style="color:var(--ember)"' : '') + '>' + usd(r.owed) + '</td>'
+      + '<td><div class="af-acts">'
+      + '<button class="btn" data-af-acc="' + esc(r.user_id) + '">Accounts</button> '
+      + '<button class="btn" data-af-copy="' + esc(r.link) + '">Copy link</button> '
+      + (r.owed > 0 ? '<button class="btn" data-af-pay="' + esc(r.user_id) + '">Mark paid</button> ' : '')
+      + '<button class="btn" data-af-clear="' + esc(r.user_id) + '">Remove</button>'
+      + '</div></td></tr>').join('')
     + '</tbody></table>';
-  labelCells(wrap);
+}
+
+function renderAffPayouts(list){
+  const wrap = document.getElementById('afh-wrap');
+  const total = list.reduce((a, p) => a + Number(p.amount || 0), 0);
+  document.getElementById('afh-c').textContent = list.length ? list.length + ' sent, ' + usd(total) : '';
+  if(!list.length){
+    wrap.className = 'empty';
+    wrap.textContent = 'No payouts recorded yet. Mark paid above after you send one.';
+    return;
+  }
+  wrap.className = '';
+  wrap.innerHTML = '<table><thead><tr><th>Date</th><th>Code</th><th>Account</th><th>Amount</th>'
+    + '<th>Note</th></tr></thead><tbody>'
+    + list.map(p => '<tr><td class="dim">' + fmt(p.at) + '</td>'
+      + '<td><b class="mono">' + esc(p.code) + '</b></td>'
+      + '<td>' + esc(p.username || p.user_id) + '</td>'
+      + '<td class="num">' + usd(p.amount) + '</td>'
+      + '<td class="dim">' + esc(p.note || '') + '</td></tr>').join('')
+    + '</tbody></table>';
+}
+
+async function showAffAccounts(uid, quiet){
+  const box = document.getElementById('af-detail');
+  const r = AFFILIATES.find(x => x.user_id === uid);
+  if(!r){ AF_OPEN = ''; box.innerHTML = ''; return; }
+  AF_OPEN = uid;
+  if(!quiet) box.innerHTML = '<div class="loading">Loading&hellip;</div>';
+  let d;
+  try { d = await api('/admin/affiliates/' + encodeURIComponent(uid) + '/accounts'); }
+  catch(e){ box.innerHTML = '<div class="err">Could not load their accounts.</div>'; return; }
+  const rows = d.accounts || [];
+  const head = '<div class="block-head" style="margin-top:var(--s-5)"><h2>Accounts from '
+    + esc(r.code) + '</h2><span class="c">' + rows.length + ' signed up</span>'
+    + '<button class="btn" data-af-close="1" style="margin-left:auto">Close</button></div>';
+  if(!rows.length){
+    box.innerHTML = head + '<div class="empty">Nobody has signed up with this code yet.</div>';
+    return;
+  }
+  box.innerHTML = head + '<div class="tw"><table><thead><tr><th>Account</th><th>Joined</th>'
+    + '<th>Plan</th><th>Paying since</th><th>Connected</th><th>Earned (est.)</th><th>This month</th>'
+    + '</tr></thead><tbody>'
+    + rows.map(a => '<tr><td>' + esc(a.username) + '</td>'
+      + '<td class="dim">' + fmt(a.joined) + '</td>'
+      + '<td>' + (a.paying ? '<b style="color:var(--good)">' + esc(a.plan) + '</b>' : esc(a.plan)) + '</td>'
+      + '<td class="dim">' + (a.paying ? fmt(a.paying_since) : '—') + '</td>'
+      + '<td>' + (a.connected ? 'Yes' : '<span class="dim">No</span>') + '</td>'
+      + '<td class="num">' + usd(a.earned) + '</td>'
+      + '<td class="num">' + usd(a.month) + '</td></tr>').join('')
+    + '</tbody></table></div>';
+}
+
+async function markAffPaid(uid){
+  const r = AFFILIATES.find(x => x.user_id === uid);
+  if(!r) return;
+  const raw = prompt('How much did you send ' + (r.username || r.code) + ' (in US dollars)?',
+                     Number(r.owed || 0).toFixed(2));
+  if(raw === null) return;
+  const amount = Number(String(raw).replace(/[$, ]/g, ''));
+  if(!(amount > 0)){ alert('That is not an amount. Nothing was recorded.'); return; }
+  const note = prompt('A note for the record (optional), e.g. the PayPal transaction id:', '');
+  if(note === null) return;
+  const res = await fetch('/admin/affiliates/' + encodeURIComponent(uid) + '/payout', {
+    method: 'POST', headers: {'Content-Type': 'application/json'}, credentials: 'same-origin',
+    body: JSON.stringify({amount: amount, note: note.slice(0, 120)})
+  });
+  let body = {};
+  try { body = await res.json(); } catch(e){}
+  if(!res.ok){ alert((body.detail && String(body.detail)) || 'Could not record that payout.'); return; }
+  toast(usd(amount) + ' recorded for ' + r.code);
+  await loadAffiliates();
 }
 
 async function setAffiliate(who, code){
@@ -22325,31 +22569,50 @@ document.getElementById('af-set').onclick = async () => {
   }
 };
 
-document.getElementById('af-wrap').addEventListener('click', async e => {
+// One listener for the whole tab: the buttons in every table carry what they
+// act on, so a re-render never leaves a dead button behind.
+document.getElementById('panel-affiliates').addEventListener('click', async e => {
+  const cp = e.target.closest('[data-af-copy]');
+  if(cp){ copyText(cp.dataset.afCopy, 'Copied'); return; }
+  const pay = e.target.closest('[data-af-pay]');
+  if(pay){ await markAffPaid(pay.dataset.afPay); return; }
+  const acc = e.target.closest('[data-af-acc]');
+  if(acc){
+    if(AF_OPEN === acc.dataset.afAcc){ AF_OPEN = ''; document.getElementById('af-detail').innerHTML = ''; return; }
+    await showAffAccounts(acc.dataset.afAcc);
+    document.getElementById('af-detail').scrollIntoView({behavior: 'smooth', block: 'nearest'});
+    return;
+  }
+  if(e.target.closest('[data-af-close]')){ AF_OPEN = ''; document.getElementById('af-detail').innerHTML = ''; return; }
   const b = e.target.closest('[data-af-clear]');
   if(!b) return;
   if(!confirm('Remove this code? Their portal will stop showing numbers, and the '
             + 'link will no longer attribute new signups.')) return;
+  if(AF_OPEN === b.dataset.afClear){ AF_OPEN = ''; document.getElementById('af-detail').innerHTML = ''; }
   await setAffiliate(b.dataset.afClear, null);
 });
 
+// The older hand-made links (src/auth/referrals.REFERRERS) that no account
+// owns. A code an affiliate holds is left out: its numbers are in the tables
+// above. So is "direct", which is everyone who came with no link at all.
 async function loadReferrals(){
   let d;
   try { d = await api('/admin/referrals'); } catch(e){ fail('rf-wrap', 'referrals'); return; }
-  const rows = d.rows || [], wrap = document.getElementById('rf-wrap');
-  document.getElementById('rf-c').textContent = (d.total || 0) + ' users attributed';
-  document.getElementById('tc-referrals').textContent = rows.length;
-  if(!rows.length){ wrap.className='empty'; wrap.textContent='Nothing attributed yet.'; return; }
+  const mine = new Set(AFFILIATES.map(r => r.code));
+  const rows = (d.rows || []).filter(r => r.ref !== 'direct' && !mine.has(r.ref));
+  const wrap = document.getElementById('rf-wrap');
+  document.getElementById('rf-c').textContent = rows.length
+    ? rows.reduce((a, r) => a + r.signups, 0) + ' signups' : '';
+  if(!rows.length){ wrap.className = 'empty'; wrap.textContent = 'None.'; return; }
   wrap.className = '';
   wrap.innerHTML = '<table><thead><tr><th>Who</th><th>Signups</th><th>Connected a channel</th>'
-    + '<th>Still active wk2</th><th>Paid</th><th>Link</th></tr></thead><tbody>'
+    + '<th>Still active wk2</th><th>Paying</th><th>Link</th></tr></thead><tbody>'
     + rows.map(r => '<tr><td style="font-weight:600">' + rvEsc(r.label) + '</td>'
         + '<td class="num">' + r.signups + '</td>'
         + '<td class="num">' + r.connected + '</td>'
         + '<td class="num" style="color:var(--good)">' + r.active_wk2 + '</td>'
         + '<td class="num">' + r.paid + '</td>'
-        + '<td class="dim mono">'
-        + (r.ref === 'direct' ? '—' : 'highlightz.app/?ref=' + rvEsc(r.ref)) + '</td></tr>').join('')
+        + '<td class="dim mono">highlightz.app/?ref=' + rvEsc(r.ref) + '</td></tr>').join('')
     + '</tbody></table>';
 }
 
@@ -22617,7 +22880,6 @@ refresh().then(function(){
   if(u) openUser(u);
 });
 loadAffiliates();
-loadReferrals();
 loadInvites();
 loadClipRecord();
 loadReviews();
