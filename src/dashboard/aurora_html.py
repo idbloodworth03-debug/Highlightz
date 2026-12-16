@@ -13358,7 +13358,7 @@ function MarketTabs({ tab, onGo, canCampaigns, canPromote }) {
       <button role="tab" aria-selected={tab === 'campaigns'} className={tab === 'campaigns' ? 'on' : ''}
         onClick={() => onGo('campaigns')}><Icon name="trophy" size={14}/>Campaigns</button>
       <button role="tab" aria-selected={tab === 'promote'} className={tab === 'promote' ? 'on' : ''}
-        onClick={() => onGo('promote')}><Icon name="megaphone" size={14}/>Promote<span className="mk-long">&nbsp;your stream</span></button>
+        onClick={() => onGo('promote')}><Icon name="megaphone" size={14}/>{/* One flex item: as two, the button's 8px gap opened up between the words. */}<span>Promote<span className="mk-long">&nbsp;your stream</span></span></button>
     </div>
   );
 }
