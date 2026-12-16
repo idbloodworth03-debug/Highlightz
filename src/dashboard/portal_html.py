@@ -80,6 +80,12 @@ PORTAL_HTML = """<!DOCTYPE html>
     dl{grid-template-columns:1fr;gap:2px 0}
     dd{margin-bottom:10px}
   }
+  .field{flex:1;min-width:200px;background:var(--wall);border:1px solid var(--hair-2);border-radius:9px;
+         padding:11px 14px;font-family:var(--mono);font-size:14px;color:var(--ink)}
+  .field:focus{outline:2px solid var(--plum);outline-offset:1px}
+  .err{color:var(--bad);font-size:13px;margin-top:10px;min-height:1em}
+  .okmsg{color:var(--good);font-size:13px;margin-top:10px;min-height:1em}
+  .pre{font-family:var(--mono);color:var(--ink-3);align-self:center;font-size:13px}
   .signout{display:inline;margin:0}
   .signout button{all:unset;cursor:pointer;color:inherit;text-decoration:underline}
 </style>
@@ -115,12 +121,35 @@ function render(d){
   // Not an affiliate, and not staff. Says what to do rather than just
   // refusing — somebody who followed a link here and sees a bare "no access"
   // has no idea whether that is a mistake or a decision.
+  var T = d.terms || {pct: 30, months: 12, payout_min: 25, payout_method: 'PayPal'};
+  var claimHtml = '<div class="card">'
+      + '<h2>Get your affiliate link</h2>'
+      + '<p class="lede">Pick a code. Your link will be <b>highlightz.app/r/yourcode</b>, and you earn '
+      + '<b>' + T.pct + '%</b> of every payment from accounts that sign up through it, for their first '
+      + T.months + ' months. <a href="/affiliates" style="color:var(--plum)">How it works</a></p>'
+      + '<div class="linkrow"><span class="pre">highlightz.app/r/</span>'
+      + '<input class="field" id="code" maxlength="24" autocomplete="off" spellcheck="false" value="' + esc(d.suggest || '') + '" placeholder="yourcode">'
+      + '<button class="btn" id="claim">Claim my link</button></div>'
+      + '<div class="muted" style="margin-top:10px">3 to 24 characters: letters, numbers, hyphen or underscore. '
+      + 'Pick carefully: the code stays with your account.</div>'
+      + '<div class="err" id="claimerr"></div></div>';
+  function wireClaim(){
+    var b = document.getElementById('claim'); if(!b) return;
+    b.onclick = function(){
+      var c = (document.getElementById('code').value || '').trim();
+      b.disabled = true; document.getElementById('claimerr').textContent = '';
+      fetch('/portal/claim', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({code: c})})
+        .then(function(r){ return r.json().then(function(j){ return {ok: r.ok, j: j}; }); })
+        .then(function(x){
+          if(!x.ok){ document.getElementById('claimerr').textContent = (x.j && x.j.detail) || 'Could not claim that code.'; b.disabled = false; return; }
+          load();
+        })
+        .catch(function(){ document.getElementById('claimerr').textContent = 'Could not reach the server.'; b.disabled = false; });
+    };
+  }
   if(!d.code && !d.is_admin){
-    root.innerHTML = '<div class="card empty">'
-      + '<div class="big">No affiliate code on this account</div>'
-      + '<div class="muted">You are signed in as <b>' + esc(d.username || 'your account')
-      + '</b>, but no code is attached to it yet.<br>If you are expecting one, reply to the '
-      + 'email you were invited with and it will be added.</div></div>';
+    root.innerHTML = claimHtml;
+    wireClaim();
     return;
   }
 
@@ -163,7 +192,8 @@ function render(d){
   // one affiliate's figures, and rendering it from an empty stats object would
   // print a wall of zeros that reads as the programme having failed.
   if(!d.code){
-    root.innerHTML = adminHtml;
+    root.innerHTML = adminHtml + claimHtml;
+    wireClaim();
     return;
   }
 
@@ -183,6 +213,21 @@ function render(d){
     +     '<b style="color:var(--ink-2)">' + esc(s.code) + '</b> when they sign up. Both count the same.</div>'
     + '</div>'
 
+    + (function(){
+        var c = d.commission || {};
+        var money = function(v){ v = Number(v) || 0; return '$' + (v % 1 ? v.toFixed(2) : String(v)); };
+        return '<div class="grid" style="margin-bottom:14px">'
+          + tile('Earned so far', money(c.estimated_total), 'Estimated: ' + T.pct + '% of payments from your paying accounts, first ' + T.months + ' months each', 'good')
+          + tile('This month', money(c.estimated_month), 'Estimated from the accounts paying now', 'amber')
+          + tile('Paying accounts', c.paying || 0, 'On a paid plan through your link')
+          + '</div>'
+          + '<div class="card"><h2>Get paid</h2>'
+          + '<p class="lede">Payouts go out monthly by ' + esc(T.payout_method) + ' once you are owed $' + T.payout_min
+          + ' or more. Each one is checked against real payments first; discounts and refunds come off.</p>'
+          + '<div class="linkrow"><input class="field" id="pay" type="email" maxlength="254" placeholder="your ' + esc(T.payout_method) + ' email" value="' + esc(d.payout_email || '') + '">'
+          + '<button class="btn" id="paysave">Save</button></div>'
+          + '<div class="okmsg" id="paymsg"></div></div>';
+      })()
     + '<div class="grid">'
     +   tile('Signups', s.signups || 0, 'People who made an account through your code', 'plum')
     +   tile('Connected a channel', s.connected || 0, 'Got as far as actually using it')
@@ -212,6 +257,15 @@ function render(d){
     +   '</dl>'
     + '</div>';
 
+  var ps = document.getElementById('paysave');
+  if(ps) ps.onclick = function(){
+    var m = document.getElementById('paymsg'); m.className = 'okmsg'; m.textContent = '';
+    fetch('/portal/payout', {method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({email: (document.getElementById('pay').value || '').trim()})})
+      .then(function(r){ return r.json().then(function(j){ return {ok: r.ok, j: j}; }); })
+      .then(function(x){ m.className = x.ok ? 'okmsg' : 'err'; m.textContent = x.ok ? 'Saved.' : ((x.j && x.j.detail) || 'Could not save.'); })
+      .catch(function(){ m.className = 'err'; m.textContent = 'Could not reach the server.'; });
+  };
   var btn = document.getElementById('copy');
   btn.onclick = function(){
     var t = s.link;
@@ -234,6 +288,7 @@ function render(d){
   };
 }
 
+function load(){
 fetch('/portal/stats', { headers: { 'Accept': 'application/json' } })
   .then(function(r){
     if(r.status === 401){ window.location.href = '/login'; return null; }
@@ -246,6 +301,8 @@ fetch('/portal/stats', { headers: { 'Accept': 'application/json' } })
       '<div class="card empty"><div class="big">Could not load your numbers</div>'
       + '<div class="muted">Refresh in a moment. If it keeps happening, let us know.</div></div>';
   });
+}
+load();
 </script>
 </body>
 </html>

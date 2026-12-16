@@ -1121,6 +1121,21 @@ def set_admin(user_id: str, on: bool) -> bool:
     return False
 
 
+def set_affiliate_payout(user_id: str, email: str | None) -> bool:
+    """Where an affiliate wants their commission sent (PayPal email). Private:
+    shown only to them and to the admin. Validation lives in affiliates.py."""
+    users = _load()
+    for u in users:
+        if u["id"] == user_id:
+            if email:
+                u["affiliate_payout_email"] = email
+            else:
+                u.pop("affiliate_payout_email", None)
+            _save(users)
+            return True
+    return False
+
+
 def set_affiliate_code(user_id: str, code: str | None) -> bool:
     """Give this account an affiliate code, or clear it with None.
 

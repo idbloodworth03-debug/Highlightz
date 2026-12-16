@@ -13708,3 +13708,41 @@ clip" step is the number this is meant to move.
   there is no mail service yet).
 - Tests: `tests/test_first_clip.py`; the free-tier VOD tests now start past
   the free scan.
+
+## The affiliate programme, public and self-serve (2026-12-16)
+
+Owner: "Build affiliate page", after "a public affiliate page with a recurring
+commission" (around 30% had been proposed). **Terms, in one place,
+`src/auth/affiliates.py`: COMMISSION_PCT 30, COMMISSION_MONTHS 12, PAYOUT_MIN
+$25, PAYOUT_METHOD PayPal.** The page, the portal, Settings (`/me
+.affiliate_terms`) and the admin estimate all read them; change them there.
+
+- **`/affiliates`** (`src/dashboard/affiliates_html.py`): public, in the
+  sitemap, the /compare design. Hero, how it works, the math (from the Pro
+  price), who it is for, what they recommend (claims as everywhere: Twitch and
+  Kick live, transparent formula, approve and it posts to YouTube Shorts by
+  itself, free plan with no card), the terms, FAQ. "Get your link" goes to
+  `/portal`, or `/login?next=affiliate` signed out (`_AFTER_SIGN_IN`). The
+  footer link rides site_nav's FOOT_MARK, so every public page has it.
+- **Self-serve in `/portal`**: any signed-in account with no code gets a claim
+  form (`POST /portal/claim`, `affiliates.claim`): one code per account, never
+  a built-in REFERRERS key or a code that already has signups attributed
+  (no taking someone's history), plus site words in `_RESERVED`. The admin can
+  still assign, change or remove codes as before.
+- **Links are `highlightz.app/r/<code>`** now (`?ref=` still works). `/r/` is an
+  open prefix: affiliate codes are claimed while the server runs, so the open
+  set cannot be fixed at start; the handler 404s an unknown code. Before this,
+  an affiliate's /r/ link bounced a signed-out visitor to sign-in and lost the
+  referral (only the hard-coded referrers were open).
+- **Earnings are an ESTIMATE** (`affiliates.commission_for`): each referred
+  account paying now earns 30% of its plan's price per payment in its first 12
+  months from `paying_since` (Studio once, monthly plans monthly). Discounts,
+  refunds and accounts that paid and left are not in it. The portal and
+  /admin → Referrals → Affiliates (new "Earned (est.)" and "Pay to" columns)
+  say so. **Payouts are manual**: check Stripe, then pay the PayPal email.
+- **Payout email**: `POST /portal/payout`, validated, stored on the user as
+  `affiliate_payout_email` (private: the affiliate and the admin only).
+- Settings → Account has an "Earn with Highlightz" card (new tab, so the
+  dashboard's socket survives).
+- Tests: `tests/test_affiliate_program.py`; /affiliates added to the public
+  surface and SEO lists.

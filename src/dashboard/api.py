@@ -94,6 +94,8 @@ _OPEN_PATHS    = {"/login", "/logout", "/health", "/favicon.ico", "/apple-touch-
                   # file that does not exist. robots.txt and sitemap.xml are
                   # here for the same reason.
                   "/compare", "/llms.txt", "/llms-full.txt",
+                  # The affiliate programme's public page (2026-12-16).
+                  "/affiliates",
                   # The "clipping bot" search pages (bot_content), public so
                   # they can be found.
                   *_bot_paths(),
@@ -188,7 +190,10 @@ _AUTH_PREFIXES = ("/auth/", "/billing/", "/i/")
 # Instagram fetches a render from a public URL. The token is an HMAC over
 # the upload id and an expiry (src/publish/media_link.py), so the door opens
 # for one file, for an hour, to whoever holds a link nobody can forge.
-_OPEN_PREFIXES = _AUTH_PREFIXES + ("/media/",)
+# "/r/<code>": an affiliate's short link (2026-12-16). Codes are claimed while
+# the server runs, so the open set cannot be fixed at start; the handler 404s
+# any code that is not a referrer or an affiliate's.
+_OPEN_PREFIXES = _AUTH_PREFIXES + ("/media/", "/r/")
 _STATIC_PREFIX = "/static"
 
 # ── Domain-ownership proof for the posting consoles ──────────────────────────
@@ -2187,6 +2192,9 @@ async def me(request: Request):
         # The one free VOD scan (Free plan, unused). Kept current by the
         # `free_vod_changed` event; this is the reload/reconnect.
         "free_vod_scan":       _free_vod_available(user),
+        # The affiliate programme's terms, for the Settings card (one source:
+        # src/auth/affiliates.py).
+        "affiliate_terms":     _affiliate_terms(),
         # Free's weekly watching hours (src/billing/watch_hours.py): what is
         # left, when it resets, the packs. None on a plan with no meter. Kept
         # current by the `watch_hours` event; this is the reload/reconnect.
@@ -7610,6 +7618,11 @@ class _VodRequest(BaseModel):
         return v
 
 
+def _affiliate_terms() -> dict:
+    from src.auth import affiliates
+    return {"pct": affiliates.COMMISSION_PCT, "months": affiliates.COMMISSION_MONTHS}
+
+
 def _free_vod_available(user: dict | None) -> bool:
     """One free VOD scan for an account whose plan has no VOD scanner
     (owner, 2026-12-16). It gets a new user clips from a past stream when
@@ -9629,10 +9642,17 @@ async def affiliate_portal_stats(request: Request):
     code = me.get("affiliate_code")
     users = user_store.get_all()          # loaded once; every stat reads it
     out = {"username": me.get("username") or "", "code": code,
-           "is_admin": bool(me.get("is_admin"))}
+           "is_admin": bool(me.get("is_admin")),
+           # The programme's terms, and this account's payout address.
+           "terms": {"pct": affiliates.COMMISSION_PCT, "months": affiliates.COMMISSION_MONTHS,
+                     "payout_min": affiliates.PAYOUT_MIN, "payout_method": affiliates.PAYOUT_METHOD},
+           "payout_email": me.get("affiliate_payout_email") or ""}
     if code:
         out["stats"] = affiliates.stats_for(
             code, users=users, last_active=_user_last_active)
+        out["commission"] = affiliates.commission_for(code, users=users)
+    else:
+        out["suggest"] = affiliates.suggest_code(me.get("username"))
 
     # An admin sees every code. Without this the owner opening their own portal
     # is told they have no affiliate code, which is true and useless — it is a
@@ -9651,6 +9671,39 @@ async def affiliate_portal_stats(request: Request):
     return out
 
 
+class _ClaimRequest(BaseModel):
+    code: str = Field(min_length=1, max_length=32)
+
+
+@app.post("/portal/claim")
+async def affiliate_claim(request: Request, body: _ClaimRequest):
+    """Self-serve (2026-12-16): the signed-in account claims its own code."""
+    from src.auth import affiliates
+    uid = _current_user_id(request)
+    ok, message = affiliates.claim(uid, body.code)
+    if not ok:
+        raise HTTPException(status_code=400, detail=message)
+    log.info("affiliate_self_claimed", user_id=uid, code=affiliates.code_for(uid))
+    return {"status": "ok", "code": affiliates.code_for(uid)}
+
+
+class _PayoutRequest(BaseModel):
+    email: str = Field(default="", max_length=254)
+
+
+@app.post("/portal/payout")
+async def affiliate_payout(request: Request, body: _PayoutRequest):
+    """Where this affiliate's commission goes. Their own record only."""
+    from src.auth import affiliates
+    uid = _current_user_id(request)
+    if not affiliates.code_for(uid):
+        raise HTTPException(status_code=400, detail="Claim a code first.")
+    ok, message = affiliates.set_payout(uid, body.email)
+    if not ok:
+        raise HTTPException(status_code=400, detail=message)
+    return {"status": "ok", "message": message}
+
+
 @app.get("/admin/affiliates")
 async def admin_affiliates(request: Request):
     """Every account holding a code, with its numbers — the owner's view."""
@@ -9662,9 +9715,12 @@ async def admin_affiliates(request: Request):
     for u in affiliates.all_affiliates():
         st = affiliates.stats_for(u["affiliate_code"], users=users,
                                   last_active=_user_last_active)
+        com = affiliates.commission_for(u["affiliate_code"], users=users)
         rows.append({**st, "user_id": u["id"],
                      "username": u.get("username") or "",
-                     "email": u.get("email") or ""})
+                     "email": u.get("email") or "",
+                     "payout_email": u.get("affiliate_payout_email") or "",
+                     "est_total": com["estimated_total"], "est_month": com["estimated_month"]})
     return {"rows": sorted(rows, key=lambda r: -r["signups"])}
 
 
@@ -12654,6 +12710,16 @@ async def compare_page(request: Request):
     return HTMLResponse(campaigns_tab(render(), signed_in=_signed_in(request)))
 
 
+@app.get("/affiliates", response_class=HTMLResponse)
+async def affiliates_page(request: Request):
+    """The affiliate programme, public (owner, 2026-12-16: "Build affiliate
+    page"). ABOVE `@app.get("/{slug}")`, like /compare."""
+    from src.dashboard.affiliates_html import render
+    from src.dashboard.site_nav import campaigns_tab
+    _capture_ref(request)
+    return HTMLResponse(campaigns_tab(render(signed_in=_signed_in(request)), signed_in=_signed_in(request)))
+
+
 async def bot_page(request: Request):
     """The "clipping bot" search pages: /twitch-clipping-bot,
     /kick-clipping-bot and /auto-clipper (src/dashboard/bot_content.py).
@@ -12748,7 +12814,10 @@ _AFTER_SIGN_IN = {"promote": "/?view=promote&new=1",
                   # The holiday sale's "Get Pro for $12.50": signed in, then
                   # straight to that plan's Checkout, where the code goes in.
                   "pro": "/billing/checkout?plan=pro",
-                  "studio": "/billing/checkout?plan=studio"}
+                  "studio": "/billing/checkout?plan=studio",
+                  # The affiliate page's "Get your link": signed in, then the
+                  # portal, where the code is claimed.
+                  "affiliate": "/portal"}
 
 
 def _after_sign_in(key) -> str:
@@ -13732,6 +13801,7 @@ _PAGE_SOURCE = {
     "/opt-out":  "src/dashboard/api.py",
     "/tutorial": "src/dashboard/tutorial_content.py",
     "/compare":  "src/dashboard/compare_content.py",
+    "/affiliates": "src/dashboard/affiliates_html.py",
     **{p: "src/dashboard/bot_content.py" for p in _bot_paths()},
     "/promote":  "src/dashboard/promote_html.py",
     **{p: "src/dashboard/blog_content.py"
@@ -13759,7 +13829,7 @@ def _page_lastmod(path: str) -> str:
 
 def _sitemap_pages() -> list[str]:
     """Every public page right now: the sitemap, and what IndexNow announces."""
-    return (["/", "/tutorial", "/compare"] + list(_bot_paths())
+    return (["/", "/tutorial", "/compare", "/affiliates"] + list(_bot_paths())
             + (["/promote"] if settings.campaign_requests_enabled else [])
             + list(_blog_paths())
             + ["/tos", "/privacy", "/cookies", "/opt-out"])
@@ -22192,7 +22262,7 @@ async function loadAffiliates(){
   }
   wrap.className = '';
   wrap.innerHTML = '<table><thead><tr><th>Code</th><th>Account</th><th>Signups</th>'
-    + '<th>Connected</th><th>Paying</th><th>Last 7d</th><th>Link</th><th></th>'
+    + '<th>Connected</th><th>Paying</th><th>Last 7d</th><th>Earned (est.)</th><th>Pay to</th><th>Link</th><th></th>'
     + '</tr></thead><tbody>'
     + AFFILIATES.map(r =>
         '<tr>'
@@ -22202,6 +22272,10 @@ async function loadAffiliates(){
       + '<td class="mono">' + r.connected + '</td>'
       + '<td class="mono">' + (r.paid ? '<b style="color:var(--good)">' + r.paid + '</b>' : '0') + '</td>'
       + '<td class="mono">' + r.last_7 + '</td>'
+      // The commission estimate (src/auth/affiliates.commission_for): check
+      // it against Stripe before paying.
+      + '<td class="mono">$' + Number(r.est_total || 0).toFixed(2) + '</td>'
+      + '<td class="mono dim">' + esc(r.payout_email || '—') + '</td>'
       + '<td class="mono dim">' + esc(r.link) + '</td>'
       + '<td><button class="btn" data-af-clear="' + esc(r.user_id) + '">Remove</button></td>'
       + '</tr>').join('')

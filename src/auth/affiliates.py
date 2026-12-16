@@ -42,7 +42,19 @@ _CODE_RE = re.compile(r"^[a-z0-9_-]{3,24}$")
 # Codes nobody may hold, because they collide with something that already means
 # something else in a URL or in the attribution table.
 _RESERVED = {"direct", "admin", "portal", "none", "null", "undefined",
-             "api", "static", "login", "logout", "auth", "me"}
+             "api", "static", "login", "logout", "auth", "me",
+             # Pages of the site, so a code never reads as one of them.
+             "affiliates", "affiliate", "blog", "compare", "promote", "tutorial",
+             "pricing", "privacy", "tos", "cookies", "media", "highlightz"}
+
+# ── THE PROGRAMME (owner, 2026-12-16: "Build affiliate page", after "a public
+# affiliate page with a recurring commission", around 30%). One place for the
+# terms: the public page, the portal and the admin estimate all read these.
+COMMISSION_PCT = 30          # of every payment from an account they referred
+COMMISSION_MONTHS = 12       # for that account's first year of paying
+PAYOUT_MIN = 25              # dollars owed before a payout is sent
+PAYOUT_METHOD = "PayPal"
+_EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,190}\.[a-z]{2,24}$", re.I)
 
 
 def normalise_code(raw: str | None) -> str | None:
@@ -180,5 +192,89 @@ def stats_for(code: str, users: list[dict] | None = None,
         "retention_eligible": len(eligible),
         "last_7": since(7),
         "last_30": since(30),
-        "link": f"https://highlightz.app/?ref={code}",
+        "link": link_for(code),
     }
+
+
+# ── SELF-SERVE (2026-12-16) ───────────────────────────────────────────────────
+# Anyone signed in can claim a code from the portal; the admin can still give,
+# change or take one away. Two extra refusals here that the admin path does
+# not have, both about not taking somebody else's history: a built-in referrer
+# key, and a code that already has signups attributed to it.
+
+def claim(user_id: str, code: str | None) -> tuple[bool, str]:
+    """An account claiming its own code. One per account: changing it later
+    would orphan the link it has already shared."""
+    from src.auth import referrals
+    from src.auth import users as user_store
+    if code_for(user_id):
+        return False, "You already have a code."
+    c = normalise_code(code)
+    if not c:
+        return False, "Codes are 3-24 characters: letters, numbers, hyphen or underscore."
+    if c in getattr(referrals, "REFERRERS", {}) or any(
+            (u.get("ref") or "") == c for u in user_store.get_all()):
+        return False, "That code is taken. Try another."
+    return assign(user_id, c)
+
+
+def suggest_code(username: str | None) -> str:
+    """A starting point for the claim form: their name, made legal."""
+    raw = "".join(ch for ch in str(username or "").lower() if ch.isalnum() or ch in "_-")[:24]
+    return raw if normalise_code(raw) and not owner_of(raw) else ""
+
+
+def set_payout(user_id: str, email: str | None) -> tuple[bool, str]:
+    from src.auth import users as user_store
+    e = (email or "").strip()
+    if not e:
+        user_store.set_affiliate_payout(user_id, None)
+        return True, "Removed."
+    if len(e) > 254 or not _EMAIL_RE.match(e):
+        return False, "That does not look like an email address."
+    user_store.set_affiliate_payout(user_id, e)
+    return True, "Saved."
+
+
+def link_for(code: str) -> str:
+    return f"https://highlightz.app/r/{code}"
+
+
+def commission_for(code: str, users: list[dict] | None = None, now: float | None = None) -> dict:
+    """What a code has earned, ESTIMATED from the accounts paying now.
+
+    Each referred account on a paid plan earns COMMISSION_PCT of its plan's
+    price for every payment in its first COMMISSION_MONTHS of paying
+    (`paying_since`): monthly plans once a month, Studio (yearly) once. An
+    estimate, said so wherever it is shown: discounts, refunds and accounts
+    that paid and left are not in it, and Stripe is checked before a payout.
+    """
+    import math
+    import time as _time
+    from src.auth import users as user_store
+    from src.billing.plans import PLAN_LIMITS, get_plan, is_paid
+    now = now or _time.time()
+    users = user_store.get_all() if users is None else users
+    MONTH = 30.44 * 86400
+    total = this_month = 0.0
+    paying = 0
+    for u in users:
+        if (u.get("ref") or "") != code or not is_paid(u):
+            continue
+        paying += 1
+        plan = get_plan(u)
+        price = float(PLAN_LIMITS.get(plan, {}).get("price") or 0)
+        cut = price * COMMISSION_PCT / 100.0
+        since = float(u.get("paying_since") or now)
+        age = max(0.0, now - since)
+        if plan == "studio":                       # billed once a year
+            total += cut
+            this_month += cut if age < MONTH else 0.0
+        else:
+            payments = min(COMMISSION_MONTHS, int(math.floor(age / MONTH)) + 1)
+            total += cut * payments
+            this_month += cut if age < COMMISSION_MONTHS * MONTH else 0.0
+    return {"paying": paying, "estimated_total": round(total, 2),
+            "estimated_month": round(this_month, 2),
+            "pct": COMMISSION_PCT, "months": COMMISSION_MONTHS,
+            "payout_min": PAYOUT_MIN, "payout_method": PAYOUT_METHOD}

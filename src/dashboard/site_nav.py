@@ -18,6 +18,7 @@ FOOT_MARK = "<!--FOOT_CAMPAIGNS-->"
 NAV_TAB = '<a href="/promote" class="nav-link">Campaigns</a>'
 NAV_TAB_ON = '<a href="/promote" class="nav-link on" aria-current="page">Campaigns</a>'
 FOOT_LINK = '<a href="/promote">Campaigns</a>'
+AFF_LINK = '<a href="/affiliates">Affiliates</a>'
 
 
 def campaigns_tab(html: str, *, current: bool = False, show: bool | None = None,
@@ -28,7 +29,9 @@ def campaigns_tab(html: str, *, current: bool = False, show: bool | None = None,
     the bar is the one a signed-in visitor gets (for_visitor)."""
     show = settings.campaign_requests_enabled if show is None else show
     nav = (NAV_TAB_ON if current else NAV_TAB) if show else ""
-    html = html.replace(NAV_MARK, nav).replace(FOOT_MARK, FOOT_LINK if show else "")
+    # The affiliate programme rides the same footer marker (2026-12-16), on
+    # every public page whether or not Campaigns is open.
+    html = html.replace(NAV_MARK, nav).replace(FOOT_MARK, (FOOT_LINK if show else "") + AFF_LINK)
     return for_visitor(html, signed_in)
 
 

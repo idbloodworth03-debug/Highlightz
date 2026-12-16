@@ -6907,6 +6907,21 @@ function AccountScreen({ me, connections = [], accountsOn = false, embedded = fa
           ))}
         </div>
 
+        {/* The affiliate programme (owner, 2026-12-16): the people already
+            using it are the best ones to recommend it. A new tab, so the
+            dashboard's live socket survives. */}
+        <div className="rd-card glass">
+          <h3><span className="si"><Icon name="zap" size={15}/></span>Earn with Highlightz</h3>
+          <div className="desc">Share your link and earn {((me&&me.affiliate_terms)||{}).pct||30}% of every subscription you bring in, every month for each account’s first {((me&&me.affiliate_terms)||{}).months||12} months.</div>
+          <div className="rd-field">
+            <div className="fl">Affiliate program</div>
+            <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
+              <a href="/affiliates" target="_blank" rel="noopener" className="rd-btn sm" style={{textDecoration:'none'}}>How it works ↗</a>
+              <a href="/portal" target="_blank" rel="noopener" className="rd-btn grad sm" style={{textDecoration:'none'}}>Get your link ↗</a>
+            </div>
+          </div>
+        </div>
+
         {/* Danger zone */}
         <div className="rd-card glass" style={{border:'1px solid rgba(255,90,120,.22)'}}>
           <h3><span className="si" style={{background:'rgba(255,90,120,.14)',color:'var(--danger)'}}><Icon name="trash" size={15}/></span>Danger zone</h3>
