@@ -13802,7 +13802,8 @@ async def llms_full_txt():
     w(f"| Clips held for review | {f['max_pending']} | {pro['max_pending']} | {sd['max_pending']} |")
     w(f"| Highlight clips | {_hl_text(f)} | {_hl_text(pro)} | {_hl_text(sd)} |")
     w(f"| Clips kept per week | {week(f)} | {week(pro)} | {week(sd)} |")
-    w(f"| VOD Scanner | {yn(f, 'vod')} | {yn(pro, 'vod')} | {yn(sd, 'vod')} |")
+    # As the pricing page says it: every free account gets one scan.
+    w(f"| VOD Scanner | {'Yes' if f.get('vod') else '1 free scan'} | {yn(pro, 'vod')} | {yn(sd, 'vod')} |")
     w(f"| Clip Editor | {_released('uploads', f)} | {_released('uploads', pro)} | {_released('uploads', sd)} |")
     w(f"| Scheduler | {_released('uploads', f)} | {_released('uploads', pro)} | {_released('uploads', sd)} |")
     w(f"| Autopilot | {_released('uploads', f)} | {_released('uploads', pro)} | {_released('uploads', sd)} |")
@@ -14387,7 +14388,7 @@ LANDING_HTML = """<!DOCTYPE html>
   section[id],header[id],article[id]{scroll-margin-top:calc(var(--nav-h) + 12px)}
   /* The campaigns line above the first headline jumps to a block inside
      Pricing, not a section. */
-  #campaigns{scroll-margin-top:calc(var(--nav-h) + 12px)}
+  #campaigns,#vods{scroll-margin-top:calc(var(--nav-h) + 12px)}
   /* NO overflow-x here. `overflow-x:hidden` computes overflow-y to `auto`,
      which makes <body> a scroll container — and position:sticky then resolves
      against BODY's scrollport instead of the viewport. Body's scrollport does
@@ -15111,6 +15112,23 @@ LANDING_HTML = """<!DOCTYPE html>
     .watch .wall-cap .sep{display:none}
   }
 
+  /* ── Past streams, inside Watch under the wall (2026-12-18): the copy on
+     the left, the real VOD Scanner screen on the right; stacked on a phone. ── */
+  .vods{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(24px,4vw,64px);
+    align-items:center;margin-top:var(--s-9);padding-top:var(--s-8);border-top:1px solid var(--hair)}
+  .vods-tag{margin:0 0 var(--s-3);font-family:var(--mono);font-size:12px;letter-spacing:.16em;
+    text-transform:uppercase;color:var(--ink-2)}
+  .vods-tag b{color:var(--ember);font-weight:600}
+  .vods .l-sub{color:var(--ink-2)}
+  .vods-act{display:flex;align-items:center;gap:var(--s-4);flex-wrap:wrap;margin:var(--s-6) 0 0}
+  .vods-act span{font-size:15px;color:var(--ink-2)}
+  .vods-shot{display:block;width:100%;height:auto;border-radius:10px;
+    border:1px solid rgba(255,255,255,.09);background:#0E0B11;
+    box-shadow:0 30px 60px -10px rgba(0,0,0,.9)}
+  @media(max-width:900px){
+    .vods{grid-template-columns:minmax(0,1fr);margin-top:var(--s-8);padding-top:var(--s-7)}
+  }
+
   /* ══ 7. PRICING. Paper. Two tall columns of facts, the price in the mono. ══ */
   .pricing{padding-top:var(--s-9);padding-bottom:var(--s-9)}
   /* ── Clip Editor block, inside the pricing section under the plans and
@@ -15318,6 +15336,9 @@ LANDING_HTML = """<!DOCTYPE html>
   <div class="proof-bg"><!--FRAME_HERO--></div>
   <div class="proof-in wrap">
     <!--SALE_HERO-->
+    <!-- Past streams (2026-12-18), leading down to the block in Watch. On a
+         phone the middle words go, like the other lines, so it stays one line. -->
+    <a class="proof-new" href="#vods"><b>New </b><span>Scan <span class="proof-new-k">any streamer's </span>past streams</span> <span aria-hidden="true">&rarr;</span></a>
     <!--PROOF_YOUTUBE-->
     <!--PROOF_CAMPAIGNS-->
     <!-- THE PAGE'S h1. A landing page with no h1 is a real SEO regression,
@@ -15445,6 +15466,20 @@ LANDING_HTML = """<!DOCTYPE html>
       <span>Live &middot; <b id="wall-rate">10</b> channels<span class="cap-why"> &middot; every channel scored against its own threshold</span></span>
       <span class="sep"></span>
       <span id="wall-state">watching</span>
+    </div>
+    <!-- Past streams (owner, 2026-12-18: "advertise about this on the
+         landing page"). A div inside Watch, not a ninth section: the live
+         wall first, then the streams that already ended. The line above the
+         headline leads here. -->
+    <div class="vods" id="vods">
+      <div class="vods-copy">
+        <p class="vods-tag">VOD Scanner &middot; <b>New</b></p>
+        <h2 class="disp l-h" id="vods-h">Missed it live? Scan it after.</h2>
+        <p class="l-sub">Type any Twitch or Kick streamer's name and their past streams come up. Pick one, and the same formula that watches live runs over the whole broadcast. Every moment it finds lands in your review queue, linked to its spot in the VOD.</p>
+        <p class="vods-act"><a href="/login" class="btn btn-go btn-lg">Scan a past stream</a><span>Your first scan is free.</span></p>
+      </div>
+      <img class="vods-shot" src="/static/landing/tour-vod.webp" width="1200" height="750" loading="lazy" decoding="async"
+           alt="The VOD Scanner: a streamer's past streams listed with their dates, lengths and views, each with a Scan button">
     </div>
   </div>
 </section>
@@ -16660,7 +16695,7 @@ _SCREENS = (
     ("tour-library.webp",
      "The Clip Library screen: approved clips, ready to download, edit and post"),
     ("tour-vod.webp",
-     "The VOD Scanner screen: a Twitch VOD link pasted in, ready to scan"),
+     "The VOD Scanner screen: a streamer's past streams, each with a Scan button"),
 )
 
 # What each signal catches, in the words the engine puts on the clip. The
@@ -17108,7 +17143,9 @@ def _pricing() -> str:
             ("Clips held for review", str(limits["max_pending"])),
             ("Highlight clips", _hl_text(limits)),
             ("Clips kept per week", week(limits)),
-            ("VOD Scanner", "Yes" if limits["vod"] else "No"),
+            # Free has no scanner, but every free account gets one scan
+            # (_free_vod_available), so its cell says so rather than "No".
+            ("VOD Scanner", "Yes" if limits["vod"] else "1 free scan"),
             # SOON, NOT YES, while the release flag is down. A plan table is a
             # promise about what you get for the money today: printing "Yes"
             # for a tab that answers 503 is the one thing a pricing page must
@@ -17630,8 +17667,9 @@ def _faq() -> str:
           "Scheduler are built and in testing, and open to Pro accounts shortly. "
           if not settings.uploads_enabled else "All three are Pro. ") +
          "The VOD Scanner runs the same scoring over a stream that has already ended, "
-         "so a back catalogue nobody was watching live is still worth mining, and every hit links to "
-         "its own timestamp in the VOD. The Clip Editor opens any clip you have caught with one "
+         "so a back catalogue nobody was watching live is still worth mining: type any "
+         "Twitch or Kick streamer's name, pick one of their past streams, and every hit links "
+         "to its own timestamp in the VOD. A free account gets one scan to try it. The Clip Editor opens any clip you have caught with one "
          "press, reframes it for vertical with five templates, adds a title, transitions and a sound "
          "on the cut, and exports it frame by frame at up to 1080×1920, in your browser, "
          "with nothing waiting on a render queue. "

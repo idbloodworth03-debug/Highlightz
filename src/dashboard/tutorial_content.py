@@ -352,28 +352,35 @@ FEATURES: tuple[Section, ...] = (
         plan="Pro",
         body=(
             "The detector normally works live. The VOD Scanner runs the same scoring "
-            "over a broadcast that has already finished, so you can mine streams from "
-            "before you signed up — or catch the ones you missed."
+            "over a broadcast that has already finished, on Twitch or Kick, so you can "
+            "mine streams from before you signed up, or catch the ones you missed. "
+            "You do not need a link: pick the streamer, then pick the stream."
         ),
         steps=(
-            "Open the **VOD Scanner** tab.",
-            "Paste a Twitch VOD URL, like **https://www.twitch.tv/videos/123456789**.",
-            "Pick a preset, same list as Live Streams.",
-            "Click **Scan VOD** and let it work — it shows progress as it goes.",
-            "Each moment it finds links straight to that timestamp.",
+            "Open the **VOD Scanner** tab. **Pick a past stream** is at the top.",
+            "Choose **Twitch** or **Kick** and type the streamer's name, or tap one "
+            "of your own channels under **Yours**.",
+            "Click **Show streams**. Their recent past streams come up with the date, "
+            "the length and the views.",
+            "Click **Scan** on the one you want. Its progress shows below as it goes.",
+            "Each moment it finds lands in **Clip Review**, linked straight to that "
+            "timestamp in the VOD.",
         ),
         media=Media(
             src="08-vod-scanner.webp",
-            alt="The VOD Scanner tab with a Twitch VOD URL pasted into the field and "
-                "the Scan VOD button beside it.",
+            alt="The VOD Scanner tab: Pick a past stream with Twitch chosen, a "
+                "streamer's name typed in, and a list of their past streams, each "
+                "with its date, length, views and a Scan button.",
         ),
         tip=(
-            "Scanning a long VOD takes a while, and the job keeps running if you "
-            "switch tabs. Start it, go do something else, come back to the results."
+            "Already have the link? Paste it under **Or paste a VOD link** and click "
+            "**Scan VOD**. The preset in that card is the one every scan uses, so "
+            "set it first for a game that needs one. A long VOD takes a while, and "
+            "the job keeps running if you switch tabs."
         ),
         note=(
-            "The VOD Scanner is on **Pro** and **Studio**. On the free plan the "
-            "tab explains the upgrade rather than failing silently."
+            "The VOD Scanner is on **Pro** and **Studio**. A free account gets "
+            "**one free scan** to try it on any past stream."
         ),
     ),
     Section(
@@ -478,7 +485,10 @@ def _plan_rows() -> tuple[tuple[str, ...], ...]:
          highlights_text(pro), highlights_text(studio)),
         # The sentinel is a number; printed raw it would read "1000000000".
         ("Clips kept per week",    _week(free), _week(pro), _week(studio)),
-        ("VOD Scanner",            yn(free, "vod"), yn(pro, "vod"), yn(studio, "vod")),
+        # Free has no scanner but every free account gets one scan
+        # (_free_vod_available in api.py), so its cell says that, not "No".
+        ("VOD Scanner",            "Yes" if free.get("vod") else "1 free scan",
+         yn(pro, "vod"), yn(studio, "vod")),
         ("Ahead of Free when busy", yn(free, "ahead"), yn(pro, "ahead"),
          yn(studio, "ahead")),
         ("Front of the line",      yn(free, "priority"), yn(pro, "priority"),
@@ -531,14 +541,22 @@ FAQ: tuple[tuple[str, str], ...] = (
      "Live Streams tab — you do not need to add it twice."),
 
     ("Why does the VOD Scanner say it is a Pro feature?",
-     "Because it is. The VOD Scanner is included on <b>Pro</b>. Live monitoring, "
-     "review, Highlight clips and your library work on every plan, the free one "
-     "included."),
+     "Because it is. The VOD Scanner is included on <b>Pro</b>. A free account gets "
+     "one scan to try it, and the tab offers the upgrade once that is used. Live "
+     "monitoring, review, Highlight clips and your library work on every plan, the "
+     "free one included."),
+
+    ("A streamer shows no past streams.",
+     "Twitch and Kick only keep past broadcasts for a while, and some streamers turn "
+     "them off or delete them. Check the name is spelt the way it is in their "
+     "channel's address, and that <b>Twitch</b> or <b>Kick</b> is the right one."),
 
     ("The VOD link was not accepted.",
-     "It needs a full Twitch VOD URL in the form "
-     "<b>https://www.twitch.tv/videos/123456789</b>. A clip link or a channel link "
-     "will not work — the scanner reads a past broadcast."),
+     "It needs a full VOD address: <b>https://www.twitch.tv/videos/123456789</b> on "
+     "Twitch, or <b>https://kick.com/channel/videos/</b> followed by the video's id on "
+     "Kick. A clip link or a channel link will not work, because the scanner reads a "
+     "past broadcast. Easier still: pick the stream from <b>Pick a past stream</b> "
+     "and skip the link."),
 
     ("Are clips actually posted to my Twitch?",
      "A clip is created on Twitch, under your account, through the official API — "

@@ -4,6 +4,7 @@
  *     node scripts/capture_tutorial_media.mjs            # desktop (what the page shows)
  *     node scripts/capture_tutorial_media.mjs --mobile   # also write *-mobile.png
  *     node scripts/capture_tutorial_media.mjs --keep     # leave the dev server running
+ *     node scripts/capture_tutorial_media.mjs --only=08-vod-scanner   # just these shots
  *
  * WHY THIS EXISTS. A walkthrough goes stale the moment the UI moves, and hand-
  * captured screenshots go stale silently — nobody re-opens a PNG to check it.
@@ -40,7 +41,8 @@
 import { chromium } from 'playwright';
 import { randomBytes } from 'node:crypto';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { mkdirSync, existsSync, rmSync, readdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, existsSync, rmSync, readdirSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -52,6 +54,10 @@ const PORT = Number(process.env.TUTORIAL_PORT || 8934);
 const BASE = `http://127.0.0.1:${PORT}`;
 const WANT_MOBILE = process.argv.includes('--mobile');
 const KEEP = process.argv.includes('--keep');
+// --only=a,b re-shoots just those, so one changed screen does not rewrite
+// every capture in the folder.
+const ONLY = (process.argv.find(a => a.startsWith('--only=')) || '').slice(7)
+  .split(',').map(x => x.trim()).filter(Boolean);
 
 const DESKTOP = { width: 1440, height: 900 };
 const MOBILE = { width: 390, height: 844 };
@@ -94,6 +100,21 @@ const PINNED_NOW = Date.UTC(2026, 2, 14, 21, 30, 0);   // 2026-03-14 21:30 UTC
 const DEV_SECRET = randomBytes(32).toString('hex');
 const CHILD_ENV = { ...process.env, DASHBOARD_SECRET_KEY: DEV_SECRET };
 
+/**
+ * A throwaway user store holding the one demo account, for the same reason.
+ * The server signs out a session whose account is not in its store (the
+ * "account is gone" branch of AuthMiddleware), so a cookie naming u_demo
+ * against an empty or real store lands on the marketing page. The spawned
+ * server reads LOCAL_STORAGE_PATH from here; the real store is never opened.
+ */
+const STORE = mkdtempSync(join(tmpdir(), 'hz-tutorial-'));
+writeFileSync(join(STORE, 'users.json'), JSON.stringify([{
+  id: 'u_demo', username: 'novaplays', twitch_login: 'novaplays',
+  is_admin: false, is_labeler: false, subscription_status: 'active',
+  plan: 'pro', trial_ends_at: 0,
+}]));
+CHILD_ENV.LOCAL_STORAGE_PATH = STORE;
+
 // ── seeded data — every value here is invented ───────────────────────────────
 
 const NOW_S = PINNED_NOW / 1000;
@@ -124,6 +145,27 @@ const mkClip = (id, ch, title, status, mins, score, game) => ({
   twitch_url: 'https://clips.twitch.tv/example' + id,
   thumbnail_url: '', signals: ['chat velocity', 'audio spike'],
 });
+
+// The past streams the VOD Scanner's picker lists (GET /vod/list). Invented
+// titles; the thumbnails are drawn here as SVG so no image is fetched.
+const vodThumb = (a, b) => 'data:image/svg+xml,' + encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180">'
+  + '<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">'
+  + `<stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/>`
+  + '</linearGradient></defs><rect width="320" height="180" fill="url(#g)"/>'
+  + '<circle cx="250" cy="52" r="74" fill="#fff" fill-opacity=".07"/>'
+  + '<rect x="20" y="138" width="112" height="12" rx="6" fill="#fff" fill-opacity=".2"/></svg>');
+const VODS = [
+  ['ranked grind till we hit masters', 6.2, 1.1, 18240, '#3b1f6e', '#c2417a'],
+  ['co-op night with the squad', 4.6, 2.2, 9410, '#173a5e', '#5b3fd0'],
+  ['first look at the new map', 3.4, 3.4, 12730, '#4a1d3f', '#e0703a'],
+  ['chill games and viewer lobbies', 5.1, 4.6, 7020, '#1d3b35', '#3f8fd0'],
+  ['24 hour charity stream', 24.0, 7.1, 26510, '#3a1d1d', '#d0a23f'],
+].map(([title, hours, daysAgo, views, a, b], i) => ({
+  id: String(2271400100 - i), url: 'https://www.twitch.tv/videos/' + (2271400100 - i),
+  title, duration: Math.round(hours * 3600), created_at: NOW_S - daysAgo * 86400,
+  thumbnail_url: vodThumb(a, b), views,
+}));
 
 const CLIPS = [
   mkClip('c1', 'novaplays', '1v4 clutch to win the round', 'pending', 6, 94, 'VALORANT'),
@@ -305,6 +347,11 @@ async function seed(ctx) {
     },
   }));
   await ctx.route('**/vod/jobs', json([]));
+  await ctx.route('**/vod/list**', (route) => {
+    const u = new URL(route.request().url());
+    route.fulfill({ json: { channel: u.searchParams.get('channel') || 'novaplays',
+                            platform: u.searchParams.get('platform') || 'twitch', vods: VODS } });
+  });
   await ctx.route('**/publish/platforms', json({ platforms: [] }));
   await ctx.route('**/publish/schedule', json({ queue: [] }));
   await ctx.route('**/feedback/unread-count', json({ count: 0 }));
@@ -417,12 +464,15 @@ const SHOTS = [
     await tab(page, 'Clip Library');
   }],
 
+  // The picker (2026-12-18): one of your own channels tapped under "Yours",
+  // its past streams listed, each with its Scan button.
   ['08-vod-scanner', async (page) => {
     await goto(page, '/');
     await tab(page, 'VOD Scanner');
-    const f = page.locator('input[placeholder*="twitch.tv/videos"]').first();
-    if (await f.count()) await f.fill('https://www.twitch.tv/videos/123456789');
-    await page.waitForTimeout(300);
+    const mine = page.locator('.vod-mine button').first();
+    if (await mine.count()) await mine.click();
+    await page.locator('.vod-pick').first().waitFor({ timeout: 5000 });
+    await page.waitForTimeout(400);
   }],
 
   ['09-settings', async (page) => { await goto(page, '/'); await tab(page, 'Settings'); }],
@@ -479,6 +529,7 @@ try {
 
   for (const [suffix, vp] of viewports) {
     for (const [name, fn, opts = {}] of SHOTS) {
+      if (ONLY.length && !ONLY.includes(name)) continue;
       const ctx = opts.anon
         ? await (async () => {
             const c = await browser.newContext({ viewport: vp, deviceScaleFactor: 2, colorScheme: 'dark' });
@@ -505,6 +556,7 @@ try {
 } finally {
   if (browser) await browser.close();
   rmSync(TMP, { recursive: true, force: true });
+  if (!KEEP) rmSync(STORE, { recursive: true, force: true });
   if (!KEEP) { try { process.kill(-server.pid); } catch { /* already gone */ } }
 }
 

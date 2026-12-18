@@ -13894,3 +13894,34 @@ the card below ("Or paste a VOD link").
   shaping and the endpoint (`tests/test_vod_picker.py`). If a streamer with
   public VODs shows none on prod, check the server log for the Helix or Kick
   call first.
+
+### Advertised on the landing page and in the tutorial (2026-12-18)
+
+Owner, after confirming the list works on prod: "advertise about this on the
+landing page and also throw this in the tutorial".
+
+- **Landing.** A "Missed it live? Scan it after." block (`#vods`) inside the
+  Watch section, under the live wall: a div, not a ninth section. Copy on the
+  left, the real VOD Scanner screen (`static/landing/tour-vod.webp`, re-cut
+  from the new tutorial capture) on the right, "Scan a past stream" to
+  `/login` and "Your first scan is free." A "New: Scan any streamer's past
+  streams" line above the headline leads to it (on a phone it shortens to
+  "Scan past streams", one line like the others). Free's VOD Scanner cell
+  reads "1 free scan" on the pricing page, in llms-full and in the
+  tutorial's table, and the FAQ answer describes the picker.
+- **Tutorial.** The VOD Scanner section walks the picker (Twitch or Kick, a
+  name or Yours, Show streams, Scan), the tip covers pasting a link and the
+  preset, the note gives Free's one scan. New FAQ "A streamer shows no past
+  streams."; the link FAQ names the Kick address too. `08-vod-scanner` is
+  re-shot with the picker.
+- **`scripts/capture_tutorial_media.mjs` works again.** Since accounts that
+  are not in the store are signed out, its minted cookie landed on the
+  marketing page; it now writes a throwaway `users.json` with the demo
+  account and points the spawned server at it (`LOCAL_STORAGE_PATH`), and
+  takes `--only=08-vod-scanner` to re-shoot one screen. It needs
+  `node_modules/react{,-dom}/umd/*.production.min.js` (the error says how).
+- **Dashboard fix found while filming it.** A Scan pressed in the list
+  showed its error in the paste card below and its progress further down
+  still, so it looked like nothing happened. The error now sits under the
+  row that was pressed, and a scan that starts scrolls its progress card
+  into view.

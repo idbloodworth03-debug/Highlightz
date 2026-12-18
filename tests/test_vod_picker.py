@@ -89,3 +89,46 @@ def test_the_past_streams_screen_lets_you_pick_one():
     assert "if(!picked) setUrl('')" in vod, "picking does not wipe what was typed in the paste box"
     assert "streams={streams}" in src and "function VodScreen({ clips, me, streams = {} })" in src
     assert "findPast(s.channel, s.platform)" in vod, "the channels you watch are one tap away"
+
+
+def test_a_scan_from_the_list_answers_where_it_was_pressed():
+    """Its error goes under the row whose Scan was pressed, and a scan that
+    starts is scrolled into view: both cards sit above the progress card."""
+    _, vod = _vod_screen()
+    assert "setErrAt(picked ? given : 'paste')" in vod
+    assert "err && errAt===v.url" in vod and "err && errAt==='paste'" in vod
+    assert "id={'vodjob-'+job.id}" in vod and "getElementById('vodjob-'+job.id)" in vod
+
+
+# ── advertised (owner, 2026-12-18: "advertise about this on the landing page
+# and also throw this in the tutorial") ──────────────────────────────────────
+
+def test_the_landing_page_shows_past_streams():
+    from src.dashboard import api
+    html = api.render_landing()
+    watch = html[html.index('<section class="watch" id="watch"'):html.index('id="pricing"')]
+    assert 'id="vods"' in watch, "the block left the Watch section"
+    assert 'src="/static/landing/tour-vod.webp"' in watch
+    assert "Your first scan is free." in watch
+    top = html[html.index('id="proof"'):html.index("<h1 ")]
+    assert 'class="proof-new" href="#vods"' in top, "the line above the headline is gone"
+    assert "#vods{" in html or ",#vods{" in html, "the jump lands under the sticky bar"
+
+
+def test_free_says_one_scan_wherever_the_plans_are_listed():
+    from src.dashboard import api
+    from src.dashboard import tutorial_content as T
+    assert "1 free scan" in api.render_landing()
+    row = next(r for r in T.PLAN_ROWS if r[0] == "VOD Scanner")
+    assert row[1:] == ("1 free scan", "Yes", "Yes")
+
+
+def test_the_tutorial_walks_through_the_picker():
+    from src.dashboard import tutorial_content as T
+    vod = next(s for s in T.FEATURES if s.id == "vod-scanner")
+    steps = " ".join(vod.steps)
+    for label in ("**Pick a past stream**", "**Show streams**", "**Scan**", "**Yours**"):
+        assert label in steps, label
+    assert "one free scan" in vod.note
+    assert (Path(__file__).resolve().parent.parent / "src/dashboard/static/tutorial"
+            / vod.media.src).exists()

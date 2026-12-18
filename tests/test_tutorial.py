@@ -111,6 +111,8 @@ QUOTED_UI_LABELS = [
     "Sort", "Date added", "Trigger score", "Virality",
     "High to low", "Low to high", "Streamer",
     "Scan VOD", "Upgrade to Pro", "Manage billing", "Delete my account",
+    # The VOD Scanner's picker (2026-12-18).
+    "Pick a past stream", "Show streams", "Yours", "Or paste a VOD link",
     # Only the two the support section actually names. The Feedback tab also
     # offers "General" and "Feature request", but the page does not quote them,
     # and listing a label here that the page never shows tests nothing.

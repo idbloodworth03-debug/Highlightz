@@ -164,7 +164,9 @@ def test_the_tutorial_plan_table_leads_with_free_and_derives_its_numbers():
     assert rows["Channels at once"][1] == str(PLAN_LIMITS["free"]["max_streams"])
     assert rows["Clips held for review"][1] == str(PLAN_LIMITS["free"]["max_pending"])
     assert rows["Highlight clips"][1] == str(PLAN_LIMITS["free"]["max_suggested"])
-    assert rows["VOD Scanner"][1] == "No", "the tutorial gives free the VOD scanner"
+    # Not the scanner, but the one free scan every free account has had since
+    # 2026-12-16 (_free_vod_available), which the table says since 2026-12-18.
+    assert rows["VOD Scanner"][1] == "1 free scan", "the tutorial gives free the VOD scanner"
 
 
 # ── the claims have to be true, not merely present ───────────────────────────

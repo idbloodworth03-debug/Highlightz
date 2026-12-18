@@ -12316,6 +12316,9 @@ function VodScreen({ clips, me, streams = {} }) {
   const [jobs, setJobs]       = useState([]);
   const [scanning, setScanning] = useState(false);
   const [err, setErr]         = useState('');
+  // Where a scan error belongs: under the picker row whose Scan was pressed
+  // (its link), or 'paste' for the paste card further down.
+  const [errAt, setErrAt]     = useState('paste');
   const [activeJob, setActiveJob] = useState(null);
   const jobRef = useRef({});
   // Pick a past stream (owner, 2026-12-18: "can we build in VODs to the site so
@@ -12391,6 +12394,7 @@ function VodScreen({ clips, me, streams = {} }) {
   const analyze = async (given) => {
     const picked = typeof given === 'string';
     const u = (picked ? given : url).trim();
+    setErrAt(picked ? given : 'paste');
     if(!u){setErr('Paste a Twitch or Kick VOD link first');return;}
     setErr(''); setScanning(true);
     try {
@@ -12403,6 +12407,9 @@ function VodScreen({ clips, me, streams = {} }) {
       setJobs(prev=>[job,...prev]);
       setActiveJob(job.id);
       if(!picked) setUrl('');
+      // Its progress card is under both cards: bring it into view, or a
+      // Scan pressed in a long list looks like it did nothing.
+      else setTimeout(()=>{ const el=document.getElementById('vodjob-'+job.id); if(el) el.scrollIntoView({behavior:'smooth',block:'start'}); }, 80);
     } catch { setErr('Network error'); setScanning(false); }
   };
 
@@ -12496,7 +12503,8 @@ function VodScreen({ clips, me, streams = {} }) {
             <div className="vod-list">
               <div className="rd-eyebrow">{past.channel} · {past.platform==='kick'?'Kick':'Twitch'} · {past.vods.length} past stream{past.vods.length===1?'':'s'}</div>
               {past.vods.map(v=>(
-                <div key={v.id} className="vod-pick">
+                <React.Fragment key={v.id}>
+                <div className="vod-pick">
                   {v.thumbnail_url
                     ? <img src={v.thumbnail_url} alt="" loading="lazy" onError={e=>{e.target.style.visibility='hidden'}}/>
                     : <div className="vod-ph"><Icon name="video" size={18}/></div>}
@@ -12506,6 +12514,8 @@ function VodScreen({ clips, me, streams = {} }) {
                   </div>
                   <button className="rd-btn sm grad" onClick={()=>analyze(v.url)} disabled={scanning}><Icon name="zap" size={13}/>Scan</button>
                 </div>
+                {err && errAt===v.url && <div role="alert" style={{padding:'12px 16px',borderRadius:10,background:'rgba(255,90,120,.08)',border:'1px solid rgba(255,90,120,.2)',color:'var(--danger)',fontSize:14}}>{err}</div>}
+                </React.Fragment>
               ))}
             </div>
           )}
@@ -12534,7 +12544,7 @@ function VodScreen({ clips, me, streams = {} }) {
               </button>}
             </div>
           </div>
-          {err && <div style={{marginTop:8,padding:'12px 16px',borderRadius:10,background:'rgba(255,90,120,.08)',border:'1px solid rgba(255,90,120,.2)',color:'var(--danger)',fontSize:14}}>{err}</div>}
+          {err && errAt==='paste' && <div style={{marginTop:8,padding:'12px 16px',borderRadius:10,background:'rgba(255,90,120,.08)',border:'1px solid rgba(255,90,120,.2)',color:'var(--danger)',fontSize:14}}>{err}</div>}
           <div style={{marginTop:16,padding:'12px 16px',borderRadius:12,background:'rgba(255,255,255,.03)',border:'1px solid var(--hair)',fontSize:14,color:'var(--fg-3)',lineHeight:1.6}}>
             <strong style={{color:'var(--fg-2)'}}>How it works:</strong> The bot pulls the VOD{audioOn?' chat replay and its audio track':' chat replay'}, then scans second-by-second with the same scoring engine as live monitoring — chat velocity, keywords, sentiment{audioOn?', and audio spikes':''}. When the score crosses the threshold, a moment is found. Each moment links to that exact timestamp in the VOD, and lands in your review queue automatically.{audioOn?' Audio scans take a few minutes; nothing is recorded or stored — only loudness is measured.':''}
           </div>
@@ -12542,7 +12552,7 @@ function VodScreen({ clips, me, streams = {} }) {
           </>}
 
         {shown.length>0 && shown.map(job=>(
-          <div key={job.id} className="rd-card glass">
+          <div key={job.id} id={'vodjob-'+job.id} className="rd-card glass">
             <div style={{display:'flex',alignItems:'flex-start',gap:12,marginBottom:12}}>
               {job.thumbnail_url
                 ? <img src={job.thumbnail_url} alt="" onError={e=>{e.target.style.display='none'}} style={{width:80,height:45,borderRadius:8,objectFit:'cover',flexShrink:0}}/>

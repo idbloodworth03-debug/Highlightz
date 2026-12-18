@@ -43,7 +43,9 @@ def _block(html: str) -> str:
 
 def test_nothing_shows_while_streamers_cannot_ask(flags):
     html = flags(requests=False, campaigns=True)
-    assert 'id="campaigns"' not in html and 'class="proof-new"' not in html
+    # The campaigns line, not every line above the headline: the past-streams
+    # one (2026-12-18) is there whatever the campaigns switch says.
+    assert 'id="campaigns"' not in html and 'class="proof-new" href="#campaigns"' not in html
     assert 'href="#campaigns"' not in html
     assert "<!--CAMPAIGNS-->" not in html and "<!--PROOF_CAMPAIGNS-->" not in html
 
@@ -55,7 +57,7 @@ def test_the_top_line_leads_to_the_block_in_pricing(flags):
     assert html.count('href="#campaigns"') == 1 and html.count('id="campaigns"') == 1
     pricing = html[html.index('<section class="light pricing" id="pricing"'):html.index('id="faq"')]
     assert 'id="campaigns"' in pricing, "the block left Pricing"
-    line = html.index('class="proof-new"')
+    line = html.index('href="#campaigns"')
     assert html.index('id="proof"') < line < html.index('<h1 '), \
         "the line is not in the first screen above the headline"
 
