@@ -13863,3 +13863,34 @@ the Organization JSON-LD contact point, the tutorial, /promote, the
 opt-out confirmation, and Settings' Studio "Direct support" row. Older
 sections of this file still say support@; they are history. Use business@
 in anything new, and make sure that mailbox is the one being read.
+
+## Pick a past stream (2026-12-18)
+
+The owner asked: "can we build in VODs to the site so people can just select
+past VODs". Past Streams (the VOD Scanner tab) now opens with a "Pick a past
+stream" card: choose Twitch or Kick, type any streamer's name (or tap one of
+the user's own monitored streams under "Yours"), and their recent past
+streams are listed with thumbnail, title, date, length and views. Each row's
+Scan button runs the same `/vod/analyze` a pasted link does, so plan limits,
+the free scan and the job list are unchanged. Pasting a link still works, in
+the card below ("Or paste a VOD link").
+
+- `GET /vod/list?platform=twitch|kick&channel=NAME` (signed in): the name is
+  cleaned (lowercase, `@` stripped, letters, digits, `_` and `-`, 60
+  characters). Answers `{channel, platform, vods: [...]}`, each VOD
+  `{id, url, title, duration, created_at, thumbnail_url, views}`. Cached
+  120 s per (platform, name), pruned past 500 entries. A wrong platform or an
+  empty name is a 400 with a plain sentence.
+- Twitch: `list_twitch_vods` in `src/vod/analyzer.py` (Helix users, then
+  videos `type=archive`, up to 20). Kick: `list_kick_vods` in
+  `src/vod/kick_vod.py` (the channel's `/videos`; rows whose UUID
+  `parse_kick_vod` refuses are skipped). Both return `[]` on any failure, and
+  the screen then says the streamer has no past streams to show.
+- Realtime: the list is fetched when asked for, not on mount, so there is
+  nothing to add to `refetchAll()`; scans started from it use the existing
+  VOD job events.
+- Not checked against the live Twitch and Kick APIs from the dev container
+  (no Twitch credentials there, and Kick refuses it); unit tests cover the row
+  shaping and the endpoint (`tests/test_vod_picker.py`). If a streamer with
+  public VODs shows none on prod, check the server log for the Helix or Kick
+  call first.

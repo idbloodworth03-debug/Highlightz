@@ -1402,6 +1402,24 @@ a.cmp-chip:hover{border-color:var(--hair-2)}
 .rd-vod .rd-eyebrow{font-size:12px}
 .rd-vod .rd-grid-empty .big{font-size:24px}
 .rd-vod .rd-grid-empty{font-size:16px}
+/* Pick a past stream (2026-12-18): a streamer's past broadcasts, one row each,
+   thumbnail, title, when and how long, and a Scan button. */
+.rd-vod .vod-find{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.rd-vod .vod-find .rd-input{flex:1 1 240px;min-width:0}
+.rd-vod .vod-pf{display:flex;gap:4px}
+.rd-vod .vod-mine{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}
+.rd-vod .vod-list{display:flex;flex-direction:column;gap:8px;margin-top:16px}
+.rd-vod .vod-pick{display:flex;align-items:center;gap:12px;padding:8px;border-radius:12px;border:1px solid var(--hair)}
+.rd-vod .vod-pick img,.rd-vod .vod-pick .vod-ph{width:128px;height:72px;border-radius:8px;object-fit:cover;flex-shrink:0;background:var(--grad-soft);display:grid;place-items:center;color:var(--acc)}
+.rd-vod .vod-pick-txt{flex:1;min-width:0}
+.rd-vod .vod-pick-txt .t{font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rd-vod .vod-pick-txt .m{font-size:12px;color:var(--fg-3);margin-top:4px}
+@media (max-width:560px){
+  .rd-vod .vod-pick{display:grid;grid-template-columns:96px minmax(0,1fr);gap:8px 12px}
+  .rd-vod .vod-pick img,.rd-vod .vod-pick .vod-ph{width:96px;height:54px}
+  .rd-vod .vod-pick-txt .t{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .rd-vod .vod-pick .rd-btn{grid-column:1 / -1;justify-content:center}
+}
 /* ── Tutorial tab ── two columns: a sticky contents rail and the prose. The
    rail is position:sticky inside the scroller, so it follows without a scroll
    listener moving it. */
@@ -12288,7 +12306,7 @@ function ScanActivity({ job }) {
   );
 }
 
-function VodScreen({ clips, me }) {
+function VodScreen({ clips, me, streams = {} }) {
   // Whether this box decodes VOD audio (VOD_AUDIO_ENABLED). It changes both what
   // a scan does and how long it takes, so the screen describes the scan it is
   // actually running rather than the chat-only one it used to be.
@@ -12300,6 +12318,14 @@ function VodScreen({ clips, me }) {
   const [err, setErr]         = useState('');
   const [activeJob, setActiveJob] = useState(null);
   const jobRef = useRef({});
+  // Pick a past stream (owner, 2026-12-18: "can we build in VODs to the site so
+  // people can just select past VODs"): any streamer's recent broadcasts from
+  // /vod/list, fetched when asked for, so there is nothing to refetch on mount.
+  const [pf, setPf]           = useState('twitch');
+  const [who, setWho]         = useState('');
+  const [past, setPast]       = useState(null);
+  const [listing, setListing] = useState(false);
+  const [listErr, setListErr] = useState('');
 
   useEffect(()=>{
     const load = ()=>fetch('/vod/jobs').then(r=>r.ok?r.json():[]).then(j=>{ setJobs(j); j.forEach(jb=>{ jobRef.current[jb.id]=jb; }); }).catch(()=>{});
@@ -12344,8 +12370,27 @@ function VodScreen({ clips, me }) {
     return ()=>window.removeEventListener('hz_ws', handler);
   },[]);
 
-  const analyze = async () => {
-    const u = url.trim();
+  const findPast = async (name, platform) => {
+    const n = String(name || '').trim().replace(/^@/, '');
+    if(!n){ setListErr('Type a streamer\u2019s name first'); return; }
+    setListErr(''); setListing(true); setPf(platform); setWho(n);
+    try {
+      const r = await fetch('/vod/list?platform=' + encodeURIComponent(platform) + '&channel=' + encodeURIComponent(n));
+      const d = await r.json().catch(()=>({}));
+      if(!r.ok){ setPast(null); setListErr(d.detail || 'Could not load their past streams'); }
+      else {
+        setPast(d);
+        if(!(d.vods||[]).length) setListErr(d.channel + ' has no past streams to show. Twitch and Kick only keep them for a while, and some streamers turn them off.');
+      }
+    } catch { setListErr('Network error'); }
+    setListing(false);
+  };
+
+  // A picked stream passes its link; the paste box passes nothing (or the click
+  // event) and uses what was typed.
+  const analyze = async (given) => {
+    const picked = typeof given === 'string';
+    const u = (picked ? given : url).trim();
     if(!u){setErr('Paste a Twitch or Kick VOD link first');return;}
     setErr(''); setScanning(true);
     try {
@@ -12357,7 +12402,7 @@ function VodScreen({ clips, me }) {
       const job = await r.json();
       setJobs(prev=>[job,...prev]);
       setActiveJob(job.id);
-      setUrl('');
+      if(!picked) setUrl('');
     } catch { setErr('Network error'); setScanning(false); }
   };
 
@@ -12374,6 +12419,9 @@ function VodScreen({ clips, me }) {
   };
 
   const shown = activeJob ? jobs.filter(j=>j.id===activeJob) : jobs;
+  const mine = Object.values(streams || {}).filter(s=>s && s.channel)
+    .map(s=>({channel:s.channel, platform:s.platform||'twitch'})).slice(0, 8);
+  const fmtWhen = t => t ? new Date(t*1000).toLocaleDateString(undefined,{month:'short',day:'numeric'}) : '';
   const PRESETS=['default','fps','chess','irl','small','variety','moba','casino','sports'];
 
   // Plan gate: the VOD scanner is Pro-only. The backend enforces this (403 on
@@ -12420,9 +12468,50 @@ function VodScreen({ clips, me }) {
                 <Icon name="zap" size={14}/>Upgrade to Pro — {((me||{}).prices||{}).pro || '$25/month'}</a>
               <SaleLine me={me}/>
             </div>
-          : <div className="rd-card glass">
-          <h3><span className="si"><Icon name="video" size={17}/></span>Analyze a VOD</h3>
-          {freeScan && <div className="desc" style={{color:'var(--fg)'}}><b>One free scan, on us.</b> Paste any past stream and its best moments land in your review queue. More scans come with Pro.</div>}
+          : <>
+          <div className="rd-card glass">
+          <h3><span className="si"><Icon name="film" size={17}/></span>Pick a past stream</h3>
+          {freeScan && <div className="desc" style={{color:'var(--fg)'}}><b>One free scan, on us.</b> Pick any past stream and its best moments land in your review queue. More scans come with Pro.</div>}
+          <div className="desc">Any streamer on Twitch or Kick: type their name, pick one of their past streams, and scan it.</div>
+          <div className="vod-find">
+            <div className="vod-pf" role="group" aria-label="Platform">
+              {['twitch','kick'].map(p=>(
+                <button key={p} className={'rd-btn sm'+(pf===p?' grad':'')} aria-pressed={pf===p} onClick={()=>setPf(p)} disabled={listing}>{p==='twitch'?'Twitch':'Kick'}</button>
+              ))}
+            </div>
+            <input className="rd-input" placeholder="Streamer name" value={who} aria-label="Streamer name"
+              onChange={e=>setWho(e.target.value)} onKeyDown={e=>e.key==='Enter'&&!listing&&findPast(who, pf)} disabled={listing}/>
+            <button className="rd-btn grad" onClick={()=>findPast(who, pf)} disabled={listing}>
+              {listing?<><Spinner/>Loading…</>:<><Icon name="search" size={14}/>Show streams</>}
+            </button>
+          </div>
+          {mine.length>0 && (
+            <div className="vod-mine">
+              <span className="rd-eyebrow">Yours</span>
+              {mine.map(s=><button key={s.platform+':'+s.channel} className="rd-btn sm" onClick={()=>findPast(s.channel, s.platform)} disabled={listing}>{s.channel}</button>)}
+            </div>
+          )}
+          {listErr && <div style={{marginTop:12,color:'var(--danger)',fontSize:14}}>{listErr}</div>}
+          {past && (past.vods||[]).length>0 && (
+            <div className="vod-list">
+              <div className="rd-eyebrow">{past.channel} · {past.platform==='kick'?'Kick':'Twitch'} · {past.vods.length} past stream{past.vods.length===1?'':'s'}</div>
+              {past.vods.map(v=>(
+                <div key={v.id} className="vod-pick">
+                  {v.thumbnail_url
+                    ? <img src={v.thumbnail_url} alt="" loading="lazy" onError={e=>{e.target.style.visibility='hidden'}}/>
+                    : <div className="vod-ph"><Icon name="video" size={18}/></div>}
+                  <div className="vod-pick-txt">
+                    <div className="t">{v.title || 'Untitled stream'}</div>
+                    <div className="m">{[fmtWhen(v.created_at), fmtDuration(v.duration), v.views ? fmtViewers(v.views)+' views' : ''].filter(Boolean).join(' · ')}</div>
+                  </div>
+                  <button className="rd-btn sm grad" onClick={()=>analyze(v.url)} disabled={scanning}><Icon name="zap" size={13}/>Scan</button>
+                </div>
+              ))}
+            </div>
+          )}
+          </div>
+          <div className="rd-card glass">
+          <h3><span className="si"><Icon name="video" size={17}/></span>Or paste a VOD link</h3>
           <div className="desc">Paste a Twitch or Kick VOD link and the bot will scan it for highlight moments{audioOn?' — chat replay plus the stream\u2019s audio on Twitch.':' — no video download needed.'} A Kick VOD takes longer, about five minutes for every hour of stream: Kick hands its chat over a few seconds at a time.</div>
           <div style={{display:'flex',flexDirection:'column',gap:12,marginTop:4}}>
             <input
@@ -12449,7 +12538,8 @@ function VodScreen({ clips, me }) {
           <div style={{marginTop:16,padding:'12px 16px',borderRadius:12,background:'rgba(255,255,255,.03)',border:'1px solid var(--hair)',fontSize:14,color:'var(--fg-3)',lineHeight:1.6}}>
             <strong style={{color:'var(--fg-2)'}}>How it works:</strong> The bot pulls the VOD{audioOn?' chat replay and its audio track':' chat replay'}, then scans second-by-second with the same scoring engine as live monitoring — chat velocity, keywords, sentiment{audioOn?', and audio spikes':''}. When the score crosses the threshold, a moment is found. Each moment links to that exact timestamp in the VOD, and lands in your review queue automatically.{audioOn?' Audio scans take a few minutes; nothing is recorded or stored — only loudness is measured.':''}
           </div>
-        </div>}
+        </div>
+          </>}
 
         {shown.length>0 && shown.map(job=>(
           <div key={job.id} className="rd-card glass">
@@ -12532,7 +12622,7 @@ function VodScreen({ clips, me }) {
           <div className="rd-grid-empty" style={{paddingTop:32}}>
             <div className="ic"><Icon name="video" size={42}/></div>
             <div className="big">No VOD scans yet</div>
-            <div>Paste a Twitch or Kick VOD link above to find highlight moments from any past stream.</div>
+            <div>Pick a streamer's past stream above, or paste a Twitch or Kick VOD link, to find its highlight moments.</div>
           </div>
         )}
       </div>
@@ -15301,7 +15391,7 @@ function RdApp() {
       openRequest={campOpen} onOpened={()=>setCampOpen('')} tabs={marketTabs}/>;
   else if(view==='marketplace') screen=<PromoteScreen data={promo} startNew={promoNew} onStarted={()=>setPromoNew(false)}
       onRefresh={refetchPromo} flash={flash} canCampaigns={canCampaigns} onOpenCampaigns={()=>goMarket('campaigns')} tabs={marketTabs}/>;
-  else if(view==='vod') screen=<VodScreen clips={platformClips} me={me}/>;
+  else if(view==='vod') screen=<VodScreen clips={platformClips} me={me} streams={streams}/>;
   else if(view==='tutorial') screen=<TutorialScreen doc={tutorial} onGo={setRoute}/>;
   else if(view==='schedule') screen=<ScheduleScreen me={me} queue={queue} clips={clips} platforms={platforms} connections={connections} uploadsOn={uploadsOn}
       autopilot={autopilot} onAutopilot={cfg=>setAutopilot(a=>({...(a||{}), config:cfg}))} captionsOn={captionsOn}

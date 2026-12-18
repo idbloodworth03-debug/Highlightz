@@ -197,6 +197,43 @@ async def latest_kick_vod(slug: str) -> dict:
     return {}
 
 
+
+def kick_vod_rows(rows, slug: str, limit: int = 20) -> list[dict]:
+    """Kick's /channels/<slug>/videos list as the past-stream picker shows it,
+    newest first as Kick lists them. Pure, for tests. A row whose address the
+    scanner could not read is left out rather than offered and refused."""
+    out = []
+    for row in rows if isinstance(rows, list) else []:
+        if not isinstance(row, dict):
+            continue
+        video = row.get("video") if isinstance(row.get("video"), dict) else {}
+        uuid = str(video.get("uuid") or "").lower()
+        url = f"https://kick.com/{slug}/videos/{uuid}"
+        if not uuid or not parse_kick_vod(url):
+            continue
+        made = _ts(row.get("start_time")) or _ts(row.get("created_at"))
+        out.append({"id": uuid, "url": url, "title": str(row.get("session_title") or ""),
+                    "duration": float(row.get("duration") or 0) / 1000.0,
+                    "created_at": made.timestamp() if made else 0.0,
+                    "thumbnail_url": _thumb(row.get("thumbnail")),
+                    "views": int(video.get("views") or row.get("views") or row.get("viewer_count") or 0)})
+        if len(out) >= limit:
+            break
+    return out
+
+
+async def list_kick_vods(slug: str, limit: int = 20) -> list[dict]:
+    """A channel's recent past streams for the picker (owner, 2026-12-18).
+    [] when it has none listed or Kick does not answer."""
+    slug = (slug or "").strip().lower()
+    if not slug:
+        return []
+    status, body = await _get(f"{SITE}/{slug}/videos")
+    rows = body if isinstance(body, list) else (body or {}).get("data") if isinstance(body, dict) else None
+    if status != 200 or not isinstance(rows, list):
+        return []
+    return kick_vod_rows(rows, slug, limit)
+
 class _Pace:
     """At most `rate` requests a second, however many workers ask; slower
     after a refusal, a step faster after a run of answers."""

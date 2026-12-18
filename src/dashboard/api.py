@@ -7767,6 +7767,42 @@ async def latest_vod(request: Request, channel: str = "", platform: str = "twitc
     return vod
 
 
+
+# A channel's past streams, briefly remembered: browsing a streamer, going
+# back and opening them again should not ask Twitch or Kick every time.
+_VOD_LIST_TTL = 120.0
+_vod_list_cache: dict[tuple, tuple[float, list]] = {}
+
+
+@app.get("/vod/list")
+async def list_past_streams(request: Request, channel: str = "", platform: str = "twitch"):
+    """A channel's recent past streams, newest first, to pick one and scan it
+    (owner, 2026-12-18: "can we build in VODs to the site so people can just
+    select past VODs"). Any streamer, read-only; scanning still goes through
+    /vod/analyze and its plan and free-scan rules."""
+    _current_user_id(request)
+    if platform not in ("twitch", "kick"):
+        raise HTTPException(status_code=400, detail="Twitch or Kick?")
+    name = "".join(c for c in (channel or "").strip().lower().lstrip("@") if c.isalnum() or c in "_-")[:60]
+    if not name:
+        raise HTTPException(status_code=400, detail="Which streamer?")
+    key, now = (platform, name), time.time()
+    hit = _vod_list_cache.get(key)
+    if hit and now - hit[0] < _VOD_LIST_TTL:
+        vods = hit[1]
+    else:
+        if platform == "kick":
+            from src.vod.kick_vod import list_kick_vods
+            vods = await list_kick_vods(name)
+        else:
+            from src.vod.analyzer import list_twitch_vods
+            vods = await list_twitch_vods(name)
+        if len(_vod_list_cache) > 500:
+            for k in sorted(_vod_list_cache, key=lambda k: _vod_list_cache[k][0])[:250]:
+                _vod_list_cache.pop(k, None)
+        _vod_list_cache[key] = (now, vods)
+    return {"channel": name, "platform": platform, "vods": vods}
+
 @app.get("/vod/jobs")
 async def list_vod_jobs(request: Request):
     uid = _current_user_id(request)

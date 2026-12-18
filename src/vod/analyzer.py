@@ -125,6 +125,54 @@ async def latest_twitch_vod(login: str) -> dict:
             "duration": _parse_duration(v.get("duration", "0s"))}
 
 
+
+def twitch_vod_row(v: dict) -> dict:
+    """One Helix /videos entry as the past-stream picker shows it. Pure, for
+    tests. A VOD still processing has a placeholder thumbnail; it is kept."""
+    from datetime import datetime
+    thumb = str(v.get("thumbnail_url") or "")
+    thumb = thumb.replace("%{width}", "320").replace("%{height}", "180")
+    try:
+        made = datetime.fromisoformat(str(v.get("created_at") or "").replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        made = 0.0
+    return {"id": str(v.get("id") or ""), "url": f"https://www.twitch.tv/videos/{v.get('id')}",
+            "title": str(v.get("title") or ""), "duration": _parse_duration(v.get("duration", "0s")),
+            "created_at": made, "thumbnail_url": thumb if thumb.startswith("https://") else "",
+            "views": int(v.get("view_count") or 0)}
+
+
+async def list_twitch_vods(login: str, limit: int = 20) -> list[dict]:
+    """A channel's most recent past broadcasts, newest first, for picking one
+    to scan (owner, 2026-12-18: "can we build in VODs to the site so people
+    can just select past VODs"). [] when it has none, keeps none, or Twitch
+    does not answer."""
+    import aiohttp
+    login = (login or "").strip().lower()
+    if not login:
+        return []
+    try:
+        token = await _get_app_token()
+        hdrs = {"Client-ID": settings.twitch_client_id, "Authorization": f"Bearer {token}"}
+        async with aiohttp.ClientSession() as session:
+            async with session.get("https://api.twitch.tv/helix/users", headers=hdrs,
+                                   params={"login": login}) as resp:
+                if resp.status != 200:
+                    return []
+                users = (await resp.json()).get("data", [])
+            if not users:
+                return []
+            async with session.get("https://api.twitch.tv/helix/videos", headers=hdrs,
+                                   params={"user_id": users[0]["id"], "type": "archive",
+                                           "first": str(max(1, min(limit, 50)))}) as resp:
+                if resp.status != 200:
+                    return []
+                vids = (await resp.json()).get("data", [])
+    except Exception as exc:
+        log.warning("list_twitch_vods_failed", login=login, error=str(exc))
+        return []
+    return [twitch_vod_row(v) for v in vids if v.get("id")]
+
 _GQL_URL        = "https://gql.twitch.tv/gql"
 # Twitch's web-app client ID — used by every public Twitch VOD tool (yt-dlp,
 # streamlink, TwitchDownloaderCLI) since there's no official Helix endpoint
