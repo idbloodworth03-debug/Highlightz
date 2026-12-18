@@ -14151,3 +14151,14 @@ automatically when the editor opens (faster-whisper is one job at a time on
 the one server); render exports on the server as MP4 so the tab can close;
 find the facecam automatically for Cam + Game; per-streamer saved styles
 (needs the channel on uploads).
+
+### Kick Highlights check (2026-12-18)
+
+Owner: "are kick highlight clips working I dont see it working". Kick is
+unreachable from the dev box, so `scripts/kick_highlights_check.py` (read
+only) runs on prod: CLIP_FETCH_ENABLED, Kick and Twitch Highlights stored
+(24 h / 7 days / newest), watched Kick channels, the journal's
+`kick_clips_unusable` lines, and Kick's clips list asked exactly as the poller
+asks, with the reason any clip fails `_clip_row`'s shape check. Suspect, not
+proven: Kick moved its VOD ids and API the same day, and the clip check
+expects `clip_...` ids and `clips.kick.com` playlists.
