@@ -65,6 +65,13 @@ def price(plan: str) -> str:
     return _price_text(plan, "words") + (f" (down from {was})" if was else "")
 
 
+def _vod_clips() -> bool:
+    """A scan's Twitch moments arrive as clips cut from the VOD (2026-12-18),
+    while CLIP_FETCH_ENABLED is on."""
+    from config.settings import settings
+    return bool(settings.clip_fetch_enabled)
+
+
 def shipped() -> bool:
     from src.dashboard.compare_content import _shipped
     return _shipped()
@@ -250,7 +257,10 @@ def versus(slug: str) -> tuple:
              + ", so there is nothing to fetch from Kick later."),
             ("Past streams too.",
              "On Pro the VOD Scanner runs the same scoring over Kick and Twitch streams that "
-             "have already ended, and every hit links to its timestamp."),
+             "have already ended"
+             + (". On Twitch every hit arrives as its own clip, cut from the VOD with the "
+                "build-up; on Kick it links to its timestamp."
+                if _vod_clips() else ", and every hit links to its timestamp.")),
         ))
     return ("Live, not later", "Why it watches live instead of the VOD", (
         ("The first good post gets the views.",

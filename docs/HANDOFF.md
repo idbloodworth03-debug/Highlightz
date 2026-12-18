@@ -13976,3 +13976,16 @@ Terms and Privacy Policy say so (all three documents re-dated December 18).
   (`hz_fetch_clip`, same as Kick Highlights); Watch on the scan card opens
   the clip window; `/me.features.vod_clips` picks the How-it-works text.
 - Tests: `tests/test_vod_clips.py`.
+
+### Said on the site (2026-12-18, after prod's check passed)
+
+`scripts/vod_clip_check.py` on prod: CLIP_FETCH_ENABLED on, a 40 s cut from
+a busy channel's VOD in 3.4 s at 1280x720 with sound, 15.5 MB, picture made.
+Owner then: "yes update the landing page and tutorial". While
+CLIP_FETCH_ENABLED is on, the landing's past-streams block
+(`_vods_clips_line`), the landing FAQ answer, the clipping-bot page
+(`bot_content._vod_clips`) and the tutorial's VOD Scanner section say a
+Twitch scan's moments arrive as their own clips (30 s to a minute with the
+build-up, picture from the clip) and Kick's link to the VOD; with it off,
+the old timestamp wording comes back. The tutorial's "Do you record my
+stream?" now mentions the stretch copied from a scanned VOD.

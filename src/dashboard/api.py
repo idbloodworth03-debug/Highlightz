@@ -15494,7 +15494,7 @@ LANDING_HTML = """<!DOCTYPE html>
       <div class="vods-copy">
         <p class="vods-tag">VOD Scanner &middot; <b>New</b></p>
         <h2 class="disp l-h" id="vods-h">Missed it live? Scan it after.</h2>
-        <p class="l-sub">Type any Twitch or Kick streamer's name and their past streams come up. Pick one, and the same formula that watches live runs over the whole broadcast. Every moment it finds lands in your review queue, linked to its spot in the VOD.</p>
+        <p class="l-sub">Type any Twitch or Kick streamer's name and their past streams come up. Pick one, and the same formula that watches live runs over the whole broadcast. <!--VODS_CLIPS--></p>
         <p class="vods-act"><a href="/login" class="btn btn-go btn-lg">Scan a past stream</a><span>Your first scan is free.</span></p>
       </div>
       <img class="vods-shot" src="/static/landing/tour-vod.webp" width="1200" height="750" loading="lazy" decoding="async"
@@ -17223,6 +17223,19 @@ def _pricing() -> str:
         "No contracts. Streamers can opt out at any time, and it applies everywhere at once.</p>")
 
 
+def _vods_clips_line() -> str:
+    """What a scan hands back, in the landing's past-streams block. Clips
+    since 2026-12-18 (owner: "update the landing page and tutorial"), once
+    prod cut one (scripts/vod_clip_check.py); only while CLIP_FETCH_ENABLED
+    is on, because that is what cuts them, and only on Twitch, because Kick
+    hands over no VOD video."""
+    if settings.clip_fetch_enabled:
+        return ("On Twitch, every moment it finds arrives in your review queue as its own "
+                "clip: 30 seconds to a minute with the build-up, ready to download, with a "
+                "picture taken from the clip. On Kick, each one links to its spot in the VOD.")
+    return "Every moment it finds lands in your review queue, linked to its spot in the VOD."
+
+
 def _editor_section() -> str:
     """The Clip Editor on the landing page (owner: "market the editor on the
     landing page now", 2026-09-15).
@@ -17687,8 +17700,12 @@ def _faq() -> str:
           if not settings.uploads_enabled else "All three are Pro. ") +
          "The VOD Scanner runs the same scoring over a stream that has already ended, "
          "so a back catalogue nobody was watching live is still worth mining: type any "
-         "Twitch or Kick streamer's name, pick one of their past streams, and every hit links "
-         "to its own timestamp in the VOD. A free account gets one scan to try it. The Clip Editor opens any clip you have caught with one "
+         "Twitch or Kick streamer's name and pick one of their past streams. "
+         + ("On Twitch every moment it finds arrives as its own clip, cut from the VOD "
+            "with the build-up; on Kick each links to its own timestamp in the VOD. "
+            if settings.clip_fetch_enabled else
+            "Every hit links to its own timestamp in the VOD. ")
+         + "A free account gets one scan to try it. The Clip Editor opens any clip you have caught with one "
          "press, reframes it for vertical with five templates, adds a title, transitions and a sound "
          "on the cut, and exports it frame by frame at up to 1080×1920, in your browser, "
          "with nothing waiting on a render queue. "
@@ -17782,6 +17799,7 @@ LANDING_HTML = LANDING_HTML.replace(
         __import__("src.billing.plans", fromlist=["PLAN_LIMITS"]).PLAN_LIMITS["studio"]["price"]), 1)
 LANDING_HTML = LANDING_HTML.replace("<!--FAQ-->", _faq(), 1)
 LANDING_HTML = LANDING_HTML.replace("<!--KICK_HL-->", " Highlight clips too." if _kick_highlights() else "", 1)
+LANDING_HTML = LANDING_HTML.replace("<!--VODS_CLIPS-->", _vods_clips_line(), 1)
 LANDING_HTML = LANDING_HTML.replace("<!--EDITOR-->", _editor_section(), 1)
 LANDING_HTML = LANDING_HTML.replace("<!--RAIL-->", _rail_html(), 1)
 

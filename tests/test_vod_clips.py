@@ -301,3 +301,27 @@ def test_the_queue_gets_the_clip_as_the_browser_sees_it():
     from src.dashboard import api
     src = inspect.getsource(api.start_vod_analysis)
     assert "out = _clip_out(moment)" in src and '"clip": out' in src
+
+
+# ── said on the site (owner, 2026-12-18: "update the landing page and tutorial") ─
+
+def test_the_landing_says_a_scan_sends_clips_while_it_does(monkeypatch):
+    from src.dashboard import api
+    # The page is built at import, from the setting as it was then.
+    assert api._vods_clips_line() in api.LANDING_HTML
+    monkeypatch.setattr(api.settings, "clip_fetch_enabled", True)
+    on = api._vods_clips_line()
+    assert "as its own clip" in on and "On Kick, each one links to its spot in the VOD." in on
+    monkeypatch.setattr(api.settings, "clip_fetch_enabled", False)
+    off = api._vods_clips_line()
+    assert "as its own clip" not in off and "linked to its spot in the VOD" in off
+    assert "<!--VODS_CLIPS-->" not in api.LANDING_HTML
+
+
+def test_the_tutorial_and_the_bot_page_say_it_too():
+    src = Path(__file__).resolve().parent.parent.joinpath("src/dashboard/tutorial_content.py").read_text()
+    assert "lands in **Clip Review** as its own clip" in src
+    assert "if settings.clip_fetch_enabled else" in src, "said even when nothing cuts clips"
+    assert "copied from the VOD so it arrives as a clip" in src
+    from src.dashboard import bot_content
+    assert "arrives as its own clip" in Path(bot_content.__file__).read_text()
