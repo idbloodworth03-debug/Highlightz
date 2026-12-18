@@ -14104,3 +14104,50 @@ course is free."
   signs in and opens that screen (`_AFTER_SIGN_IN` to `/?view=<screen>`, and
   the dashboard's mount effect calls `setRoute`). A signed-in reader goes
   straight there.
+
+## The editor, simpler (2026-12-18)
+
+Owner: "how can we really make the editor better. Really ideally I want
+something super smooth and simple ... reference good and simple editors".
+References: StreamLadder (layout, then captions, then export; saved
+templates), Opus Clip and Submagic (caption styles as one-click themes,
+fix any word), Instagram Edits and CapCut (the preview is the phone). The
+panel order the owner chose on 2026-09-16 (style, title, captions, then More
+options) is kept; what changed is inside it.
+
+- **Preview is the output's shape**: `.ed-stage` takes `aspect-ratio` from
+  the ratio and centres, so a vertical export is a phone on the panel instead
+  of a strip inside a wide black box. Drag maths already worked off the
+  canvas' displayed size, so framing is unchanged.
+- **One gradient button**: Export. Hook here, Play hook, Captions on and the
+  More options toggles use a soft "on" state. Notes shortened.
+- **Caption looks** (`CAP_LOOKS`): Bold, Boxed, Clean, Big tiles set
+  capHi / capUpper / capWord / capSize. Position and size stay under More
+  options.
+- **Fix words**: each caption line editable; the preview changes at once and
+  `PUT /uploads/{id}/captions` saves `{texts, tab}` a moment after typing
+  stops. Only text is accepted (`transcribe.apply_text_edits`; changed lines
+  spread their words over the line's own span, unchanged lines keep Whisper's
+  timings). Broadcast as `captions_ready` with `tab`, and the typing tab skips
+  its own echo. Exports, Auto Edit and other tabs use the fixed words.
+- **Show app buttons**: an HTML overlay on a 9:16 preview shading roughly
+  where TikTok, Reels and Shorts draw their buttons (top 8%, bottom 16%, a
+  right strip). Never painted into the export. **Blur Bars captions moved
+  from 'low' to 'bottom'** because the overlay showed 'low' sits in that zone.
+- **Your last style**: a successful export stores its style in this browser
+  (`hz_ed_style`); the next editor open applies it, with "Start fresh" to
+  drop it. Uploads carry no channel, so it is one style, not per streamer.
+  Auto Edit is never restored.
+- **After export**: "Post it from the Scheduler" closes the editor and opens
+  the Scheduler (`onOpenScheduler`, passed from App through UploadScreen).
+- Cookie Policy lists `hz_ed_style`, `hz_ed_safe` and `hz_learn_done`.
+- Checked in a browser on a local server with a real uploaded clip and
+  saved captions: looks, Fix words (PUT sent, file updated), export
+  (downloaded, saved, added to the Scheduler), the Scheduler button, the
+  style coming back on reopen, phone width with no overflow, no JS errors.
+
+**Not done, needs a decision** (said to the owner): start captions
+automatically when the editor opens (faster-whisper is one job at a time on
+the one server); render exports on the server as MP4 so the tab can close;
+find the facecam automatically for Cam + Game; per-streamer saved styles
+(needs the channel on uploads).

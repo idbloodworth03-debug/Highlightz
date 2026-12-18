@@ -1693,7 +1693,8 @@ body.hz-player .vod-hl-badge,body.hz-player .vod-hl-badge::before,body.hz-player
 /* The stage is the framing control: drag pans, wheel and pinch zoom.
    touch-action:none so a finger on the picture moves the picture, not the page. */
 .ed-stage{position:relative;background:#000;border-radius:14px;overflow:hidden;display:block;
-  height:min(52vh,620px);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;flex-shrink:0}
+  height:min(52vh,620px);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;flex-shrink:0;
+  margin:0 auto;max-width:100%}
 .ed-stage:active{cursor:grabbing}
 .ed-stage.busy{cursor:progress}
 /* The canvas is pinned to the stage's box and letterboxes its own bitmap.
@@ -1712,7 +1713,8 @@ body.hz-player .vod-hl-badge,body.hz-player .vod-hl-badge::before,body.hz-player
   background:rgba(0,0,0,.72);color:#fff;font-weight:600}
 @keyframes edspin{to{transform:rotate(360deg)}}
 .ed-hint{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);padding:4px 12px;border-radius:var(--r-pill);
-  background:rgba(4,4,8,.7);color:var(--fg-2);font-size:12px;white-space:nowrap;pointer-events:none;animation:edfade 6s forwards}
+  background:rgba(4,4,8,.7);color:var(--fg-2);font-size:12px;text-align:center;width:max-content;max-width:calc(100% - 24px);
+  pointer-events:none;animation:edfade 6s forwards}
 .ed-hint.on{animation:none;color:#fff}
 @keyframes edfade{0%,70%{opacity:1}100%{opacity:0}}
 .ed-transport{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -1965,6 +1967,44 @@ select.ed-in,select.rd-select{color-scheme:dark}
   .ed-foot{padding:16px}
 }
 .ed-note.ok{color:var(--acc)}
+/* ── Simpler editor (owner, 2026-12-18) ── The preview is the output's own
+   shape on the panel, not a black box; the app-buttons overlay sits on it;
+   caption looks are tiles; Export is the one gradient button. */
+.ed-main{background:radial-gradient(ellipse at 50% 30%,rgba(184,106,220,.06),transparent 70%)}
+.ed-safe{position:absolute;inset:0;pointer-events:none}
+.ed-safe i{position:absolute;display:block;background:rgba(255,77,109,.2);border:1px dashed rgba(255,140,160,.75)}
+.ed-safe i.t{left:0;right:0;top:0;height:8%;border-top:0;border-left:0;border-right:0}
+.ed-safe i.r{right:0;top:40%;bottom:16%;width:14%;border-right:0}
+.ed-safe i.b{left:0;right:0;bottom:0;height:16%;border-bottom:0;border-left:0;border-right:0}
+.ed-safe span{position:absolute;left:8px;bottom:8px;font-size:12px;font-weight:700;color:#fff;
+  padding:4px 8px;border-radius:999px;background:rgba(255,77,109,.85)}
+.ed-mark.on{background:rgba(255,77,109,.16);border-color:rgba(255,140,160,.6);color:#fff}
+.ed-saved{margin-left:auto;display:inline-flex;align-items:center;gap:8px;text-transform:none;letter-spacing:0;font-weight:600;
+  color:var(--fg-2)}
+.ed-saved button{all:unset;cursor:pointer;color:var(--acc);font-weight:700}
+.ed-saved button:hover{text-decoration:underline}
+.ed-side .rd-btn.on{background:var(--grad-soft);border-color:rgba(196,137,228,.5);color:#fff}
+.ed-looks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.ed-look{display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:4px;border-radius:12px;cursor:pointer;
+  border:1px solid var(--hair);background:rgba(255,255,255,.04);color:var(--fg-2);min-width:0}
+.ed-look:hover{background:rgba(255,255,255,.08);color:#fff}
+.ed-look.on{border-color:rgba(196,137,228,.7);background:var(--grad-soft);color:#fff}
+.ed-look:disabled{opacity:.5;cursor:default}
+.ed-look-s{display:flex;align-items:center;justify-content:center;gap:4px;height:40px;border-radius:8px;
+  background:linear-gradient(135deg,#2b2140,#16121f);font:800 12px/1 Inter,system-ui,sans-serif;color:#fff;overflow:hidden}
+.ed-look-s em{font-style:normal;font-weight:800;line-height:1}
+.ed-look.bold .ed-look-s{font-size:15px;text-shadow:0 0 2px #000,0 0 2px #000,0 0 2px #000}
+.ed-look.bold .ed-look-s em,.ed-look.boxed .ed-look-s em,.ed-look.big .ed-look-s em{color:#F7A745}
+.ed-look.boxed .ed-look-s em,.ed-look.big .ed-look-s em{background:#000;padding:4px 8px;border-radius:4px}
+.ed-look.boxed .ed-look-s{font-size:13px}
+.ed-look.clean .ed-look-s{font-weight:700;font-size:13px;text-shadow:0 0 2px #000}
+.ed-look.big .ed-look-s{font-size:18px}
+.ed-look-n{font-size:12px;font-weight:700;text-align:center}
+.ed-fix{display:flex;flex-direction:column;gap:8px;max-height:280px;overflow:auto;padding-right:4px}
+.ed-fix-r{display:flex;align-items:center;gap:8px}
+.ed-fix-r span{flex:none;width:44px;font-size:12px;color:var(--fg-3);font-variant-numeric:tabular-nums}
+.ed-fix-r .ed-in{padding:8px 12px;font-size:16px}
+@media(min-width:861px){.ed-fix-r .ed-in{font-size:14px}}
 .ed-note kbd{font-family:inherit;font-size:12px;padding:0 4px;border-radius:4px;border:1px solid var(--hair-2);background:rgba(255,255,255,.06);color:var(--fg-2);margin:0 4px 0 0}
 /* Phone: the editor is the whole screen. Stage on top, then the transport
    and strip, then the tabs; the export button sticks to the bottom so it is
@@ -7857,6 +7897,40 @@ function blurBackdrop(ctx, video, w, h, vw, vh, over) {
    which this page never loads, and silently drew the fallback. */
 const CAP_FONT = 'Inter, system-ui, -apple-system, sans-serif';
 const CAP_ACCENT = '#F7A745';
+// CAPTION LOOKS (owner, 2026-12-18: "super smooth and simple"): the caption
+// knobs as four one-tap looks, the way Submagic and Opus Clip offer themes.
+// Position and size stay adjustable under More options.
+const CAP_LOOKS = [
+  { id: 'bold',  name: 'Bold',  set: { capHi: false, capUpper: true,  capWord: true,  capSize: 0.06 } },
+  { id: 'boxed', name: 'Boxed', set: { capHi: true,  capUpper: true,  capWord: true,  capSize: 0.055 } },
+  { id: 'clean', name: 'Clean', set: { capHi: false, capUpper: false, capWord: false, capSize: 0.05 } },
+  { id: 'big',   name: 'Big',   set: { capHi: true,  capUpper: true,  capWord: true,  capSize: 0.075 } },
+];
+// YOUR LAST STYLE: what the last export used, kept in this browser and put
+// back when the editor opens, so a clipper working one streamer does not set
+// the camera window and the captions again on every clip.
+const ED_STYLE_KEY = 'hz_ed_style';
+const ED_STYLE_KEYS = ['ratio', 'layout', 'fill', 'zoom', 'offX', 'offY', 'capPos', 'capHi', 'capUpper', 'capWord',
+  'capSize', 'textPos', 'textSize', 'transIn', 'transOut', 'textAnim', 'sfxIn', 'sfxOut'];
+const ED_FRESH = { ratio: '9:16', layout: 'single', fill: 'crop', zoom: 1, offX: 0, offY: 0, capPos: 'bottom',
+  capHi: false, capUpper: false, capWord: true, capSize: 0.055, textPos: 'bottom', textSize: 0.075,
+  transIn: 'none', transOut: 'none', textAnim: true, sfxIn: 'none', sfxOut: 'none' };
+// Which tab typed a caption fix, so it can skip the echo of its own save.
+const ED_TAB_ID = Math.random().toString(36).slice(2, 10);
+// A caption line with new text: the browser's copy of transcribe.retime, so
+// the preview shows the fix before the server has it. Same rule: unchanged
+// text keeps its timings, changed words share the line's span evenly.
+function retimeCue(c, text) {
+  const t = String(text || '').split(' ').filter(Boolean).join(' ').slice(0, 200);
+  if (t === c.text) return c;
+  const out = { ...c, text: t };
+  if (c.words && c.words.length) {
+    const ws = t ? t.split(' ') : [];
+    const step = ws.length ? (c.end - c.start) / ws.length : 0;
+    out.words = ws.map((w, i) => [c.start + i * step, c.start + (i + 1) * step, w]);
+  }
+  return out;
+}
 
 /* ── Templates ───────────────────────────────────────────────────────────────
    The five layouts streamer clips actually ship in, copied from what is on
@@ -7881,8 +7955,10 @@ const TEMPLATES = [
   { id: 'blur', name: 'Blur Bars',
     desc: 'The whole 16:9 frame kept, blurred fill above and below, boxed captions under it. Gameplay where the HUD matters.',
     tab: 'captions',
+    // Captions at 'bottom', above where the apps draw their buttons (they sat
+    // at 'low', inside that zone, until the app-buttons overlay showed it).
     set: { ratio: '9:16', layout: 'single', fill: 'blur', zoom: 1, offX: 0, offY: 0,
-           capPos: 'low', capHi: true, capUpper: true, capWord: true, capSize: 0.05,
+           capPos: 'bottom', capHi: true, capUpper: true, capWord: true, capSize: 0.05,
            transIn: 'fade', transOut: 'fade', textAnim: true, sfxIn: 'whoosh', sfxOut: 'none' } },
   { id: 'punch', name: 'Punch In',
     desc: 'Zoomed on the reaction with big boxed captions. Reaction and rage clips.',
@@ -8825,7 +8901,7 @@ async function edFetchWhole(url, onPct, gone, busy, info) {
   return new Blob(parts, { type });
 }
 
-function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms = [], schedulerOn = false, autoEditOn = false, me = null }) {
+function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms = [], schedulerOn = false, autoEditOn = false, me = null, onOpenScheduler = null }) {
   // captionsOn is the RELEASE flag, not a plan gate. With it false the panel is
   // hidden entirely rather than rendered as a button that 503s on every click —
   // a visible control that always fails is the Kick-tab mistake again, and this
@@ -8879,6 +8955,12 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
   const [showMore, setShowMore] = useState(false);
   const [thumbs, setThumbs] = useState(() => new Array(THUMB_N).fill(''));
   const [hint, setHint]     = useState(true);
+  // Where TikTok, Reels and Shorts draw their buttons, over the preview only
+  // (never in the export). Remembered in this browser.
+  const [safe, setSafe]     = useState(() => { try { return localStorage.getItem('hz_ed_safe') === '1'; } catch (e) { return false; } });
+  const [fixWords, setFixWords] = useState(false);
+  const [usedSaved, setUsedSaved] = useState(false);
+  const capSaveRef = useRef(0);
 
   // The exported file is KEPT, not just downloaded. Handing it to the native
   // share sheet is the whole "post to TikTok/IG/YouTube" story: one tap on a
@@ -9048,6 +9130,7 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
         if(m.upload_id !== clip.id) return;
         if(m.event==='captions_progress') setCapJob(p=>({status:'running',pct:m.pct,startedAt:(p&&p.startedAt)||Date.now()}));
         else if(m.event==='captions_ready'){
+          if(m.tab && m.tab === ED_TAB_ID) return;
           setCaps((m.captions&&m.captions.segments)||[]); setCapLang((m.captions&&m.captions.language)||'en');
           setCapJob(null); setCapErr('');
         }
@@ -9569,6 +9652,50 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
   useEffect(() => {
     if (tab === 'text' && wantText.current && textRef.current) { textRef.current.focus(); wantText.current = false; }
   }, [tab]);
+  useEffect(() => {
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(ED_STYLE_KEY) || 'null'); } catch (e) { saved = null; }
+    if (!saved || typeof saved !== 'object' || saved.tpl === 'auto') return;
+    ED_STYLE_KEYS.forEach(k => { if (k in saved && SETTERS[k]) SETTERS[k](saved[k]); });
+    setTpl(saved.tpl || '');
+    setUsedSaved(true);
+  }, []);
+  const rememberStyle = () => {
+    const keep = { tpl, ratio, layout, fill, zoom, offX, offY, capPos, capHi, capUpper, capWord, capSize,
+                   textPos, textSize, transIn, transOut, textAnim, sfxIn, sfxOut };
+    try { localStorage.setItem(ED_STYLE_KEY, JSON.stringify(keep)); } catch (e) {}
+  };
+  const forgetStyle = () => {
+    if (busy) return;
+    Object.keys(ED_FRESH).forEach(k => { if (SETTERS[k]) SETTERS[k](ED_FRESH[k]); });
+    setTpl('');
+    setUsedSaved(false);
+    try { localStorage.removeItem(ED_STYLE_KEY); } catch (e) {}
+  };
+  const toggleSafe = () => setSafe(v => {
+    try { localStorage.setItem('hz_ed_safe', v ? '0' : '1'); } catch (e) {}
+    return !v;
+  });
+  // A caption look is four knobs at once.
+  const look = (CAP_LOOKS.find(L => L.set.capHi === capHi && L.set.capUpper === capUpper && L.set.capWord === capWord
+                                   && Math.abs(L.set.capSize - capSize) < 0.003) || {}).id || '';
+  const setLook = (L) => { if (!busy) Object.keys(L.set).forEach(k => SETTERS[k](L.set[k])); };
+  // Fix words: the line changes on screen at once and is saved a moment
+  // after typing stops, for every tab and for the export.
+  const editCap = (i, value) => {
+    if (!caps) return;
+    const next = caps.map((c, j) => j === i ? retimeCue(c, value) : c);
+    setCaps(next);
+    clearTimeout(capSaveRef.current);
+    capSaveRef.current = setTimeout(() => {
+      fetch('/uploads/' + clip.id + '/captions', { method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ texts: next.map(c => c.text), tab: ED_TAB_ID }) })
+        .then(r => r.ok ? r.json() : r.json().then(d => { throw new Error(d.detail || 'Could not save that change.'); }))
+        .then(() => setCapErr(''))
+        .catch(e => setCapErr(e.message || 'Could not save that change.'));
+    }, 700);
+  };
+  useEffect(() => () => clearTimeout(capSaveRef.current), []);
 
   // ── Framing by hand: drag the picture, wheel or pinch to zoom. ──
   const stageDown = (e) => {
@@ -9842,6 +9969,7 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
       const name = (clip.filename || 'clip').replace(RE_EXT, '')
                    + '-' + ratio.replace(':', 'x') + '.' + ext;
       setOutFile({ blob, ext, name });
+      rememberStyle();
       // NOT ON AN iPHONE. A blob download clicked by script is unreliable
       // there: depending on the browser it is dropped, asks first, or takes
       // the tab to the file, and it would happen while the save below is
@@ -9934,6 +10062,7 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
         <div className="ed-body">
           <div className="ed-main">
             <div className={'ed-stage' + (busy ? ' busy' : '')} ref={stageRef}
+              style={{aspectRatio: ratio.replace(':', ' / ')}}
               onPointerDown={stageDown} onPointerMove={stageMove} onPointerUp={stageUp} onPointerCancel={stageUp}>
               {/* No width/height here: React rewriting them on a shape change
                   cleared the canvas before the paint loop could keep the
@@ -9944,6 +10073,9 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
               {dur > 0 && hint && !busy &&
                 <div className="ed-hint">{layout === 'split' ? 'Drag to move the camera window · scroll or pinch to tighten it' : 'Drag to reposition · scroll or pinch to zoom'}</div>}
               {busy && <div className="ed-hint on">Rendering {Math.round(pct)}%</div>}
+              {safe && ratio === '9:16' && dur > 0 && !busy && <div className="ed-safe" aria-hidden="true">
+                <i className="t"/><i className="r"/><i className="b"/><span>App buttons</span>
+              </div>}
             </div>
 
             <video ref={videoRef} src={startSrc} onLoadedMetadata={onMeta} playsInline preload="auto"
@@ -9960,6 +10092,9 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
               <span className="ed-clock"><b ref={clockRef}>{edTime(0)}</b><span className="dim"> / {edTime(dur)}</span></span>
               {localPct != null && <span className="ed-dl" title="The video is downloading once in the background. When it finishes, moving the playhead, the trim handles or the hook shows the frame straight away.">
                 <i/>Instant editing{localPct > 0 ? ' in a moment · ' + localPct + '%' : ' in a moment'}</span>}
+              {ratio === '9:16' && <button className={'ed-mark ed-safe-t' + (safe ? ' on' : '')} onClick={toggleSafe}
+                aria-pressed={safe} title="Shade where TikTok, Reels and Shorts put their buttons. Not part of the export.">
+                {safe ? 'Hide app buttons' : 'Show app buttons'}</button>}
               {tpl !== 'auto' && <span className="ed-cut">
                 <button className="ed-mark" onClick={()=>setInAt(nowT())} disabled={busy || !dur} title="Set start here (I)">Set start</button>
                 <button className="ed-mark" onClick={()=>setOutAt(nowT())} disabled={busy || !dur} title="Set end here (O)">Set end</button>
@@ -9996,7 +10131,8 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
                 else is behind "More options" (owner, 2026-09-16: "still a
                 little too confusing, make it even simpler"). */}
             <div className="ed-tpls">
-              <div className="ed-sec-t">Style</div>
+              <div className="ed-sec-t">Style{usedSaved && tpl !== 'auto' &&
+                <span className="ed-saved">Your last style <button onClick={forgetStyle} disabled={busy}>Start fresh</button></span>}</div>
               {autoEditOn && TEMPLATES.filter(t => t.server).map(t => (
                 <button key={t.id} className={'ed-tpl ed-tpl-feat' + (tpl === t.id ? ' on' : '')} disabled={busy}
                   onClick={() => applyTemplate(t)} title={t.desc}>
@@ -10016,7 +10152,6 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
                   </button>
                 ))}
               </div>
-              {tpl && <div className="ed-note">{(TEMPLATES.find(t => t.id === tpl) || {}).desc}</div>}
             </div>
 
             {/* THE HOOK (owner, 2026-12-08): a few seconds from anywhere in
@@ -10027,16 +10162,15 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
             <div className="ed-quick">
               <div className="ed-sec-t">Hook</div>
               {!hw && dur >= HOOK_MIN && <div className="ed-note">
-                Open on the best moment to grab attention, then the clip plays. Press <b>Hook here</b> when
-                it happens, or press the pink row under the video.
+                Open on the best moment. Press <b>Hook here</b> when it happens.
               </div>}
               {dur > 0 && dur < HOOK_MIN && <div className="ed-note">This clip is too short for a hook.</div>}
               <div className="ed-row">
-                <button className={'rd-btn sm ed-wide' + (hw ? '' : ' grad')} disabled={busy || !(dur >= HOOK_MIN)}
+                <button className="rd-btn sm ed-wide" disabled={busy || !(dur >= HOOK_MIN)}
                   onClick={hookHere} title="Hook here (H)">
                   <Icon name="zap" size={13}/>&nbsp;{hw ? 'Move hook here' : 'Hook here'}
                 </button>
-                {hw && <button className="rd-btn sm grad ed-wide" disabled={busy} onClick={playHook}>
+                {hw && <button className="rd-btn sm ed-wide" disabled={busy} onClick={playHook}>
                   <Icon name="play" size={13}/>&nbsp;Play hook
                 </button>}
               </div>
@@ -10053,7 +10187,7 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
                       onClick={()=>setHookLen(n)}>{n}s</button>
                   ))}
                 </div>
-                <div className="ed-note">Drag the pink block in the hook row under the video to move it, its right edge to change the length.</div>
+                <div className="ed-note">Drag the pink block to move it; its right edge sets the length.</div>
               </>}
             </div>
 
@@ -10084,8 +10218,8 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
               </>}
               {caps && !capJob &&
                 <div className="ed-row">
-                  <button className={'rd-btn sm ed-wide'+(capOn?' grad':'')} disabled={busy}
-                    onClick={()=>setCapOn(v=>!v)}>
+                  <button className={'rd-btn sm ed-wide'+(capOn?' on':'')} disabled={busy}
+                    onClick={()=>setCapOn(v=>!v)} aria-pressed={capOn}>
                     {caps.length ? (capOn ? 'Captions on · ' + caps.length + ' lines' : 'Captions off') : 'No speech found'}
                   </button>
                   <button className="rd-btn sm" onClick={makeCaptions} disabled={busy} title="Listen again">↻</button>
@@ -10093,6 +10227,31 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
               {caps && !capJob && capLang && capLang !== accountLang &&
                 <div className="ed-note">These captions are in {langName(me, capLang)}. Press ↻ to make them in {langName(me, accountLang)}.</div>}
               {capErr && <div className="ed-warn">{capErr}</div>}
+              {caps && !capJob && capOn && caps.length > 0 && <>
+                <div className="ed-looks" role="radiogroup" aria-label="Caption look">
+                  {CAP_LOOKS.map(L => (
+                    <button key={L.id} role="radio" aria-checked={look === L.id} disabled={busy}
+                      className={'ed-look ' + L.id + (look === L.id ? ' on' : '')} onClick={() => setLook(L)}>
+                      <span className="ed-look-s"><em>{L.set.capUpper ? 'WOW' : 'Wow'}</em></span>
+                      <span className="ed-look-n">{L.name}</span>
+                    </button>
+                  ))}
+                </div>
+                <button className={'rd-btn sm ed-wide' + (fixWords ? ' on' : '')} disabled={busy}
+                  onClick={() => setFixWords(v => !v)} aria-expanded={fixWords}>
+                  {fixWords ? 'Done fixing words' : 'Fix words'}
+                </button>
+                {fixWords && <div className="ed-fix">
+                  {caps.map((c, i) => (
+                    <label key={i} className="ed-fix-r">
+                      <span>{edTime(c.start)}</span>
+                      <input className="ed-in" value={c.text} maxLength={200} disabled={busy}
+                        onFocus={() => seek(c.start)} onChange={e => editCap(i, e.target.value)}/>
+                    </label>
+                  ))}
+                  <div className="ed-note">Saved as you type, for this clip's exports.</div>
+                </div>}
+              </>}
             </div>}
 
             {/* ── More options: the accordion, one section open at a time.
@@ -10205,7 +10364,7 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
                     onChange={e=>setTS(+e.target.value)}/>
                 </div>
                 <div className="ed-row">
-                  <button className={'rd-btn sm'+(textAnim?' grad':'')} disabled={busy}
+                  <button className={'rd-btn sm'+(textAnim?' on':'')} disabled={busy}
                     onClick={()=>setTextAnim(v=>!v)} style={{flex:1}}>
                     {textAnim ? 'Title rises in' : 'Title static'}
                   </button>
@@ -10271,12 +10430,12 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
                     <button className={capHi?'on':''} disabled={busy} onClick={()=>setCapHi(true)}>Boxed</button>
                   </div>
                   <div className="ed-row">
-                    <button className={'rd-btn sm'+(capUpper?' grad':'')} disabled={busy}
+                    <button className={'rd-btn sm'+(capUpper?' on':'')} disabled={busy}
                       onClick={()=>setCapUpper(v=>!v)} style={{flex:1}}>
                       {capUpper ? 'ALL CAPS' : 'Sentence case'}
                     </button>
                     {caps.some(c=>c.words&&c.words.length) &&
-                      <button className={'rd-btn sm'+(capWord?' grad':'')} disabled={busy}
+                      <button className={'rd-btn sm'+(capWord?' on':'')} disabled={busy}
                         onClick={()=>setCapWord(v=>!v)} style={{flex:1}}>
                         {capWord ? 'Word pop on' : 'Word pop off'}
                       </button>}
@@ -10347,7 +10506,9 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
               : <button className="rd-btn sm" onClick={()=>download(outFile.blob, outFile.ext)}>Download again</button>}
             {/* The render is in the Scheduler now — that is where posting
                 lives, so the editor stays about editing. */}
-            <span className="ed-note">Caption it and post from the <b>Scheduler</b> tab.</span>
+            {schedulerOn && onOpenScheduler
+              ? <button className="rd-btn sm" onClick={() => { onClose(); onOpenScheduler(); }}>Post it from the Scheduler</button>
+              : <span className="ed-note">Caption it and post from the <b>Scheduler</b> tab.</span>}
           </div>}
           </>}
         </div>
@@ -11920,7 +12081,7 @@ function AutoEditLine({ job }) {
 }
 
 function UploadScreen({ me, uploadsOn = true, importOn = false, captionsOn = false, platforms = [],
-                        openUpload = null, onOpened = null, autopilotSection = null }) {
+                        openUpload = null, onOpened = null, autopilotSection = null, onOpenScheduler = null }) {
   const [uploads, setUploads] = useState([]);
   const [quota, setQuota]     = useState(null);
   const [over, setOver]       = useState(false);
@@ -12244,7 +12405,8 @@ function UploadScreen({ me, uploadsOn = true, importOn = false, captionsOn = fal
         {importOn && <TwitchImport/>}
       </div>
       {editing && <ClipEditor clip={editing} onClose={()=>setEditing(null)} captionsOn={captionsOn} platforms={platforms}
-        schedulerOn={!!(me && (me.plan_limits?.uploads || me.is_admin))} autoEditOn={!!(me && me.is_admin)} me={me}/>}
+        schedulerOn={!!(me && (me.plan_limits?.uploads || me.is_admin))} onOpenScheduler={onOpenScheduler}
+        autoEditOn={!!(me && me.is_admin)} me={me}/>}
     </div>
   );
 }
@@ -15440,7 +15602,7 @@ function RdApp() {
       autopilot={autopilot} onAutopilot={cfg=>setAutopilot(a=>({...(a||{}), config:cfg}))} captionsOn={captionsOn}
       onPostNow={onPostClip} onOpenAutopilot={openAutopilot}/>;
   else if(view==='uploads') screen=<UploadScreen me={me} uploadsOn={uploadsOn} importOn={importOn} captionsOn={captionsOn} platforms={platforms}
-      openUpload={editorTarget} onOpened={()=>setEditorTarget(null)}
+      openUpload={editorTarget} onOpened={()=>setEditorTarget(null)} onOpenScheduler={()=>setRoute('schedule')}
       autopilotSection={<AutopilotSection me={me} ap={autopilot} clips={clips} connections={connections}
         uploadsOn={uploadsOn} captionsOn={captionsOn} onSaved={cfg=>setAutopilot(a=>({...(a||{}), config:cfg}))}
         onOpenScheduler={()=>setRoute('schedule')} queue={queue} focus={apFocus} onFocused={()=>setApFocus(0)}/>}/>;

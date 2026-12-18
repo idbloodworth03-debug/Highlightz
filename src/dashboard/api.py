@@ -9588,6 +9588,43 @@ async def start_captions(request: Request, upload_id: str):
     return job
 
 
+class _CaptionTexts(BaseModel):
+    texts: list
+    tab: str = ""
+
+
+@app.put("/uploads/{upload_id}/captions")
+async def edit_captions(request: Request, upload_id: str, body: _CaptionTexts):
+    """Fix words (owner, 2026-12-18): the person's corrections to each caption
+    line, saved beside the video so the export, Auto Edit and every other tab
+    use them. Only the text comes from the browser (transcribe.apply_text_edits).
+    Broadcast as captions_ready, the event every open editor already follows;
+    `tab` lets the tab that typed it skip its own echo."""
+    from src.uploads import library as upload_lib
+    from src.captions import transcribe as cap
+    uid = _current_user_id(request)
+    _require_upload_access(uid)
+    _require_captions(uid)
+    up = upload_lib.get(upload_id, uid)
+    if not up:
+        raise HTTPException(status_code=404, detail="Upload not found")
+    job = _caption_jobs.get(upload_id)
+    if job and job.get("status") == "running":
+        raise HTTPException(status_code=409, detail="Still making the captions. Try again when they are ready.")
+    path = upload_lib.path_for(up)
+    payload = cap.load(path)
+    if not payload:
+        raise HTTPException(status_code=404, detail="Make the captions first.")
+    try:
+        payload = cap.apply_text_edits(payload, body.texts)
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    cap.save(path, payload)
+    await broadcast({"event": "captions_ready", "upload_id": upload_id, "captions": payload,
+                     "tab": str(body.tab or "")[:40]}, user_id=uid)
+    return {"captions": payload}
+
+
 @app.websocket("/ws")
 async def websocket_endpoint(ws: WebSocket):
     await ws.accept()
@@ -18702,7 +18739,7 @@ COOKIES_HTML = """<!DOCTYPE html>
     <tr><td><code>session</code></td><td>Keeps you signed in between page loads. It carries your session details — your account id, Twitch username and avatar URL, and your plan status — signed so they cannot be altered, and readable only by your browser and our server over HTTPS. While you are signing in it also carries the sign-in's security check, a referral or invite code you arrived with, and which steps of signing in your browser went through, so that our own staff's sign-ins can be left out of our sign-up counts. It is set only once you start signing in, or arrive from a referral or invite link: looking at the site does not set it. Nothing in it is used to track you across other sites.</td><td>30 days from your last visit</td><td>Strictly necessary</td></tr>
     <tr><td><code>hz_staff</code></td><td>Set only in the browsers of Highlightz staff when they sign in, so that our own visits are not counted as visitors. It is never set for anyone else.</td><td>1 year</td><td>Staff only</td></tr>
   </table>
-  <p>The dashboard also uses your browser's local storage for a few small preferences. These are not cookies and are never sent to our servers — they stay in your browser, and clearing your site data clears them.</p>
+  <p>The dashboard and the Clipping School also use your browser's local storage for a few small preferences. These are not cookies and are never sent to our servers — they stay in your browser, and clearing your site data clears them.</p>
   <table>
     <tr><th>Name</th><th>Purpose</th><th>Duration</th><th>Type</th></tr>
     <tr><td><code>hz_platform</code></td><td>Remembers which platform tab you were last on, so the dashboard opens where you left it.</td><td>Until cleared</td><td>Preference</td></tr>
@@ -18710,6 +18747,9 @@ COOKIES_HTML = """<!DOCTYPE html>
     <tr><td><code>hz_yt_shorts_seen</code></td><td>Remembers that you closed the notice about posting to YouTube Shorts, so it is not shown again.</td><td>Until cleared</td><td>Preference</td></tr>
     <tr><td><code>hz_sale_hidden</code></td><td>Remembers that you hid the holiday sale notice, so it is not shown again.</td><td>Until cleared</td><td>Preference</td></tr>
     <tr><td><code>hz_ap_open</code></td><td>Remembers whether you left the Autopilot settings open on the Editor page.</td><td>Until cleared</td><td>Preference</td></tr>
+    <tr><td><code>hz_ed_style</code></td><td>Remembers the style of your last export in the Editor (layout, framing, captions and effects), so the next clip opens with it.</td><td>Until cleared</td><td>Preference</td></tr>
+    <tr><td><code>hz_ed_safe</code></td><td>Remembers whether you chose to show, over the Editor's preview, where TikTok, Reels and Shorts put their buttons.</td><td>Until cleared</td><td>Preference</td></tr>
+    <tr><td><code>hz_learn_done</code></td><td>Remembers which Clipping School lessons you marked as done.</td><td>Until cleared</td><td>Preference</td></tr>
   </table>
   <p>We do not use advertising cookies, tracking pixels, or third-party analytics cookies. We do not use Google Analytics or any equivalent service.</p>
 

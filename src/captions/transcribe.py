@@ -269,6 +269,43 @@ def save(video: Path, payload: dict) -> None:
     tmp.replace(p)          # atomic: never serve a half-written caption file
 
 
+# ── Fixing the words (the editor's "Fix words", owner 2026-12-18) ───────────
+# Whisper mishears names and slang. The person fixes a line's text; its
+# timing stays, and when the line had word timings the new words share its
+# span evenly, so the spoken-word highlight still moves through the line.
+# Only the text is taken from the browser: the number of lines and every
+# timing are the server's own.
+
+MAX_CUE_CHARS = 200
+
+
+def retime(cue: dict, text: str) -> dict:
+    """`cue` with `text` in place of its words. Unchanged text keeps the real
+    word timings; changed text spreads its words over the cue's span."""
+    text = " ".join(str(text or "").split())[:MAX_CUE_CHARS]
+    if text == cue.get("text", ""):
+        return dict(cue)
+    out = {**cue, "text": text}
+    if cue.get("words"):
+        ws = text.split(" ") if text else []
+        a, b = float(cue["start"]), float(cue["end"])
+        step = (b - a) / len(ws) if ws else 0.0
+        out["words"] = [[round(a + i * step, 3), round(a + (i + 1) * step, 3), w]
+                        for i, w in enumerate(ws)]
+    return out
+
+
+def apply_text_edits(payload: dict, texts: list) -> dict:
+    """The caption file with each line's text replaced by `texts`, in order.
+    Raises ValueError when the lines do not match the file's."""
+    segs = payload.get("segments") or []
+    if not isinstance(texts, list) or len(texts) != len(segs):
+        raise ValueError("The captions changed. Reopen the clip and try again.")
+    if not all(isinstance(t, str) for t in texts):
+        raise ValueError("Each line must be text.")
+    return {**payload, "segments": [retime(c, t) for c, t in zip(segs, texts)], "edited": True}
+
+
 def load(video: Path) -> dict | None:
     p = captions_path(video)
     if not p.exists():
