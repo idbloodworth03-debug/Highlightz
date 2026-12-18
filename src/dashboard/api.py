@@ -2232,6 +2232,10 @@ async def me(request: Request):
                                 # campaign: the Promote screen.
                                 "campaign_requests": settings.campaign_requests_enabled,
                                 "captions": settings.captions_enabled,
+                                # A VOD scan's moments arrive as clips cut
+                                # from the VOD (needs CLIP_FETCH_ENABLED), so
+                                # the VOD screen says which it does.
+                                "vod_clips": bool(settings.clip_fetch_enabled),
                                 # The posting platforms open to ordinary
                                 # accounts (PUBLIC_PLATFORMS, once uploads are
                                 # released), so upgrade copy promises only those.
@@ -4377,7 +4381,8 @@ _fetch_tasks: set[asyncio.Task] = set()
 
 
 async def _fetch_and_announce(clip_id: str, uid: str, slug: str,
-                              kick_url: str | None = None) -> None:
+                              kick_url: str | None = None,
+                              vod: tuple | None = None) -> None:
     """Fetch one clip from Twitch and tell the owner's open tabs how it went.
 
     Success reuses `clip_file_ready` — the event the capture path already emits
@@ -4387,7 +4392,10 @@ async def _fetch_and_announce(clip_id: str, uid: str, slug: str,
     """
     from src.clips import fetch as clip_fetch
     try:
-        if kick_url is None:
+        if vod is not None:
+            # A stretch of a past broadcast (fetch.vod_cut_of), cut again.
+            await clip_fetch.fetch(clip_id, slug, vod=vod)
+        elif kick_url is None:
             await clip_fetch.fetch(clip_id, slug)
         else:
             await clip_fetch.fetch(clip_id, slug, kick_url=kick_url)
@@ -4490,7 +4498,10 @@ def _start_fetch(clip: dict) -> None:
     calling this for a clip already being fetched is harmless."""
     from src.clips import fetch as clip_fetch
     slug, kick_url = clip_fetch.source_args(clip)
+    vod = clip_fetch.vod_cut_of(clip)
     task = asyncio.create_task(
+        _fetch_and_announce(clip["id"], clip.get("user_id", ""), slug, vod=vod)
+        if vod is not None else
         _fetch_and_announce(clip["id"], clip.get("user_id", ""), slug)
         if kick_url is None else
         _fetch_and_announce(clip["id"], clip.get("user_id", ""), slug, kick_url=kick_url),
@@ -7710,8 +7721,16 @@ async def start_vod_analysis(request: Request, req: _VodRequest):
             _clips[moment["id"]] = moment
             _save_clips()
             increment_clip_counter()
-        await broadcast({"event": "vod_moment", "job_id": job_id, "moment": moment}, user_id=uid)
-        await broadcast({"event": "clip_ready", "clip": moment}, user_id=uid)
+        # Sent as the browser sees any clip, with has_file / has_thumb: a
+        # moment now arrives as a clip whose video is already cut
+        # (analyzer._make_clip), and the card should play it and show its
+        # own frame without a reload.
+        from src.clips import files as clip_files
+        out = _clip_out(moment)
+        await broadcast({"event": "vod_moment", "job_id": job_id, "moment": out}, user_id=uid)
+        await broadcast({"event": "clip_ready", "clip": out}, user_id=uid)
+        if clip_files.exists(moment["id"]):
+            await on_clip_file_ready(moment["id"])
 
     async def _on_done(moments: list) -> None:
         job["status"]   = "done"
@@ -18199,14 +18218,14 @@ TOS_HTML = """<!DOCTYPE html>
 <main class="legal">
   <div class="k">Legal</div>
   <h1>Terms of Service</h1>
-  <p class="meta">Effective date: December 8, 2026 &nbsp;|&nbsp; ANTI Technology LLC</p>
+  <p class="meta">Effective date: December 18, 2026 &nbsp;|&nbsp; ANTI Technology LLC</p>
 
   <p>Please read these Terms of Service ("Terms") carefully before using Highlightz ("Service"), operated by ANTI Technology LLC ("we," "us," or "our"). By accessing or using the Service you agree to be bound by these Terms. If you do not agree, do not use the Service.</p>
 
   <h2>1. Description of Service</h2>
   <p>Highlightz is a SaaS platform that monitors live streams on Twitch and Kick, automatically detects highlight moments from public signals such as chat activity and stream audio levels, and — at your direction and on your behalf — turns each moment into a clip. On Twitch that means both a clip created using Twitch's official Clips API (created, processed, hosted, and stored by Twitch on Twitch's own infrastructure under your Twitch account) and a video file of the moment held for your account as described below.<!--FILEONLY_TOS--> On Kick, which offers no clip-creation interface, the video file is the clip. The Service also lets you edit that file (the Clip Editor), queue it and post it to third-party accounts you connect (the Scheduler), and, if you switch it on, do both automatically for every clip you approve (Autopilot).</p>
   <p><strong>Recording of live broadcasts.</strong> While a channel you have added is being monitored, the Service may record a short rolling segment of that live public broadcast on its own servers, so that a moment it detects can also be saved as a video file for you. That rolling buffer is a few minutes long and is continuously overwritten. A file saved from it is kept for a limited period &mdash; currently up to <!--CLIPDAYS--> days &mdash; and is deleted when you delete the clip, when your account is deleted, or when that period ends, whichever comes first. It is available only to the account the clip belongs to; it is not published, shared with other users, or hosted anywhere publicly accessible. A channel that has opted out under Section 5 is never recorded.</p>
-  <p>To provide downloads, editing and scheduling, Highlightz stores a video file of each clip for the account that created it. That file is obtained either by recording the live public broadcast as it is transmitted, using the same publicly available stream a viewer receives, or, where that recording is unavailable, by retrieving the clip's video from Twitch at your request, or, for a clip a viewer made on a Kick channel you added, by retrieving that clip's video from Kick. A stored file is private to your account, is never kept for a channel whose broadcaster has opted out, and is deleted when you delete the clip or your account and in any case within the retention period stated in the Privacy Policy. Highlightz does not alter or publicly re-host clips or past broadcasts that Twitch hosts. To measure loudness we also read a stream's audio in real time and, when you scan a past broadcast, decode an audio-only rendition of it; that audio is measured and discarded, never written to disk or retained.</p>
+  <p>To provide downloads, editing and scheduling, Highlightz stores a video file of each clip for the account that created it. That file is obtained either by recording the live public broadcast as it is transmitted, using the same publicly available stream a viewer receives, or, where that recording is unavailable, by retrieving the clip's video from Twitch at your request, or, for a clip a viewer made on a Kick channel you added, by retrieving that clip's video from Kick, or, when you scan a past broadcast, by retrieving from Twitch the stretch of that broadcast around each moment the scan finds, about a minute at most for each. A stored file is private to your account, is never kept for a channel whose broadcaster has opted out, and is deleted when you delete the clip or your account and in any case within the retention period stated in the Privacy Policy. Highlightz does not alter or publicly re-host clips or past broadcasts that Twitch hosts. To measure loudness we also read a stream's audio in real time and, when you scan a past broadcast, decode an audio-only rendition of it; that audio is measured and discarded, never written to disk or retained.</p>
   <p>The Service may also place in your review queue clips that were created on Twitch by someone other than you ("Highlight clips"). Highlightz does not create those clips; it points you to clips that already exist on Twitch. See Section 5.</p>
   <p><strong>Kick.</strong> The Service can also monitor public Kick channels you add, from the same public signals: the channel's public chat and the audio of its public broadcast. Kick offers no clip-creation interface, so a moment detected on Kick is saved only as a video file recorded from the live public broadcast under the paragraph above; no clip is created or hosted on Kick. Monitoring a Kick channel does not require a Kick account. You may sign in with a Kick account (Section 3); when you do, the Service keeps the Kick user id, username and avatar that Kick returns and does not keep the Kick access token. Highlight clips (Section 5) are a Twitch-only feature.</p>
   <p>The Service offers a free plan that does not expire and does not require a payment method, alongside paid plans. See Section 4.</p>
@@ -18326,7 +18345,7 @@ PRIVACY_HTML = """<!DOCTYPE html>
 <main class="legal">
   <div class="k">Legal</div>
   <h1>Privacy Policy</h1>
-  <p class="meta">Effective date: December 8, 2026 &nbsp;|&nbsp; ANTI Technology LLC</p>
+  <p class="meta">Effective date: December 18, 2026 &nbsp;|&nbsp; ANTI Technology LLC</p>
 
   <p>This Privacy Policy describes how ANTI Technology LLC ("we," "us," or "our") collects, uses, and shares information when you use Highlightz ("Service"). By using the Service you agree to the practices described here.</p>
 
@@ -18342,7 +18361,7 @@ PRIVACY_HTML = """<!DOCTYPE html>
     <li><strong>Billing information</strong> — payment processing is handled entirely by Stripe. We store only your Stripe Customer ID and subscription status. We never see or store your card details.</li>
     <li><strong>Watching hours</strong> — on the free plan we count how long your channels are live and being monitored each week, and keep your balance of hours you have bought. If you buy hours we keep a record of each purchase: when, how many hours, the amount paid and the Stripe Checkout session id, never card details. Deleting your account deletes the balance; the purchase records stay, as the record of a payment.</li>
     <li><strong>Clip metadata</strong> — channel names, platform identifiers, timestamps, trigger scores, the Twitch clip links generated for your account, and for a Kick clip the channel page it came from; for a Highlight clip from Kick, the clip's Kick identifier and the address of its video on Kick, which is where we retrieve it from. For a Highlight clip we also store the two numbers used to rank it, an audience-interest count and a view count — counts, not identities; we do not store who anyone was. We record whether the channel is flagged on Twitch as intended for mature audiences, which is Twitch's own label on the channel rather than anything about a person, so the dashboard knows to send you to Twitch to watch it.<!--FILEONLY_FIELDS--> The clip itself is hosted by Twitch; for video we hold, see the next entry.</li>
-    <li><strong>Recorded stream video</strong> — while a channel you added is being monitored, we may record a short rolling segment of that live public broadcast so a detected moment can be saved as a video file for you. The rolling buffer is a few minutes long and is continuously overwritten. A file saved from it is stored under your account, is visible only to you, and is deleted when you delete the clip, when you delete your account, or after a retention period of up to <!--CLIPDAYS--> days, whichever comes first. Where the rolling recording did not capture a moment, we retrieve the clip's video from Twitch when you ask for it, and a clip a viewer made on a Kick channel you added is retrieved from Kick so it can play for you; both are stored under the same terms. A channel that has opted out is never recorded and its clips are never retrieved.</li>
+    <li><strong>Recorded stream video</strong> — while a channel you added is being monitored, we may record a short rolling segment of that live public broadcast so a detected moment can be saved as a video file for you. The rolling buffer is a few minutes long and is continuously overwritten. A file saved from it is stored under your account, is visible only to you, and is deleted when you delete the clip, when you delete your account, or after a retention period of up to <!--CLIPDAYS--> days, whichever comes first. Where the rolling recording did not capture a moment, we retrieve the clip's video from Twitch when you ask for it, and a clip a viewer made on a Kick channel you added is retrieved from Kick so it can play for you. When you scan a past broadcast, the stretch of it around each moment the scan finds, about a minute at most, is retrieved from Twitch so the moment arrives as a clip. All of these are stored under the same terms. A channel that has opted out is never recorded and its clips are never retrieved.</li>
     <li><strong>Public clip records</strong> — for a channel being watched, we keep a record of the public clips other Twitch users create on it while it is live: the clip's id, title, time, and view count, and what our own score was at that moment, which is how we measure and improve the detector. In place of the clipper we store a one-way code derived from their Twitch id, so the same person is not counted twice; we do not store their name, and the code cannot be turned back into who they are.</li>
     <li><strong>Session data</strong> — a server-side session cookie that keeps you signed in (see our <a href="/cookies">Cookie Policy</a>).</li>
     <li><strong>Log data</strong> — server logs may contain IP addresses and request metadata for security and debugging purposes.</li>
@@ -18385,7 +18404,7 @@ PRIVACY_HTML = """<!DOCTYPE html>
   <p>We implement reasonable technical and organizational safeguards including session-based authentication, HTTPS-only transmission, encryption of stored Twitch tokens at rest, and per-user data isolation. No system is perfectly secure; we encourage you to protect your Twitch account with a strong, unique password and two-factor authentication.</p>
 
   <h2>6a. Clips and Streamer Content</h2>
-  <p>Twitch clips you create through the Service are created with your Twitch account and are hosted by Twitch, not by us. The video file of each moment — recorded from the live broadcast, or fetched from Twitch or Kick, and for a moment Highlightz caught on Kick<!--FILEONLY_PRIVACY--> the only form the clip takes — is held under your account as described in Section 1, is available only to you, and leaves our servers only when you edit and download it or post it to an account you connected. You are solely responsible for the clips you create, for any recording made at your direction, and for how you share or distribute either, including where the broadcaster is somebody other than yourself. See Section 5 of our <a href="/tos">Terms of Service</a> for details on your responsibilities.</p>
+  <p>Twitch clips you create through the Service are created with your Twitch account and are hosted by Twitch, not by us. The video file of each moment — recorded from the live broadcast, or fetched from Twitch or Kick (for a scanned past broadcast, the stretch around the moment), and for a moment Highlightz caught on Kick<!--FILEONLY_PRIVACY--> the only form the clip takes — is held under your account as described in Section 1, is available only to you, and leaves our servers only when you edit and download it or post it to an account you connected. You are solely responsible for the clips you create, for any recording made at your direction, and for how you share or distribute either, including where the broadcaster is somebody other than yourself. See Section 5 of our <a href="/tos">Terms of Service</a> for details on your responsibilities.</p>
 
   <h2 id="youtube">6b. YouTube API Services</h2>
   <p>Highlightz uses YouTube API Services to post your clips to a YouTube channel you connect. By connecting YouTube you also agree to the <a href="https://www.youtube.com/t/terms">YouTube Terms of Service</a>, and Google's use of your information is governed by the <a href="https://policies.google.com/privacy">Google Privacy Policy</a>.</p>
@@ -18476,7 +18495,7 @@ COOKIES_HTML = """<!DOCTYPE html>
 <main class="legal">
   <div class="k">Legal</div>
   <h1>Cookie Policy</h1>
-  <p class="meta">Effective date: December 8, 2026 &nbsp;|&nbsp; ANTI Technology LLC</p>
+  <p class="meta">Effective date: December 18, 2026 &nbsp;|&nbsp; ANTI Technology LLC</p>
 
   <p>This Cookie Policy explains how Highlightz uses cookies and similar technologies. By using the Service you consent to the use of cookies as described here.</p>
 

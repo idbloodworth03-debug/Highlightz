@@ -96,7 +96,8 @@ def test_a_gated_clip_gets_no_iframe():
     body = _code(_fn("ClipModal"))
     assert "const gated = !!clip.age_restricted;" in body, \
         "the modal does not know whether the clip is gated"
-    assert "const embedSrc = (embed && !gated)" in body, \
+    # "&& !vodFile" since 2026-12-18: a VOD scan's clip plays its own file.
+    assert "const embedSrc = (embed && !gated" in body, \
         "a gated clip is still given an embed source"
 
 

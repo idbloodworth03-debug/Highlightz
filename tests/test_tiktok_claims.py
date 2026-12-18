@@ -58,6 +58,7 @@ def test_the_privacy_policy_says_how_tiktok_posting_works():
     # Re-dated with the Terms and the Cookie Policy when campaigns were added
     # (2026-10-23), and again when the Cookie Policy stopped a visitor's
     # cookie (2026-11-24), again for YouTube's required lines (2026-12-07),
-    # and again for Kick Highlights (2026-12-08); the TikTok wording above is
+    # again for Kick Highlights (2026-12-08), and again for clips cut from a
+    # scanned past broadcast (2026-12-18); the TikTok wording above is
     # unchanged.
-    assert "Effective date: December 8, 2026" in p
+    assert "Effective date: December 18, 2026" in p

@@ -604,6 +604,160 @@ def _as_kick_highlight(moment: dict, vc: dict) -> None:
     moment["suggested_views"] = int(vc.get("view_count") or 0)
 
 
+# ── A REAL CLIP FOR EVERY MOMENT (owner, 2026-12-18) ─────────────────────────
+# "I want it to send an actual clip not just send the part of the stream it
+# came from", and of the Highlights: "some are literally 5 seconds long with
+# no context those have to be better and more accurate". So each moment gets
+# a window here, and the scan cuts that window out of the VOD as an MP4
+# (src/clips/fetch.py, `vod_cut`) before the moment reaches the queue.
+#
+# THE WINDOW OF A DETECTED MOMENT mirrors a live clip (30 s before the
+# trigger, 10 s after): from CLIP_PRE_S before the chat first crossed the bar
+# (what made chat react happened just before it did) to CLIP_POST_S after the
+# excitement settled, 30 to 60 s long.
+CLIP_PRE_S  = 25.0
+CLIP_POST_S = 8.0
+CLIP_MIN_S  = 30.0
+CLIP_MAX_S  = 60.0
+# A viewer's clip this long already has its context: a person framed it, so
+# it is kept as that clip (fetched as a file). Shorter ones are cut again from
+# the VOD with context around them.
+HL_OWN_CLIP_S = 25.0
+HL_LEAD_S     = 15.0
+HL_TAIL_S     = 8.0
+# WHICH VIEWER CLIPS ARE HIGHLIGHTS. A lone clip with a couple of views and no
+# reaction in chat is somebody trying the clip button, and it used to score
+# 55 or more by existing. Clips within HL_CLUSTER_S of each other are one
+# moment (several people clipping the same play is the strongest sign there
+# is); a moment is kept when several people clipped it, when chat reacted
+# there, or when its clip drew a real share of this VOD's views.
+HL_CLUSTER_S   = 45.0
+HL_MIN_VIEWS   = 3
+HL_MIN_SHARE   = 0.15
+HL_CHAT_LOOK_S = 20.0
+
+
+def _fit_window(start: float, end: float, vod_len: float) -> tuple[float, float]:
+    """(start, duration), CLIP_MIN_S to CLIP_MAX_S long, inside the VOD."""
+    if end - start < CLIP_MIN_S:
+        end = start + CLIP_MIN_S
+    if end - start > CLIP_MAX_S:
+        start = end - CLIP_MAX_S
+    if start < 0.0:
+        start, end = 0.0, min(max(end, CLIP_MIN_S), CLIP_MAX_S)
+    if vod_len > 0 and end > vod_len:
+        end = vod_len
+        start = max(0.0, min(start, end - CLIP_MIN_S))
+    return round(start, 1), round(max(0.0, end - start), 1)
+
+
+def _detected_window(trigger: float, peak: float, settled: float,
+                     vod_len: float, lag: float = 2.0) -> tuple[float, float]:
+    """The clip for a moment the formula found. `trigger` and `peak` are chat
+    seconds (chat trails the picture by `lag`); `settled` is a picture second.
+    A long run is held to the peak with 40 s of lead-up rather than to its
+    start, so the clip never cuts off the moment it exists for."""
+    start = trigger - lag - CLIP_PRE_S
+    end = max(peak - lag, settled) + CLIP_POST_S
+    if end - start > CLIP_MAX_S:
+        start = max(start, (peak - lag) - 40.0)
+        end = min(end, start + CLIP_MAX_S)
+    return _fit_window(start, end, vod_len)
+
+
+def _highlight_window(offset: float, dur: float, vod_len: float) -> tuple[float, float]:
+    """The clip for a short viewer clip, cut again from the VOD with context.
+    Twitch documents a clip's offset as its start and has been seen giving
+    the moment the button was pressed (its end); `offset` here reads it as
+    the end (get_clips_for_vod), so the stretch [offset, offset + 2 x dur]
+    holds the clip either way, with lead-up before and a beat after."""
+    end = offset + 2.0 * dur + HL_TAIL_S
+    return _fit_window(offset - HL_LEAD_S, end, vod_len)
+
+
+def _viewer_clip_groups(clips: list[dict]) -> list[dict]:
+    """Viewer clips within HL_CLUSTER_S of each other, as one moment each:
+    {"rep": the most-viewed (earliest on a tie), "n": clips, "views": total}."""
+    out: list[dict] = []
+    for c in sorted(clips, key=lambda c: float(c.get("offset") or 0.0)):
+        off = float(c.get("offset") or 0.0)
+        if out and off - out[-1]["last"] <= HL_CLUSTER_S:
+            g = out[-1]
+            g["n"] += 1
+            g["views"] += int(c.get("view_count") or 0)
+            g["last"] = off
+            if int(c.get("view_count") or 0) > int(g["rep"].get("view_count") or 0):
+                g["rep"] = c
+        else:
+            out.append({"rep": c, "n": 1, "views": int(c.get("view_count") or 0), "last": off})
+    for g in out:
+        g.pop("last", None)
+    return out
+
+
+def _chat_near(score_timeline: dict, offset: float, dur: float) -> float:
+    """The best chat score around a viewer clip (either reading of its offset)."""
+    lo = int(offset - HL_CHAT_LOOK_S)
+    hi = int(offset + 2.0 * dur + HL_CHAT_LOOK_S)
+    return max((score_timeline.get(t, 0.0) for t in range(lo, hi + 1)), default=0.0)
+
+
+def _highlight_kept(group: dict, top_views: int, chat: float, bar: float) -> bool:
+    if group["n"] >= 2 or chat >= bar:
+        return True
+    views = int(group["views"])
+    return views >= HL_MIN_VIEWS and views / max(1, top_views) >= HL_MIN_SHARE
+
+
+def _highlight_score(group: dict, top_views: int, chat: float, bar: float) -> float:
+    """50-100: views on this VOD's own scale (logarithmic, so the second-best
+    clip is not scored as nothing), plus corroboration by more viewers and by
+    chat."""
+    import math
+    share = math.log1p(max(0, int(group["views"]))) / math.log1p(max(1, top_views))
+    score = 50.0 + 30.0 * min(1.0, share)
+    score += 8.0 if group["n"] >= 2 else 0.0
+    score += 12.0 if chat >= bar else 0.0
+    return round(min(100.0, score), 1)
+
+
+def _mark_highlight(moment: dict, vc: dict) -> None:
+    """A Highlight, whatever its video ends up being."""
+    moment["suggested"] = True
+    moment["suggested_views"] = int(vc.get("view_count") or 0)
+
+
+async def _make_clip(moment: dict) -> bool:
+    """Turn a moment into a clip: its video on our disk (cut from the VOD, or
+    the viewer's clip fetched), and its picture a frame of that video at the
+    moment. False, leaving the moment as it was, when that cannot be done;
+    a moment with a `vod_cut` stays fetchable, so opening it tries again."""
+    from src.clips import fetch as clip_fetch
+    from src.clips import thumbs as clip_thumbs
+    try:
+        if not clip_fetch.fetchable(moment):
+            return False
+        await clip_fetch.fetch_clip(moment)
+    except (clip_fetch.FetchDisabled, clip_fetch.FetchFailed):
+        return False
+    except Exception as exc:
+        log.warning("vod_clip_failed", clip_id=moment.get("id"), error=str(exc))
+        return False
+    # It plays as the file from here on, and its picture is its own frame,
+    # never the whole stream's thumbnail. The VOD link stays, as `vod_url`.
+    moment["vod_url"] = moment.get("vod_url") or moment.get("twitch_url") or ""
+    moment["thumbnail_url"] = ""
+    if moment.get("vod_cut"):
+        moment["embed_url"] = ""
+        moment["duration_seconds"] = float(moment["vod_cut"]["duration"])
+    try:
+        await clip_thumbs.ensure(moment["id"], float(moment.get("thumb_at") or
+                                                     float(moment.get("duration_seconds") or 0) / 2))
+    except Exception:
+        pass                    # the card asks for it again on first view
+    return True
+
+
 async def run_vod_analysis(
     vod_id: str,
     channel: str,
@@ -728,6 +882,9 @@ async def run_vod_analysis(
 
         total_msgs = len(messages)
         duration   = max(duration, messages[-1]["offset"] + 30)
+        from src.clips import fetch as _clip_fetch
+        cutting    = _clip_fetch.enabled()
+        score_span = 35.0 if cutting else 50.0
 
         log.info("vod_analysis_scanning", vod_id=vod_id, messages=total_msgs,
                  duration_s=int(duration), threshold=round(threshold, 1),
@@ -753,6 +910,7 @@ async def run_vod_analysis(
         score_timeline: dict[int, float] = {}   # second → score for end-offset detection
         bd_timeline: dict[int, dict]     = {}   # second → signal breakdown (ranked fallback)
         trigger_offsets: dict[str, int]  = {}   # moment_id → raw trigger offset (pre CHAT_LAG)
+        run_starts: dict[str, int]       = {}   # moment_id → when chat first crossed the bar
 
         # Run-tracking: a "moment" is one contiguous stretch where score stays at
         # or above threshold, emitted once at the stretch's peak. Without this a
@@ -761,10 +919,11 @@ async def run_vod_analysis(
         in_run         = False
         run_peak_score = 0.0
         run_peak_off   = 0.0
+        run_start_off  = 0.0
         run_peak_bd: dict = {}
 
         async def _emit_moment(peak_off: float, peak_sc: float, breakdown: dict,
-                               below_bar: bool = False) -> None:
+                               below_bar: bool = False, start_off: float | None = None) -> None:
             # Collects a candidate moment. Emission to the user happens AFTER the
             # scan, once _top_moments has ranked candidates and kept the best —
             # otherwise mediocre above-threshold runs reach the queue before we
@@ -810,6 +969,7 @@ async def run_vod_analysis(
                 "below_threshold": below_bar,
             }
             trigger_offsets[mid] = int(peak_off)  # stored separately, never in the clip dict
+            run_starts[mid] = int(peak_off if start_off is None else start_off)
             moments.append(moment)
 
         while offset <= duration:
@@ -882,6 +1042,7 @@ async def run_vod_analysis(
                 if not in_run:
                     in_run = True
                     run_peak_score = -1.0
+                    run_start_off = offset
                 if score > run_peak_score:
                     run_peak_score = score
                     run_peak_off   = offset
@@ -890,10 +1051,12 @@ async def run_vod_analysis(
                 in_run = False
                 if run_peak_off - last_moment_offset >= COOLDOWN:
                     last_moment_offset = run_peak_off
-                    await _emit_moment(run_peak_off, run_peak_score, run_peak_bd)
+                    await _emit_moment(run_peak_off, run_peak_score, run_peak_bd,
+                                       start_off=run_start_off)
 
-            # Scoring occupies 50–100% of the progress bar
-            pct = 50.0 + (min(offset / duration, 1.0) * 50.0) if duration > 0 else 100.0
+            # Scoring occupies 50–100% of the progress bar, or 50-85% when the
+            # clips are cut afterwards (the cut takes the rest).
+            pct = 50.0 + (min(offset / duration, 1.0) * score_span) if duration > 0 else 100.0
             if pct - last_pct >= 3.0:
                 last_pct = pct
                 await on_progress(pct, {"phase": "score"})
@@ -905,7 +1068,8 @@ async def run_vod_analysis(
         # the VOD) so its peak isn't lost.
         if in_run and run_peak_off - last_moment_offset >= COOLDOWN:
             last_moment_offset = run_peak_off
-            await _emit_moment(run_peak_off, run_peak_score, run_peak_bd)
+            await _emit_moment(run_peak_off, run_peak_score, run_peak_bd,
+                               start_off=run_start_off)
 
         # ── Viewer clips: crowd-sourced ground truth ─────────────────────
         # Clips real viewers made from THIS VOD are the strongest highlight
@@ -914,6 +1078,16 @@ async def run_vod_analysis(
         # the formula's 110 points, so this fills a gap inference cannot.
         # Merged as first-class moments, deduped against detected ones by
         # COOLDOWN. Fails soft: an API hiccup leaves the scan untouched.
+        # This VOD's own bar (see the top-up below), worked out first: a
+        # viewer clip with chat reacting above it is corroborated.
+        if score_timeline:
+            _all = list(score_timeline.values())
+            pctl_bar = (_percentile(_all, _VOD_PCTL)
+                        if len(_all) >= _VOD_PCTL_MIN_N else threshold)
+        else:
+            pctl_bar = threshold
+        eff_bar = min(threshold, pctl_bar)
+
         viewer_clips: list[dict] = []
         try:
             if kick:
@@ -929,38 +1103,54 @@ async def run_vod_analysis(
             log.warning("vod_viewer_clips_skipped", vod_id=vod_id, error=str(exc))
         if viewer_clips:
             taken_v = [trigger_offsets[m["id"]] for m in moments]
-            top_views = max(c["view_count"] for c in viewer_clips) or 1
-            merged = 0
-            for vc in sorted(viewer_clips, key=lambda c: -c["view_count"]):
+            groups = _viewer_clip_groups(viewer_clips)
+            top_views = max(g["views"] for g in groups) or 1
+            merged = dropped = 0
+            for g in sorted(groups, key=lambda g: -g["views"]):
+                vc = g["rep"]
                 off = vc["offset"]
                 if any(abs(off - t) < COOLDOWN for t in taken_v):
                     continue
-                # Score from views on the VOD's own scale: the most-clipped
-                # moment scores like a strong detection, the rest scale down.
-                # Never below the percentile bar's neighbourhood so ranking
-                # keeps it visible against detected moments.
-                vscore = 55.0 + 45.0 * (vc["view_count"] / top_views)
+                chat = _chat_near(score_timeline, off, float(vc.get("duration") or 30.0))
+                # A lone clip with a couple of views and nothing in chat is
+                # not a highlight (2026-12-18: "those have to be better and
+                # more accurate").
+                if not _highlight_kept(g, top_views, chat, eff_bar):
+                    dropped += 1
+                    continue
+                vscore = _highlight_score(g, top_views, chat, eff_bar)
                 bd = dict(score_timeline and bd_timeline.get(int(off), {}) or {})
-                bd["VIEWER_CLIPPED"] = round(vc["view_count"] / top_views, 3)
+                bd["VIEWER_CLIPPED"] = round(g["views"] / top_views, 3)
                 await _emit_moment(off + CHAT_LAG, vscore, bd)
                 # The fallback title is USER-FACING and used to read "clipped
                 # by viewers", which credited the audience for a moment the
                 # scan surfaced. The product describes what it found, not who
                 # else noticed; the viewer clip's own title is still preferred
                 # when it has one.
-                moments[-1]["clip_title"] = (
-                    vc["title"] or f"{chan} - high interest moment")
-                moments[-1]["viewer_clipped"] = True
-                moments[-1]["viewer_clip_views"] = vc["view_count"]
-                moments[-1]["viewer_clip_url"] = vc["url"]
+                m = moments[-1]
+                m["clip_title"] = vc["title"] or f"{chan} - high interest moment"
+                m["viewer_clipped"] = True
+                m["viewer_clip_views"] = vc["view_count"]
+                m["viewer_clip_url"] = vc["url"]
+                dur_vc = float(vc.get("duration") or 30.0)
                 if kick:
-                    _as_kick_highlight(moments[-1], vc)
+                    _as_kick_highlight(m, vc)
+                elif dur_vc >= HL_OWN_CLIP_S:
+                    # Long enough to carry its own context: the viewer's clip.
+                    _as_highlight(m, vc, vod_id)
+                    m["thumb_at"] = round(dur_vc / 2, 1)
                 else:
-                    _as_highlight(moments[-1], vc, vod_id)
+                    # Too short to stand alone: cut again from the VOD with
+                    # the lead-up and the beat after it.
+                    _mark_highlight(m, vc)
+                    start, length = _highlight_window(off, dur_vc, duration)
+                    m["vod_cut"] = {"vod_id": vod_id, "start": start, "duration": length}
+                    m["thumb_at"] = round(min(length, max(0.0, off + dur_vc - start)), 1)
                 taken_v.append(off)
                 merged += 1
             log.info("vod_viewer_clips_merged", vod_id=vod_id,
-                     available=len(viewer_clips), merged=merged)
+                     available=len(viewer_clips), groups=len(groups),
+                     merged=merged, dropped=dropped)
 
         # ── Percentile top-up ────────────────────────────────────────────
         # A VOD scan is a SEARCH ("show me this stream's best moments"), not a
@@ -974,10 +1164,6 @@ async def run_vod_analysis(
         # exactly the moments it already had.
         cap = _moment_cap(duration)
         if score_timeline:
-            scores_all = list(score_timeline.values())
-            pctl_bar = (_percentile(scores_all, _VOD_PCTL)
-                        if len(scores_all) >= _VOD_PCTL_MIN_N else threshold)
-            eff_bar = min(threshold, pctl_bar)
             if eff_bar < threshold:
                 taken = [trigger_offsets[m["id"]] for m in moments]
                 added = 0
@@ -1021,9 +1207,35 @@ async def run_vod_analysis(
             m["excitement_duration_seconds"] = excitement_secs
             m["end_timestamp"]            = _fmt_offset(m["end_offset_seconds"])
 
-        # Emit only the survivors (chronological), now fully annotated.
-        for m in moments:
+        # Each detected Twitch moment's clip: where to cut it from the VOD.
+        # (Highlights got theirs above; Kick hands over no VOD video.)
+        if not kick:
+            for m in moments:
+                if m.get("suggested"):
+                    continue
+                trig = float(run_starts.get(m["id"], trigger_offsets.get(m["id"], 0)))
+                peak = float(trigger_offsets.get(m["id"], trig))
+                start, length = _detected_window(trig, peak,
+                                                 float(m.get("end_offset_seconds") or 0.0),
+                                                 duration, lag=CHAT_LAG)
+                m["vod_cut"] = {"vod_id": vod_id, "start": start, "duration": length}
+                m["thumb_at"] = round(min(length, max(0.0, peak - CHAT_LAG - start)), 1)
+
+        # Emit only the survivors (chronological), now fully annotated, and
+        # each as a clip: cut (or fetched) and given its own picture first,
+        # then sent, so the queue receives clips rather than timestamps. One
+        # at a time (fetch.py's slot), so a long scan's clips arrive one by
+        # one; each is in the queue the moment its file is.
+        clipped = 0
+        for i, m in enumerate(moments):
+            if cutting:
+                await on_progress(85.0 + 15.0 * i / max(1, len(moments)),
+                                  {"phase": "cut", "cut_done": i, "cut_total": len(moments)})
+                if await _make_clip(m):
+                    clipped += 1
             await on_moment(m)
+        if cutting:
+            log.info("vod_clips_made", vod_id=vod_id, moments=len(moments), clipped=clipped)
 
         log.info("vod_analysis_complete", vod_id=vod_id, moments=len(moments),
                  found=found_total,

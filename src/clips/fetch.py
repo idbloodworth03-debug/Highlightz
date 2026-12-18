@@ -20,6 +20,19 @@ to an MP4 without re-encoding (checked from production that day: 31 s, 1080p,
 31 MB). Same slot, same dedupe, same `.part`-then-rename, same caps, same
 switch, and the same opt-out check, against Kick's list.
 
+A STRETCH OF A PAST BROADCAST, SINCE 2026-12-18. Owner: "I want it to send
+an actual clip not just send the part of the stream it came from". A VOD
+scan's moments were points in a Twitch VOD that played the whole broadcast
+from that time. Each is now a file cut from the VOD: streamlink resolves the
+VOD's playlist (the same playback-token path as a clip, no URL of ours), and
+ffmpeg copies just that stretch into an MP4 without re-encoding, reading only
+the segments it covers. The clip record carries where it came from
+(`vod_cut`), so a file the size cap evicted is cut again on request, like any
+fetched clip. THIS IS EAGER: a scan cuts its moments as it finishes, which is
+the "different risk profile" this file's history warned about. The owner
+asked for it in those words; it still goes one download at a time, through
+the same switch, caps and opt-out check, at the live capture's quality.
+
 HOW, AND WHY THIS WAY. The thumbnail-to-MP4 rewrite every blog post describes
 is dead; `src/maintenance/probe_clip_media.py` proved that against prod in
 July. What works is Twitch's playback-token GraphQL call, which is what every
@@ -103,6 +116,36 @@ def kick_source(clip: dict) -> str | None:
     return url
 
 
+# A Twitch VOD id is a number. It becomes the tail of one URL in one argv.
+_VOD_ID_RE = re.compile(r"^\d{1,15}$")
+# What a cut may span. A scan asks for 30-60 s; the bounds only stop a bad
+# record from asking for an hour of somebody's broadcast.
+VOD_CUT_MIN_S = 5.0
+VOD_CUT_MAX_S = 90.0
+# The live capture's quality (720p60), so a clip from a VOD and a clip from a
+# live stream look alike and cost about the same disk; "best" when a VOD has
+# no 720p rendition.
+VOD_QUALITY = "720p60,720p,720p30,best"
+
+
+def vod_cut_of(clip: dict) -> tuple[str, float, float] | None:
+    """(vod_id, start, duration) when this clip is a stretch of a Twitch VOD
+    we can cut, else None. Shape-checked here so nothing loose reaches argv."""
+    if (clip.get("platform") or "twitch") != "twitch":
+        return None
+    cut = clip.get("vod_cut")
+    if not isinstance(cut, dict):
+        return None
+    vid = str(cut.get("vod_id") or "")
+    try:
+        start, dur = float(cut.get("start")), float(cut.get("duration"))
+    except (TypeError, ValueError):
+        return None
+    if not _VOD_ID_RE.match(vid) or not (start >= 0.0) or not (VOD_CUT_MIN_S <= dur <= VOD_CUT_MAX_S):
+        return None
+    return vid, start, dur
+
+
 def source_args(clip: dict) -> tuple[str, str | None]:
     """What fetch() takes for this clip: (slug, kick_url)."""
     if clip.get("platform") == "kick":
@@ -112,6 +155,9 @@ def source_args(clip: dict) -> tuple[str, str | None]:
 
 async def fetch_clip(clip: dict):
     """fetch() for a clip record, whichever platform it came from."""
+    vod = vod_cut_of(clip)
+    if vod is not None:
+        return await fetch(clip.get("id") or "", "", vod=vod)
     slug, kick_url = source_args(clip)
     if clip.get("platform") == "kick":
         return await fetch(clip.get("id") or "", slug, kick_url=kick_url or "")
@@ -133,6 +179,13 @@ def fetchable(clip: dict) -> bool:
     from src.auth import optout
     if not enabled():
         return False
+    if vod_cut_of(clip) is not None:
+        # A stretch of a past broadcast: the broadcaster's say is the same as
+        # for a clip of theirs. Unreadable list: refuse (see below).
+        try:
+            return not optout.is_opted_out(clip.get("channel") or "")
+        except Exception:
+            return False
     if clip.get("platform") == "kick":
         # A Kick Highlight. A Kick clip Highlightz cut itself has no
         # playlist and is not fetchable: there is nowhere to fetch it from.
@@ -160,16 +213,20 @@ def in_flight(clip_id: str) -> bool:
     return clip_id in _inflight
 
 
-async def fetch(clip_id: str, slug: str, kick_url: str | None = None):
+async def fetch(clip_id: str, slug: str, kick_url: str | None = None,
+                vod: tuple[str, float, float] | None = None):
     """Fetch one clip. Returns the file path. Raises FetchDisabled or
     FetchFailed. A concurrent call for the same clip joins the download that
     is already running and gets the same result. With `kick_url` it is a Kick
-    Highlight, copied from that playlist by ffmpeg; otherwise Twitch."""
+    Highlight, copied from that playlist by ffmpeg; with `vod` it is a stretch
+    of a Twitch VOD, (vod_id, start, duration); otherwise a Twitch clip."""
     if not enabled():
         raise FetchDisabled("clip fetching is switched off")
     task = _inflight.get(clip_id)
     if task is None:
-        task = asyncio.create_task(_run(clip_id, slug, kick_url), name=f"fetch-{clip_id}")
+        task = asyncio.create_task(
+            _run_vod(clip_id, vod) if vod is not None else _run(clip_id, slug, kick_url),
+            name=f"fetch-{clip_id}")
         _inflight[clip_id] = task
         task.add_done_callback(lambda _t: _inflight.pop(clip_id, None))
     return await task
@@ -264,6 +321,108 @@ async def _run(clip_id: str, slug: str, kick_url: str | None = None):
             raise
         except Exception as exc:
             log.warning("clip_fetch_failed", clip_id=clip_id, slug=slug,
+                        error=f"{type(exc).__name__}: {exc}")
+            raise FetchFailed(str(exc)) from exc
+        finally:
+            try:
+                part.unlink(missing_ok=True)
+            except OSError:
+                pass
+
+
+def vod_page(vod_id: str) -> str | None:
+    """The VOD's page, which streamlink resolves to its playlist. Built from
+    the id, never from a stored URL."""
+    return f"https://www.twitch.tv/videos/{vod_id}" if _VOD_ID_RE.match(vod_id or "") else None
+
+
+def _playlist_ok(url: str) -> bool:
+    """What streamlink printed is one https playlist address and nothing else."""
+    return (url.startswith("https://") and ".m3u8" in url and len(url) < 4096
+            and not any(c.isspace() for c in url))
+
+
+def vod_cut_argv(url: str, start: float, dur: float, part) -> list[str]:
+    """Copy [start, start+dur) of the VOD's playlist into an MP4. Seeking
+    before -i reads only the segments the stretch covers. Video and audio
+    only: Twitch's playlists also carry a timed-metadata track an MP4 cannot
+    hold. Copy, never encode, like the recorder."""
+    return [settings.ffmpeg_path, "-nostdin", "-v", "error", "-y",
+            "-ss", f"{max(0.0, start):.3f}", "-i", url, "-t", f"{dur:.3f}",
+            "-map", "0:v:0", "-map", "0:a:0?",
+            "-c", "copy", "-bsf:a", "aac_adtstoasc", "-movflags", "+faststart",
+            "-f", "mp4", str(part)]
+
+
+async def _proc(argv: list[str], timeout: float) -> tuple[int, bytes, bytes]:
+    proc = await asyncio.create_subprocess_exec(
+        *argv, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+    try:
+        out, err = await asyncio.wait_for(proc.communicate(), timeout=max(1.0, timeout))
+    except (asyncio.TimeoutError, asyncio.CancelledError) as exc:
+        # A stuck download, or a scan cancelled mid-cut: the child does not
+        # stop with us, so stop it.
+        try:
+            proc.kill()
+            await proc.wait()
+        except ProcessLookupError:
+            pass
+        if isinstance(exc, asyncio.CancelledError):
+            raise
+        raise FetchFailed(f"timed out after {int(timeout)}s")
+    return proc.returncode, out or b"", err or b""
+
+
+async def _run_vod(clip_id: str, vod: tuple[str, float, float]):
+    import time as _time
+    vod_id, start, dur = vod
+    page = vod_page(vod_id)
+    out = clip_files.path_for(clip_id)
+    if page is None or out is None or not (VOD_CUT_MIN_S <= dur <= VOD_CUT_MAX_S) or start < 0:
+        raise FetchFailed("not a cuttable stretch of a VOD")
+
+    async with _slot:
+        if clip_files.exists(clip_id):
+            return out
+        if not clip_files.headroom_ok():
+            await asyncio.to_thread(clip_files.trim_to_cap)
+            if not clip_files.headroom_ok():
+                raise FetchFailed("clip store is full")
+        out.parent.mkdir(parents=True, exist_ok=True)
+        part = out.with_suffix(".fetch.part")
+        deadline = _time.monotonic() + settings.clip_fetch_timeout_s
+        try:
+            code, so, se = await _proc(
+                [settings.streamlink_path, "--loglevel", "warning",
+                 "--stream-url", page, VOD_QUALITY], settings.clip_fetch_timeout_s)
+            url = so.decode(errors="replace").strip()
+            if code != 0 or not _playlist_ok(url):
+                tail = (se or so).decode(errors="replace")[-300:].strip()
+                raise FetchFailed(f"streamlink could not resolve the VOD ({code}): {tail}")
+            code, _, se = await _proc(vod_cut_argv(url, start, dur, part),
+                                      deadline - _time.monotonic())
+            tail = se.decode(errors="replace")[-300:].strip()
+            if code != 0:
+                raise FetchFailed(f"ffmpeg exited {code}: {tail}")
+            try:
+                size = part.stat().st_size
+            except OSError:
+                size = 0
+            if size == 0:
+                raise FetchFailed(f"ffmpeg wrote nothing: {tail}")
+            if size > settings.clip_fetch_max_mb * MB:
+                raise FetchFailed(f"file is {size // MB} MB, over the "
+                                  f"{settings.clip_fetch_max_mb} MB ceiling")
+            os.replace(part, out)
+            clip_files._forget_scan()
+            log.info("vod_cut", clip_id=clip_id, vod_id=vod_id, start=round(start, 1),
+                     duration=round(dur, 1), size_mb=round(size / MB, 1))
+            return out
+        except FetchFailed as exc:
+            log.warning("vod_cut_failed", clip_id=clip_id, vod_id=vod_id, error=str(exc))
+            raise
+        except Exception as exc:
+            log.warning("vod_cut_failed", clip_id=clip_id, vod_id=vod_id,
                         error=f"{type(exc).__name__}: {exc}")
             raise FetchFailed(str(exc)) from exc
         finally:

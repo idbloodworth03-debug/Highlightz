@@ -4280,10 +4280,14 @@ function ClipModal({ clip, onClose, onApprove, onReject, onEdit, onPost, isAdmin
   // asks for it. Once per opening: after a failure the "Get it from Kick"
   // button below is the retry, not a loop. Above the early return, as hooks
   // must be.
+  // A CLIP CUT FROM A VOD (2026-12-18) likewise: its video was cleared to make
+  // room, so opening it cuts the same stretch again rather than falling back
+  // to the whole stream.
   const askedFetch = useRef('');
   useEffect(()=>{
     if(!clip){ askedFetch.current = ''; return; }
-    if(clip.platform!=='kick' || !clip.suggested || clip.has_file || !clip.fetchable) return;
+    const refetch = (clip.platform==='kick' && clip.suggested) || !!clip.vod_cut;
+    if(!refetch || clip.has_file || !clip.fetchable) return;
     if(clip.file_state==='fetching' || askedFetch.current===clip.id) return;
     askedFetch.current = clip.id;
     window.dispatchEvent(new CustomEvent('hz_fetch_clip',{detail:{id:clip.id}}));
@@ -4313,7 +4317,11 @@ function ClipModal({ clip, onClose, onApprove, onReject, onEdit, onPost, isAdmin
   //
   // So do not render it. Send them where it plays, and say why in one line.
   const gated = !!clip.age_restricted;
-  const embedSrc = (embed && !gated)
+  // A VOD scan's clip plays as the file it was cut into, never as the whole
+  // broadcast (owner, 2026-12-18: "I want it to send an actual clip"). Its
+  // embed, if any, is only for when that file is gone.
+  const vodFile = !!clip.is_vod_moment && !!clip.has_file;
+  const embedSrc = (embed && !gated && !vodFile)
     ? embed + (embed.indexOf('?')>=0?'&':'?') + 'parent=' + location.hostname + '&autoplay=false'
     : '';
   // With no inline embed (no embed_url stored) the clip can only play on
@@ -4367,6 +4375,10 @@ function ClipModal({ clip, onClose, onApprove, onReject, onEdit, onPost, isAdmin
             : <span className="rd-scorebadge" style={{top:14,right:60}}><span className="pip" style={{background:scoreColor(score)}}/>{score}% trigger</span>}
         </div>
 
+        {clip.vod_cut && !fileSrc && (clip.file_state==='fetching' || clip.file_state==='pending') &&
+          <div style={{padding:'8px 12px',fontSize:12,textAlign:'center',background:'rgba(99,102,241,.10)',borderBottom:'1px solid rgba(255,255,255,.06)'}}>
+            <span style={{color:'var(--fg-3)'}}><b style={{color:'var(--fg)'}}>Cutting this clip from the VOD.</b> It plays here in a few seconds, no need to refresh.</span>
+          </div>}
         {/* Only when the flag actually stops playback: a Twitch clip with no
             local file. A Kick clip is a file Highlightz cut and plays right
             here, mature flag or not — "plays on Twitch" under a Kick clip
@@ -12261,6 +12273,7 @@ function ScanActivity({ job }) {
     fetch: 'Reading chat replay…',
     audio: 'Listening to the stream…',
     score: 'Scoring moments…',
+    cut:   'Cutting the clips…',
   };
   const kick = job.platform === 'kick';
   const kickMins = kick && job.duration > 0 ? Math.max(1, Math.ceil(job.duration / 3600 * 5)) : 0;
@@ -12270,6 +12283,8 @@ function ScanActivity({ job }) {
     ? Math.floor(job.audio_seconds / 60) + ' min of audio decoded'
     : (job.phase === 'fetch' && job.messages
         ? job.messages.toLocaleString() + ' messages'
+        : job.phase === 'cut' && job.cut_total
+        ? Math.min(job.cut_total, (job.cut_done||0) + 1) + ' of ' + job.cut_total
         : '');
 
   return (
@@ -12306,11 +12321,13 @@ function ScanActivity({ job }) {
   );
 }
 
-function VodScreen({ clips, me, streams = {} }) {
+function VodScreen({ clips = {}, me, streams = {}, onOpen }) {
   // Whether this box decodes VOD audio (VOD_AUDIO_ENABLED). It changes both what
   // a scan does and how long it takes, so the screen describes the scan it is
   // actually running rather than the chat-only one it used to be.
   const audioOn = !!(me && me.features && me.features.vod_audio);
+  // Moments arrive as clips cut from the VOD (/me.features.vod_clips).
+  const vodClips = !!(me && me.features && me.features.vod_clips);
   const [url, setUrl]         = useState('');
   const [preset, setPreset]   = useState('default');
   const [jobs, setJobs]       = useState([]);
@@ -12351,6 +12368,7 @@ function VodScreen({ clips, me, streams = {} }) {
             ...(msg.phase?{phase:msg.phase}:{}),
             ...(msg.messages!==undefined?{messages:msg.messages}:{}),
             ...(msg.audio_seconds!==undefined?{audio_seconds:msg.audio_seconds}:{}),
+            ...(msg.cut_total!==undefined?{cut_done:msg.cut_done,cut_total:msg.cut_total}:{}),
             started_at: j.started_at || Date.now(),
             ...(msg.vod_title?{vod_title:msg.vod_title,channel:msg.channel,duration:msg.duration,game:msg.game}:{})}:j));
         } else if(msg.event==='vod_moment'){
@@ -12546,7 +12564,7 @@ function VodScreen({ clips, me, streams = {} }) {
           </div>
           {err && errAt==='paste' && <div style={{marginTop:8,padding:'12px 16px',borderRadius:10,background:'rgba(255,90,120,.08)',border:'1px solid rgba(255,90,120,.2)',color:'var(--danger)',fontSize:14}}>{err}</div>}
           <div style={{marginTop:16,padding:'12px 16px',borderRadius:12,background:'rgba(255,255,255,.03)',border:'1px solid var(--hair)',fontSize:14,color:'var(--fg-3)',lineHeight:1.6}}>
-            <strong style={{color:'var(--fg-2)'}}>How it works:</strong> The bot pulls the VOD{audioOn?' chat replay and its audio track':' chat replay'}, then scans second-by-second with the same scoring engine as live monitoring — chat velocity, keywords, sentiment{audioOn?', and audio spikes':''}. When the score crosses the threshold, a moment is found. Each moment links to that exact timestamp in the VOD, and lands in your review queue automatically.{audioOn?' Audio scans take a few minutes; nothing is recorded or stored — only loudness is measured.':''}
+            <strong style={{color:'var(--fg-2)'}}>How it works:</strong> The bot pulls the VOD{audioOn?' chat replay and its audio track':' chat replay'}, then scans second-by-second with the same scoring engine as live monitoring — chat velocity, keywords, sentiment{audioOn?', and audio spikes':''}. When the score crosses the threshold, a moment is found. {vodClips?'Each moment is cut from the VOD as its own clip, 30 seconds to a minute with the lead-up, with a picture from the clip, and lands in your review queue. A Kick VOD\u2019s moments link to the time in the VOD, because Kick does not hand over its VOD video.':'Each moment links to that exact timestamp in the VOD, and lands in your review queue automatically.'}{audioOn?' Audio scans take a few minutes; nothing is recorded or stored — only loudness is measured.':''}
           </div>
         </div>
           </>}
@@ -12616,10 +12634,17 @@ function VodScreen({ clips, me, streams = {} }) {
                         </div>
                         {sigs && <div style={{fontSize:14,color:'var(--fg-3)',marginTop:4}}>{sigs}</div>}
                       </div>
-                      <a href={m.twitch_url || m.vod_url || m.platform_url} target="_blank" rel="noopener"
-                         className={'rd-btn sm'+(hl?' vod-hl-btn':'')} style={{textDecoration:'none',flexShrink:0}}>
-                        <Icon name="play" size={12}/>Watch
-                      </a>
+                      {/* The clip itself, in the clip window (2026-12-18): what
+                          the scan cut, not the whole stream from that time.
+                          Out to the platform only once the clip has left the
+                          queue (reviewed or deleted). */}
+                      {onOpen && clips[m.id]
+                        ? <button className={'rd-btn sm'+(hl?' vod-hl-btn':'')} style={{flexShrink:0}}
+                            onClick={()=>onOpen(clips[m.id])}><Icon name="play" size={12}/>Watch</button>
+                        : <a href={m.twitch_url || m.vod_url || m.platform_url} target="_blank" rel="noopener"
+                            className={'rd-btn sm'+(hl?' vod-hl-btn':'')} style={{textDecoration:'none',flexShrink:0}}>
+                            <Icon name="play" size={12}/>Watch
+                          </a>}
                     </div>
                   );
                 })}
@@ -15401,7 +15426,7 @@ function RdApp() {
       openRequest={campOpen} onOpened={()=>setCampOpen('')} tabs={marketTabs}/>;
   else if(view==='marketplace') screen=<PromoteScreen data={promo} startNew={promoNew} onStarted={()=>setPromoNew(false)}
       onRefresh={refetchPromo} flash={flash} canCampaigns={canCampaigns} onOpenCampaigns={()=>goMarket('campaigns')} tabs={marketTabs}/>;
-  else if(view==='vod') screen=<VodScreen clips={platformClips} me={me} streams={streams}/>;
+  else if(view==='vod') screen=<VodScreen clips={platformClips} me={me} streams={streams} onOpen={setModalClip}/>;
   else if(view==='tutorial') screen=<TutorialScreen doc={tutorial} onGo={setRoute}/>;
   else if(view==='schedule') screen=<ScheduleScreen me={me} queue={queue} clips={clips} platforms={platforms} connections={connections} uploadsOn={uploadsOn}
       autopilot={autopilot} onAutopilot={cfg=>setAutopilot(a=>({...(a||{}), config:cfg}))} captionsOn={captionsOn}

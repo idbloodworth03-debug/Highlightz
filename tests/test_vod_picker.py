@@ -87,7 +87,7 @@ def test_the_past_streams_screen_lets_you_pick_one():
     assert "Pick a past stream" in vod and "'/vod/list?platform='" in vod
     assert "onClick={()=>analyze(v.url)}" in vod, "a pick scans that stream"
     assert "if(!picked) setUrl('')" in vod, "picking does not wipe what was typed in the paste box"
-    assert "streams={streams}" in src and "function VodScreen({ clips, me, streams = {} })" in src
+    assert "streams={streams}" in src and "function VodScreen({ clips = {}, me, streams = {}, onOpen })" in src
     assert "findPast(s.channel, s.platform)" in vod, "the channels you watch are one tap away"
 
 

@@ -360,7 +360,8 @@ def test_the_modal_fetches_a_kick_highlight_when_opened():
     from src.dashboard.aurora_html import DASHBOARD_HTML as page
     i = page.index("function ClipModal(")
     body = page[i:page.index("if (!clip) return null;", i)]
-    assert "clip.platform!=='kick'" in body and "hz_fetch_clip" in body
+    # Since 2026-12-18 the same opening fetch also cuts a VOD clip again.
+    assert "(clip.platform==='kick' && clip.suggested)" in body and "hz_fetch_clip" in body
     assert "Get it from Kick" in page
     assert "Getting the video from {outName}" in page
 

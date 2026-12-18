@@ -13925,3 +13925,54 @@ landing page and also throw this in the tutorial".
   still, so it looked like nothing happened. The error now sits under the
   row that was pressed, and a scan that starts scrolls its progress card
   into view.
+
+## A VOD scan sends clips, not timestamps (2026-12-18)
+
+Owner: "instead of it putting a moment of the stream it actually makes the
+clip ... the highlight clips it has been giving me have been god awful some
+are literally 5 seconds long with no context those have to be better and more
+accurate ... the thumbnail its just the streams thumbnail I would like it to
+be a section of the clip ... the big thing is the first mention though I want
+it to send an actual clip".
+
+**The decision this records.** The 2026-12-08 section above said cutting a
+detected moment out of the VOD "would widen the Twitch download path" and was
+offered, not done; `fetch.py` said eager bulk fetching "needs its own
+decision". This is that decision, the owner's, in the words above: every scan
+now cuts its moments from the Twitch VOD as it finishes. Still one download
+at a time (fetch.py's slot), the same CLIP_FETCH_ENABLED switch, opt-out
+check, size cap and copy-never-encode, at 720p60 like the live capture. The
+Terms and Privacy Policy say so (all three documents re-dated December 18).
+
+- **The cut** (`src/clips/fetch.py`): a clip record with `vod_cut`
+  {vod_id, start, duration} is fetchable; `fetch(..., vod=)` runs
+  `streamlink --stream-url https://www.twitch.tv/videos/<id> 720p60,...`
+  then `ffmpeg -ss start -i <playlist> -t duration -map 0:v:0 -map 0:a:0?
+  -c copy` into the store (`.part`, then renamed). Checked here against a
+  local HLS playlist: asked 47.0 s, got 47.2 s, 35 s long, plays. Not yet
+  checked against Twitch from this container; `scripts/vod_clip_check.py`
+  does one real 40 s cut on prod into a temp folder.
+- **The window** (`analyzer._detected_window`): from 25 s before chat first
+  crossed the bar (less the 2 s chat lag) to 8 s after the excitement
+  settled, 30-60 s; a long run is held to its peak with 40 s of lead-up.
+- **Highlights** (`_viewer_clip_groups`, `_highlight_kept`,
+  `_highlight_score`): viewer clips within 45 s are one moment; a lone clip
+  under 3 views or 15% of the VOD's top, with no chat reaction above the
+  VOD's own bar, is dropped (it used to score 55+ for existing). Score is
+  log-views on the VOD's scale plus corroboration. A viewer clip of 25 s or
+  more stays that clip (fetched as a file); a shorter one is cut again from
+  the VOD with context, `[offset - 15, offset + 2 x duration + 8]`, which
+  holds it whether Twitch's `vod_offset` is the clip's start (documented) or
+  the press of the button (seen in the wild).
+- **The scan** cuts each survivor, makes its picture at the moment
+  (`thumbs.ensure`, `thumb_at`), sets `thumbnail_url` "" and (for a cut)
+  `embed_url` "", and only then sends it (`on_moment`), so the queue gets
+  clips one by one. Progress phase `cut` ("Cutting the clips... 3 of 12").
+  A cut that fails leaves the moment as before and still fetchable. Kick
+  detected moments are unchanged (Kick gives no VOD video); Kick Highlights
+  are fetched during the scan too.
+- **Dashboard**: the clip window plays the file for a VOD clip even when an
+  embed exists; opening one whose file was cleared cuts it again
+  (`hz_fetch_clip`, same as Kick Highlights); Watch on the scan card opens
+  the clip window; `/me.features.vod_clips` picks the How-it-works text.
+- Tests: `tests/test_vod_clips.py`.
