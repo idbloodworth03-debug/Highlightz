@@ -14030,3 +14030,8 @@ that address with the site headers, and `fetch.vod_playlist` hands the
 master playlist to streamlink as `hls://...` to pick 720p60, then ffmpeg
 cuts. Kick `vod_cut` now carries `channel_id`. The check prints which door
 answered.
+
+Third run on prod, passed: kaashplays' VOD resolved through Kick's newer VOD
+API in 0.9 s (stream.kick.com), a 40 s 1280x720 cut with sound in 0.8 s,
+15.6 MB, picture made. So the landing block, its FAQ, the clipping-bot page,
+the tutorial, the Terms and the Privacy Policy now say Twitch and Kick alike.

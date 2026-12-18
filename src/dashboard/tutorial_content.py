@@ -355,8 +355,8 @@ FEATURES: tuple[Section, ...] = (
             "over a broadcast that has already finished, on Twitch or Kick, so you can "
             "mine streams from before you signed up, or catch the ones you missed. "
             "You do not need a link: pick the streamer, then pick the stream."
-            + (" On Twitch, every moment it finds comes back as a real clip, cut from "
-               "the VOD with the build-up." if settings.clip_fetch_enabled else "")
+            + (" Every moment it finds comes back as a real clip, cut from the VOD with "
+               "the build-up, on Twitch and Kick alike." if settings.clip_fetch_enabled else "")
         ),
         steps=(
             "Open the **VOD Scanner** tab. **Pick a past stream** is at the top.",
@@ -367,8 +367,7 @@ FEATURES: tuple[Section, ...] = (
             "Click **Scan** on the one you want. Its progress shows below as it goes.",
             ("Each moment it finds lands in **Clip Review** as its own clip: 30 seconds "
              "to a minute with the build-up, its picture taken from the clip, ready to "
-             "watch, download or edit like any other. On Kick it links to that moment "
-             "in the VOD instead, because Kick does not hand over the VOD's video."
+             "watch, download or edit like any other."
              if settings.clip_fetch_enabled else
              "Each moment it finds lands in **Clip Review**, linked straight to that "
              "timestamp in the VOD."),
@@ -585,8 +584,8 @@ FAQ: tuple[tuple[str, str], ...] = (
      "overwriting itself, so that when a moment hits it can be saved as a video file "
      "as well as a Twitch clip. Where that recording did not catch a moment, Highlightz "
      "fetches the clip's video from Twitch instead when you ask for it, so every clip "
-     "can be downloaded. When you scan a past broadcast, the stretch around each moment "
-     "it finds is copied from the VOD so it arrives as a clip. Either way the file is private to the account that caught it, "
+     "can be downloaded. When you scan a past broadcast on Twitch or Kick, the stretch "
+     "around each moment it finds is copied from the VOD so it arrives as a clip. Either way the file is private to the account that caught it, "
      "is deleted with the clip, and is never kept for a channel that has opted out. On "
      "Twitch the clip itself is also a real Twitch clip that Twitch makes and hosts; on "
      "Kick the file is the clip."),

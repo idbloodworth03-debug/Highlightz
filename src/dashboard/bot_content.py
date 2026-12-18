@@ -258,8 +258,8 @@ def versus(slug: str) -> tuple:
             ("Past streams too.",
              "On Pro the VOD Scanner runs the same scoring over Kick and Twitch streams that "
              "have already ended"
-             + (". On Twitch every hit arrives as its own clip, cut from the VOD with the "
-                "build-up; on Kick it links to its timestamp."
+             + (", and every hit arrives as its own clip, cut from the VOD with the "
+                "build-up."
                 if _vod_clips() else ", and every hit links to its timestamp.")),
         ))
     return ("Live, not later", "Why it watches live instead of the VOD", (

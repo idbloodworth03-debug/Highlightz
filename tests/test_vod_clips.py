@@ -312,7 +312,7 @@ def test_the_landing_says_a_scan_sends_clips_while_it_does(monkeypatch):
     assert api._vods_clips_line() in api.LANDING_HTML
     monkeypatch.setattr(api.settings, "clip_fetch_enabled", True)
     on = api._vods_clips_line()
-    assert "as its own clip" in on and "On Kick, each one links to its spot in the VOD." in on
+    assert "as its own clip" in on and "Twitch and Kick alike." in on
     monkeypatch.setattr(api.settings, "clip_fetch_enabled", False)
     off = api._vods_clips_line()
     assert "as its own clip" not in off and "linked to its spot in the VOD" in off
