@@ -14162,3 +14162,31 @@ only) runs on prod: CLIP_FETCH_ENABLED, Kick and Twitch Highlights stored
 asks, with the reason any clip fails `_clip_row`'s shape check. Suspect, not
 proven: Kick moved its VOD ids and API the same day, and the clip check
 expects `clip_...` ids and `clips.kick.com` playlists.
+
+### Tutorial video, "Your First Clip" (2026-12-18)
+
+Owner: "can we make a super simple tutorial video with ai voiceover kokoro
+adam you make it yourself and do the needful". Taken, like the ad-style ads'
+"use your best judgement for everything", as no approval stops; the owner
+was told. 23.5 s, 1080x1920, on the ads page artifact (first card) with its
+posting text (AI voice disclosed).
+
+- **Script** (one Kokoro `am_adam` 1.045 take per sentence, 0.3 s gaps):
+  how to get your first clip with highlightz dot app / sign in with Twitch
+  or Kick / search for a streamer and tap their name / it watches the stream
+  live / when chat goes wild the clip lands in Clip Review / press Approve /
+  in your Clip Library, ready to download / on Pro the Editor makes it
+  vertical with captions / start free at highlightz dot app, no card needed.
+  The Scheduler is left out: a local server shows every posting app as
+  "soon". Picking a streamer from the search list monitors it at once
+  (there is no separate Monitor press), so the line says "tap their name".
+- **Picture: the real dashboard**, phone layout (390x844 at 3x), signed in as
+  a made-up Pro demo account on a local server, every list served with
+  invented data, the live score played over a stub WebSocket, the Editor on
+  the made-up "nova" footage with real saved captions. Each step is a
+  rounded panel with a tap mark, a ring on the element and a step label.
+  The sign-in shot is cropped above the price line (a local server shows the
+  default price, not production's).
+- **Sound**: synthesized lo-fi bed 17-18 dB under the voice, a click per tap,
+  typing ticks, a riser while the score climbs. -14.0 LUFS, -2.0 dBTP.
+  Speech-to-text read every line back.
