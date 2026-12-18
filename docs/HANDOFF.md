@@ -14019,3 +14019,14 @@ and a live Kick channel's list starts with the broadcast still running
 product too: `kick_vod._finished` keeps still-live rows out of the picker and
 out of "their last stream". The check now reads each channel's list itself,
 prints why it skips one, and uses the first finished VOD.
+
+Second run on prod: kaashplays' 8.8 h VOD; Kick's list now carries a v7 id
+(01a283fa-2ec8-7350-...), `api/v1/video/<id>` answers 404 (so streamlink
+8.4.0's Kick plugin fails) and the list's `source` is empty. streamlink
+8.6.3's Kick plugin has moved to `web.kick.com/api/v1/channels/<channel
+id>/videos/<id>` -> `data.recording_url`. Not upgraded (streamlink also runs
+live capture; that is its own change): `kick_vod.kick_vod_recording` asks
+that address with the site headers, and `fetch.vod_playlist` hands the
+master playlist to streamlink as `hls://...` to pick 720p60, then ffmpeg
+cuts. Kick `vod_cut` now carries `channel_id`. The check prints which door
+answered.

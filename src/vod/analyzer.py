@@ -801,6 +801,8 @@ async def run_vod_analysis(
         # What a cut of this VOD is asked for by (fetch.vod_page): Twitch's
         # numeric id, or the uuid in Kick's video list. Empty: nothing to cut.
         cut_id    = str(info.get("video_uuid") or "") if kick else vod_id
+        # Kick's newer VOD API is asked by channel too (fetch.vod_playlist).
+        cut_extra = {"channel_id": str(info.get("channel_id") or "")} if kick else {}
         thumb     = info["thumbnail_url"]
         game      = info["game"]
         vod_title = info["title"]
@@ -1150,7 +1152,8 @@ async def run_vod_analysis(
                     # the lead-up and the beat after it.
                     _mark_highlight(m, vc)
                     start, length = _highlight_window(off, dur_vc, duration)
-                    m["vod_cut"] = {"vod_id": cut_id, "start": start, "duration": length}
+                    m["vod_cut"] = {"vod_id": cut_id, "start": start, "duration": length,
+                                    **cut_extra}
                     m["thumb_at"] = round(min(length, max(0.0, off + dur_vc - start)), 1)
                 taken_v.append(off)
                 merged += 1
@@ -1225,7 +1228,8 @@ async def run_vod_analysis(
                 start, length = _detected_window(trig, peak,
                                                  float(m.get("end_offset_seconds") or 0.0),
                                                  duration, lag=CHAT_LAG)
-                m["vod_cut"] = {"vod_id": cut_id, "start": start, "duration": length}
+                m["vod_cut"] = {"vod_id": cut_id, "start": start, "duration": length,
+                                **cut_extra}
                 m["thumb_at"] = round(min(length, max(0.0, peak - CHAT_LAG - start)), 1)
 
         # Emit only the survivors (chronological), now fully annotated, and

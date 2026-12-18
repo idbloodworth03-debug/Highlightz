@@ -135,6 +135,45 @@ def _video_uuid(row: dict) -> str:
     return u if _UUID_RE.match(u) else ""
 
 
+# Kick's newer VOD API (2026-12-18). The server's check found Kick's list now
+# carries v7 ids that the old /api/v1/video/<uuid> answers 404 for, and an
+# empty `source`; streamlink 8.6.3's Kick plugin reads this address instead
+# (`data.recording_url`, the VOD's HLS playlist). Asked the way this file
+# asks Kick's site for the video list and the clips, with the same headers.
+WEB_VOD_API = "https://web.kick.com/api/v1/channels/{cid}/videos/{uuid}"
+
+
+def _recording_ok(url: str) -> bool:
+    """One https playlist address on a named host, and nothing else: it
+    becomes an argument to streamlink and ffmpeg."""
+    from urllib.parse import urlsplit
+    if not (isinstance(url, str) and url.startswith("https://") and ".m3u8" in url
+            and len(url) < 4096 and not any(c.isspace() for c in url)):
+        return False
+    host = (urlsplit(url).hostname or "").lower()
+    return "." in host and host != "localhost" and not host.replace(".", "").isdigit() \
+        and ":" not in host
+
+
+async def kick_vod_recording(channel_id: str, uuid: str) -> str:
+    """The VOD's recording playlist from Kick's newer VOD API, or "" when it
+    gives none (any failure: the caller tries streamlink next)."""
+    cid, uuid = str(channel_id or ""), str(uuid or "").lower()
+    if not cid.isdigit() or not _UUID_RE.match(uuid):
+        return ""
+    try:
+        status, body = await _get(WEB_VOD_API.format(cid=cid, uuid=uuid))
+    except Exception as exc:
+        log.info("kick_vod_recording_failed", channel_id=cid, error=str(exc)[:120])
+        return ""
+    data = (body or {}).get("data") if isinstance(body, dict) else None
+    url = str((data or {}).get("recording_url") or "") if isinstance(data, dict) else ""
+    if status != 200 or not _recording_ok(url):
+        log.info("kick_vod_recording_missing", channel_id=cid, status=status)
+        return ""
+    return url
+
+
 async def fetch_kick_vod_info(slug: str, uuid: str) -> dict:
     """The VOD as the scanner needs it, or {} when the channel's video list
     does not have it (deleted, too old, or a mistyped address)."""

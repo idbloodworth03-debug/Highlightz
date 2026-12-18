@@ -131,11 +131,12 @@ VOD_CUT_MAX_S = 90.0
 VOD_QUALITY = "720p60,720p,720p30,best"
 
 
-def vod_cut_of(clip: dict) -> tuple[str, float, float] | None:
-    """(vod_id, start, duration) when this clip is a stretch of a Twitch or
-    (since 2026-12-18, "make the kick vod moments real clips too") a Kick VOD
-    we can cut, else None. Shape-checked here so nothing loose reaches argv:
-    a Twitch clip must carry a Twitch id and a Kick clip a Kick one."""
+def vod_cut_of(clip: dict) -> tuple[str, float, float, str] | None:
+    """(vod_id, start, duration, channel_id) when this clip is a stretch of a
+    Twitch or (since 2026-12-18, "make the kick vod moments real clips too")
+    a Kick VOD we can cut, else None. Shape-checked here so nothing loose
+    reaches argv: a Twitch clip must carry a Twitch id and a Kick clip a Kick
+    one. `channel_id` is Kick's, which its VOD API asks for; "" on Twitch."""
     platform = clip.get("platform") or "twitch"
     cut = clip.get("vod_cut")
     if platform not in ("twitch", "kick") or not isinstance(cut, dict):
@@ -148,7 +149,8 @@ def vod_cut_of(clip: dict) -> tuple[str, float, float] | None:
     id_ok = (_KICK_VOD_RE if platform == "kick" else _VOD_ID_RE).match(vid)
     if not id_ok or not (start >= 0.0) or not (VOD_CUT_MIN_S <= dur <= VOD_CUT_MAX_S):
         return None
-    return vid, start, dur
+    cid = str(cut.get("channel_id") or "") if platform == "kick" else ""
+    return vid, start, dur, (cid if cid.isdigit() else "")
 
 
 def source_args(clip: dict) -> tuple[str, str | None]:
@@ -222,12 +224,13 @@ def in_flight(clip_id: str) -> bool:
 
 
 async def fetch(clip_id: str, slug: str, kick_url: str | None = None,
-                vod: tuple[str, float, float] | None = None):
+                vod: tuple | None = None):
     """Fetch one clip. Returns the file path. Raises FetchDisabled or
     FetchFailed. A concurrent call for the same clip joins the download that
     is already running and gets the same result. With `kick_url` it is a Kick
     Highlight, copied from that playlist by ffmpeg; with `vod` it is a stretch
-    of a Twitch VOD, (vod_id, start, duration); otherwise a Twitch clip."""
+    of a VOD, (vod_id, start, duration[, kick channel id]); otherwise a
+    Twitch clip."""
     if not enabled():
         raise FetchDisabled("clip fetching is switched off")
     task = _inflight.get(clip_id)
@@ -388,9 +391,47 @@ async def _proc(argv: list[str], timeout: float) -> tuple[int, bytes, bytes]:
     return proc.returncode, out or b"", err or b""
 
 
-async def _run_vod(clip_id: str, vod: tuple[str, float, float]):
+async def _stream_url(page: str, timeout: float) -> tuple[str, str]:
+    """streamlink's playlist for a page (or an hls:// playlist), at
+    VOD_QUALITY: (url, "") or ("", why)."""
+    code, so, se = await _proc(
+        [settings.streamlink_path, "--loglevel", "warning", "--stream-url", page, VOD_QUALITY],
+        timeout)
+    url = so.decode(errors="replace").strip()
+    if code != 0 or not _playlist_ok(url):
+        return "", f"streamlink ({code}): " + (se or so).decode(errors="replace")[-300:].strip()
+    return url, ""
+
+
+async def vod_playlist(vod_id: str, channel_id: str = "",
+                       timeout: float | None = None) -> tuple[str, str]:
+    """The playlist to cut from: (url, "") or ("", why not).
+
+    TWITCH: streamlink resolves the VOD's page at VOD_QUALITY.
+    KICK: Kick's newer VOD API gives the recording's master playlist (see
+    kick_vod.WEB_VOD_API; the server's check found the old address 404s for
+    the v7 ids Kick now lists), and streamlink picks the 720p rendition from
+    it like it does for Twitch; the master itself if that fails. Then, for
+    an older VOD, streamlink's own Kick plugin on the old address."""
+    timeout = float(timeout or settings.clip_fetch_timeout_s)
+    page = vod_page(vod_id)
+    if page is None:
+        return "", "not a VOD id"
+    why = ""
+    if _KICK_VOD_RE.match(vod_id) and channel_id:
+        from src.vod import kick_vod
+        master = await kick_vod.kick_vod_recording(channel_id, vod_id)
+        if master:
+            url, _ = await _stream_url("hls://" + master, timeout)
+            return (url or master), ""
+        why = "Kick's VOD API gave no recording; "
+    url, err = await _stream_url(page, timeout)
+    return (url, "") if url else ("", why + err)
+
+
+async def _run_vod(clip_id: str, vod: tuple):
     import time as _time
-    vod_id, start, dur = vod
+    vod_id, start, dur, cid = (tuple(vod) + ("",))[:4]
     page = vod_page(vod_id)
     out = clip_files.path_for(clip_id)
     if page is None or out is None or not (VOD_CUT_MIN_S <= dur <= VOD_CUT_MAX_S) or start < 0:
@@ -407,13 +448,9 @@ async def _run_vod(clip_id: str, vod: tuple[str, float, float]):
         part = out.with_suffix(".fetch.part")
         deadline = _time.monotonic() + settings.clip_fetch_timeout_s
         try:
-            code, so, se = await _proc(
-                [settings.streamlink_path, "--loglevel", "warning",
-                 "--stream-url", page, VOD_QUALITY], settings.clip_fetch_timeout_s)
-            url = so.decode(errors="replace").strip()
-            if code != 0 or not _playlist_ok(url):
-                tail = (se or so).decode(errors="replace")[-300:].strip()
-                raise FetchFailed(f"streamlink could not resolve the VOD ({code}): {tail}")
+            url, why = await vod_playlist(vod_id, cid, settings.clip_fetch_timeout_s)
+            if not url:
+                raise FetchFailed(f"could not resolve the VOD: {why}")
             code, _, se = await _proc(vod_cut_argv(url, start, dur, part),
                                       deadline - _time.monotonic())
             tail = se.decode(errors="replace")[-300:].strip()

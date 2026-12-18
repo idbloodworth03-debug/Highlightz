@@ -105,7 +105,7 @@ def store(tmp_path, monkeypatch):
 
 def test_a_vod_cut_is_shape_checked():
     ok = {"platform": "twitch", "vod_cut": {"vod_id": "2271400100", "start": 12.5, "duration": 40}}
-    assert fetch.vod_cut_of(ok) == ("2271400100", 12.5, 40.0)
+    assert fetch.vod_cut_of(ok) == ("2271400100", 12.5, 40.0, "")
     for bad in ({"vod_id": "12; rm", "start": 0, "duration": 40},
                 {"vod_id": "1", "start": -1, "duration": 40},
                 {"vod_id": "1", "start": 0, "duration": 3600},
@@ -336,7 +336,9 @@ KUUID = "412ad091-c75e-4abc-a92b-3cf88cf35002"
 def test_a_kick_vod_is_cut_by_its_list_uuid():
     k = {"platform": "kick", "channel": "xqc",
          "vod_cut": {"vod_id": KUUID, "start": 5, "duration": 40}}
-    assert fetch.vod_cut_of(k) == (KUUID, 5.0, 40.0)
+    assert fetch.vod_cut_of(k) == (KUUID, 5.0, 40.0, "")
+    assert fetch.vod_cut_of({**k, "vod_cut": {**k["vod_cut"], "channel_id": "668"}})[3] == "668"
+    assert fetch.vod_cut_of({**k, "vod_cut": {**k["vod_cut"], "channel_id": "6;8"}})[3] == ""
     assert fetch.vod_page(KUUID) == f"https://kick.com/video/{KUUID}"
     # each platform's own id shape, never the other's
     assert fetch.vod_cut_of({**k, "platform": "twitch"}) is None
@@ -467,3 +469,68 @@ def test_a_kick_broadcast_still_live_is_not_offered_or_picked(monkeypatch):
         return 200, [live, done]
     monkeypatch.setattr(kick_vod, "_get", fake)
     assert asyncio.run(kick_vod.latest_kick_vod("xqc"))["title"] == "yesterday"
+
+
+
+# ── Kick's newer VOD API (the server's check: v7 ids 404 on the old one) ─────
+
+def test_kicks_newer_vod_api_gives_the_recording(monkeypatch):
+    from src.vod import kick_vod
+    seen = []
+    rec = "https://stream.kick.com/ivs/v1/1/abc/2026/12/17/20/0/xyz/media/hls/master.m3u8"
+
+    async def fake(url, params=None):
+        seen.append(url)
+        return 200, {"data": {"recording_url": rec, "title": "t"}}
+    monkeypatch.setattr(kick_vod, "_get", fake)
+    assert asyncio.run(kick_vod.kick_vod_recording("668", KUUID)) == rec
+    assert seen == [f"https://web.kick.com/api/v1/channels/668/videos/{KUUID}"]
+    # nothing loose in, nothing loose out
+    assert asyncio.run(kick_vod.kick_vod_recording("6;8", KUUID)) == ""
+    for bad in ("http://stream.kick.com/a.m3u8", "https://127.0.0.1/a.m3u8",
+                "https://localhost/a.m3u8", "https://x.kick.com/a.mp4", "https://a b.m3u8"):
+        assert not kick_vod._recording_ok(bad), bad
+
+
+def test_a_kick_playlist_comes_from_the_api_then_streamlink_picks_720p(store, monkeypatch):
+    from src.vod import kick_vod
+    rec = "https://stream.kick.com/ivs/v1/1/abc/media/hls/master.m3u8"
+    asked = []
+
+    async def recording(cid, uuid):
+        return rec
+
+    async def fake_proc(argv, timeout):
+        asked.append(argv)
+        return 0, (rec.replace("master", "720p60/playlist") + "\n").encode(), b""
+
+    monkeypatch.setattr(kick_vod, "kick_vod_recording", recording)
+    monkeypatch.setattr(fetch, "_proc", fake_proc)
+    url, why = asyncio.run(fetch.vod_playlist(KUUID, "668"))
+    assert url.endswith("720p60/playlist.m3u8") and why == ""
+    assert asked[0][-2:] == ["hls://" + rec, fetch.VOD_QUALITY]
+
+
+def test_with_no_recording_a_kick_vod_falls_back_to_streamlinks_plugin(store, monkeypatch):
+    from src.vod import kick_vod
+    asked = []
+
+    async def none(cid, uuid):
+        return ""
+
+    async def fake_proc(argv, timeout):
+        asked.append(argv)
+        return 1, b"", b"error: 404"
+
+    monkeypatch.setattr(kick_vod, "kick_vod_recording", none)
+    monkeypatch.setattr(fetch, "_proc", fake_proc)
+    url, why = asyncio.run(fetch.vod_playlist(KUUID, "668"))
+    assert url == "" and "Kick's VOD API gave no recording" in why
+    assert asked[0][-2] == f"https://kick.com/video/{KUUID}"
+
+
+def test_a_kick_scans_cuts_carry_the_channel_id():
+    import inspect
+    src = inspect.getsource(A.run_vod_analysis)
+    assert 'cut_extra = {"channel_id": str(info.get("channel_id") or "")} if kick else {}' in src
+    assert src.count("**cut_extra") == 2

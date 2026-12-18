@@ -13,9 +13,9 @@ reachable, so this does one of each, the same way a scan does:
      playlist, ffmpeg copies 40 seconds from minute 10 into a TEMPORARY
      folder, never the clip store, and a frame is taken from it the way a
      card's picture is. What came out is printed, then deleted.
-  3. Kick only, if streamlink is refused: the other ways to the VOD's video
-     (Kick's video API asked directly, and the `source` on its video list),
-     each tried, so the next step is known.
+  3. Kick only, if that is refused: each way to the VOD's video (Kick's
+     newer VOD API, the old one, the `source` on its video list) asked on its
+     own and reported, so the next step is known.
 
 Changes nothing on the server.
 """
@@ -92,6 +92,19 @@ async def _kick_alternatives(slug: str, uuid: str) -> list[tuple[str, str]]:
     from src.vod import kick_vod
     found = []
     try:
+        cid = ""
+        st, body = await kick_vod._get(f"{kick_vod.SITE}/{slug}/videos")
+        rows = body if isinstance(body, list) else (body or {}).get("data") if isinstance(body, dict) else []
+        row = next((r for r in rows or [] if isinstance(r, dict) and kick_vod._video_uuid(r) == uuid), None)
+        cid = str((row or {}).get("channel_id") or "")
+        st, body = await kick_vod._get(kick_vod.WEB_VOD_API.format(cid=cid, uuid=uuid))
+        data = (body or {}).get("data") if isinstance(body, dict) else None
+        keys = sorted(data.keys())[:20] if isinstance(data, dict) else type(body).__name__
+        src = str((data or {}).get("recording_url") or "") if isinstance(data, dict) else ""
+        found.append((f"Kick's newer VOD API: HTTP {st}, keys {keys}", src))
+    except Exception as exc:
+        found.append((f"Kick's newer VOD API: {type(exc).__name__}", ""))
+    try:
         st, body = await kick_vod._get(f"https://kick.com/api/v1/video/{uuid}")
         src = str((body or {}).get("source") or "") if isinstance(body, dict) else ""
         found.append((f"Kick's video API asked directly: HTTP {st}", src))
@@ -161,17 +174,17 @@ async def _kick_main() -> bool:
             if not info or not info.get("video_uuid"):
                 print(f"    could not read {done[0]['url']}")
                 continue
-            page = fetch.vod_page(info["video_uuid"])
             print(f"  using {info['url']}  ({info['duration'] / 3600:.1f} h)")
-            print(f"  asking streamlink for {page}")
+            print(f"  asking Kick's VOD API for channel {info['channel_id']}, video {info['video_uuid']}")
             t = time.time()
-            url, err = _resolve(page)
+            # Exactly what a scan's cut does (fetch.vod_playlist).
+            url, err = await fetch.vod_playlist(info["video_uuid"], info["channel_id"])
             if url:
                 print(f"  playlist resolved in {time.time() - t:.1f} s (on {url.split('/')[2]})")
                 ok = _cut(url)
                 print("  RESULT: " + ("Kick VOD clips work." if ok else "something is off, see above."))
                 return ok
-            print(f"  streamlink was refused: {err}")
+            print(f"  refused: {err}")
             print()
             print("  Other ways to the video:")
             for what, src in await _kick_alternatives(slug, info["video_uuid"]):
