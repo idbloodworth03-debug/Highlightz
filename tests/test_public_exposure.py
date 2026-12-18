@@ -52,6 +52,9 @@ def test_only_the_intended_pages_answer_a_signed_out_visitor(anon):
         # The affiliate programme's public page (2026-12-16): the pitch a
         # signed-out creator reads before making an account.
         "/affiliates",
+        # The Clipping School (2026-12-18), a free course anyone can read:
+        # src/dashboard/learn_content.py. Its lessons are /learn/{slug}.
+        "/learn",
         # The site icon again, where iPhones and some crawlers look for it
         # (2026-10-27); they were bounced to /login.
         "/apple-touch-icon.png", "/apple-touch-icon-precomposed.png",

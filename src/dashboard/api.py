@@ -82,6 +82,7 @@ app.mount("/static", CachedStaticFiles(directory=str(_STATIC_DIR)), name="static
 from src.dashboard.blog_content import paths as _blog_paths  # noqa: E402
 from src.dashboard.blog_content import all_paths as _blog_all_paths  # noqa: E402
 from src.dashboard.bot_content import paths as _bot_paths  # noqa: E402
+from src.dashboard.learn_content import paths as _learn_paths  # noqa: E402
 from src.dashboard import indexnow as _indexnow  # noqa: E402
 
 # ── Auth middleware ───────────────────────────────────────────────────────────
@@ -109,6 +110,9 @@ _OPEN_PATHS    = {"/login", "/logout", "/health", "/favicon.ico", "/apple-touch-
                   # slug is not a page. all_paths(): the campaigns article
                   # too, whose route answers 404 while campaigns are off.
                   *_blog_all_paths(),
+                  # The Clipping School (learn_content): the course page and
+                  # each lesson, exact paths, public so anyone can read it.
+                  *_learn_paths(),
                   # Meta calls these server-to-server with no session, and the
                   # app cannot be configured without them. A redirect to
                   # /login reads to Meta as an endpoint that does not work —
@@ -345,7 +349,8 @@ class AuthMiddleware(BaseHTTPMiddleware):
             # pages exist that the redirect did not already.
             # /blog/<anything>: every article is public, so one that is not in
             # _OPEN_PATHS does not exist (blog_article 404s it the same way).
-            if not _route_exists(request.scope) or path.startswith("/blog/"):
+            # /learn/<anything> likewise: every lesson is public.
+            if not _route_exists(request.scope) or path.startswith(("/blog/", "/learn/")):
                 return HTMLResponse(NOT_FOUND_HTML, status_code=404)
             return RedirectResponse("/login", status_code=302)
         # Refresh is_admin and subscription state from DB on every request
@@ -13044,6 +13049,27 @@ async def blog_article(request: Request, slug: str):
     return HTMLResponse(campaigns_tab(html, signed_in=_signed_in(request)))
 
 
+@app.get("/learn", response_class=HTMLResponse)
+async def learn_index(request: Request):
+    """The Clipping School: a free course on making money clipping
+    (learn_content). Public and indexed. MUST STAY ABOVE `@app.get("/{slug}")`."""
+    from src.dashboard.learn_html import render_index
+    from src.dashboard.site_nav import campaigns_tab
+    return HTMLResponse(campaigns_tab(render_index(), signed_in=_signed_in(request), learn_current=True))
+
+
+@app.get("/learn/{slug}", response_class=HTMLResponse)
+async def learn_lesson(request: Request, slug: str):
+    """One lesson. Only the slugs in learn_content exist; anything else is
+    the site's 404."""
+    from src.dashboard.learn_html import render_lesson
+    from src.dashboard.site_nav import campaigns_tab
+    html = render_lesson(slug)
+    if html is None:
+        raise HTTPException(status_code=404)
+    return HTMLResponse(campaigns_tab(html, signed_in=_signed_in(request), learn_current=True))
+
+
 @app.exception_handler(404)
 async def not_found_handler(request: Request, exc: Exception):
     if request.headers.get("accept", "").startswith("application/json"):
@@ -13074,7 +13100,12 @@ _AFTER_SIGN_IN = {"promote": "/?view=promote&new=1",
                   "studio": "/billing/checkout?plan=studio",
                   # The affiliate page's "Get your link": signed in, then the
                   # portal, where the code is claimed.
-                  "affiliate": "/portal"}
+                  "affiliate": "/portal",
+                  # The Clipping School's "Do it in Highlightz" steps: signed
+                  # in, then straight to the screen the lesson is about.
+                  "streams": "/?view=streams", "review": "/?view=review",
+                  "library": "/?view=library", "vod": "/?view=vod",
+                  "uploads": "/?view=uploads", "schedule": "/?view=schedule"}
 
 
 def _after_sign_in(key) -> str:
@@ -13747,6 +13778,11 @@ async def llms_txt():
     _blog_pages = "\n".join(
         f"  - [{a.title}](https://highlightz.app/blog/{a.slug}): {a.description}"
         for a in _BC.articles())
+    # The Clipping School's lessons, by their own titles (learn_content).
+    from src.dashboard import learn_content as _LC
+    _learn_pages = "\n".join(
+        f"  - [{x.title}](https://highlightz.app/learn/{x.slug}): {x.description}"
+        for x in _LC.lessons())
     # Why people pick it, in the compare page's own words (worked out now, so
     # a reason that stops being true leaves the brief with it).
     from src.dashboard import compare_content as _CC
@@ -13856,6 +13892,9 @@ More, with the comparison to Opus Clip and Eklipse: https://highlightz.app/compa
 - [Blog](https://highlightz.app/blog): guides to making money clipping, dated
   and sourced:
 {_blog_pages}
+- [Clipping School](https://highlightz.app/learn): a free course on making money
+  clipping streams, eight short lessons, every figure sourced:
+{_learn_pages}
 {camp_pages}- [Terms of Service](https://highlightz.app/tos)
 - [Privacy Policy](https://highlightz.app/privacy)
 - [Cookie Policy](https://highlightz.app/cookies)
@@ -14039,6 +14078,10 @@ async def llms_full_txt():
         if a.slug != BC.CAMPAIGNS_SLUG:
             w(BH.article_markdown(a))
 
+    # The Clipping School, every lesson in its own words.
+    from src.dashboard import learn_html as LH
+    w(LH.course_markdown())
+
     w("## Legal\n")
     w("- Terms of Service: https://highlightz.app/tos")
     w("- Privacy Policy: https://highlightz.app/privacy")
@@ -14064,6 +14107,7 @@ _PAGE_SOURCE = {
     "/promote":  "src/dashboard/promote_html.py",
     **{p: "src/dashboard/blog_content.py"
        for p in _blog_all_paths()},
+    **{p: "src/dashboard/learn_content.py" for p in _learn_paths()},
 }
 
 
@@ -14090,6 +14134,7 @@ def _sitemap_pages() -> list[str]:
     return (["/", "/tutorial", "/compare", "/affiliates"] + list(_bot_paths())
             + (["/promote"] if settings.campaign_requests_enabled else [])
             + list(_blog_paths())
+            + list(_learn_paths())
             + ["/tos", "/privacy", "/cookies", "/opt-out"])
 
 
@@ -15516,6 +15561,7 @@ LANDING_HTML = """<!DOCTYPE html>
 <section class="numbers" id="numbers" aria-label="By the numbers">
   <div class="wrap"><!--BIGNUMS--><!--REVIEWS-->
     <div class="guides">
+      <a class="guide" href="/learn"><span class="k guide-k">Clipping School &middot; free course</span><span class="guide-t">Learn to clip for money <span aria-hidden="true">&rarr;</span></span></a>
       <a class="guide" href="/blog/how-clippers-make-money"><span class="k guide-k">Free guide</span><span class="guide-t">How to make money clipping <span aria-hidden="true">&rarr;</span></span></a>
       <a class="guide" href="/compare"><span class="k guide-k">Side by side</span><span class="guide-t">How we compare to others <span aria-hidden="true">&rarr;</span></span></a>
       <a class="guides-all" href="/blog">Every clipping guide on the blog</a>
@@ -15682,7 +15728,7 @@ LANDING_HTML = """<!DOCTYPE html>
       <a href="/login" class="btn btn-go btn-lg">Start clipping free</a>
       <a href="/tutorial" class="btn btn-ghost btn-lg">Read the walkthrough</a>
     </div>
-    <p class="end-guides"><a href="/blog/how-clippers-make-money">How to make money clipping <span aria-hidden="true">&rarr;</span></a><a href="/compare">How we compare to others <span aria-hidden="true">&rarr;</span></a></p>
+    <p class="end-guides"><a href="/learn">The free Clipping School <span aria-hidden="true">&rarr;</span></a><a href="/blog/how-clippers-make-money">How to make money clipping <span aria-hidden="true">&rarr;</span></a><a href="/compare">How we compare to others <span aria-hidden="true">&rarr;</span></a></p>
     <!--SALE_END-->
   </div>
 </section>

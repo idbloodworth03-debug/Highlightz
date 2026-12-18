@@ -14692,6 +14692,11 @@ function RdApp() {
       // falls back to the review queue if the marketplace is closed to them.
       goMarket('campaigns');
       history.replaceState(null,'',location.pathname);
+    } else if (['streams','review','library','vod','uploads','schedule'].includes(_params.get('view'))) {
+      // A Clipping School lesson's "Do it in Highlightz" (/login?next=<screen>):
+      // straight to the screen the lesson is about.
+      setRoute(_params.get('view'));
+      history.replaceState(null,'',location.pathname);
     }
   },[]);
 

@@ -14069,3 +14069,38 @@ actually using the site and who has gone silent".
   clips; the lede says the date counting began.
 
 Tests: `tests/test_admin_usage.py`.
+
+## The Clipping School, /learn (2026-12-18)
+
+Owner: "lets try to make our brand around the clipping software that actually
+teaches people how to make money clipping", then "yes build it". The brand
+line: "Everyone else sells you a course or a tool. Highlightz is both, and the
+course is free."
+
+- **Content** is `src/dashboard/learn_content.py`: eight lessons (how clippers
+  get paid; pick a campaign; choose your streamers; catch the moment; edit for
+  the phone; post it right; submit, track and get paid; grow without getting
+  banned). Each has sources, three "Remember" points and a "Do it in
+  Highlightz" step. Figures reuse the blog's checked sources and its pay chart
+  (`blog_content.PAY_PER_1K`), so the two cannot disagree.
+- **Rules** (held by `tests/test_learn.py`): no income promises; never "AI";
+  never where Highlight clips come from; the Editor and Scheduler only while
+  shipped (`blog_content._shipped`); Highlightz Campaigns only while
+  `CAMPAIGNS_ENABLED` (block kind `("campaigns", on, off)`); plan numbers from
+  `PLAN_LIMITS`.
+- **Pages** are `src/dashboard/learn_html.py`, built on the blog's CSS, head,
+  blocks and close. "Mark this lesson done" lives in the reader's browser only
+  (localStorage `hz_learn_done`); the course page counts them. Course and
+  LearningResource structured data.
+- **Plumbing**: routes `/learn` and `/learn/{slug}` above the catch-all; open
+  paths, sitemap, `_PAGE_SOURCE`, the llms.txt list and llms-full (every
+  lesson in markdown); unknown `/learn/<x>` is the 404 page, not sign-in.
+- **Found from everywhere**: a "Learn" tab on every public bar (before
+  Campaigns; `site_nav.LEARN_TAB`) and a footer link after Affiliates; a big
+  "Learn to clip for money" card first in the landing numbers band, and "The
+  free Clipping School" in the closing row. The landing bar still fits at
+  1241px with Campaigns and Affiliates showing (checked in a browser).
+- **Deep links**: `/login?next=streams|review|library|vod|uploads|schedule`
+  signs in and opens that screen (`_AFTER_SIGN_IN` to `/?view=<screen>`, and
+  the dashboard's mount effect calls `setRoute`). A signed-in reader goes
+  straight there.

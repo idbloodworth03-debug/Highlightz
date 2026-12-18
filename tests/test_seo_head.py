@@ -26,9 +26,10 @@ from src.dashboard.api import app
 
 from src.dashboard.blog_content import paths as _blog_paths
 from src.dashboard.bot_content import paths as _bot_paths
+from src.dashboard.learn_content import paths as _learn_paths
 
 PUBLIC = (["/", "/tutorial", "/compare", "/affiliates"] + list(_bot_paths()) + list(_blog_paths())
-          + ["/tos", "/privacy", "/cookies", "/opt-out"])
+          + list(_learn_paths()) + ["/tos", "/privacy", "/cookies", "/opt-out"])
 
 client = TestClient(app)
 
