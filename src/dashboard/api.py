@@ -1090,6 +1090,16 @@ def _away_seconds(uid: str, now: float | None = None) -> float:
     return max(0.0, now - last)
 
 
+def _used(uid: str, action: str) -> None:
+    """Count one thing an account did on the site (src/stats/usage.py), for
+    the admin's Usage tab. Never raises into the request."""
+    try:
+        from src.stats import usage as _usage
+        _usage.record(uid, action)
+    except Exception:
+        pass
+
+
 def _save_activity() -> None:
     """Called from the reaper's own 5-minute tick, so this costs one small
     write per five minutes rather than one per request."""
@@ -2364,6 +2374,9 @@ async def delete_account(request: Request):
     # somebody took and when would not be an erasure.
     from src.stats import downloads as _dl_purge
     _dl_purge.delete_all_for_user(uid)
+    # And the count of what they did (the admin's Usage tab).
+    from src.stats import usage as _usage_purge
+    _usage_purge.delete_user(uid)
     # The watching-hours balance goes; a purchase line stays as the payment
     # record, like a paid campaign (Privacy Policy).
     from src.billing import watch_hours as _wh_purge
@@ -4619,6 +4632,7 @@ async def get_clip_file(request: Request, clip_id: str, download: int = 0):
     # play a clip on its card, and logging that would bury the thing the log
     # exists for under one line per press of play.
     if download:
+        _used(uid, "download")
         from src.stats import downloads as dl_log
         try:
             dl_log.record(clip, uid, path.stat().st_size)
@@ -5020,7 +5034,9 @@ async def send_clip_to_editor(request: Request, clip_id: str):
     uid = _current_user_id(request)
     _require_upload_access(uid)
 
-    return (await _clip_into_library(clip_id, uid)).public()
+    out = (await _clip_into_library(clip_id, uid)).public()
+    _used(uid, "edit")
+    return out
 
 
 async def _clip_into_library(clip_id: str, uid: str):
@@ -5297,6 +5313,7 @@ async def approve_clip(request: Request, clip_id: str):
                             f"your week rolls over — this clip stays in review "
                             f"until then."))
         clip["status"] = "approved"
+        _used(uid, "approve")
         # WHEN it entered the library, which is not when it was captured. The
         # library sorts on this: a clip caught on Tuesday and approved today
         # belongs at the top today, because "what did I just keep" is the
@@ -5376,6 +5393,7 @@ async def reject_clip(request: Request, clip_id: str):
             raise HTTPException(status_code=404, detail="Clip not found")
         del _clips[clip_id]
         _save_clips()
+    _used(uid, "reject")
     from src.profiles import training_log
     if not _excluded_from_learning(clip):
         training_log.log_outcome(clip, training_log.REJECTED)
@@ -5646,6 +5664,8 @@ async def bulk_cull_clips(request: Request, body: BulkCullBody):
         await broadcast({"event": "clip_removed", "clip_id": clip_id}, user_id=uid)
 
     log.info("bulk_cull", uid=uid, removed=len(to_remove), min_score=min_score)
+    if to_remove:
+        _used(uid, "reject")
     if to_remove:
         _reviewed(uid)
     return {"removed": len(to_remove), "min_score": min_score}
@@ -6271,6 +6291,7 @@ async def add_stream(request: Request, req: StreamRequest):
         "first_channel", uid,
         count=not (_fn_user_store.get_by_id(uid) or {}).get("is_admin"))
     await broadcast({"event": "stream_added", "stream": record}, user_id=uid)
+    _used(uid, "add_channel")
     if _publish_new_stream:
         await _publish_new_stream(req.channel, req.platform, preset, uid)
     return record
@@ -7589,6 +7610,8 @@ async def idle_stream_reaper() -> None:
             # Persist the clock on the reaper's own tick, so a restart resumes
             # where it left off instead of granting everyone a fresh 8 hours.
             _save_activity()
+            from src.stats import usage as _usage
+            _usage.flush()
         except Exception as exc:
             log.error("idle_stream_reaper_error", error=str(exc))
 
@@ -7705,6 +7728,7 @@ async def start_vod_analysis(request: Request, req: _VodRequest):
         "thumbnail_url": "",
     }
     _vod_jobs[job_id] = job
+    _used(uid, "vod_scan")
 
     async def _on_progress(pct: float, meta: dict) -> None:
         job["progress"] = pct
@@ -9152,6 +9176,7 @@ async def publish_schedule_add(request: Request):
         raise HTTPException(status_code=400, detail=str(exc))
 
     await broadcast({"event": "schedule_added", "item": item.public()}, user_id=uid)
+    _used(uid, "post")
     return item.public()
 
 
@@ -9220,6 +9245,7 @@ async def publish_schedule_post_now(request: Request, item_id: str):
             detail="Nothing to post: connect an account and choose it on this clip first.")
     await broadcast({"event": "schedule_updated", "item": item.public()}, user_id=uid)
     poster.start_now(item, broadcast)
+    _used(uid, "post")
     return {"status": "posting", "platforms": poster.auto_platforms(item)}
 
 
@@ -9439,6 +9465,7 @@ async def publish_post_now(request: Request):
         raise HTTPException(status_code=400, detail="Nothing to post to.")
     await broadcast({"event": event, "item": item.public()}, user_id=uid)
     poster.start_now(item, broadcast)
+    _used(uid, "post")
     return {"status": "posting", "item": item.public(), "platforms": poster.auto_platforms(item)}
 
 
@@ -10754,6 +10781,108 @@ async def admin_active_users(request: Request, window: str = "now"):
     return {"window": window, "label": labels[window], "count": len(rows),
             "paying": sum(1 for r in rows if r["paying"]),
             "rows": rows[:_ACTIVE_LIST_MAX], "more": max(0, len(rows) - _ACTIVE_LIST_MAX)}
+
+
+# ── WHO IS USING IT, AND WHO HAS GONE SILENT (owner, 2026-12-18) ───────────
+# "make a new tracking thing on the admin page that tells us who is actually
+# using the site and who has gone silent". Visits alone cannot answer that: a
+# tab left open visits all day. So an account is placed by the last thing it
+# DID (src/stats/usage.py: approve, reject, add a channel, scan, download,
+# edit, post; and, from before that log existed, the last clip it approved),
+# then by its last visit. One group each, in this order:
+_USAGE_GROUPS = (
+    ("using",   "Using it",       "Did something in the last 7 days."),
+    ("looking", "Just looking",   "Came by in the last 7 days but did nothing."),
+    ("never",   "Never started",  "Never added a channel or reviewed a clip, and not seen this week."),
+    ("quiet",   "Going quiet",    "Last seen 7 to 30 days ago."),
+    ("silent",  "Silent",         "Not seen for more than 30 days."),
+)
+_USAGE_ROWS_MAX = 3000
+
+
+def _usage_group(now: float, did_at: float, seen: float, ever: bool) -> str:
+    """The one group an account belongs to. Pure, for tests."""
+    week, month = 7 * 86400, 30 * 86400
+    if did_at and now - did_at <= week:
+        return "using"
+    if seen and now - seen <= week:
+        return "looking"
+    if not ever:
+        return "never"
+    if seen and now - seen <= month:
+        return "quiet"
+    return "silent"
+
+
+@app.get("/admin/usage")
+async def admin_usage(request: Request):
+    """Every account, placed in one of _USAGE_GROUPS, with what it last did.
+    Staff are left out, like the Active users tiles. Read-only."""
+    _require_admin(request)
+    import collections
+    from src.auth import users as user_store
+    from src.billing import plans
+    from src.stats import usage as usage_log
+    now = time.time()
+    month_ago = now - 30 * 86400
+    listed = collections.Counter(k.split(":", 1)[0] for k in _streams if ":" in k)
+    approved_30: collections.Counter = collections.Counter()
+    last_approved: dict[str, float] = {}
+    waiting: collections.Counter = collections.Counter()
+    clipped: collections.Counter = collections.Counter()
+    for c in list(_clips.values()):
+        uid = c.get("user_id")
+        if not uid:
+            continue
+        clipped[uid] += 1
+        if c.get("status") == "approved":
+            at = float(c.get("approved_at") or 0)
+            if at > last_approved.get(uid, 0):
+                last_approved[uid] = at
+            if at >= month_ago:
+                approved_30[uid] += 1
+        elif c.get("status") == "pending":
+            waiting[uid] += 1
+    rows = []
+    for u in user_store.get_all():
+        uid = u.get("id")
+        if not uid or u.get("is_admin"):
+            continue
+        su = usage_log.summary(uid, now)
+        appr = last_approved.get(uid, 0.0)
+        did_at = max(su["last"], appr)
+        what = (usage_log.LABELS.get(su["what"], "") if su["last"] >= appr
+                else "approved a clip") if did_at else ""
+        seen = _last_seen(u)
+        ever = bool(did_at or listed.get(uid) or clipped.get(uid))
+        plan = plans.get_plan(u)
+        rows.append({
+            "id": uid,
+            "name": str(u.get("twitch_login") or u.get("kick_slug") or u.get("username") or uid[:8]),
+            "platform": ("kick" if u.get("kick_id") and not u.get("twitch_id")
+                         else "twitch" if u.get("twitch_id") else ""),
+            "email": str(u.get("email") or ""),
+            "plan": plan, "plan_label": plans.PLAN_LIMITS.get(plan, {}).get("label", plan),
+            "paying": _counts_as_paying(u),
+            "trial": u.get("subscription_status") == "trialing",
+            "joined": float(u.get("created_at") or 0),
+            "seen": seen, "tabs": len(_ws_clients.get(uid) or ()),
+            "did_at": did_at, "did": what,
+            "week": su["week"], "month": su["month"], "by_action": su["by_action"],
+            "approved_30d": approved_30.get(uid, 0), "waiting": waiting.get(uid, 0),
+            "channels": listed.get(uid, 0),
+            "group": _usage_group(now, did_at, seen, ever),
+        })
+    order = {k: i for i, (k, _, _) in enumerate(_USAGE_GROUPS)}
+    rows.sort(key=lambda r: (order[r["group"]], 0 if r["paying"] else 1,
+                             -(r["did_at"] or r["seen"] or 0), r["name"].lower()))
+    counts = {k: {"all": 0, "paying": 0} for k, _, _ in _USAGE_GROUPS}
+    for r in rows:
+        counts[r["group"]]["all"] += 1
+        counts[r["group"]]["paying"] += 1 if r["paying"] else 0
+    return {"groups": [{"key": k, "label": lab, "help": h} for k, lab, h in _USAGE_GROUPS],
+            "counts": counts, "total": len(rows), "since": usage_log.since(), "now": now,
+            "rows": rows[:_USAGE_ROWS_MAX], "more": max(0, len(rows) - _USAGE_ROWS_MAX)}
 
 
 _TZ_NAME_RE = re.compile(r"^[A-Za-z0-9_+\-]+(?:/[A-Za-z0-9_+\-]+){0,2}$")
@@ -18370,7 +18499,7 @@ PRIVACY_HTML = """<!DOCTYPE html>
   <h2>1. Information We Collect</h2>
   <p>We collect only what is necessary to operate the Service:</p>
   <ul>
-    <li><strong>Account information</strong> — your Twitch user ID, login, display name, and avatar URL, obtained when you sign in via Twitch OAuth2, or your Kick user ID, username and avatar URL when you sign in via Kick OAuth2 (the Kick access token is used once to identify you and is not kept); when your account was created and when you last signed in; the referral code, if any, on the link you signed up through, so we know which outreach brought you here; your answer to the question we ask when you sign up about where you heard of us, and anything you add to it, for the same reason; and, if you ever opened the payment page, when you first did, so we can tell where people stop.</li>
+    <li><strong>Account information</strong> — your Twitch user ID, login, display name, and avatar URL, obtained when you sign in via Twitch OAuth2, or your Kick user ID, username and avatar URL when you sign in via Kick OAuth2 (the Kick access token is used once to identify you and is not kept); when your account was created, when you last signed in and when you last used the site; how many times a day, over the last 60 days, you approved or rejected a clip, added a channel, scanned a VOD, downloaded a clip, opened the editor or posted (counts only, kept so we can tell whether the product is working for you); the referral code, if any, on the link you signed up through, so we know which outreach brought you here; your answer to the question we ask when you sign up about where you heard of us, and anything you add to it, for the same reason; and, if you ever opened the payment page, when you first did, so we can tell where people stop.</li>
     <li><strong>Email address</strong> — the email on your Twitch account, which Twitch provides to us only if you approve the <code>user:read:email</code> permission on the sign-in screen, and the billing email on your Stripe customer record if you subscribe. We use it to contact you about your account and to prevent the same person paying twice for two accounts. We do not sell it, share it, or add you to a mailing list. You can ask us to delete it at any time, and deleting your account deletes it with the rest of your data.</li>
     <li><strong>Twitch access tokens</strong> — the OAuth access and refresh tokens that authorize the Service to create clips on your behalf. These are stored in encrypted form and are never shared.</li>
     <li><strong>Connected posting accounts</strong> — if you connect a YouTube, TikTok, Instagram or X account from Settings, the OAuth tokens that authorize the Service to upload clips to that account, and the account's public name. For TikTok we also read the account's profile picture and posting options when you open the posting screen, to show which account you are posting to and what it allows; the picture is not stored. A clip is uploaded only when you post it, or, for YouTube and Instagram, when you schedule it or switch on Autopilot for that account; a TikTok post is made only when you press Post, with the visibility and other settings you choose each time. The tokens are stored in encrypted form, used only to post the clips you choose, never shared, and deleted when you disconnect the account or delete yours. Use of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener noreferrer">Google API Services User Data Policy</a>, including the Limited Use requirements.</li>
@@ -18857,6 +18986,11 @@ ADMIN_HTML = """<!DOCTYPE html>
   .plan-note.pay{color:var(--good)}
   .plan-note.trial{color:var(--ember)}
   .plan-note.lapsed{color:var(--bad)}
+  /* Usage groups (the Usage tab). */
+  .ug{font-family:var(--mono);font-size:12px;letter-spacing:.06em;white-space:nowrap}
+  #panel-usage .nw{white-space:nowrap}
+  .ug-using{color:var(--good)} .ug-looking{color:var(--ink)} .ug-never{color:var(--ink-3)}
+  .ug-quiet{color:var(--ember)} .ug-silent{color:var(--bad)}
   .tagm{font-family:var(--mono);font-size:12px;letter-spacing:.12em;text-transform:uppercase;
     color:var(--ember);border:1px solid rgba(247,167,69,.35);padding:0 var(--s-1);border-radius:2px;margin-left:var(--s-2);
     font-weight:600;vertical-align:middle}
@@ -19157,6 +19291,7 @@ ADMIN_HTML = """<!DOCTYPE html>
 
   <div class="tabs" id="tabs">
     <button class="tab on" data-tab="users">Users<span class="c" id="tc-users"></span></button>
+    <button class="tab" data-tab="usage">Usage<span class="c" id="tc-usage"></span></button>
     <button class="tab" data-tab="funnel">Funnel<span class="c" id="tc-funnel"></span></button>
     <button class="tab" data-tab="growth">Growth<span class="c" id="tc-growth"></span></button>
     <button class="tab" data-tab="affiliates">Affiliates<span class="c" id="tc-affiliates"></span></button>
@@ -19512,6 +19647,26 @@ ADMIN_HTML = """<!DOCTYPE html>
   <!-- ── HOURS (owner, 2026-11-19: "make sure we can track this in the admin
        page and see who buys it etc."). Free's weekly watching hours and the
        hours people buy on top (src/billing/watch_hours.py). -->
+  <!-- ── USAGE (owner, 2026-12-18): who is actually using the site, and who
+       has gone silent. GET /admin/usage; read-only. An account is placed by
+       the last thing it DID (src/stats/usage.py), then by its last visit. -->
+  <div class="panel" id="panel-usage">
+    <div class="block-head"><h2>Who is using it</h2><span class="c" id="us-c"></span></div>
+    <p class="lede">
+      Each account sits in one group, by the last thing it <b>did</b> (approved or rejected a clip,
+      added a channel, scanned a VOD, downloaded, opened the editor, posted), then by its last visit.
+      A tab left open is not use. <span id="us-since"></span>
+    </p>
+    <div class="toolbar">
+      <div class="chips" id="us-groups"></div>
+      <label class="dim" style="display:flex;align-items:center;gap:8px;font-size:14px">
+        <input type="checkbox" id="us-paying"> Paying only</label>
+      <input class="field" id="us-filter" placeholder="Filter by name or email">
+      <button class="btn" id="us-copy">Copy emails</button>
+    </div>
+    <div class="tw"><div id="us-wrap" class="loading">Loading&hellip;</div></div>
+  </div>
+
   <div class="panel" id="panel-hours">
     <div class="block-head"><h2>Watching hours</h2><span class="c" id="hr-c"></span></div>
     <p class="lede" id="hr-lede">
@@ -19636,6 +19791,7 @@ document.getElementById('tabs').addEventListener('click', e => {
   if(b.dataset.tab === 'onboarding') loadOnboarding();
   if(b.dataset.tab === 'cancellations') loadCancellations();
   if(b.dataset.tab === 'hours') loadHours();
+  if(b.dataset.tab === 'usage') loadUsage();
 });
 
 // ── hours ───────────────────────────────────────────────────────────────
@@ -19908,6 +20064,99 @@ function renderOnboarding(){
 // version: emitting an event no page listens for would look like realtime
 // wiring to the next reader while changing nothing.
 let DL_LOADED = false, DL_ROWS = [], DL_Q = '';
+
+// ── usage: who is using it, and who has gone silent ────────────────────────
+// GET /admin/usage. Re-read on every open, on coming back to the window and
+// every 60 seconds while it is the panel on screen (this page has no socket).
+let US_LOADED = false, US_DATA = null, US_GROUP = 'all', US_Q = '';
+
+async function loadUsage(){
+  US_LOADED = true;
+  let d;
+  try { d = await api('/admin/usage'); } catch(e){ fail('us-wrap', 'usage'); return; }
+  US_DATA = d;
+  const c = d.counts || {};
+  document.getElementById('tc-usage').textContent = (c.using && c.using.all) ? n0(c.using.all) : '';
+  document.getElementById('us-c').textContent = n0(d.total) + ' accounts · '
+    + n0((c.using || {}).all) + ' using it · ' + n0((c.quiet || {}).all + (c.silent || {}).all) + ' gone quiet or silent';
+  document.getElementById('us-since').textContent = d.since
+    ? 'Actions are counted from ' + fmt(d.since) + '; before that, only approved clips and visits are known.' : '';
+  renderUsage();
+}
+
+function usGroupLabel(key){
+  const g = ((US_DATA && US_DATA.groups) || []).find(x => x.key === key);
+  return g ? g.label : key;
+}
+
+function usRows(){
+  if(!US_DATA) return [];
+  const paying = document.getElementById('us-paying').checked;
+  const q = US_Q.trim().toLowerCase();
+  return (US_DATA.rows || []).filter(r =>
+    (US_GROUP === 'all' || r.group === US_GROUP)
+    && (!paying || r.paying)
+    && (!q || ((r.name || '') + ' ' + (r.email || '')).toLowerCase().indexOf(q) >= 0));
+}
+
+function renderUsage(){
+  if(!US_DATA) return;
+  const c = US_DATA.counts || {};
+  const chip = (key, label, n, help) => '<button class="chip' + (US_GROUP === key ? ' on' : '') + '" data-g="' + key + '"'
+    + (help ? ' title="' + esc(help) + '"' : '') + '>' + esc(label) + ' ' + n0(n) + '</button>';
+  document.getElementById('us-groups').innerHTML = chip('all', 'All', US_DATA.total, '')
+    + (US_DATA.groups || []).map(g => chip(g.key, g.label, (c[g.key] || {}).all,
+        g.help + ' ' + n0((c[g.key] || {}).paying) + ' paying.')).join('');
+  const rows = usRows();
+  const wrap = document.getElementById('us-wrap');
+  if(!rows.length){
+    wrap.className = 'empty';
+    wrap.textContent = (US_DATA.rows || []).length ? 'Nobody matches that.' : 'No accounts yet.';
+    return;
+  }
+  wrap.className = '';
+  wrap.innerHTML = '<table><thead><tr><th>Account</th><th>Group</th><th>Last did</th>'
+    + '<th class="num">Actions 7d / 30d</th><th class="num">Kept 30d</th>'
+    + '<th class="num">Waiting</th><th class="num">Channels</th><th>Last seen</th><th>Joined</th><th>Email</th></tr></thead><tbody>'
+    + rows.map(r => '<tr>'
+      + '<td><button class="btn us-open" data-uid="' + esc(r.id) + '">' + esc(r.name) + '</button>'
+      + '<div class="plan-note' + (r.paying ? ' pay' : r.trial ? ' trial' : '') + '">' + esc(r.plan_label || r.plan)
+      + (r.paying ? ' · paying' : r.trial ? ' · trial' : '') + (r.platform === 'kick' ? ' · kick' : '') + '</div></td>'
+      + '<td><span class="ug ug-' + esc(r.group) + '">' + esc(usGroupLabel(r.group)) + '</span>'
+      + (r.tabs ? '<div class="plan-note">tab open now</div>' : '') + '</td>'
+      + '<td>' + (r.did_at ? esc(r.did) + '<div class="plan-note">' + esc(ago(r.did_at)) + '</div>' : '<span class="dim">never</span>') + '</td>'
+      + '<td class="num nw">' + n0(r.week) + ' / ' + n0(r.month) + '</td>'
+      + '<td class="num">' + n0(r.approved_30d) + '</td><td class="num">' + n0(r.waiting) + '</td>'
+      + '<td class="num">' + n0(r.channels) + '</td>'
+      + '<td class="nw">' + (r.seen ? esc(ago(r.seen)) : '<span class="dim">never</span>') + '</td>'
+      + '<td class="nw">' + esc(fmt(r.joined)) + '</td>'
+      + '<td>' + (r.email ? esc(r.email) : '<span class="dim">none</span>') + '</td></tr>').join('')
+    + '</tbody></table>' + (US_DATA.more ? '<p class="sub">' + n0(US_DATA.more) + ' more not shown.</p>' : '');
+}
+
+document.getElementById('us-groups').addEventListener('click', e => {
+  const b = e.target.closest('.chip'); if(!b) return;
+  US_GROUP = b.dataset.g; renderUsage();
+});
+document.getElementById('us-paying').addEventListener('change', renderUsage);
+document.getElementById('us-filter').addEventListener('input', e => { US_Q = e.target.value; renderUsage(); });
+document.getElementById('us-copy').addEventListener('click', async () => {
+  const emails = Array.from(new Set(usRows().map(r => r.email).filter(Boolean)));
+  if(!emails.length){ toast('Nobody shown has an email on file.', false); return; }
+  try { await navigator.clipboard.writeText(emails.join(', ')); toast('Copied ' + emails.length + ' email' + (emails.length === 1 ? '' : 's') + '.'); }
+  catch(e){ toast('Could not copy: your browser refused.', false); }
+});
+document.getElementById('panel-usage').addEventListener('click', e => {
+  const b = e.target.closest('.us-open'); if(!b) return;
+  const u = (USERS || []).find(x => x.id === b.dataset.uid);
+  if(u) openUser(u);
+});
+function usageOpen(){
+  const panel = document.getElementById('panel-usage');
+  return US_LOADED && panel && panel.classList.contains('on') && !document.hidden;
+}
+window.addEventListener('focus', () => { if(usageOpen()) loadUsage(); });
+setInterval(() => { if(usageOpen()) loadUsage(); }, 60000);
 
 async function loadDownloads(){
   DL_LOADED = true;

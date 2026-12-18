@@ -14035,3 +14035,37 @@ Third run on prod, passed: kaashplays' VOD resolved through Kick's newer VOD
 API in 0.9 s (stream.kick.com), a 40 s 1280x720 cut with sound in 0.8 s,
 15.6 MB, picture made. So the landing block, its FAQ, the clipping-bot page,
 the tutorial, the Terms and the Privacy Policy now say Twitch and Kick alike.
+
+## Admin: Usage tab, who is using it and who has gone silent (2026-12-18)
+
+Owner: "make a new tracking thing on the admin page that tells us who is
+actually using the site and who has gone silent".
+
+- **Why a new log.** The admin already had last visit (`_user_last_active`)
+  and last sign-in, but a tab left open "visits" all day, and a rejected clip
+  is deleted outright, so working through a queue left no trace.
+  `src/stats/usage.py` counts, per account per day, the actions that mean use:
+  approve, reject (and bulk cull), add_channel, vod_scan, download (the
+  `?download=1` press only), edit (clip to the editor), post (schedule, post
+  now). Counts and the time of the latest only, no clip, channel or title.
+  60 days kept, written at most every 5 minutes and on the idle reaper's tick,
+  never raises into a request, deleted with the account
+  (`delete_account`). The Privacy Policy's Account information entry says so.
+  Hooks are `api._used(uid, action)` at each endpoint's success point.
+- **`GET /admin/usage`** (admin only, staff left out): every account in one
+  group by the last thing it did (the log, or from before it, its latest
+  approved clip's `approved_at`), then its last visit
+  (`_usage_group`, pure): Using it (did something in 7 days), Just looking
+  (visited in 7 days, did nothing), Never started (never added a channel or
+  had a clip, not seen this week), Going quiet (seen 7-30 days ago), Silent
+  (not seen for 30+). Each row: plan and paying, what it last did and when,
+  actions 7d / 30d, clips kept in 30 days, clips waiting, channels, last
+  seen, joined, email.
+- **The tab** (Usage, after Users): group chips with counts (hover shows how
+  many are paying), Paying only, a filter, Copy emails (of what is shown, for
+  a re-engagement email), names open the user drawer. Re-read on open, on
+  window focus and every 60 s while on screen (the admin page has no socket).
+- The log starts at deploy, so for the first weeks "did" leans on approved
+  clips; the lede says the date counting began.
+
+Tests: `tests/test_admin_usage.py`.
