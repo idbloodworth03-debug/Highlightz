@@ -199,7 +199,7 @@ async def latest_kick_vod(slug: str) -> dict:
     if status != 200 or not isinstance(rows, list):
         return {}
     for row in rows:
-        if not isinstance(row, dict):
+        if not isinstance(row, dict) or not _finished(row):
             continue
         video = row.get("video") if isinstance(row.get("video"), dict) else {}
         uuid = str(video.get("uuid") or "").lower()
@@ -209,6 +209,14 @@ async def latest_kick_vod(slug: str) -> dict:
                     "duration": float(row.get("duration") or 0) / 1000.0}
     return {}
 
+
+
+def _finished(row: dict) -> bool:
+    """A broadcast that has ended. A live channel's list starts with the one
+    still running (is_live, no length yet), which cannot be scanned until it
+    ends (2026-12-18: the server check found no busy channel's newest row
+    finished)."""
+    return not row.get("is_live") and float(row.get("duration") or 0) > 0
 
 
 def kick_vod_rows(rows, slug: str, limit: int = 20) -> list[dict]:
@@ -222,7 +230,7 @@ def kick_vod_rows(rows, slug: str, limit: int = 20) -> list[dict]:
         video = row.get("video") if isinstance(row.get("video"), dict) else {}
         uuid = str(video.get("uuid") or "").lower()
         url = f"https://kick.com/{slug}/videos/{uuid}"
-        if not uuid or not parse_kick_vod(url):
+        if not uuid or not parse_kick_vod(url) or not _finished(row):
             continue
         made = _ts(row.get("start_time")) or _ts(row.get("created_at"))
         out.append({"id": uuid, "url": url, "title": str(row.get("session_title") or ""),

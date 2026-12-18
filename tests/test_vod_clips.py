@@ -449,3 +449,21 @@ def test_a_kick_vod_with_no_list_uuid_keeps_its_links(monkeypatch):
     asyncio.run(A.run_vod_analysis(KUUID, "xqc", "default", "u1", _none, on_moment,
                                    _none, _none, platform="kick"))
     assert got and not any(m.get("vod_cut") for m in got)
+
+
+def test_a_kick_broadcast_still_live_is_not_offered_or_picked(monkeypatch):
+    """A live channel's Kick list starts with the broadcast still running
+    (is_live, no length yet). It cannot be scanned until it ends, so neither
+    the picker nor "their last stream" offers it (2026-12-18: the server's
+    check found no busy channel whose newest row had finished)."""
+    from src.vod import kick_vod
+    live = {"is_live": True, "duration": 0, "session_title": "on now",
+            "video": {"uuid": "11111111-1111-4111-8111-111111111111"}}
+    done = {"is_live": False, "duration": 3_600_000, "session_title": "yesterday",
+            "start_time": "2026-12-17 20:00:00", "video": {"uuid": KUUID}}
+    assert [r["title"] for r in kick_vod.kick_vod_rows([live, done], "xqc")] == ["yesterday"]
+
+    async def fake(url, params=None):
+        return 200, [live, done]
+    monkeypatch.setattr(kick_vod, "_get", fake)
+    assert asyncio.run(kick_vod.latest_kick_vod("xqc"))["title"] == "yesterday"

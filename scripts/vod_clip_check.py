@@ -87,20 +87,6 @@ async def _twitch_vod():
     return None, None
 
 
-async def _kick_vod():
-    from src.ingestion.platform import kick as k
-    from src.vod import kick_vod
-    for s in (await k.top_streams())[:8]:
-        v = await kick_vod.latest_kick_vod(s["login"])
-        ref = kick_vod.parse_kick_vod(v.get("url", "")) if v else None
-        if not ref:
-            continue
-        info = await kick_vod.fetch_kick_vod_info(*ref)
-        if info and info.get("video_uuid") and info["duration"] > START_S + LENGTH_S:
-            return s["login"], info
-    return None, None
-
-
 async def _kick_alternatives(slug: str, uuid: str) -> list[tuple[str, str]]:
     """Other doors to a Kick VOD's playlist: (what, playlist or why not)."""
     from src.vod import kick_vod
@@ -149,40 +135,70 @@ def twitch() -> bool:
     return ok
 
 
-def kick() -> bool:
+async def _kick_main() -> bool:
+    """Everything Kick in ONE event loop: the Kick client keeps one HTTP
+    session, which belongs to the loop that opened it, and is closed here."""
     from src.clips import fetch
+    from src.ingestion.platform import kick as k
+    from src.vod import kick_vod
+    try:
+        tops = (await k.top_streams())[:8]
+        print(f"  {len(tops)} busy Kick channels to try")
+        for s in tops:
+            slug = s["login"]
+            st, body = await kick_vod._get(f"{kick_vod.SITE}/{slug}/videos")
+            rows = body if isinstance(body, list) else (body or {}).get("data") if isinstance(body, dict) else None
+            if st != 200 or not isinstance(rows, list):
+                print(f"  {slug}: video list HTTP {st}, not usable")
+                continue
+            live = sum(1 for r in rows if isinstance(r, dict) and r.get("is_live"))
+            done = [v for v in kick_vod.kick_vod_rows(rows, slug)
+                    if v["duration"] > START_S + LENGTH_S]
+            print(f"  {slug}: {len(rows)} listed, {live} live now, {len(done)} finished and long enough")
+            if not done:
+                continue
+            info = await kick_vod.fetch_kick_vod_info(slug, done[0]["id"])
+            if not info or not info.get("video_uuid"):
+                print(f"    could not read {done[0]['url']}")
+                continue
+            page = fetch.vod_page(info["video_uuid"])
+            print(f"  using {info['url']}  ({info['duration'] / 3600:.1f} h)")
+            print(f"  asking streamlink for {page}")
+            t = time.time()
+            url, err = _resolve(page)
+            if url:
+                print(f"  playlist resolved in {time.time() - t:.1f} s (on {url.split('/')[2]})")
+                ok = _cut(url)
+                print("  RESULT: " + ("Kick VOD clips work." if ok else "something is off, see above."))
+                return ok
+            print(f"  streamlink was refused: {err}")
+            print()
+            print("  Other ways to the video:")
+            for what, src in await _kick_alternatives(slug, info["video_uuid"]):
+                good = fetch._playlist_ok(src)
+                print(f"  - {what}: {'a playlist on ' + src.split('/')[2] if good else 'nothing usable'}")
+                if good:
+                    print("    trying a cut from it ...")
+                    if _cut(src):
+                        print("    That door works: tell Claude which one, and Kick clips can use it.")
+                        return False
+            print("  RESULT: no way to a Kick VOD's video from this box yet; Kick moments stay links.")
+            return False
+        print("  RESULT: no busy Kick channel had a finished VOD to test with; run it again later.")
+        return False
+    finally:
+        try:
+            await k._client().close()
+        except Exception:
+            pass
+
+
+def kick() -> bool:
     print()
     print("=" * 72)
     print("3. KICK: one real cut, into a temporary folder")
     print("=" * 72)
-    login, info = asyncio.run(_kick_vod())
-    if not info:
-        print("  could not find a busy Kick channel with a long enough VOD listed")
-        return False
-    page = fetch.vod_page(info["video_uuid"])
-    print(f"  channel {login}: {info['url']}  ({info['duration'] / 3600:.1f} h)")
-    print(f"  asking streamlink for {page}")
-    t = time.time()
-    url, err = _resolve(page)
-    if url:
-        host = url.split("/")[2]
-        print(f"  playlist resolved in {time.time() - t:.1f} s (on {host})")
-        ok = _cut(url)
-        print("  RESULT: " + ("Kick VOD clips work." if ok else "something is off, see above."))
-        return ok
-    print(f"  streamlink was refused: {err}")
-    print()
-    print("  Other ways to the video:")
-    for what, src in asyncio.run(_kick_alternatives(login, info["video_uuid"])):
-        good = fetch._playlist_ok(src)
-        print(f"  - {what}: {'a playlist on ' + src.split('/')[2] if good else 'nothing usable'}")
-        if good:
-            print("    trying a cut from it ...")
-            if _cut(src):
-                print("    That door works: tell Claude which one, and Kick clips can use it.")
-                return False
-    print("  RESULT: no way to a Kick VOD's video from this box yet; Kick moments stay links.")
-    return False
+    return asyncio.run(_kick_main())
 
 
 def main() -> int:

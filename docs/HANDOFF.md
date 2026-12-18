@@ -14011,3 +14011,11 @@ API asked directly, the list's `source`) and says which works. The public
 copy (landing, FAQ, clipping-bot page, tutorial) still says Kick moments
 link to the VOD; change it once that check passes. The dashboard's
 How-it-works text is already platform-neutral.
+
+First run of `vod_clip_check.py --kick` on prod: "could not find a busy Kick
+channel with a long enough VOD listed". The busy channels it tries are live,
+and a live Kick channel's list starts with the broadcast still running
+(`is_live`, duration 0); `latest_kick_vod` took that row. Fixed for the
+product too: `kick_vod._finished` keeps still-live rows out of the picker and
+out of "their last stream". The check now reads each channel's list itself,
+prints why it skips one, and uses the first finished VOD.
