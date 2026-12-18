@@ -126,6 +126,15 @@ def _thumb(raw) -> str:
     return raw if raw.startswith("https://") else ""
 
 
+_UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+
+
+def _video_uuid(row: dict) -> str:
+    video = row.get("video") if isinstance(row.get("video"), dict) else {}
+    u = str(video.get("uuid") or "").lower()
+    return u if _UUID_RE.match(u) else ""
+
+
 async def fetch_kick_vod_info(slug: str, uuid: str) -> dict:
     """The VOD as the scanner needs it, or {} when the channel's video list
     does not have it (deleted, too old, or a mistyped address)."""
@@ -170,6 +179,10 @@ async def fetch_kick_vod_info(slug: str, uuid: str) -> dict:
             "thumbnail_url": _thumb(row.get("thumbnail")),
             "url":           f"https://kick.com/{slug}/videos/{uuid}",
             "start":         start,
+            # The id streamlink's Kick plugin plays the VOD's video by
+            # (kick.com/video/<uuid>): the list's own uuid, which is not the
+            # newer v7 id some page addresses carry (2026-12-18).
+            "video_uuid":    _video_uuid(row),
         }
     return {}
 

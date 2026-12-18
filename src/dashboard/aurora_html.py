@@ -4321,6 +4321,9 @@ function ClipModal({ clip, onClose, onApprove, onReject, onEdit, onPost, isAdmin
   // broadcast (owner, 2026-12-18: "I want it to send an actual clip"). Its
   // embed, if any, is only for when that file is gone.
   const vodFile = !!clip.is_vod_moment && !!clip.has_file;
+  // Being cut again from its VOD right now: one line says so, in place of
+  // the platform's own "no video" lines.
+  const vodRecut = !!clip.vod_cut && (clip.file_state==='fetching' || clip.file_state==='pending');
   const embedSrc = (embed && !gated && !vodFile)
     ? embed + (embed.indexOf('?')>=0?'&':'?') + 'parent=' + location.hostname + '&autoplay=false'
     : '';
@@ -4375,7 +4378,7 @@ function ClipModal({ clip, onClose, onApprove, onReject, onEdit, onPost, isAdmin
             : <span className="rd-scorebadge" style={{top:14,right:60}}><span className="pip" style={{background:scoreColor(score)}}/>{score}% trigger</span>}
         </div>
 
-        {clip.vod_cut && !fileSrc && (clip.file_state==='fetching' || clip.file_state==='pending') &&
+        {vodRecut && !fileSrc &&
           <div style={{padding:'8px 12px',fontSize:12,textAlign:'center',background:'rgba(99,102,241,.10)',borderBottom:'1px solid rgba(255,255,255,.06)'}}>
             <span style={{color:'var(--fg-3)'}}><b style={{color:'var(--fg)'}}>Cutting this clip from the VOD.</b> It plays here in a few seconds, no need to refresh.</span>
           </div>}
@@ -4383,7 +4386,7 @@ function ClipModal({ clip, onClose, onApprove, onReject, onEdit, onPost, isAdmin
             local file. A Kick clip is a file Highlightz cut and plays right
             here, mature flag or not — "plays on Twitch" under a Kick clip
             was a real bug report (2026-09-15). */}
-        {fileOnly && !fileSrc && <div style={{display:'flex',alignItems:'center',justifyContent:'center',flexWrap:'wrap',gap:12,padding:'8px 12px',fontSize:12,background:(clip.file_state === 'pending' || (kick && sug)) ? (kick ? 'rgba(83,252,24,.08)' : 'rgba(99,102,241,.10)') : 'rgba(255,255,255,.05)',borderBottom:'1px solid rgba(255,255,255,.06)'}}>
+        {!vodRecut && fileOnly && !fileSrc && <div style={{display:'flex',alignItems:'center',justifyContent:'center',flexWrap:'wrap',gap:12,padding:'8px 12px',fontSize:12,background:(clip.file_state === 'pending' || (kick && sug)) ? (kick ? 'rgba(83,252,24,.08)' : 'rgba(99,102,241,.10)') : 'rgba(255,255,255,.05)',borderBottom:'1px solid rgba(255,255,255,.06)'}}>
           {/* A Kick Highlight is a viewer's clip that Kick hosts: its video is
               fetched, never cut, so none of the lines below are true of it. */}
           {kick && clip.is_vod_moment && !sug
@@ -12564,7 +12567,7 @@ function VodScreen({ clips = {}, me, streams = {}, onOpen }) {
           </div>
           {err && errAt==='paste' && <div style={{marginTop:8,padding:'12px 16px',borderRadius:10,background:'rgba(255,90,120,.08)',border:'1px solid rgba(255,90,120,.2)',color:'var(--danger)',fontSize:14}}>{err}</div>}
           <div style={{marginTop:16,padding:'12px 16px',borderRadius:12,background:'rgba(255,255,255,.03)',border:'1px solid var(--hair)',fontSize:14,color:'var(--fg-3)',lineHeight:1.6}}>
-            <strong style={{color:'var(--fg-2)'}}>How it works:</strong> The bot pulls the VOD{audioOn?' chat replay and its audio track':' chat replay'}, then scans second-by-second with the same scoring engine as live monitoring — chat velocity, keywords, sentiment{audioOn?', and audio spikes':''}. When the score crosses the threshold, a moment is found. {vodClips?'Each moment is cut from the VOD as its own clip, 30 seconds to a minute with the lead-up, with a picture from the clip, and lands in your review queue. A Kick VOD\u2019s moments link to the time in the VOD, because Kick does not hand over its VOD video.':'Each moment links to that exact timestamp in the VOD, and lands in your review queue automatically.'}{audioOn?' Audio scans take a few minutes; nothing is recorded or stored — only loudness is measured.':''}
+            <strong style={{color:'var(--fg-2)'}}>How it works:</strong> The bot pulls the VOD{audioOn?' chat replay and its audio track':' chat replay'}, then scans second-by-second with the same scoring engine as live monitoring — chat velocity, keywords, sentiment{audioOn?', and audio spikes':''}. When the score crosses the threshold, a moment is found. {vodClips?'Each moment is cut from the VOD as its own clip, 30 seconds to a minute with the lead-up, with a picture from the clip, and lands in your review queue. If a VOD\u2019s video cannot be reached, the moment links to its time in the VOD instead.':'Each moment links to that exact timestamp in the VOD, and lands in your review queue automatically.'}{audioOn?' Audio scans take a few minutes; nothing is recorded or stored — only loudness is measured.':''}
           </div>
         </div>
           </>}

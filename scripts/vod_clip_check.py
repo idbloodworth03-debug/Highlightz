@@ -1,17 +1,21 @@
 """Does a VOD scan's clip really get cut on this box? (2026-12-18)
 
 Owner: "I want it to send an actual clip not just send the part of the stream
-it came from". The cut (src/clips/fetch.py, `vod_cut`) can only be proven
-where Twitch is reachable, so this does one, the same way a scan does, and
-tells you what came out:
+it came from", then "make the kick vod moments real clips too". The cut
+(src/clips/fetch.py, `vod_cut`) can only be proven where Twitch and Kick are
+reachable, so this does one of each, the same way a scan does:
 
-    venv/bin/python scripts/vod_clip_check.py
+    venv/bin/python scripts/vod_clip_check.py            # Twitch and Kick
+    venv/bin/python scripts/vod_clip_check.py --kick     # Kick only
 
   1. Is CLIP_FETCH_ENABLED on? (Scans only cut clips while it is.)
-  2. A busy channel's latest VOD: streamlink resolves its playlist, ffmpeg
-     copies 40 seconds from minute 10 into a TEMPORARY folder, never the clip
-     store, and a frame is taken from it the way a card's picture is.
-  3. What the file is (length, size, picture size), then it is deleted.
+  2. A busy channel's latest VOD on each platform: streamlink resolves its
+     playlist, ffmpeg copies 40 seconds from minute 10 into a TEMPORARY
+     folder, never the clip store, and a frame is taken from it the way a
+     card's picture is. What came out is printed, then deleted.
+  3. Kick only, if streamlink is refused: the other ways to the VOD's video
+     (Kick's video API asked directly, and the `source` on its video list),
+     each tried, so the next step is known.
 
 Changes nothing on the server.
 """
@@ -27,52 +31,24 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 START_S, LENGTH_S = 600.0, 40.0
+KICK_ONLY = "--kick" in sys.argv
 
 
-async def _vod():
-    from src.output import twitch_clips
-    from src.vod.analyzer import latest_twitch_vod
-    for s in (await twitch_clips.get_top_streams(10)) or []:
-        v = await latest_twitch_vod(s["login"])
-        if v and float(v.get("duration") or 0) > START_S + LENGTH_S:
-            return s["login"], v
-    return None, None
-
-
-def main() -> int:
+def _resolve(page: str) -> tuple[str, str]:
+    """(playlist, error) from streamlink, exactly as fetch._run_vod asks."""
     from config.settings import settings
     from src.clips import fetch
-
-    print("=" * 72)
-    print("1. THE SWITCH")
-    print("=" * 72)
-    on = bool(settings.clip_fetch_enabled)
-    print(f"  CLIP_FETCH_ENABLED: {'on' if on else 'OFF'}")
-    if not on:
-        print("  Scans will keep sending timestamps until it is on. The cut below is")
-        print("  still tried, so you know whether turning it on would work.")
-
-    print()
-    print("=" * 72)
-    print("2. ONE REAL CUT, into a temporary folder")
-    print("=" * 72)
-    login, v = asyncio.run(_vod())
-    if not v:
-        print("  could not find a busy channel with a long enough VOD (Twitch credentials?)")
-        return 1
-    vod_id = str(v["url"]).rstrip("/").rsplit("/", 1)[-1]
-    page = fetch.vod_page(vod_id)
-    print(f"  channel {login}: {page}  ({float(v['duration']) / 3600:.1f} h)")
-    t = time.time()
     r = subprocess.run([settings.streamlink_path, "--loglevel", "warning", "--stream-url",
                         page, fetch.VOD_QUALITY], capture_output=True, text=True, timeout=120)
     url = (r.stdout or "").strip()
     if r.returncode != 0 or not fetch._playlist_ok(url):
-        print(f"  FAILED: streamlink could not resolve the VOD ({r.returncode})")
-        print("  " + ((r.stderr or r.stdout or "").strip()[-400:] or "(no output)"))
-        return 1
-    print(f"  playlist resolved in {time.time() - t:.1f} s")
+        return "", f"exit {r.returncode}: " + ((r.stderr or r.stdout or "").strip()[-400:] or "(no output)")
+    return url, ""
 
+
+def _cut(url: str) -> bool:
+    """Cut 40 s of this playlist into a temp folder and say what came out."""
+    from src.clips import fetch, thumbs
     with tempfile.TemporaryDirectory() as tmp:
         out = pathlib.Path(tmp) / "cut.mp4"
         t = time.time()
@@ -82,7 +58,7 @@ def main() -> int:
         if r.returncode != 0 or not out.is_file() or out.stat().st_size == 0:
             print(f"  FAILED: ffmpeg exited {r.returncode}")
             print("  " + ((r.stderr or "").strip()[-400:] or "(no output)"))
-            return 1
+            return False
         probe = subprocess.run(["ffprobe", "-v", "error", "-show_entries",
                                 "format=duration:stream=codec_type,width,height",
                                 "-of", "json", str(out)], capture_output=True, text=True)
@@ -91,25 +67,139 @@ def main() -> int:
         vid = next((s for s in info.get("streams", []) if s.get("codec_type") == "video"), {})
         has_audio = any(s.get("codec_type") == "audio" for s in info.get("streams", []))
         size_mb = out.stat().st_size / (1024 * 1024)
-        from src.clips import thumbs
         pic = pathlib.Path(tmp) / "pic.jpg"
         with open(pic, "wb") as fh:
             subprocess.run(thumbs.command(out, dur / 2), stdout=fh, stderr=subprocess.DEVNULL, timeout=30)
         pic_kb = pic.stat().st_size / 1024 if pic.exists() else 0
-
-        print()
-        print("=" * 72)
-        print("3. WHAT CAME OUT (deleted now)")
-        print("=" * 72)
         print(f"  cut in {took:.1f} s: {dur:.1f} s long, {vid.get('width')}x{vid.get('height')}, "
               f"{'with' if has_audio else 'NO'} sound, {size_mb:.1f} MB")
         print(f"  picture from the clip: {'yes' if pic_kb > 1 else 'NO'} ({pic_kb:.0f} KB)")
-        ok = abs(dur - LENGTH_S) <= 3 and vid.get("width") and has_audio and pic_kb > 1
-        print()
-        print("  RESULT: " + ("VOD clips work on this box." if ok else "something is off, see above."))
-        if ok and not on:
-            print("  CLIP_FETCH_ENABLED is off, so scans are not cutting them yet.")
-        return 0 if ok else 1
+        return bool(abs(dur - LENGTH_S) <= 3 and vid.get("width") and has_audio and pic_kb > 1)
+
+
+async def _twitch_vod():
+    from src.output import twitch_clips
+    from src.vod.analyzer import latest_twitch_vod
+    for s in (await twitch_clips.get_top_streams(10)) or []:
+        v = await latest_twitch_vod(s["login"])
+        if v and float(v.get("duration") or 0) > START_S + LENGTH_S:
+            return s["login"], v
+    return None, None
+
+
+async def _kick_vod():
+    from src.ingestion.platform import kick as k
+    from src.vod import kick_vod
+    for s in (await k.top_streams())[:8]:
+        v = await kick_vod.latest_kick_vod(s["login"])
+        ref = kick_vod.parse_kick_vod(v.get("url", "")) if v else None
+        if not ref:
+            continue
+        info = await kick_vod.fetch_kick_vod_info(*ref)
+        if info and info.get("video_uuid") and info["duration"] > START_S + LENGTH_S:
+            return s["login"], info
+    return None, None
+
+
+async def _kick_alternatives(slug: str, uuid: str) -> list[tuple[str, str]]:
+    """Other doors to a Kick VOD's playlist: (what, playlist or why not)."""
+    from src.vod import kick_vod
+    found = []
+    try:
+        st, body = await kick_vod._get(f"https://kick.com/api/v1/video/{uuid}")
+        src = str((body or {}).get("source") or "") if isinstance(body, dict) else ""
+        found.append((f"Kick's video API asked directly: HTTP {st}", src))
+    except Exception as exc:
+        found.append((f"Kick's video API asked directly: {type(exc).__name__}", ""))
+    try:
+        st, body = await kick_vod._get(f"{kick_vod.SITE}/{slug}/videos")
+        rows = body if isinstance(body, list) else (body or {}).get("data") if isinstance(body, dict) else []
+        row = next((r for r in rows or [] if isinstance(r, dict)
+                    and kick_vod._video_uuid(r) == uuid), None)
+        src = ""
+        if row:
+            src = str(row.get("source") or (row.get("video") or {}).get("source") or "")
+        found.append((f"the video list's source field: HTTP {st}, "
+                      f"{'row found' if row else 'row NOT found'}", src))
+    except Exception as exc:
+        found.append((f"the video list: {type(exc).__name__}", ""))
+    return found
+
+
+def twitch() -> bool:
+    from src.clips import fetch
+    print()
+    print("=" * 72)
+    print("2. TWITCH: one real cut, into a temporary folder")
+    print("=" * 72)
+    login, v = asyncio.run(_twitch_vod())
+    if not v:
+        print("  could not find a busy channel with a long enough VOD (Twitch credentials?)")
+        return False
+    page = fetch.vod_page(str(v["url"]).rstrip("/").rsplit("/", 1)[-1])
+    print(f"  channel {login}: {page}  ({float(v['duration']) / 3600:.1f} h)")
+    t = time.time()
+    url, err = _resolve(page)
+    if not url:
+        print(f"  FAILED: streamlink could not resolve the VOD, {err}")
+        return False
+    print(f"  playlist resolved in {time.time() - t:.1f} s")
+    ok = _cut(url)
+    print("  RESULT: " + ("Twitch VOD clips work." if ok else "something is off, see above."))
+    return ok
+
+
+def kick() -> bool:
+    from src.clips import fetch
+    print()
+    print("=" * 72)
+    print("3. KICK: one real cut, into a temporary folder")
+    print("=" * 72)
+    login, info = asyncio.run(_kick_vod())
+    if not info:
+        print("  could not find a busy Kick channel with a long enough VOD listed")
+        return False
+    page = fetch.vod_page(info["video_uuid"])
+    print(f"  channel {login}: {info['url']}  ({info['duration'] / 3600:.1f} h)")
+    print(f"  asking streamlink for {page}")
+    t = time.time()
+    url, err = _resolve(page)
+    if url:
+        host = url.split("/")[2]
+        print(f"  playlist resolved in {time.time() - t:.1f} s (on {host})")
+        ok = _cut(url)
+        print("  RESULT: " + ("Kick VOD clips work." if ok else "something is off, see above."))
+        return ok
+    print(f"  streamlink was refused: {err}")
+    print()
+    print("  Other ways to the video:")
+    for what, src in asyncio.run(_kick_alternatives(login, info["video_uuid"])):
+        good = fetch._playlist_ok(src)
+        print(f"  - {what}: {'a playlist on ' + src.split('/')[2] if good else 'nothing usable'}")
+        if good:
+            print("    trying a cut from it ...")
+            if _cut(src):
+                print("    That door works: tell Claude which one, and Kick clips can use it.")
+                return False
+    print("  RESULT: no way to a Kick VOD's video from this box yet; Kick moments stay links.")
+    return False
+
+
+def main() -> int:
+    from config.settings import settings
+    print("=" * 72)
+    print("1. THE SWITCH")
+    print("=" * 72)
+    on = bool(settings.clip_fetch_enabled)
+    print(f"  CLIP_FETCH_ENABLED: {'on' if on else 'OFF'}")
+    if not on:
+        print("  Scans will keep sending timestamps until it is on. The cuts below are")
+        print("  still tried, so you know whether turning it on would work.")
+    results = []
+    if not KICK_ONLY:
+        results.append(twitch())
+    results.append(kick())
+    return 0 if all(results) else 1
 
 
 if __name__ == "__main__":

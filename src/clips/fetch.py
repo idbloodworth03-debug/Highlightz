@@ -116,8 +116,11 @@ def kick_source(clip: dict) -> str | None:
     return url
 
 
-# A Twitch VOD id is a number. It becomes the tail of one URL in one argv.
+# A Twitch VOD id is a number; a Kick VOD's is the uuid in its video list
+# (`video.uuid`, the address streamlink's Kick plugin reads). Either becomes
+# the tail of one URL in one argv.
 _VOD_ID_RE = re.compile(r"^\d{1,15}$")
+_KICK_VOD_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 # What a cut may span. A scan asks for 30-60 s; the bounds only stop a bad
 # record from asking for an hour of somebody's broadcast.
 VOD_CUT_MIN_S = 5.0
@@ -129,19 +132,21 @@ VOD_QUALITY = "720p60,720p,720p30,best"
 
 
 def vod_cut_of(clip: dict) -> tuple[str, float, float] | None:
-    """(vod_id, start, duration) when this clip is a stretch of a Twitch VOD
-    we can cut, else None. Shape-checked here so nothing loose reaches argv."""
-    if (clip.get("platform") or "twitch") != "twitch":
-        return None
+    """(vod_id, start, duration) when this clip is a stretch of a Twitch or
+    (since 2026-12-18, "make the kick vod moments real clips too") a Kick VOD
+    we can cut, else None. Shape-checked here so nothing loose reaches argv:
+    a Twitch clip must carry a Twitch id and a Kick clip a Kick one."""
+    platform = clip.get("platform") or "twitch"
     cut = clip.get("vod_cut")
-    if not isinstance(cut, dict):
+    if platform not in ("twitch", "kick") or not isinstance(cut, dict):
         return None
     vid = str(cut.get("vod_id") or "")
     try:
         start, dur = float(cut.get("start")), float(cut.get("duration"))
     except (TypeError, ValueError):
         return None
-    if not _VOD_ID_RE.match(vid) or not (start >= 0.0) or not (VOD_CUT_MIN_S <= dur <= VOD_CUT_MAX_S):
+    id_ok = (_KICK_VOD_RE if platform == "kick" else _VOD_ID_RE).match(vid)
+    if not id_ok or not (start >= 0.0) or not (VOD_CUT_MIN_S <= dur <= VOD_CUT_MAX_S):
         return None
     return vid, start, dur
 
@@ -181,8 +186,11 @@ def fetchable(clip: dict) -> bool:
         return False
     if vod_cut_of(clip) is not None:
         # A stretch of a past broadcast: the broadcaster's say is the same as
-        # for a clip of theirs. Unreadable list: refuse (see below).
+        # for a clip of theirs, on their platform's list. Unreadable list:
+        # refuse (see below).
         try:
+            if clip.get("platform") == "kick":
+                return not optout.is_opted_out(clip.get("channel") or "", "kick")
             return not optout.is_opted_out(clip.get("channel") or "")
         except Exception:
             return False
@@ -332,8 +340,15 @@ async def _run(clip_id: str, slug: str, kick_url: str | None = None):
 
 def vod_page(vod_id: str) -> str | None:
     """The VOD's page, which streamlink resolves to its playlist. Built from
-    the id, never from a stored URL."""
-    return f"https://www.twitch.tv/videos/{vod_id}" if _VOD_ID_RE.match(vod_id or "") else None
+    the id, never from a stored URL: a number is Twitch's, a uuid Kick's
+    (streamlink's Kick plugin reads kick.com/video/<uuid> through Kick's own
+    video API, with the connection settings and headers Kick expects)."""
+    vod_id = vod_id or ""
+    if _VOD_ID_RE.match(vod_id):
+        return f"https://www.twitch.tv/videos/{vod_id}"
+    if _KICK_VOD_RE.match(vod_id):
+        return f"https://kick.com/video/{vod_id}"
+    return None
 
 
 def _playlist_ok(url: str) -> bool:
@@ -415,7 +430,8 @@ async def _run_vod(clip_id: str, vod: tuple[str, float, float]):
                                   f"{settings.clip_fetch_max_mb} MB ceiling")
             os.replace(part, out)
             clip_files._forget_scan()
-            log.info("vod_cut", clip_id=clip_id, vod_id=vod_id, start=round(start, 1),
+            log.info("vod_cut", clip_id=clip_id, vod_id=vod_id,
+                     platform="kick" if _KICK_VOD_RE.match(vod_id) else "twitch", start=round(start, 1),
                      duration=round(dur, 1), size_mb=round(size / MB, 1))
             return out
         except FetchFailed as exc:

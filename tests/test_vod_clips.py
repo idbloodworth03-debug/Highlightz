@@ -287,6 +287,7 @@ def test_the_clip_window_plays_the_cut_and_cuts_it_again():
     assert "(embed && !gated && !vodFile)" in src
     assert "|| !!clip.vod_cut;" in src, "an evicted VOD clip is not cut again on open"
     assert "Cutting this clip from the VOD." in src
+    assert "{!vodRecut && fileOnly && !fileSrc && <div" in src, "two lines while a Kick clip is re-cut"
 
 
 def test_watch_on_a_scan_opens_the_clip():
@@ -325,3 +326,126 @@ def test_the_tutorial_and_the_bot_page_say_it_too():
     assert "copied from the VOD so it arrives as a clip" in src
     from src.dashboard import bot_content
     assert "arrives as its own clip" in Path(bot_content.__file__).read_text()
+
+
+# ── Kick too (owner, 2026-12-18: "make the kick vod moments real clips too") ──
+
+KUUID = "412ad091-c75e-4abc-a92b-3cf88cf35002"
+
+
+def test_a_kick_vod_is_cut_by_its_list_uuid():
+    k = {"platform": "kick", "channel": "xqc",
+         "vod_cut": {"vod_id": KUUID, "start": 5, "duration": 40}}
+    assert fetch.vod_cut_of(k) == (KUUID, 5.0, 40.0)
+    assert fetch.vod_page(KUUID) == f"https://kick.com/video/{KUUID}"
+    # each platform's own id shape, never the other's
+    assert fetch.vod_cut_of({**k, "platform": "twitch"}) is None
+    assert fetch.vod_cut_of({**k, "vod_cut": {"vod_id": "2271400100", "start": 5, "duration": 40}}) is None
+
+
+def test_streamlinks_kick_plugin_takes_that_address():
+    import streamlink
+    assert streamlink.Streamlink().resolve_url(fetch.vod_page(KUUID))[0] == "kick"
+
+
+def test_a_kick_cut_asks_kicks_opt_out_list(store, monkeypatch):
+    from src.auth import optout
+    seen = []
+    monkeypatch.setattr(optout, "is_opted_out", lambda *a, **k: seen.append(a) or False)
+    assert fetch.fetchable({"platform": "kick", "channel": "xqc",
+                            "vod_cut": {"vod_id": KUUID, "start": 5, "duration": 40}})
+    assert seen == [("xqc", "kick")]
+
+
+def test_the_kick_vod_info_carries_the_uuid_streamlink_plays():
+    from src.vod import kick_vod
+    assert kick_vod._video_uuid({"video": {"uuid": KUUID.upper()}}) == KUUID
+    assert kick_vod._video_uuid({"video": {"uuid": "../x"}}) == ""
+    assert kick_vod._video_uuid({}) == ""
+
+
+def test_a_kick_scan_sends_clips(monkeypatch):
+    from datetime import datetime, timezone
+    from src.vod import kick_vod
+    start = datetime(2026, 12, 6, 23, 39, 24, tzinfo=timezone.utc)
+    info = {"id": "01a2532b-5b00-747a-0000-000000000000", "livestream_id": "142391841",
+            "title": "big stream", "channel": "xqc", "channel_id": "668", "game": "Just Chatting",
+            "duration": 1800.0, "thumbnail_url": "https://images.kick.com/t.webp",
+            "url": "https://kick.com/xqc/videos/x", "start": start, "video_uuid": KUUID}
+    clip_video = "https://clips.kick.com/clips/7b/clip_01M99PXWS50PQ9ZXV0H3A38YX2/master.m3u8"
+
+    async def _info(slug, uuid): return info
+    async def _chat(cid, s, duration, on_progress=None): return _chat_msgs()
+    async def _clips(slug, lsid, s, duration):
+        return [{"id": "clip_01M99PXWS50PQ9ZXV0H3A38YX2", "offset": 600.0, "duration": 8.0,
+                 "view_count": 80, "title": "short one", "url": "https://kick.com/xqc",
+                 "video_url": clip_video, "thumbnail_url": ""},
+                {"id": "clip_01M99PXWS50PQ9ZXV0H3A38YX3", "offset": 1300.0, "duration": 30.0,
+                 "view_count": 60, "title": "long one", "url": "https://kick.com/xqc",
+                 "video_url": clip_video.replace("YX2", "YX3"), "thumbnail_url": ""}]
+    async def _none(*a, **k): return None
+
+    monkeypatch.setattr(kick_vod, "fetch_kick_vod_info", _info)
+    monkeypatch.setattr(kick_vod, "fetch_kick_vod_chat", _chat)
+    monkeypatch.setattr(kick_vod, "kick_vod_clips", _clips)
+    monkeypatch.setattr(A, "_load_profile", _none)
+    monkeypatch.setattr(fetch.settings, "clip_fetch_enabled", True)
+    monkeypatch.setattr(fetch, "fetchable", lambda c: True)
+    fetched = []
+
+    async def fake_fetch_clip(clip):
+        fetched.append(clip["id"])
+        return Path("/dev/null")
+
+    monkeypatch.setattr(fetch, "fetch_clip", fake_fetch_clip)
+    from src.clips import thumbs
+    monkeypatch.setattr(thumbs, "ensure", AsyncMock(return_value=None))
+    got = []
+
+    async def on_moment(m):
+        assert m["id"] in fetched
+        got.append(m)
+
+    asyncio.run(A.run_vod_analysis(info["id"], "xqc", "default", "u1", _none, on_moment,
+                                   _none, _none, platform="kick"))
+    assert got
+    for m in got:
+        assert m["platform"] == "kick" and m["thumbnail_url"] == ""
+    detected = [m for m in got if not m.get("suggested")]
+    assert detected and all(m["vod_cut"]["vod_id"] == KUUID for m in detected), \
+        "Kick's detected moments were not cut from the VOD"
+    short = next(m for m in got if m.get("clip_title") == "short one")
+    assert short["vod_cut"]["vod_id"] == KUUID and not short.get("kick_clip_id")
+    long_ = next(m for m in got if m.get("clip_title") == "long one")
+    assert long_["kick_clip_id"].endswith("YX3") and not long_.get("vod_cut")
+
+
+def _chat_msgs():
+    return _chat()
+
+
+def test_a_kick_vod_with_no_list_uuid_keeps_its_links(monkeypatch):
+    """Nothing to cut by: the moments stay links to the VOD, as before."""
+    from datetime import datetime, timezone
+    from src.vod import kick_vod
+    info = {"id": KUUID, "livestream_id": "1", "title": "t", "channel": "xqc", "channel_id": "668",
+            "game": "", "duration": 1800.0, "thumbnail_url": "", "url": "https://kick.com/xqc/videos/x",
+            "start": datetime(2026, 12, 6, tzinfo=timezone.utc), "video_uuid": ""}
+
+    async def _info(slug, uuid): return info
+    async def _chat(cid, s, duration, on_progress=None): return _chat_msgs()
+    async def _clips(*a, **k): return []
+    async def _none(*a, **k): return None
+
+    monkeypatch.setattr(kick_vod, "fetch_kick_vod_info", _info)
+    monkeypatch.setattr(kick_vod, "fetch_kick_vod_chat", _chat)
+    monkeypatch.setattr(kick_vod, "kick_vod_clips", _clips)
+    monkeypatch.setattr(A, "_load_profile", _none)
+    monkeypatch.setattr(fetch.settings, "clip_fetch_enabled", True)
+    got = []
+
+    async def on_moment(m): got.append(m)
+
+    asyncio.run(A.run_vod_analysis(KUUID, "xqc", "default", "u1", _none, on_moment,
+                                   _none, _none, platform="kick"))
+    assert got and not any(m.get("vod_cut") for m in got)

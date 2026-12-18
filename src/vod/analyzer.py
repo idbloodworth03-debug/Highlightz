@@ -776,7 +776,9 @@ async def run_vod_analysis(
     `platform="kick"` (2026-12-08): `vod_id` is the video's uuid and `channel`
     its slug (src/vod/kick_vod.py). Same scoring, same ranking and the same
     Highlights; the details, the chat, the viewer clips and the links come
-    from Kick, and there is no audio pass (Kick hands over no VOD video).
+    from Kick, and there is no audio pass. Its moments are cut from the VOD's
+    video like Twitch's (by `video_uuid`, through streamlink's Kick plugin)
+    since 2026-12-18.
     """
     kick = platform == "kick"
     try:
@@ -796,6 +798,9 @@ async def run_vod_analysis(
 
         chan      = channel or info["channel"]
         duration  = info["duration"] or 0.0
+        # What a cut of this VOD is asked for by (fetch.vod_page): Twitch's
+        # numeric id, or the uuid in Kick's video list. Empty: nothing to cut.
+        cut_id    = str(info.get("video_uuid") or "") if kick else vod_id
         thumb     = info["thumbnail_url"]
         game      = info["game"]
         vod_title = info["title"]
@@ -1133,9 +1138,10 @@ async def run_vod_analysis(
                 m["viewer_clip_views"] = vc["view_count"]
                 m["viewer_clip_url"] = vc["url"]
                 dur_vc = float(vc.get("duration") or 30.0)
-                if kick:
+                if kick and (dur_vc >= HL_OWN_CLIP_S or not cut_id):
                     _as_kick_highlight(m, vc)
-                elif dur_vc >= HL_OWN_CLIP_S:
+                    m["thumb_at"] = round(dur_vc / 2, 1)
+                elif not kick and dur_vc >= HL_OWN_CLIP_S:
                     # Long enough to carry its own context: the viewer's clip.
                     _as_highlight(m, vc, vod_id)
                     m["thumb_at"] = round(dur_vc / 2, 1)
@@ -1144,7 +1150,7 @@ async def run_vod_analysis(
                     # the lead-up and the beat after it.
                     _mark_highlight(m, vc)
                     start, length = _highlight_window(off, dur_vc, duration)
-                    m["vod_cut"] = {"vod_id": vod_id, "start": start, "duration": length}
+                    m["vod_cut"] = {"vod_id": cut_id, "start": start, "duration": length}
                     m["thumb_at"] = round(min(length, max(0.0, off + dur_vc - start)), 1)
                 taken_v.append(off)
                 merged += 1
@@ -1207,9 +1213,10 @@ async def run_vod_analysis(
             m["excitement_duration_seconds"] = excitement_secs
             m["end_timestamp"]            = _fmt_offset(m["end_offset_seconds"])
 
-        # Each detected Twitch moment's clip: where to cut it from the VOD.
-        # (Highlights got theirs above; Kick hands over no VOD video.)
-        if not kick:
+        # Each detected moment's clip: where to cut it from the VOD.
+        # (Highlights got theirs above.) Kick too since 2026-12-18 ("make
+        # the kick vod moments real clips too"), by its video's uuid.
+        if cut_id:
             for m in moments:
                 if m.get("suggested"):
                     continue
@@ -1218,7 +1225,7 @@ async def run_vod_analysis(
                 start, length = _detected_window(trig, peak,
                                                  float(m.get("end_offset_seconds") or 0.0),
                                                  duration, lag=CHAT_LAG)
-                m["vod_cut"] = {"vod_id": vod_id, "start": start, "duration": length}
+                m["vod_cut"] = {"vod_id": cut_id, "start": start, "duration": length}
                 m["thumb_at"] = round(min(length, max(0.0, peak - CHAT_LAG - start)), 1)
 
         # Emit only the survivors (chronological), now fully annotated, and

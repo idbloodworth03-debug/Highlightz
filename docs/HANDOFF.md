@@ -13989,3 +13989,25 @@ Twitch scan's moments arrive as their own clips (30 s to a minute with the
 build-up, picture from the clip) and Kick's link to the VOD; with it off,
 the old timestamp wording comes back. The tutorial's "Do you record my
 stream?" now mentions the stretch copied from a scanned VOD.
+
+### Kick VOD moments cut too (2026-12-18)
+
+Owner: "make the kick vod moments real clips too". The 2026-12-08 probe
+found no Kick VOD video, but it only asked two doors with aiohttp: the list
+row's `source` (empty) and `api/v1/video/<uuid>` (405). streamlink 8.4.0 (the
+pinned version) has a Kick plugin that reads that same API through its own
+TLS adapter and Chromium-style headers (and solves Kick's JS challenge with
+a browser when one is installed), so Kick cuts go through it exactly like
+Twitch's: `vod_cut.vod_id` is the list row's `video.uuid`
+(`kick_vod.fetch_kick_vod_info` now returns it as `video_uuid`; it is not the
+v7 id some page addresses carry), `fetch.vod_page` builds
+`https://kick.com/video/<uuid>`, Kick's opt-out list is asked. Short Kick
+viewer clips are cut again with context; 25 s and longer stay the viewer's
+clip. With no `video_uuid`, or a refused cut, moments stay links as before.
+
+**Not proven on prod when pushed.** `scripts/vod_clip_check.py --kick` does
+one real Kick cut; if streamlink is refused it tries the other doors (the
+API asked directly, the list's `source`) and says which works. The public
+copy (landing, FAQ, clipping-bot page, tutorial) still says Kick moments
+link to the VOD; change it once that check passes. The dashboard's
+How-it-works text is already platform-neutral.
