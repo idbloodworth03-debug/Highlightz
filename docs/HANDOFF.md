@@ -14190,3 +14190,16 @@ posting text (AI voice disclosed).
 - **Sound**: synthesized lo-fi bed 17-18 dB under the voice, a click per tap,
   typing ticks, a riser while the score climbs. -14.0 LUFS, -2.0 dBTP.
   Speech-to-text read every line back.
+
+### Kick Highlights stopped around 15 December (found 2026-12-19)
+
+The server's check: Kick Highlights 2,424 in the week before, none in the
+last 24 h, the newest 95 h old, while Twitch Highlights kept arriving (410 in
+24 h). `kick.com/api/v2/channels/<slug>/clips` still answers 200 but lists
+no clips for busy live channels (drb7h, n3on, absi, cuffem) and only years-old
+ones for jasontheween; one watched channel answers 404. The list and the
+video download both still work for those old clips, which is why the check's
+first verdict wrongly said "work": it now needs a clip from the last 24 hours.
+Kick moved its VODs to web.kick.com on 18 December; the clips have likely
+moved too. `scripts/kick_clips_probe.py` (read only) asks each candidate
+address from prod; the fix waits for its answer.

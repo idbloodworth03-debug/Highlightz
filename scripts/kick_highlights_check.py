@@ -130,7 +130,7 @@ def journal() -> None:
 
 async def ask_kick(watched: list[str]) -> dict:
     from src.ingestion.platform import kick as k
-    seen = {"asked": 0, "ok": 0, "clips": 0, "accepted": 0, "fresh": 0, "reasons": {}, "statuses": {}, "sample": None}
+    seen = {"asked": 0, "ok": 0, "clips": 0, "accepted": 0, "fresh": 0, "reasons": {}, "statuses": {}, "sample": None, "day": 0}
     try:
         chans = list(watched)
         try:
@@ -166,6 +166,9 @@ async def ask_kick(watched: list[str]) -> dict:
             newest = _age(raw[0].get("created_at")) if raw else "-"
             fresh = sum(1 for c in raw if (_mins(c.get("created_at")) or 1e9) <= 30)
             seen["fresh"] += fresh
+            # Fresh, not just present: on 2026-12-19 this list answered with
+            # years-old clips and the old check called that working.
+            seen["day"] += sum(1 for c in raw if (_mins(c.get("created_at")) or 1e9) <= 1440)
             print(f"  {slug}: HTTP 200, {len(raw)} clips listed, {len(rows)} pass the check, "
                   f"newest {newest} old, {fresh} from the last 30 min")
             for c in raw:
@@ -238,6 +241,10 @@ def main() -> int:
     elif seen["clips"] and seen["accepted"] == 0:
         print(f"RESULT: Kick answers, but every clip is refused by our check ({seen['reasons']}). "
               "Kick changed its clip format. Paste this to Claude.")
+    elif seen["day"] == 0:
+        print("RESULT: NOT WORKING. Kick's clips list answers, but nothing in it is from the last 24 hours, even for "
+              "busy live channels. Kick has moved its clips. Run venv/bin/python scripts/kick_clips_probe.py and "
+              "paste it to Claude.")
     elif got != "ok":
         print(f"RESULT: Kick's list works, but the clip video could not be fetched ({got[:120]}). "
               "Highlights would arrive without a video. Paste this to Claude.")
