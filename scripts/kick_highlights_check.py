@@ -17,6 +17,10 @@ API on this same day, so every step is checked here, on the box that polls:
      Kick channels first, then busy live ones: the HTTP status, how many
      clips, how many pass the shape check, how old the newest is, and for a
      refused clip which check refused it (ids and links shown masked).
+  5. One accepted clip's video, copied with the exact command a Kick
+     Highlight's video is fetched with (fetch._argv) into a TEMPORARY folder,
+     never the clip store: its length and size are printed, then it is
+     deleted. A pass here means the whole path works on this server.
 
 Reads only. Changes nothing on the server, and prints no account names.
 """
@@ -126,7 +130,7 @@ def journal() -> None:
 
 async def ask_kick(watched: list[str]) -> dict:
     from src.ingestion.platform import kick as k
-    seen = {"asked": 0, "ok": 0, "clips": 0, "accepted": 0, "fresh": 0, "reasons": {}, "statuses": {}}
+    seen = {"asked": 0, "ok": 0, "clips": 0, "accepted": 0, "fresh": 0, "reasons": {}, "statuses": {}, "sample": None}
     try:
         chans = list(watched)
         try:
@@ -157,6 +161,8 @@ async def ask_kick(watched: list[str]) -> dict:
             rows = [r for r in (k._clip_row(c, slug) for c in raw) if r]
             seen["clips"] += len(raw)
             seen["accepted"] += len(rows)
+            if rows and not seen["sample"]:
+                seen["sample"] = (slug, rows[0]["embed_url"])
             newest = _age(raw[0].get("created_at")) if raw else "-"
             fresh = sum(1 for c in raw if (_mins(c.get("created_at")) or 1e9) <= 30)
             seen["fresh"] += fresh
@@ -178,6 +184,32 @@ async def ask_kick(watched: list[str]) -> dict:
             pass
 
 
+def fetch_one(sample) -> str:
+    """Copy one Kick clip's video the way a Highlight's is fetched. Returns
+    "ok" or why not."""
+    import tempfile
+    from config.settings import settings
+    from src.clips import fetch
+    slug, url = sample
+    with tempfile.TemporaryDirectory() as tmp:
+        part = pathlib.Path(tmp) / "clip.mp4"
+        t = time.time()
+        try:
+            r = subprocess.run(fetch._argv(url, part, True), capture_output=True, text=True,
+                               timeout=settings.clip_fetch_timeout_s)
+        except subprocess.TimeoutExpired:
+            return f"timed out after {settings.clip_fetch_timeout_s} s"
+        took = time.time() - t
+        if r.returncode != 0 or not part.is_file() or part.stat().st_size == 0:
+            return f"ffmpeg exited {r.returncode}: " + ((r.stderr or "").strip()[-300:] or "(no output)")
+        p = subprocess.run([getattr(settings, "ffprobe_path", "ffprobe"), "-v", "error", "-show_entries",
+                            "format=duration:stream=codec_type,width,height", "-of", "compact", str(part)],
+                           capture_output=True, text=True, timeout=60)
+        info = " ".join(ln for ln in p.stdout.splitlines() if ln)
+        print(f"  {slug}: copied in {took:.1f} s, {part.stat().st_size / 1e6:.1f} MB ({info})")
+        return "ok"
+
+
 def main() -> int:
     from src.clips import fetch
     print("1. The switch")
@@ -193,6 +225,11 @@ def main() -> int:
     print("4. Kick's clips list, asked the way the poller asks")
     seen = asyncio.run(ask_kick(watched))
     print()
+    print("5. One clip's video, fetched the way a Highlight's is")
+    got = fetch_one(seen["sample"]) if seen["sample"] else "no clip passed the check, so none was tried"
+    if got != "ok":
+        print(f"  not fetched: {got}")
+    print()
     if not on:
         print("RESULT: Kick Highlights are off because CLIP_FETCH_ENABLED is off. Nothing is broken; it is switched off.")
     elif seen["ok"] == 0:
@@ -201,11 +238,15 @@ def main() -> int:
     elif seen["clips"] and seen["accepted"] == 0:
         print(f"RESULT: Kick answers, but every clip is refused by our check ({seen['reasons']}). "
               "Kick changed its clip format. Paste this to Claude.")
+    elif got != "ok":
+        print(f"RESULT: Kick's list works, but the clip video could not be fetched ({got[:120]}). "
+              "Highlights would arrive without a video. Paste this to Claude.")
     elif not watched:
         print("RESULT: Kick's list works, but no account is watching a Kick channel, so there is nothing to deliver.")
     else:
-        print("RESULT: Kick's list works and clips pass the check. If none arrive, the problem is after the list "
-              "(the channel must be live, and a clip lands about 3 minutes after it is first seen). Paste this to Claude.")
+        print("RESULT: Kick Highlights work on this server: the list answers, clips pass the check and the video "
+              "copies. If none show up, the Kick channel was not live (a Highlight lands about 3 minutes after someone "
+              "clips it, only while the channel is live). Paste this to Claude.")
     return 0
 
 
