@@ -453,6 +453,17 @@ async def top_streams() -> list[dict]:
 # dismissals, and the video URL becomes an ffmpeg argument.
 
 KICK_SITE_CLIPS = "https://kick.com/api/v2/channels/{slug}/clips"
+# KICK MOVED ITS CLIPS (found 2026-12-19). Kick Highlights stopped arriving
+# about 15 December: the address above still answers 200 but lists no clips
+# for busy live channels (and only years-old ones for others). The server's
+# probe (scripts/kick_clips_probe.py) asked every candidate from production:
+# this one, by the channel's numeric id, listed twenty clips from the last
+# minutes on all four live channels asked, with the video at `playback_url`
+# and the count at `views_count`. Its sibling /api/v1/clips?channel_id=
+# returned the same site-wide clips for every channel and is NOT used.
+# The old address stays as the fallback, so a hiccup here is no worse than
+# before.
+KICK_WEB_CLIPS = "https://web.kick.com/api/v1/channels/{cid}/clips"
 CLIP_ID_RE = re.compile(r"^clip_[A-Za-z0-9]{10,40}$")
 CLIP_VIDEO_RE = re.compile(
     r"^https://clips\.kick\.com/clips/[A-Za-z0-9_-]{1,16}/clip_[A-Za-z0-9]{10,40}"
@@ -477,7 +488,9 @@ def _clip_ts(raw) -> str:
 def _clip_row(c: dict, slug: str) -> dict | None:
     """One Kick clip as the row the suggestion buffer takes (Helix's names)."""
     cid = str(c.get("id") or "")
-    video = str(c.get("video_url") or c.get("clip_url") or "")
+    # playback_url on Kick's newer clips API (2026-12-19), video_url /
+    # clip_url on the old one.
+    video = str(c.get("playback_url") or c.get("video_url") or c.get("clip_url") or "")
     ts = _clip_ts(c.get("created_at"))
     if not CLIP_ID_RE.match(cid) or not clip_video_ok(video) or not ts:
         return None
@@ -502,8 +515,90 @@ def _clip_row(c: dict, slug: str) -> dict | None:
         "embed_url": video,
         "thumbnail_url": thumb if thumb.startswith("https://") else "",
         "duration": float(c.get("duration") or 30.0),
-        "view_count": int(c.get("views") or c.get("view_count") or 0),
+        "view_count": int(c.get("views_count") or c.get("views") or c.get("view_count") or 0),
     }
+
+
+# Only clips made in the last KICK_CLIP_WINDOW_S become Highlights, as the
+# Twitch side asks Helix only for the last 7 minutes (viewer_clips
+# ._WINDOW_SECS). Kick's list is a channel's newest twenty whatever their age,
+# so on a quiet channel they can be hours or days old; without this the first
+# poll after a restart would hand people stale moments as new. Wider than
+# Twitch's because Kick's listing delay is unmeasured (the server's probe saw
+# clips listed within minutes of being made).
+KICK_CLIP_WINDOW_S = 900.0
+
+
+def recent_only(rows: list[dict], now: float | None = None,
+                window: float = KICK_CLIP_WINDOW_S) -> list[dict]:
+    """The rows whose clip was made in the last `window` seconds."""
+    import calendar
+    now = time.time() if now is None else now
+    out = []
+    for r in rows or []:
+        try:
+            t = calendar.timegm(time.strptime(r.get("created_at", ""), "%Y-%m-%dT%H:%M:%SZ"))
+        except (TypeError, ValueError):
+            continue
+        if now - window <= t <= now + 120:
+            out.append(r)
+    return out
+
+
+# slug -> Kick's numeric channel id, for the newer clips address. A channel's
+# id never changes, so it is asked for once per process.
+_CHANNEL_IDS: dict[str, str] = {}
+
+
+async def _channel_id(slug: str) -> str:
+    """The channel's numeric id from the site's channel endpoint, or ""."""
+    if slug in _CHANNEL_IDS:
+        return _CHANNEL_IDS[slug]
+    try:
+        status, body = await _client()._get_json(KICK_SITE_API.format(slug=slug),
+                                                 headers=_BROWSER_HEADERS)
+    except Exception as exc:
+        log.info("kick_channel_id_failed", channel=slug, error=str(exc)[:120])
+        return ""
+    cid = str((body or {}).get("id") or "") if isinstance(body, dict) else ""
+    if status != 200 or not cid.isdigit():
+        return ""
+    _CHANNEL_IDS[slug] = cid
+    return cid
+
+
+def _clip_list(body) -> list | None:
+    """The clips in either address's answer: {"clips": [...]},
+    {"clips": {"data": [...]}}, {"data": [...]} or {"data": {"clips": [...]}}."""
+    if not isinstance(body, dict):
+        return None
+    for key in ("clips", "data"):
+        v = body.get(key)
+        if isinstance(v, dict):
+            v = v.get("clips") if isinstance(v.get("clips"), list) else v.get("data")
+        if isinstance(v, list):
+            return v
+    return None
+
+
+async def fetch_clip_list(slug: str) -> tuple[int, list | None, str]:
+    """(HTTP status, Kick's raw clip objects or None, which address answered)
+    for a channel: Kick's newer clips API first, the old site address if that
+    fails. The check script reads this too, so it tests what the poller does."""
+    cid = await _channel_id(slug)
+    if cid:
+        try:
+            status, body = await _client()._get_json(KICK_WEB_CLIPS.format(cid=cid),
+                                                     headers=_BROWSER_HEADERS)
+            raw = _clip_list(body) if status == 200 else None
+            if raw is not None:
+                return status, raw, "web"
+            log.info("kick_web_clips_unusable", channel=slug, status=status)
+        except Exception as exc:
+            log.info("kick_web_clips_failed", channel=slug, error=str(exc)[:120])
+    status, body = await _client()._get_json(KICK_SITE_CLIPS.format(slug=slug),
+                                             headers=_BROWSER_HEADERS)
+    return status, (_clip_list(body) if status == 200 else None), "site"
 
 
 async def recent_clips(slug: str) -> list[dict] | None:
@@ -513,14 +608,8 @@ async def recent_clips(slug: str) -> list[dict] | None:
     slug = (slug or "").strip().lower()
     if not _SLUG_OK_RE.match(slug):
         return None
-    status, body = await _client()._get_json(KICK_SITE_CLIPS.format(slug=slug),
-                                             headers=_BROWSER_HEADERS)
-    if status != 200 or not isinstance(body, dict):
+    status, raw, _src = await fetch_clip_list(slug)
+    if raw is None:
         log.info("kick_clips_unusable", channel=slug, status=status)
-        return None
-    raw = body.get("clips")
-    if isinstance(raw, dict):
-        raw = raw.get("data")
-    if not isinstance(raw, list):
         return None
     return [r for r in (_clip_row(c, slug) for c in raw if isinstance(c, dict)) if r]

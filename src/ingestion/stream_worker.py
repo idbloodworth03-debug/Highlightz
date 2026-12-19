@@ -672,7 +672,9 @@ class StreamWorker:
         buf = suggested_clips.buffer_for(chan, platform="kick")
         try:
             from src.ingestion.platform import kick
-            rows = await kick.recent_clips(chan)
+            # Fresh clips only (kick.recent_only): Kick's list is the newest
+            # twenty whatever their age.
+            rows = kick.recent_only(await kick.recent_clips(chan) or [])
             if rows:
                 buf.offer(rows, set(), set())
         except Exception as exc:

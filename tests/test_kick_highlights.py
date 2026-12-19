@@ -76,18 +76,89 @@ def test_rows_that_do_not_fit_are_dropped(over, why):
     assert kick._clip_row(_kick_clip(**over), "coringa") is None, why
 
 
-def test_recent_clips_reads_the_site_endpoint(monkeypatch):
-    seen = []
+# The clip as Kick's newer clips API returns it (seen from production,
+# 2026-12-19): the video at playback_url, the count at views_count.
+def _web_clip(**over):
+    c = {"id": CID, "title": "Rey Forzando", "views_count": 512, "duration": 29,
+         "created_at": "2026-12-19T23:34:18.607051Z", "started_at": "2026-12-19T23:33:49Z",
+         "playback_url": VIDEO, "is_mature": False,
+         "thumbnail_url": f"https://clips.kick.com/clips/7b/{CID}/thumbnail.webp",
+         "category": {"id": 15, "name": "Just Chatting"},
+         "channel": {"id": 668, "username": "Coringa", "slug": "coringa"},
+         "creator": {"id": 117467500, "username": "someone", "slug": "someone"}}
+    c.update(over)
+    return c
 
-    class _P:
-        async def _get_json(self, url, headers=None, params=None):
-            seen.append((url, headers))
-            return 200, {"clips": [_kick_clip(), _kick_clip(id="bad")]}
-    monkeypatch.setattr(kick, "_client", lambda: _P())
+
+def test_a_clip_from_kicks_newer_api_becomes_a_buffer_row():
+    row = kick._clip_row(_web_clip(), "coringa")
+    assert row["embed_url"] == VIDEO and row["view_count"] == 512
+    assert row["created_at"] == "2026-12-19T23:34:18Z" and row["id"] == CID
+
+
+class _Kick:
+    """Kick's site and newer API, as the poller's client sees them."""
+    def __init__(self, web=(200, None), site=(200, {"clips": []}), channel=(200, {"id": 668})):
+        self.web, self.site, self.channel, self.seen = web, site, channel, []
+
+    async def _get_json(self, url, headers=None, params=None):
+        self.seen.append((url, headers))
+        if url.startswith("https://web.kick.com/"):
+            return self.web
+        if url.endswith("/clips"):
+            return self.site
+        return self.channel
+
+
+@pytest.mark.parametrize("body", [
+    {"clips": None}, {"data": None}, {"data": {"clips": None}}, {"clips": {"data": None}},
+])
+def test_recent_clips_reads_kicks_newer_clips_api_by_channel_id(monkeypatch, body):
+    for k, v in body.items():
+        if v is None:
+            body[k] = [_web_clip(), _web_clip(id="bad")]
+        else:
+            v[next(iter(v))] = [_web_clip(), _web_clip(id="bad")]
+    p = _Kick(web=(200, body))
+    monkeypatch.setattr(kick, "_client", lambda: p)
+    monkeypatch.setattr(kick, "_CHANNEL_IDS", {})
     rows = asyncio.run(kick.recent_clips("Coringa"))
     assert [r["id"] for r in rows] == [CID]
-    assert seen[0][0] == "https://kick.com/api/v2/channels/coringa/clips"
-    assert seen[0][1] is kick._BROWSER_HEADERS
+    urls = [u for u, _ in p.seen]
+    assert urls == ["https://kick.com/api/v2/channels/coringa",
+                    "https://web.kick.com/api/v1/channels/668/clips"]
+    assert all(h is kick._BROWSER_HEADERS for _, h in p.seen)
+
+
+def test_the_channel_id_is_asked_for_once(monkeypatch):
+    p = _Kick(web=(200, {"clips": [_web_clip()]}))
+    monkeypatch.setattr(kick, "_client", lambda: p)
+    monkeypatch.setattr(kick, "_CHANNEL_IDS", {})
+    asyncio.run(kick.recent_clips("coringa")); asyncio.run(kick.recent_clips("coringa"))
+    assert sum(1 for u, _ in p.seen if u == "https://kick.com/api/v2/channels/coringa") == 1
+
+
+def test_the_site_wide_clip_feed_is_never_read():
+    """/api/v1/clips?channel_id= answered the same clips for every channel."""
+    import src.ingestion.platform.kick as mod
+    code = [ln for ln in inspect.getsource(mod).splitlines() if not ln.strip().startswith("#")]
+    assert not any("clips?channel_id" in ln for ln in code)
+    assert mod.KICK_WEB_CLIPS == "https://web.kick.com/api/v1/channels/{cid}/clips"
+
+
+def test_when_the_newer_api_fails_the_old_address_is_asked(monkeypatch):
+    p = _Kick(web=(500, None), site=(200, {"clips": [_kick_clip()]}))
+    monkeypatch.setattr(kick, "_client", lambda: p)
+    monkeypatch.setattr(kick, "_CHANNEL_IDS", {})
+    rows = asyncio.run(kick.recent_clips("coringa"))
+    assert [r["id"] for r in rows] == [CID]
+    assert p.seen[-1][0] == "https://kick.com/api/v2/channels/coringa/clips"
+    # No channel id at all: straight to the old address.
+    p2 = _Kick(channel=(404, {"message": "not found"}), site=(200, {"clips": [_kick_clip()]}))
+    monkeypatch.setattr(kick, "_client", lambda: p2)
+    monkeypatch.setattr(kick, "_CHANNEL_IDS", {})
+    assert [r["id"] for r in asyncio.run(kick.recent_clips("coringa"))] == [CID]
+    assert not any(u.startswith("https://web.kick.com/") for u, _ in p2.seen)
 
 
 def test_recent_clips_says_none_when_kick_does_not_answer(monkeypatch):
@@ -95,6 +166,7 @@ def test_recent_clips_says_none_when_kick_does_not_answer(monkeypatch):
         async def _get_json(self, url, headers=None, params=None):
             return 403, None
     monkeypatch.setattr(kick, "_client", lambda: _P())
+    monkeypatch.setattr(kick, "_CHANNEL_IDS", {})
     assert asyncio.run(kick.recent_clips("coringa")) is None
     assert asyncio.run(kick.recent_clips("../x")) is None
 
@@ -182,7 +254,8 @@ def _poll(monkeypatch, enabled=True, opted_out=False, rows=None):
 
     async def _recent(slug):
         asked.append(slug)
-        return rows if rows is not None else [kick._clip_row(_kick_clip(), "coringa")]
+        fresh = time.strftime("%Y-%m-%dT%H:%M:%S.000000Z", time.gmtime(time.time() - 60))
+        return rows if rows is not None else [kick._clip_row(_kick_clip(created_at=fresh), "coringa")]
     monkeypatch.setattr(kick, "recent_clips", _recent)
     w = _KickWorker()
     asyncio.run(sw.StreamWorker._record_kick_clips(w))
@@ -198,6 +271,26 @@ def test_the_kick_poll_offers_rows_to_the_kick_buffer(monkeypatch):
     # Its own clock: a Twitch channel of the same name is still due.
     assert not viewer_clips.due("kick:coringa") and viewer_clips.due("coringa")
     sc.reset()
+
+
+def test_only_fresh_kick_clips_become_highlights(monkeypatch):
+    """Kick lists a channel's newest twenty whatever their age; an hours-old
+    clip must not arrive as a new Highlight (Twitch asks for 7 minutes)."""
+    from src.trigger import suggested_clips as sc
+    old = kick._clip_row(_kick_clip(), "coringa")                 # 8 December
+    w, asked = _poll(monkeypatch, rows=[old])
+    assert asked == ["coringa"] and CID not in w.landed[0]._pending
+    sc.reset()
+
+
+def test_recent_only_keeps_the_last_fifteen_minutes():
+    now = 1_800_000_000.0
+    at = lambda s: {"created_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now - s))}
+    rows = [at(30), at(899), at(901), at(86400), {"created_at": "bad"}, {}]
+    assert kick.recent_only(rows, now=now) == [rows[0], rows[1]]
+    assert kick.KICK_CLIP_WINDOW_S == 900.0
+    from src.ingestion import stream_worker as sw
+    assert "kick.recent_only(await kick.recent_clips(chan)" in inspect.getsource(sw.StreamWorker._record_kick_clips)
 
 
 @pytest.mark.parametrize("kw, why", [

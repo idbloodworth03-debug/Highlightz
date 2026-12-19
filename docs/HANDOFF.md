@@ -14203,3 +14203,26 @@ first verdict wrongly said "work": it now needs a clip from the last 24 hours.
 Kick moved its VODs to web.kick.com on 18 December; the clips have likely
 moved too. `scripts/kick_clips_probe.py` (read only) asks each candidate
 address from prod; the fix waits for its answer.
+
+### Kick Highlights fixed: Kick's newer clips API (2026-12-19)
+
+`scripts/kick_clips_probe.py` on prod, four busy live channels:
+`https://web.kick.com/api/v1/channels/<channel id>/clips` listed twenty clips
+each, the newest minutes old; the old address listed none; `/api/v1/clips?
+channel_id=` returned the same site-wide clips for every channel (not used).
+- `kick.fetch_clip_list(slug)`: the channel's numeric id from
+  `kick.com/api/v2/channels/<slug>` (asked once per process, `_CHANNEL_IDS`),
+  then the newer address; the old one only if that fails. `recent_clips`
+  and the check script both read it.
+- `_clip_row` takes `playback_url` (newer) or `video_url`/`clip_url` (old),
+  and `views_count`. The clip id, the clips.kick.com playlist shape and the
+  UTC time are unchanged, so the video fetch is the same.
+- **Fresh clips only** (`kick.recent_only`, `KICK_CLIP_WINDOW_S` 900 s):
+  Kick's list is the newest twenty whatever their age, and nothing upstream
+  filtered by age (Twitch asks Helix for the last 7 minutes). Without this the
+  first poll after a restart would land hours-old clips as new Highlights.
+- Blast radius: the Kick clip poll only. It cannot reduce Kick Highlights:
+  the old address returns nothing for live channels, and it stays the
+  fallback. Verify after deploy with `scripts/kick_highlights_check.py`
+  ("from the web address", RESULT working) and new Kick Highlights in Clip
+  Review within a few minutes of a watched Kick channel being clipped live.

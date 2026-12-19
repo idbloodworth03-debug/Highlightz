@@ -13,7 +13,7 @@ API on this same day, so every step is checked here, on the box that polls:
      7 days (Twitch's beside them for comparison), and which Kick channels
      are being watched.
   3. The poller's own log lines in the last 24 h (`kick_clips_unusable`).
-  4. Kick's clips list, asked exactly as the poller asks, for the watched
+  4. Kick's clips list, asked exactly as the poller asks (kick.fetch_clip_list), for the watched
      Kick channels first, then busy live ones: the HTTP status, how many
      clips, how many pass the shape check, how old the newest is, and for a
      refused clip which check refused it (ids and links shown masked).
@@ -62,7 +62,7 @@ def _why_refused(c: dict, slug: str) -> str:
     """Which of _clip_row's checks a clip fails, in its order."""
     from src.ingestion.platform import kick as k
     cid = str(c.get("id") or "")
-    video = str(c.get("video_url") or c.get("clip_url") or "")
+    video = str(c.get("playback_url") or c.get("video_url") or c.get("clip_url") or "")
     if not k.CLIP_ID_RE.match(cid):
         return f"id shape: {_mask(cid) or '(none)'} (expected clip_ + 10 to 40 letters/digits)"
     if not k.clip_video_ok(video):
@@ -142,19 +142,14 @@ async def ask_kick(watched: list[str]) -> dict:
         for slug in chans[:MAX_CHANNELS]:
             seen["asked"] += 1
             try:
-                st, body = await k._client()._get_json(k.KICK_SITE_CLIPS.format(slug=slug),
-                                                       headers=k._BROWSER_HEADERS)
+                st, raw, src = await k.fetch_clip_list(slug)   # exactly what the poller asks
             except Exception as exc:
                 print(f"  {slug}: request failed ({type(exc).__name__}: {exc})")
                 seen["statuses"]["error"] = seen["statuses"].get("error", 0) + 1
                 continue
             seen["statuses"][str(st)] = seen["statuses"].get(str(st), 0) + 1
-            raw = body.get("clips") if isinstance(body, dict) else None
-            if isinstance(raw, dict):
-                raw = raw.get("data")
-            if st != 200 or not isinstance(raw, list):
-                keys = sorted(body.keys())[:8] if isinstance(body, dict) else type(body).__name__
-                print(f"  {slug}: HTTP {st}, no clip list (answer: {keys})")
+            if raw is None:
+                print(f"  {slug}: HTTP {st}, no clip list (from the {src} address)")
                 continue
             seen["ok"] += 1
             raw = [c for c in raw if isinstance(c, dict)]
@@ -169,7 +164,7 @@ async def ask_kick(watched: list[str]) -> dict:
             # Fresh, not just present: on 2026-12-19 this list answered with
             # years-old clips and the old check called that working.
             seen["day"] += sum(1 for c in raw if (_mins(c.get("created_at")) or 1e9) <= 1440)
-            print(f"  {slug}: HTTP 200, {len(raw)} clips listed, {len(rows)} pass the check, "
+            print(f"  {slug}: HTTP 200 from the {src} address, {len(raw)} clips listed, {len(rows)} pass the check, "
                   f"newest {newest} old, {fresh} from the last 30 min")
             for c in raw:
                 why = _why_refused(c, slug)
