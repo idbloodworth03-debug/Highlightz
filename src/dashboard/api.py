@@ -10865,6 +10865,23 @@ _USAGE_GROUPS = (
     ("silent",  "Silent",         "Not seen for more than 30 days."),
 )
 _USAGE_ROWS_MAX = 3000
+# "Signed up and not used it since" (owner, 2026-12-21: "grab every email ...
+# specifically for users who signed up and have not used it since"). Whatever
+# an account did on its first day is trying it out, not using it; a new
+# account gets a few days before it counts.
+_UNUSED_FIRST_DAY_S = 86400
+_UNUSED_GRACE_S = 3 * 86400
+
+
+def _unused_since_signup(now: float, joined: float, did_at: float) -> bool:
+    """Signed up and has done nothing since its first day (or nothing at all),
+    and joined long enough ago to have had the chance. Visits do not count:
+    a tab left open is not use. Pure, for tests."""
+    if not joined:
+        return not did_at
+    if now - joined < _UNUSED_GRACE_S:
+        return False
+    return not did_at or did_at - joined <= _UNUSED_FIRST_DAY_S
 
 
 def _usage_group(now: float, did_at: float, seen: float, ever: bool) -> str:
@@ -10939,6 +10956,7 @@ async def admin_usage(request: Request):
             "approved_30d": approved_30.get(uid, 0), "waiting": waiting.get(uid, 0),
             "channels": listed.get(uid, 0),
             "group": _usage_group(now, did_at, seen, ever),
+            "unused": _unused_since_signup(now, float(u.get("created_at") or 0), did_at),
         })
     order = {k: i for i, (k, _, _) in enumerate(_USAGE_GROUPS)}
     rows.sort(key=lambda r: (order[r["group"]], 0 if r["paying"] else 1,
@@ -10947,8 +10965,20 @@ async def admin_usage(request: Request):
     for r in rows:
         counts[r["group"]]["all"] += 1
         counts[r["group"]]["paying"] += 1 if r["paying"] else 0
+    # Every one of them, not only the rows sent: the button copies them all.
+    unused = [r for r in rows if r["unused"]]
+    unused_emails: list[str] = []
+    seen_emails: set[str] = set()
+    for r in sorted(unused, key=lambda r: -(r["joined"] or 0)):
+        e = r["email"].strip()
+        if e and e.lower() not in seen_emails:
+            seen_emails.add(e.lower())
+            unused_emails.append(e)
     return {"groups": [{"key": k, "label": lab, "help": h} for k, lab, h in _USAGE_GROUPS],
             "counts": counts, "total": len(rows), "since": usage_log.since(), "now": now,
+            "unused": {"all": len(unused), "paying": sum(1 for r in unused if r["paying"]),
+                       "no_email": sum(1 for r in unused if not r["email"].strip())},
+            "unused_emails": unused_emails,
             "rows": rows[:_USAGE_ROWS_MAX], "more": max(0, len(rows) - _USAGE_ROWS_MAX)}
 
 
@@ -19776,6 +19806,7 @@ ADMIN_HTML = """<!DOCTYPE html>
         <input type="checkbox" id="us-paying"> Paying only</label>
       <input class="field" id="us-filter" placeholder="Filter by name or email">
       <button class="btn" id="us-copy">Copy emails</button>
+      <button class="btn btn-key" id="us-unused" title="Every account that did nothing after its first day, or nothing at all, and joined at least 3 days ago. Visits do not count. Ignores the filters above.">Copy emails: signed up, not used since</button>
     </div>
     <div class="tw"><div id="us-wrap" class="loading">Loading&hellip;</div></div>
   </div>
@@ -20194,6 +20225,8 @@ async function loadUsage(){
     + n0((c.using || {}).all) + ' using it · ' + n0((c.quiet || {}).all + (c.silent || {}).all) + ' gone quiet or silent';
   document.getElementById('us-since').textContent = d.since
     ? 'Actions are counted from ' + fmt(d.since) + '; before that, only approved clips and visits are known.' : '';
+  document.getElementById('us-unused').textContent = 'Copy emails: signed up, not used since ('
+    + n0((d.unused_emails || []).length) + ')';
   renderUsage();
 }
 
@@ -20207,7 +20240,7 @@ function usRows(){
   const paying = document.getElementById('us-paying').checked;
   const q = US_Q.trim().toLowerCase();
   return (US_DATA.rows || []).filter(r =>
-    (US_GROUP === 'all' || r.group === US_GROUP)
+    (US_GROUP === 'all' || (US_GROUP === 'unused' ? r.unused : r.group === US_GROUP))
     && (!paying || r.paying)
     && (!q || ((r.name || '') + ' ' + (r.email || '')).toLowerCase().indexOf(q) >= 0));
 }
@@ -20217,9 +20250,13 @@ function renderUsage(){
   const c = US_DATA.counts || {};
   const chip = (key, label, n, help) => '<button class="chip' + (US_GROUP === key ? ' on' : '') + '" data-g="' + key + '"'
     + (help ? ' title="' + esc(help) + '"' : '') + '>' + esc(label) + ' ' + n0(n) + '</button>';
+  const un = US_DATA.unused || {};
   document.getElementById('us-groups').innerHTML = chip('all', 'All', US_DATA.total, '')
     + (US_DATA.groups || []).map(g => chip(g.key, g.label, (c[g.key] || {}).all,
-        g.help + ' ' + n0((c[g.key] || {}).paying) + ' paying.')).join('');
+        g.help + ' ' + n0((c[g.key] || {}).paying) + ' paying.')).join('')
+    + chip('unused', 'Not used since sign-up', un.all,
+        'Did nothing after their first day, or nothing at all; joined at least 3 days ago. '
+        + n0(un.paying) + ' paying.');
   const rows = usRows();
   const wrap = document.getElementById('us-wrap');
   if(!rows.length){
@@ -20258,6 +20295,20 @@ document.getElementById('us-copy').addEventListener('click', async () => {
   if(!emails.length){ toast('Nobody shown has an email on file.', false); return; }
   try { await navigator.clipboard.writeText(emails.join(', ')); toast('Copied ' + emails.length + ' email' + (emails.length === 1 ? '' : 's') + '.'); }
   catch(e){ toast('Could not copy: your browser refused.', false); }
+});
+// Every account that signed up and has not used it since, whatever the
+// filters say and past the rows the table shows (the server lists them all).
+document.getElementById('us-unused').addEventListener('click', async () => {
+  if(!US_DATA){ toast('Still loading.', false); return; }
+  const emails = US_DATA.unused_emails || [];
+  const un = US_DATA.unused || {};
+  const missing = un.no_email ? ' ' + n0(un.no_email) + ' more have no email on file.' : '';
+  if(!emails.length){ toast('Nobody has signed up and not used it since.' + missing, false); return; }
+  try {
+    await navigator.clipboard.writeText(emails.join(', '));
+    toast('Copied ' + n0(emails.length) + ' email' + (emails.length === 1 ? '' : 's')
+      + ' of accounts that signed up and have not used it since.' + missing);
+  } catch(e){ toast('Could not copy: your browser refused.', false); }
 });
 document.getElementById('panel-usage').addEventListener('click', e => {
   const b = e.target.closest('.us-open'); if(!b) return;

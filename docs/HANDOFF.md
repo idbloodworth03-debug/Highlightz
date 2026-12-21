@@ -14070,6 +14070,20 @@ actually using the site and who has gone silent".
 
 Tests: `tests/test_admin_usage.py`.
 
+**Signed up, not used since (2026-12-21).** Owner: "make a button on my admin
+page that can grab every email the user signed up with I need it specifically
+for users who signed up and have not used it since". On the Usage tab: an
+orange **Copy emails: signed up, not used since (N)** button and a **Not used
+since sign-up** chip that shows who they are. The rule is
+`_unused_since_signup` (pure): did nothing after its first day, or nothing at
+all, and joined at least 3 days ago (`_UNUSED_GRACE_S`); visits do not count;
+an account with no join date counts only if it never did anything. Paying
+accounts are included (the chip's hover says how many). The server sends the
+full list as `unused_emails` (deduplicated ignoring case, newest sign-ups
+first), so the button ignores the filters and the 3000-row cap. Same caveat as
+the tab: actions before the log began (Dec 18) are known only from approved
+clips.
+
 ## The Clipping School, /learn (2026-12-18)
 
 Owner: "lets try to make our brand around the clipping software that actually

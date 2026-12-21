@@ -138,6 +138,52 @@ def test_only_an_admin_sees_it(client, log):
     assert client.login("nova").get("/admin/usage").status_code == 403
 
 
+# ── signed up, not used since (owner, 2026-12-21) ───────────────────────────
+
+def test_not_used_since_signup_is_nothing_after_the_first_day():
+    from src.dashboard.api import _unused_since_signup as u
+    now = time.time()
+    assert u(now, now - 20 * DAY, 0), "signed up and never did anything"
+    assert u(now, now - 20 * DAY, now - 19.5 * DAY), "only tried it on its first day"
+    assert not u(now, now - 20 * DAY, now - 5 * DAY), "came back and used it"
+    assert not u(now, now - 1 * DAY, 0), "too new to count"
+    assert not u(now, now - 2.9 * DAY, 0)
+    assert u(now, 0, 0) and not u(now, 0, now - DAY), "no join date: only if it did nothing"
+
+
+def test_the_tab_lists_every_unused_email(client, log, monkeypatch):
+    api = client.api
+    from src.auth import users as user_store
+    now = time.time()
+    monkeypatch.setattr(api, "_user_last_active", {"drift": now - 1 * DAY, "legacy": now - 90 * DAY})
+    people = {u["id"]: dict(u) for u in user_store.get_all()}
+    people["drift"]["email"] = "drift@example.com"      # visits daily, never did a thing
+    people["legacy"]["email"] = "LEGACY@example.com"
+    people["gifted"]["email"] = "legacy@example.com"    # same address twice: copied once
+    people["lurker"]["email"] = "lurker@example.com"    # joined yesterday: too new
+    monkeypatch.setattr(user_store, "get_all", lambda: list(people.values()))
+    log.record("nova", "approve", now - 3600)
+    d = client.login("boss").get("/admin/usage").json()
+    by = {r["name"]: r for r in d["rows"]}
+    assert by["drift"]["unused"] is True, "a visit is not use"
+    assert by["nova"]["unused"] is False
+    assert by["lurker"]["unused"] is False
+    assert "drift@example.com" in d["unused_emails"]
+    assert "lurker@example.com" not in d["unused_emails"]
+    assert sum(1 for e in d["unused_emails"] if e.lower() == "legacy@example.com") == 1
+    assert d["unused"]["all"] == sum(1 for r in d["rows"] if r["unused"])
+    assert d["unused"]["no_email"] == sum(1 for r in d["rows"] if r["unused"] and not r["email"])
+    assert "boss" not in by, "staff are still left out"
+
+
+def test_the_admin_page_has_the_not_used_since_button():
+    from src.dashboard import api
+    h = api.ADMIN_HTML
+    assert 'id="us-unused"' in h and "Copy emails: signed up, not used since" in h
+    assert "US_DATA.unused_emails" in h, "it copies the server's full list, not the rows shown"
+    assert "US_GROUP === 'unused' ? r.unused" in h, "the chip shows who they are"
+
+
 # ── wired in ─────────────────────────────────────────────────────────────────
 
 @pytest.mark.parametrize("fn,action", [
