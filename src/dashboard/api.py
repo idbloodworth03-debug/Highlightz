@@ -7752,7 +7752,8 @@ async def start_vod_analysis(request: Request, req: _VodRequest):
         job["progress"] = pct
         if meta:
             job.update({k: v for k, v in meta.items()
-                        if k in ("vod_title", "channel", "duration", "game", "thumbnail_url")})
+                        if k in ("vod_title", "channel", "duration", "game", "thumbnail_url",
+                                 "chat_note")})
         await broadcast({"event": "vod_progress", "job_id": job_id,
                          "progress": pct, **meta}, user_id=uid)
 

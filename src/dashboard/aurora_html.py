@@ -1408,6 +1408,9 @@ a.cmp-chip:hover{border-color:var(--hair-2)}
 .rd-vod .vod-find .rd-input{flex:1 1 240px;min-width:0}
 .rd-vod .vod-find .vod-who{flex:1 1 240px}
 .rd-vod .vod-findcard{position:relative;z-index:5}
+.vod-chatnote{display:flex;gap:8px;align-items:flex-start;padding:12px 16px;margin-bottom:12px;border-radius:10px;
+  background:rgba(255,190,80,.08);border:1px solid rgba(255,190,80,.25);color:var(--pending);font-size:14px;line-height:1.5}
+.vod-chatnote svg{flex-shrink:0;margin-top:4px}
 .rd-suggitem.on{background:rgba(255,255,255,.06)}
 .rd-vod .vod-pf{display:flex;gap:4px}
 .rd-vod .vod-mine{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}
@@ -12576,6 +12579,8 @@ function VodScreen({ clips = {}, me, streams = {}, onOpen }) {
             ...(msg.messages!==undefined?{messages:msg.messages}:{}),
             ...(msg.audio_seconds!==undefined?{audio_seconds:msg.audio_seconds}:{}),
             ...(msg.cut_total!==undefined?{cut_done:msg.cut_done,cut_total:msg.cut_total}:{}),
+            // What the scan could not read of the chat (2026-12-21).
+            ...(msg.chat_note?{chat_note:msg.chat_note}:{}),
             started_at: j.started_at || Date.now(),
             ...(msg.vod_title?{vod_title:msg.vod_title,channel:msg.channel,duration:msg.duration,game:msg.game}:{})}:j));
         } else if(msg.event==='vod_moment'){
@@ -12839,6 +12844,15 @@ function VodScreen({ clips = {}, me, streams = {}, onOpen }) {
             </div>
 
             {job.status==='running' && <ScanActivity job={job}/>}
+
+            {/* Part of the chat could not be read (2026-12-21: "I need them to
+                be consistent"): said here, so a scan of part of a stream is
+                never taken for a scan of all of it. */}
+            {job.chat_note && job.status!=='failed' && (
+              <div role="status" className="vod-chatnote">
+                <Icon name="alert" size={14}/><span>{job.chat_note}</span>
+              </div>
+            )}
 
             {job.status==='failed' && (
               <div style={{padding:'12px 16px',borderRadius:10,background:'rgba(255,90,120,.08)',border:'1px solid rgba(255,90,120,.2)',color:'var(--danger)',fontSize:14,marginBottom:12}}>

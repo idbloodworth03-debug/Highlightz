@@ -377,7 +377,7 @@ def test_a_kick_scan_sends_clips(monkeypatch):
     clip_video = "https://clips.kick.com/clips/7b/clip_01M99PXWS50PQ9ZXV0H3A38YX2/master.m3u8"
 
     async def _info(slug, uuid): return info
-    async def _chat(cid, s, duration, on_progress=None): return _chat_msgs()
+    async def _chat(cid, s, duration, on_progress=None, report=None): return _chat_msgs()
     async def _clips(slug, lsid, s, duration):
         return [{"id": "clip_01M99PXWS50PQ9ZXV0H3A38YX2", "offset": 600.0, "duration": 8.0,
                  "view_count": 80, "title": "short one", "url": "https://kick.com/xqc",
@@ -435,7 +435,7 @@ def test_a_kick_vod_with_no_list_uuid_keeps_its_links(monkeypatch):
             "start": datetime(2026, 12, 6, tzinfo=timezone.utc), "video_uuid": ""}
 
     async def _info(slug, uuid): return info
-    async def _chat(cid, s, duration, on_progress=None): return _chat_msgs()
+    async def _chat(cid, s, duration, on_progress=None, report=None): return _chat_msgs()
     async def _clips(*a, **k): return []
     async def _none(*a, **k): return None
 

@@ -38,6 +38,21 @@ def parse_vod_id(url_or_id: str) -> str | None:
     return m.group(1) if m else None
 
 
+def chat_note(report: dict, duration: float, kick: bool) -> str:
+    """What a scan could not read of a VOD's chat, in a sentence, or ""."""
+    if not kick and report.get("complete") is False:
+        at = float(report.get("stopped_at") or 0)
+        return (f"Twitch stopped sending this stream's chat at {_fmt_offset(at)} of "
+                f"{_fmt_offset(duration)}, so the part after that was not scanned. "
+                "Scan it again to read the rest.")
+    missed = float(report.get("missed_s") or 0)
+    if kick and missed >= 30:
+        mins = max(1, round(missed / 60))
+        return (f"Kick did not send about {mins} minute{'s' if mins != 1 else ''} of this "
+                "stream's chat, so a moment or two may be missing. Scan it again to read the rest.")
+    return ""
+
+
 def _parse_duration(s: str) -> float:
     m = _DURATION_RE.fullmatch(s or "")
     if not m:
@@ -181,10 +196,65 @@ _GQL_CLIENT_ID  = "kimne78kx3ncx6brgo4mv6wki5h1ko"
 _GQL_HASH       = "b70a3591ff0f4e0313d126c6a1502d79a1c02baebb288227c582044aa76adf6a"
 
 
+# A page of chat Twitch would not give is asked for again (owner, 2026-12-21:
+# a pasted link and a picked stream gave different results, "I need them to
+# be consistent"). Before this, the first failed page ended the fetch and the
+# scan scored whatever came before it, so two scans of one VOD could read
+# different amounts of chat. Tried 6 times over about 30 seconds.
+_PAGE_TRIES   = 6
+_PAGE_BACKOFF = (1.0, 2.0, 4.0, 8.0, 15.0)
+
+
+async def _comments_page(session, hdrs: dict, vod_id: str, offset: int,
+                         duration: float) -> tuple[list, bool]:
+    """(edges, failed) for one page of a VOD's chat, asked up to _PAGE_TRIES
+    times. Twitch answers past the END of a VOD with comments: null and a
+    "service error" (read 2026-12-21: VOD 2964372854, 14742 s long, answered
+    57 messages at 14741 and that error at 14745, 14800 and 20000). The same
+    answer before the end is a hiccup, so it is asked again; past the end it
+    is the end, as it always was."""
+    import aiohttp
+    payload = [{
+        "operationName": "VideoCommentsByOffsetOrCursor",
+        "variables":     {"videoID": vod_id, "contentOffsetSeconds": int(offset)},
+        "extensions":    {"persistedQuery": {"version": 1, "sha256Hash": _GQL_HASH}},
+    }]
+    why = ""
+    for attempt in range(_PAGE_TRIES):
+        if attempt:
+            await asyncio.sleep(_PAGE_BACKOFF[min(attempt - 1, len(_PAGE_BACKOFF) - 1)])
+        try:
+            async with session.post(_GQL_URL, headers=hdrs, json=payload,
+                                    timeout=aiohttp.ClientTimeout(total=30)) as resp:
+                if resp.status != 200:
+                    why = f"status {resp.status}"
+                    continue
+                body = await resp.json(content_type=None)
+        except (aiohttp.ClientError, asyncio.TimeoutError, ValueError) as exc:
+            why = type(exc).__name__
+            continue
+        try:
+            video = body[0]["data"]["video"]
+        except (IndexError, KeyError, TypeError):
+            why = "unreadable answer"
+            continue
+        if video is None:
+            return [], False                 # no such VOD (deleted, private): nothing to read
+        comments = video.get("comments") if isinstance(video, dict) else None
+        if comments is not None:
+            return comments.get("edges") or [], False
+        if duration <= 0 or offset >= duration - 1:
+            return [], False                 # past the end: the end of chat
+        why = "service error"
+    log.warning("vod_gql_failed", vod_id=vod_id, offset=int(offset), why=why, tries=_PAGE_TRIES)
+    return [], True
+
+
 async def fetch_vod_chat(
     vod_id: str,
     duration: float = 0.0,
     on_progress=None,
+    report: dict | None = None,
 ) -> list[dict]:
     """
     Fetch all VOD chat via Twitch GQL, paginating by contentOffsetSeconds.
@@ -192,6 +262,9 @@ async def fetch_vod_chat(
     field is not returned in edges and pageInfo has no endCursor), so we advance
     by re-requesting from the last message's timestamp and deduplicating.
     on_progress(pct, data) is called with 5–50% during fetch if provided.
+    `report`, if given, gets {"complete": False, "stopped_at": offset} when a
+    page could not be read after every try, so the scan can say how much of
+    the VOD it saw.
     """
     import aiohttp
     messages: list[dict] = []
@@ -208,35 +281,13 @@ async def fetch_vod_chat(
 
     async with aiohttp.ClientSession() as session:
         while True:
-            variables = {"videoID": vod_id, "contentOffsetSeconds": int(next_offset)}
-            payload = [{
-                "operationName": "VideoCommentsByOffsetOrCursor",
-                "variables":     variables,
-                "extensions":    {
-                    "persistedQuery": {
-                        "version":    1,
-                        "sha256Hash": _GQL_HASH,
-                    }
-                },
-            }]
-
-            async with session.post(_GQL_URL, headers=hdrs, json=payload) as resp:
-                status = resp.status
-                if status != 200:
-                    raw = (await resp.text())[:300]
-                    log.warning("vod_gql_failed", vod_id=vod_id, status=status,
-                                page=page, body=raw)
-                    break
-                body = await resp.json()
-
-            try:
-                comments_data = body[0]["data"]["video"]["comments"] or {}
-            except (IndexError, KeyError, TypeError) as exc:
-                log.warning("vod_gql_parse_error", vod_id=vod_id, error=str(exc),
-                            body=str(body)[:400])
+            edges, failed = await _comments_page(session, hdrs, vod_id, next_offset, duration)
+            if failed:
+                # Every try failed: stop here, and say so, rather than scan a
+                # part of the VOD as if it were all of it.
+                if report is not None:
+                    report.update(complete=False, stopped_at=float(next_offset))
                 break
-
-            edges = comments_data.get("edges") or []
             if not edges:
                 # Genuinely no more chat at or after this offset
                 break
@@ -813,22 +864,31 @@ async def run_vod_analysis(
         })
 
         await on_progress(5.0, {"phase": "fetch", "messages": 0})
+        chat_report: dict = {}
         if kick:
             try:
                 messages = await kick_vod.fetch_kick_vod_chat(
-                    info["channel_id"], info["start"], duration, on_progress=on_progress)
+                    info["channel_id"], info["start"], duration, on_progress=on_progress,
+                    report=chat_report)
             except kick_vod.KickRefused as exc:
                 await on_error(str(exc))
                 return
         else:
             messages = await fetch_vod_chat(vod_id, duration=duration,
-                                            on_progress=on_progress)
+                                            on_progress=on_progress, report=chat_report)
         if not messages:
             await on_error(
                 f"No chat messages found for VOD {vod_id}. "
                 "The VOD may be subscriber-only, deleted, or too old."
             )
             return
+        # What the scan could not read, said on the scan itself (2026-12-21):
+        # a scan of part of the chat finds different moments from a scan of
+        # all of it, and the user should know which one they got.
+        note = chat_note(chat_report, duration, kick)
+        if note:
+            log.warning("vod_chat_incomplete", vod_id=vod_id, platform=platform, **chat_report)
+            await on_progress(50.0, {"phase": "fetch", "messages": len(messages), "chat_note": note})
 
         rules = get_rules(chan, preset)
         # Score with the channel's LEARNED calibration (same as live): the
@@ -1096,18 +1156,25 @@ async def run_vod_analysis(
         eff_bar = min(threshold, pctl_bar)
 
         viewer_clips: list[dict] = []
-        try:
-            if kick:
-                viewer_clips = await kick_vod.kick_vod_clips(
-                    chan, info["livestream_id"], info["start"], duration)
-            else:
-                from src.output import twitch_clips as _tc
-                _bid = await _tc.resolve_broadcaster_id(chan)
-                if _bid:
-                    viewer_clips = await _tc.get_clips_for_vod(
-                        _bid, vod_id, started_at=info.get("created_at", ""))
-        except Exception as exc:
-            log.warning("vod_viewer_clips_skipped", vod_id=vod_id, error=str(exc))
+        # Read twice when the first read gives nothing (2026-12-21): both
+        # readers answer [] on any failure, so one hiccup used to drop every
+        # Highlight from that scan and not from the next.
+        for attempt in range(2):
+            try:
+                if kick:
+                    viewer_clips = await kick_vod.kick_vod_clips(
+                        chan, info["livestream_id"], info["start"], duration)
+                else:
+                    from src.output import twitch_clips as _tc
+                    _bid = await _tc.resolve_broadcaster_id(chan)
+                    if _bid:
+                        viewer_clips = await _tc.get_clips_for_vod(
+                            _bid, vod_id, started_at=info.get("created_at", ""))
+            except Exception as exc:
+                log.warning("vod_viewer_clips_skipped", vod_id=vod_id, error=str(exc))
+            if viewer_clips or attempt:
+                break
+            await asyncio.sleep(2.0)
         if viewer_clips:
             taken_v = [trigger_offsets[m["id"]] for m in moments]
             groups = _viewer_clip_groups(viewer_clips)

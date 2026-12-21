@@ -222,7 +222,7 @@ def test_a_kick_scan_finds_moments_and_highlights(monkeypatch):
     async def _info(slug, uuid):
         return info
 
-    async def _chat(cid, start, duration, on_progress=None):
+    async def _chat(cid, start, duration, on_progress=None, report=None):
         return _hype_chat()
 
     async def _clips(slug, lsid, start, duration):

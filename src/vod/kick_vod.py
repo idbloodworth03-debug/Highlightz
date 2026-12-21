@@ -329,11 +329,18 @@ class _Pace:
         return self.rate <= self.floor
 
 
+# A window Kick would not answer is asked for again (2026-12-21, "I need them
+# to be consistent"): before, a failed request left its five seconds out
+# silently, so two scans of one VOD read different chat.
+WINDOW_TRIES = 5
+
+
 async def fetch_kick_vod_chat(channel_id: str, start: datetime, duration: float,
-                              on_progress=None) -> list[dict]:
+                              on_progress=None, report: dict | None = None) -> list[dict]:
     """Every chat message of the VOD as {offset, text, author}, offset in
     seconds from the broadcast's start, sorted. Raises KickRefused when Kick
-    keeps saying no."""
+    keeps saying no. `report`, if given, gets {"missed_s": seconds} for the
+    windows Kick never answered after every try."""
     pace = _Pace(REQUESTS_PER_SECOND)
     seen: set[str] = set()
     found: list[dict] = []
@@ -341,6 +348,7 @@ async def fetch_kick_vod_chat(channel_id: str, start: datetime, duration: float,
     in_a_row = 0
     covered = 0.0
     last_report = 0.0
+    missed = 0.0
 
     async def page(at: float) -> tuple[list[dict], bool]:
         nonlocal refusals, in_a_row
@@ -353,7 +361,7 @@ async def fetch_kick_vod_chat(channel_id: str, start: datetime, duration: float,
             except Exception as exc:
                 errors += 1
                 log.debug("kick_vod_chat_page_failed", error=str(exc)[:120])
-                if errors >= 3:
+                if errors >= WINDOW_TRIES:
                     return [], False
                 await asyncio.sleep(1.0 + errors)
                 continue
@@ -373,16 +381,27 @@ async def fetch_kick_vod_chat(channel_id: str, start: datetime, duration: float,
                 continue
             in_a_row = 0
             pace.answered()
+            if status >= 500 or (status == 200 and not isinstance(body, dict)):
+                # A server hiccup: ask again, a little later.
+                errors += 1
+                if errors >= WINDOW_TRIES:
+                    return [], False
+                await asyncio.sleep(1.0 + errors)
+                continue
             if status != 200 or not isinstance(body, dict):
-                return [], False
+                # Any other answer (a 404 for a quiet window, say) is an
+                # answer, as it always was: nothing there, nothing missed.
+                return [], True
             msgs = (body.get("data") or {}).get("messages") if isinstance(body.get("data"), dict) else None
             return (msgs if isinstance(msgs, list) else []), True
 
     async def worker(lo: float, hi: float) -> None:
-        nonlocal covered, last_report
+        nonlocal covered, last_report, missed
         at = lo
         while at < hi:
-            msgs, _ok = await page(at)
+            msgs, ok = await page(at)
+            if not ok:
+                missed += WINDOW_SECS
             latest = None
             for m in msgs:
                 if not isinstance(m, dict):
@@ -416,7 +435,9 @@ async def fetch_kick_vod_chat(channel_id: str, start: datetime, duration: float,
                            for i in range(WORKERS)))
     found.sort(key=lambda m: m["offset"])
     log.info("kick_vod_chat_fetched", channel_id=channel_id, messages=len(found),
-             duration_s=int(duration), refusals=refusals)
+             duration_s=int(duration), refusals=refusals, missed_s=int(missed))
+    if report is not None:
+        report["missed_s"] = missed
     return found
 
 

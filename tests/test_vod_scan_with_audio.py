@@ -44,7 +44,7 @@ def scan(monkeypatch, tmp_path):
         return {"id": vod_id, "title": "big stream", "channel": "lacy",
                 "game": "VALORANT", "duration": 3600.0, "thumbnail_url": "",
                 "url": f"https://www.twitch.tv/videos/{vod_id}", "created_at": "2026-12-01T18:00:00Z"}
-    async def _chat(vod_id, duration=0, on_progress=None):
+    async def _chat(vod_id, duration=0, on_progress=None, report=None):
         # The real shape fetch_vod_chat returns: offset / text / author.
         return [{"offset": 100 + (i % 20), "text": "POGGERS INSANE CLIP IT",
                  "author": f"viewer{i}"} for i in range(400)]

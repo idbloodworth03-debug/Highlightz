@@ -14381,3 +14381,48 @@ name of the streamer".
   `refetchAll` or the socket.
 - Tests: `tests/test_vod_suggest.py`. Browser: 1280 and 390, list visible over
   the next card, keyboard and click both open the right streamer.
+
+## VOD scans: the same stream gives the same results (2026-12-21)
+
+Owner: "when you paste a link in the VOD scanner is produces different results
+then when you pick from the saved streams why is this the case ... I need them
+to be consistent".
+
+**Why (from the code; prod's logs not yet read):** both ways send /vod/analyze
+the same VOD id and the same preset (the paste card's select; Kick slugs are
+lowercased either way), so the request was never the difference. The scan was:
+- Twitch chat (`fetch_vod_chat`): the first page that failed (non-200, a parse
+  error, or `comments: null`) ended the fetch, and the scan scored the chat
+  before it as if it were all of it. Read live 2026-12-21: Twitch answers
+  `comments: null` + "service error" both PAST the end of a VOD (14742 s VOD:
+  57 messages at 14741, the error at 14745, 14800, 20000) and on a mid-VOD
+  hiccup, so a hiccup looked exactly like the end of the stream.
+- Kick chat: a failed window (an exception three times, or any 5xx) was left
+  out silently.
+- Highlights: both viewer-clip readers answer [] on any failure, so one
+  hiccup dropped every Highlight from that scan only.
+- By design, not changed: a scan uses the user's learned threshold for the
+  channel, so approving or rejecting clips between two scans moves the bar.
+
+**Fix:**
+- `_comments_page`: each page asked up to `_PAGE_TRIES` (6) times over about
+  30 s; `comments: null` before `duration - 1` is a hiccup and asked again,
+  at or past it is the end as before; `video: null` is the end. All tries
+  failed: the fetch stops and `report` gets `{"complete": False,
+  "stopped_at": offset}`.
+- Kick (`fetch_kick_vod_chat`): exceptions and 5xx asked again up to
+  `WINDOW_TRIES` (5); a window never answered is counted (`missed_s`); a 4xx
+  is an answer, as before.
+- Viewer clips read a second time (2 s later) when the first read gives none.
+- `chat_note()`: the sentence for what was not read, sent as `chat_note` on
+  `vod_progress`, kept on the job (`_on_progress` whitelist, so `/vod/jobs`
+  and a reconnect have it), shown on the scan card (`.vod-chatnote`).
+  Logged as `vod_chat_incomplete`.
+- Tests: `tests/test_vod_consistent.py`; the fake chat readers in
+  test_kick_vod, test_vod_clips and test_vod_scan_with_audio take `report`.
+- Checked live from this box against gql.twitch.tv: mid-VOD page read, end
+  found at and past the VOD's length, a broken request tried 6 times then
+  reported.
+- To see whether old scans were cut short on prod: `journalctl -u highlightz
+  --since "14 days ago" -o cat | grep -E "vod_chat_fetched|vod_gql_failed|vod_gql_parse_error|kick_vod_chat_fetched|vod_viewer_clips_skipped"`
+  (the same vod_id with two different `total_messages` is the proof).
