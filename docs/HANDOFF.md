@@ -14426,3 +14426,33 @@ lowercased either way), so the request was never the difference. The scan was:
 - To see whether old scans were cut short on prod: `journalctl -u highlightz
   --since "14 days ago" -o cat | grep -E "vod_chat_fetched|vod_gql_failed|vod_gql_parse_error|kick_vod_chat_fetched|vod_viewer_clips_skipped"`
   (the same vod_id with two different `total_messages` is the proof).
+
+### Why the two scans differed, read on prod; re-scans pinned (2026-12-21)
+
+The owner ran the log commands. No `vod_gql_failed`/`vod_gql_parse_error` in 14
+days, so the chat retry above was not the cause this time. VOD 2964126946, same
+user, scanned at 16:30 and 17:20: chat 25,647 vs 25,640 messages (the same),
+but `threshold` 52.2 -> 56.5 (`calibration: profile`: the user had judged the
+first scan's clips in between), viewer clips 287 -> 305 (Highlights merged 4
+-> 10), candidates 393 -> 344, 60 kept each time. And every scan added its 60
+as new clips (random `uuid4` ids), so the queue held both sets.
+
+**Fix (src/vod/analyzer.py):**
+- `vod_pins.json` (`_PINS_FILE`, `load_pin`/`save_pin`): per user, platform and
+  VOD, the first scan's `threshold`, `spike_mult`, `with_audio` and the viewer
+  clips it read. A re-scan within `PIN_TTL_S` (30 days) uses them
+  (`calibration: pinned` in `vod_analysis_scanning`) and does not read viewer
+  clips again; a pin whose clip read came back empty is filled by a later read.
+  Saved right after the viewer-clip read, before cutting, so a scan cancelled
+  while cutting still pins. At most `MAX_PINS` (300), oldest dropped. A pin is
+  only used when `with_audio` matches (the audio pass changes the bar).
+- `moment_id`: uuid5 of user, platform, VOD and the moment's second, so a
+  re-scan's moment is the clip already there. Its file is not cut again
+  (`clip_files.exists`), and api's `_on_moment` keeps the existing clip, the
+  user's approve/reject included: listed on the new scan's card, not added,
+  counted or announced (`clip_ready`) a second time.
+- Learning still applies to a VOD's FIRST scan, and to every new VOD; only
+  re-scans of one VOD are held to its first scan for 30 days.
+- Tests: `tests/test_vod_consistent.py` (re-scan after the bar moved, pinned
+  viewer clips, empty pin filled, TTL and scope, stable ids, the existing
+  clip kept); `tests/conftest.py` isolates `_PINS_FILE`.

@@ -34,6 +34,14 @@ def _forget_shared_ledger_scans():
 
 
 @pytest.fixture(autouse=True)
+def _isolate_vod_pins(tmp_path, monkeypatch):
+    """A VOD scan pins what it was judged by (src/vod/analyzer.py, PIN_TTL_S);
+    one test's scan of VOD "1" must not judge the next test's."""
+    from src.vod import analyzer
+    monkeypatch.setattr(analyzer, "_PINS_FILE", tmp_path / "vod_pins.json")
+
+
+@pytest.fixture(autouse=True)
 def _isolate_youtube_tally(tmp_path, monkeypatch):
     """The Admin tile's YouTube upload tally (src/publish/youtube_quota.py) is
     a file under clips/; a test that posts to a fake YouTube must not add to

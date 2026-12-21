@@ -244,3 +244,132 @@ def test_the_note_is_kept_on_the_job_and_shown_on_its_card():
     assert '"chat_note")' in src, "the note is not kept on the job, so a reconnect loses it"
     assert "...(msg.chat_note?{chat_note:msg.chat_note}:{})" in DASHBOARD_HTML
     assert "{job.chat_note && job.status!=='failed' && (" in DASHBOARD_HTML
+
+
+# ── a re-scan is judged as the first scan was ────────────────────────────────
+# Production, 2026-12-21: one VOD scanned twice read the same chat, but the bar
+# had moved 52.2 -> 56.5 and viewers had made 18 more clips, so a different 60
+# moments were kept.
+
+def _two_scans(monkeypatch, bars, clip_reads):
+    """Two scans of VOD "1" by user "u", the bar and the viewer-clip read
+    answering from `bars` and `clip_reads` in turn. Returns each scan's
+    moment ids and how often viewer clips were read."""
+    from src.clips import fetch
+    monkeypatch.setattr(fetch.settings, "clip_fetch_enabled", False)
+    monkeypatch.setattr(A, "_load_profile", AsyncMock(return_value=None))
+    from src.output import twitch_clips as tc
+    monkeypatch.setattr(tc, "resolve_broadcaster_id", AsyncMock(return_value="42"))
+    get_clips = AsyncMock(side_effect=list(clip_reads))
+    monkeypatch.setattr(tc, "get_clips_for_vod", get_clips)
+    monkeypatch.setattr(A.asyncio, "sleep", AsyncMock())
+    bar = iter(bars)
+    monkeypatch.setattr(A, "_vod_threshold", lambda profile, rules, with_audio=False: next(bar))
+    info = {"id": "1", "title": "T", "channel": "chan", "game": "G", "duration": 1800.0,
+            "thumbnail_url": "", "url": "u", "created_at": "2026-12-01T00:00:00Z"}
+
+    async def chat(vod_id, duration=0, on_progress=None, report=None):
+        return _chat()
+    runs = []
+    for _ in range(2):
+        got = []
+
+        async def on_moment(m): got.append(m["id"])
+        async def noop(*a, **k): pass
+        async def on_error(msg): raise AssertionError(msg)
+
+        with patch.object(A, "_get_app_token", return_value="tok"), \
+             patch.object(A, "fetch_vod_info", return_value=info), \
+             patch.object(A, "fetch_vod_chat", chat):
+            asyncio.run(A.run_vod_analysis("1", "", "default", "u", noop, on_moment, noop, on_error))
+        runs.append(got)
+    return runs, get_clips
+
+
+def _vc(off, views):
+    return {"id": f"c{off}", "offset": float(off), "duration": 20.0, "view_count": views,
+            "title": f"clip {off}", "url": f"https://clips.twitch.tv/c{off}", "embed_url": "",
+            "thumbnail_url": ""}
+
+
+def test_a_rescan_finds_the_same_moments_after_the_bar_moved(monkeypatch):
+    runs, _ = _two_scans(monkeypatch, bars=[(20.0, 2.5), (90.0, 2.5)], clip_reads=[[], [], [], []])
+    assert runs[0], "the first scan found nothing to compare"
+    assert runs[1] == runs[0], "a re-scan was judged by the moved bar"
+    pin = A.load_pin("u", "twitch", "1")
+    assert pin["threshold"] == 20.0 and pin["spike_mult"] == 2.5
+
+
+def test_a_rescan_uses_the_first_scans_viewer_clips(monkeypatch):
+    first = [_vc(300, 50), _vc(1200, 40)]
+    later = first + [_vc(1500, 900)]
+    runs, get_clips = _two_scans(monkeypatch, bars=[(20.0, 2.5), (20.0, 2.5)], clip_reads=[first, later])
+    assert get_clips.await_count == 1, "the re-scan read the viewer clips again"
+    assert runs[1] == runs[0]
+    assert [v["id"] for v in A.load_pin("u", "twitch", "1")["viewer_clips"]] == ["c300", "c1200"]
+
+
+def test_a_first_read_with_no_clips_is_filled_in_later(monkeypatch):
+    runs, get_clips = _two_scans(monkeypatch, bars=[(20.0, 2.5), (20.0, 2.5)],
+                                 clip_reads=[[], [], [_vc(300, 50)]])
+    assert get_clips.await_count == 3, "an empty pinned read was taken as the answer"
+    assert A.load_pin("u", "twitch", "1")["viewer_clips"][0]["id"] == "c300"
+
+
+def test_a_pin_lasts_30_days_and_belongs_to_one_user_and_vod():
+    A.save_pin("u", "twitch", "1", {"with_audio": False, "threshold": 50.0, "spike_mult": 2.5,
+                                    "viewer_clips": [], "at": 1000.0})
+    assert A.load_pin("u", "twitch", "1", now=1000.0 + A.PIN_TTL_S - 1)
+    assert A.load_pin("u", "twitch", "1", now=1000.0 + A.PIN_TTL_S + 1) is None
+    assert A.load_pin("someone else", "twitch", "1", now=1001.0) is None
+    assert A.load_pin("u", "kick", "1", now=1001.0) is None
+
+
+def test_moment_ids_are_the_same_for_the_same_moment_only():
+    a = A.moment_id("u", "twitch", "1", 600.2)
+    assert a == A.moment_id("u", "twitch", "1", 599.8)
+    assert a != A.moment_id("u", "twitch", "1", 700) and a != A.moment_id("v", "twitch", "1", 600)
+    import uuid
+    uuid.UUID(a)                                         # still a clip id everything accepts
+
+
+def test_a_rescan_keeps_the_clip_and_the_decision_already_made(monkeypatch, tmp_path):
+    from src.dashboard import api
+    from src.vod import analyzer
+    mid = A.moment_id("u1", "twitch", "123456789", 600)
+    kept = {"id": mid, "user_id": "u1", "status": "approved", "is_vod_moment": True}
+    monkeypatch.setattr(api, "_clips", {mid: dict(kept)})
+    monkeypatch.setattr(api, "_vod_jobs", {})
+    monkeypatch.setattr(api, "_save_clips", lambda: None)
+    monkeypatch.setattr(api, "_current_user_id", lambda request: "u1")
+    monkeypatch.setattr(api, "_check_vod_rate", AsyncMock())
+    monkeypatch.setattr(api, "_used", lambda *a, **k: None)
+    counted = []
+    monkeypatch.setattr(api, "increment_clip_counter", lambda: counted.append(1))
+    sent = []
+
+    async def capture(msg, user_id=None):
+        sent.append(msg)
+    monkeypatch.setattr(api, "broadcast", capture)
+    import src.billing.plans as plans
+    monkeypatch.setattr(plans, "limits_for", lambda user: {"vod": True})
+    from src.auth import users as user_store
+    monkeypatch.setattr(user_store, "get_by_id", lambda uid: {"id": uid})
+
+    async def fake_scan(vod_id, chan, preset, uid, on_progress, on_moment, on_done, on_error, platform):
+        await on_moment({"id": mid, "user_id": uid, "status": "pending", "is_vod_moment": True})
+        await on_moment({"id": "fresh-one", "user_id": uid, "status": "pending", "is_vod_moment": True})
+        await on_done([])
+    monkeypatch.setattr(analyzer, "run_vod_analysis", fake_scan)
+
+    async def go():
+        job = await api.start_vod_analysis(None, api._VodRequest(vod_url="https://www.twitch.tv/videos/123456789",
+                                                                 preset="default"))
+        await asyncio.sleep(0.05)
+        return job
+    job = asyncio.run(go())
+    assert api._clips[mid]["status"] == "approved", "a re-scan reset a clip the user had judged"
+    assert len(counted) == 1, "the same clip was counted twice"
+    assert [m["id"] for m in job["moments"]] == [mid, "fresh-one"]
+    assert not any(e.get("event") == "clip_ready" and e["clip"]["id"] == mid for e in sent), \
+        "the review queue was told about a clip it already has"

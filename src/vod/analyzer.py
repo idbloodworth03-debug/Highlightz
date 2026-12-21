@@ -10,11 +10,13 @@ VOD scans in seconds.
 """
 
 import asyncio
+import json as _json
 import re as _re
 import time
 import uuid
 import structlog
 from collections import defaultdict, deque
+from pathlib import Path
 
 from vaderSentiment.vaderSentiment import SentimentIntensityAnalyzer
 
@@ -36,6 +38,68 @@ def parse_vod_id(url_or_id: str) -> str | None:
     """Extract numeric VOD id from a URL or bare id string."""
     m = _VOD_URL_RE.search(url_or_id.strip())
     return m.group(1) if m else None
+
+
+# ── A re-scan finds what the first scan found ────────────────────────────────
+# Owner, 2026-12-21: a pasted link and a picked stream "produces different
+# results ... I need them to be consistent". Production's logs that day: one
+# VOD scanned twice, 50 minutes apart, read the same chat (25,647 and 25,640
+# messages), but the learned bar had moved from 52.2 to 56.5 (the user had
+# judged the first scan's clips) and viewers had made 18 more clips (287 ->
+# 305; 4 Highlights -> 10), so 393 candidates became 344 and a different 60
+# were kept. Neither was the link. So the first scan of a VOD pins what it
+# was judged by, per user: the bar, the spike multiplier, and the viewer
+# clips it read. A re-scan within PIN_TTL_S uses them, and its moments get the
+# same ids (`moment_id`), so they are the clips already in the queue rather
+# than a second copy of each (api's on_moment keeps the user's clip).
+PIN_TTL_S = 30 * 86400
+MAX_PINS = 300
+_PINS_FILE = Path(settings.local_storage_path) / "vod_pins.json"
+
+
+def _pin_key(user_id: str, platform: str, vod_id: str) -> str:
+    return f"{user_id}:{platform}:{vod_id}"
+
+
+def _read_pins() -> dict:
+    try:
+        d = _json.loads(_PINS_FILE.read_text())
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def load_pin(user_id: str, platform: str, vod_id: str, now: float | None = None) -> dict | None:
+    """What the first scan of this VOD by this user was judged by, while fresh."""
+    now = time.time() if now is None else now
+    p = _read_pins().get(_pin_key(user_id, platform, vod_id))
+    if not isinstance(p, dict) or now - float(p.get("at") or 0) > PIN_TTL_S:
+        return None
+    return p
+
+
+def save_pin(user_id: str, platform: str, vod_id: str, pin: dict) -> None:
+    """Keep a VOD's pin (its first `at` kept); the oldest go past MAX_PINS.
+    A pin that cannot be written costs consistency, never a scan."""
+    from src.auth._jsonstore import atomic_write_json
+    pins = _read_pins()
+    key = _pin_key(user_id, platform, vod_id)
+    old = pins.get(key) if isinstance(pins.get(key), dict) else {}
+    pins[key] = {**pin, "at": float(old.get("at") or pin.get("at") or time.time())}
+    if len(pins) > MAX_PINS:
+        for k in sorted(pins, key=lambda k: float((pins[k] or {}).get("at") or 0))[:len(pins) - MAX_PINS]:
+            pins.pop(k, None)
+    try:
+        _PINS_FILE.parent.mkdir(parents=True, exist_ok=True)
+        atomic_write_json(_PINS_FILE, pins)
+    except Exception as exc:
+        log.warning("vod_pin_unsaved", vod_id=vod_id, error=str(exc)[:120])
+
+
+def moment_id(user_id: str, platform: str, vod_id: str, second: float) -> str:
+    """The same moment of the same VOD for the same user: the same id."""
+    return str(uuid.uuid5(uuid.NAMESPACE_URL,
+                          f"highlightz:vod:{user_id}:{platform}:{vod_id}:{int(round(second))}"))
 
 
 def chat_note(report: dict, duration: float, kick: bool) -> str:
@@ -938,6 +1002,15 @@ async def run_vod_analysis(
         # missing binary would quietly halve the moments a user gets.
         with_audio = bool(audio_scores)
         threshold, spike_mult = _vod_threshold(profile, rules, with_audio=with_audio)
+        # A re-scan is judged as the first scan was (see PIN_TTL_S).
+        pin = load_pin(user_id, platform, vod_id)
+        pinned = bool(pin and pin.get("with_audio") == with_audio
+                      and isinstance(pin.get("threshold"), (int, float)))
+        if pinned:
+            threshold, spike_mult = float(pin["threshold"]), float(pin["spike_mult"])
+        else:
+            pin = {"with_audio": with_audio, "threshold": round(threshold, 4),
+                   "spike_mult": round(spike_mult, 4)}
 
         WINDOW    = 15.0    # scoring window in seconds
         LT_WIN    = 300.0   # long-term baseline window
@@ -956,7 +1029,7 @@ async def run_vod_analysis(
         log.info("vod_analysis_scanning", vod_id=vod_id, messages=total_msgs,
                  duration_s=int(duration), threshold=round(threshold, 1),
                  spike_multiplier=round(spike_mult, 2),
-                 calibration="profile" if profile is not None else "preset")
+                 calibration="pinned" if pinned else ("profile" if profile is not None else "preset"))
 
         # Index messages into 1-second buckets for O(1) lookup. Each entry keeps the
         # author so weighted velocity, unique-sender diversity and the clip-it
@@ -1000,7 +1073,9 @@ async def run_vod_analysis(
             link_offset = max(0.0, peak_off - CHAT_LAG)
             ts = _fmt_offset(link_offset)
             sig_list = [{"type": k, "value": v} for k, v in breakdown.items()]
-            mid = str(uuid.uuid4())
+            mid = moment_id(user_id, platform, vod_id, link_offset)
+            while mid in trigger_offsets:            # two in one second: never one id
+                mid = str(uuid.uuid4())
             # Where the moment plays. A Kick VOD has no embeddable player and
             # no address for a point in it that has been checked, so the
             # moment links the VOD page and says the time.
@@ -1156,10 +1231,16 @@ async def run_vod_analysis(
         eff_bar = min(threshold, pctl_bar)
 
         viewer_clips: list[dict] = []
+        # The first scan's viewer clips, on a re-scan (see PIN_TTL_S): views
+        # and new clips keep arriving after a stream, and they would change
+        # which moments are kept.
+        pinned_clips = pin.get("viewer_clips") if pinned else None
+        if isinstance(pinned_clips, list) and pinned_clips:
+            viewer_clips = [dict(v) for v in pinned_clips if isinstance(v, dict)]
         # Read twice when the first read gives nothing (2026-12-21): both
         # readers answer [] on any failure, so one hiccup used to drop every
         # Highlight from that scan and not from the next.
-        for attempt in range(2):
+        for attempt in range(0 if viewer_clips else 2):
             try:
                 if kick:
                     viewer_clips = await kick_vod.kick_vod_clips(
@@ -1175,6 +1256,11 @@ async def run_vod_analysis(
             if viewer_clips or attempt:
                 break
             await asyncio.sleep(2.0)
+        # Pinned before anything is cut, so a scan cancelled while cutting
+        # still pins what it was judged by.
+        if not pinned or (viewer_clips and not pinned_clips):
+            save_pin(user_id, platform, vod_id,
+                     {**pin, "viewer_clips": [dict(v) for v in viewer_clips]})
         if viewer_clips:
             taken_v = [trigger_offsets[m["id"]] for m in moments]
             groups = _viewer_clip_groups(viewer_clips)
@@ -1305,11 +1391,13 @@ async def run_vod_analysis(
         # at a time (fetch.py's slot), so a long scan's clips arrive one by
         # one; each is in the queue the moment its file is.
         clipped = 0
+        from src.clips import files as _clip_files
         for i, m in enumerate(moments):
             if cutting:
                 await on_progress(85.0 + 15.0 * i / max(1, len(moments)),
                                   {"phase": "cut", "cut_done": i, "cut_total": len(moments)})
-                if await _make_clip(m):
+                # A re-scan's moment whose clip is already cut: it is that clip.
+                if _clip_files.exists(m["id"]) or await _make_clip(m):
                     clipped += 1
             await on_moment(m)
         if cutting:

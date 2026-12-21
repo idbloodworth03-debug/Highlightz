@@ -7758,12 +7758,23 @@ async def start_vod_analysis(request: Request, req: _VodRequest):
                          "progress": pct, **meta}, user_id=uid)
 
     async def _on_moment(moment: dict) -> None:
-        job["moments"].append(moment)
-        # Also inject into the main clip queue so it appears in the review screen
+        # A re-scan of the same stream gives the same moment the same id
+        # (analyzer.moment_id, 2026-12-21): that is the clip already in the
+        # queue or the library, and the user's decision on it stands. It is
+        # listed on this scan's card as it is, not added a second time.
         async with _data_lock:
-            _clips[moment["id"]] = moment
-            _save_clips()
-            increment_clip_counter()
+            existing = _clips.get(moment["id"])
+            if existing is None:
+                # Into the main clip queue so it appears in the review screen
+                _clips[moment["id"]] = moment
+                _save_clips()
+                increment_clip_counter()
+        if existing is not None and existing.get("user_id") == uid:
+            job["moments"].append(existing)
+            await broadcast({"event": "vod_moment", "job_id": job_id,
+                             "moment": _clip_out(existing)}, user_id=uid)
+            return
+        job["moments"].append(moment)
         # Sent as the browser sees any clip, with has_file / has_thumb: a
         # moment now arrives as a clip whose video is already cut
         # (analyzer._make_clip), and the card should play it and show its
