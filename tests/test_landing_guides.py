@@ -5,7 +5,10 @@ like 'how to make money clipping' and 'how we compare to others' in big
 letters around the landing page so more people see it".
 
 Since 2026-12-21 (owner: "put all clipping advice in the school") the money
-phrase links to the Clipping School, where that guide now lives.
+phrase links to the Clipping School, where that guide now lives. The same day
+the poster-size links under the figures came out (owner: "remove this part of
+the landing page I dont like how it looks"): the phrases stay in the hero and
+closing rows, and "How we compare" under the plans.
 
 Held here: both phrases are the links' own text (that is what a search
 engine reads as what the page links to), they appear in four places, all
@@ -26,16 +29,16 @@ def _links(text: str) -> list[str]:
             if text in re.sub(r"<[^>]+>", "", t)]
 
 
-def test_both_phrases_are_link_text_in_four_places():
-    assert _links("How to make money clipping").count(MONEY) == 3      # hero, band, close
-    assert _links("How we compare to others").count("/compare") == 4   # + under the plans
-    assert '<a class="guides-all" href="/blog">' in HTML
+def test_both_phrases_are_link_text_where_they_still_are():
+    assert _links("How to make money clipping").count(MONEY) == 2      # hero, close
+    assert _links("How we compare to others").count("/compare") == 3   # hero, plans, close
 
 
 def test_they_sit_where_the_owner_will_see_them():
     sec = lambda i: re.search(r'<section[^>]*id="' + i + r'".*?</section>', HTML, re.S).group(0)
     assert 'class="proof-guides"' in sec("proof")
-    assert 'class="guides"' in sec("numbers") and "guide-t" in sec("numbers")
+    assert 'class="guides"' not in sec("numbers") and "guide-t" not in sec("numbers"), \
+        "the poster-size links under the figures are back"
     assert 'class="guide guide-price" href="/compare"' in sec("pricing")
     assert 'class="end-guides"' in sec("start")
     assert HTML.count("<section") == 8, "a ninth section; the page is held at eight"

@@ -189,8 +189,8 @@ def test_a_learn_tab_on_every_public_bar_and_footer():
 
 def test_the_landing_page_advertises_it():
     from src.dashboard.api import LANDING_HTML
-    numbers = re.search(r'<section[^>]*id="numbers".*?</section>', LANDING_HTML, re.S).group(0)
-    assert '<a class="guide" href="/learn">' in numbers
+    # The hero row (the band under the figures was removed 2026-12-21).
+    assert 'href="/learn"' in re.search(r'<p class="proof-guides">.*?</p>', LANDING_HTML, re.S).group(0)
     assert 'href="/learn"' in re.search(r'<p class="end-guides">.*?</p>', LANDING_HTML, re.S).group(0)
 
 

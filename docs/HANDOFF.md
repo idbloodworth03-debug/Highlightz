@@ -14499,3 +14499,14 @@ Checked against what a clipper needs from start to paid; the gaps, now filled:
   test_blog_tools_only updated.
 - **For the owner:** request indexing for the four new lessons and the tools
   guide in Search Console.
+
+## Landing: the poster-size guide links under the figures removed (2026-12-21)
+
+Owner (with a screenshot): "remove this part of the landing page I dont like
+how it looks". The `.guides` block in section 3 (Numbers) is gone: "How to make
+money clipping", "The kinds of clipping bot", "How we compare to others" and
+"Every clipping tool guide on the blog", with its `.guides`/`.guides-all`
+styles. Kept: the hero's and the closing frame's link rows (/learn, /compare)
+and the big "How we compare to others" under the plans (`.guide-price`, which
+still uses `.guide`/`.guide-t`). `tests/test_landing_guides.py` holds the new
+counts (money phrase 2, compare 3) and that the block does not come back.

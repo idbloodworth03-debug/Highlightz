@@ -15162,9 +15162,8 @@ LANDING_HTML = """<!DOCTYPE html>
     overflow-wrap:anywhere}
   .rev-n{display:block;margin-top:var(--s-3);font-family:var(--mono);font-size:12px;
     letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3)}
-  /* The poster-size pair under the figures, and the one line under the plans. */
-  .guides{margin-top:var(--s-9);padding-top:var(--s-8);border-top:1px solid var(--hair);
-    display:grid;gap:var(--s-7);justify-items:center}
+  /* The one big line under the plans (the poster-size links under the
+     figures went on 2026-12-21). */
   .guide{display:grid;justify-items:center;gap:var(--s-3);max-width:100%;color:var(--ink)}
   .guide-k{color:var(--ink-3)}
   .guide-t{font-family:var(--sans);font-weight:800;letter-spacing:-.04em;line-height:.98;
@@ -15175,9 +15174,6 @@ LANDING_HTML = """<!DOCTYPE html>
   .guide:hover .guide-t{color:var(--ember)}
   .guide:hover .guide-t span{transform:translateX(var(--s-2))}
   .guide:active{transform:translateY(1px)}
-  .guides-all{font-family:var(--mono);font-size:12px;letter-spacing:.16em;text-transform:uppercase;
-    color:var(--ink-2);text-decoration:underline;text-decoration-color:var(--ember);text-underline-offset:4px}
-  .guides-all:hover{color:var(--ink)}
   .guide-price{justify-items:start;text-align:left;margin-top:var(--s-8)}
   .guide-price .guide-t{font-size:clamp(32px,5vw,72px)}
 
@@ -15628,12 +15624,10 @@ LANDING_HTML = """<!DOCTYPE html>
      counter (BIGNUMS); the digits count up on entry. -->
 <section class="numbers" id="numbers" aria-label="By the numbers">
   <div class="wrap"><!--BIGNUMS--><!--REVIEWS-->
-    <div class="guides">
-      <a class="guide" href="/learn"><span class="k guide-k">Clipping School &middot; free course</span><span class="guide-t">How to make money clipping <span aria-hidden="true">&rarr;</span></span></a>
-      <a class="guide" href="/blog/best-twitch-clipping-bots"><span class="k guide-k">Tools</span><span class="guide-t">The kinds of clipping bot <span aria-hidden="true">&rarr;</span></span></a>
-      <a class="guide" href="/compare"><span class="k guide-k">Side by side</span><span class="guide-t">How we compare to others <span aria-hidden="true">&rarr;</span></span></a>
-      <a class="guides-all" href="/blog">Every clipping tool guide on the blog</a>
-    </div>
+    <!-- The three poster-size guide links that sat here were taken out
+         (owner, 2026-12-21: "remove this part of the landing page I dont like
+         how it looks"). The hero and closing rows still link the school and
+         /compare, and the plans keep their compare line. -->
   </div>
 </section>
 
