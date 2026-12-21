@@ -48,6 +48,11 @@ _CSS = """
 
   /* Why this course: three plain rows. */
   .why{margin-top:var(--s-6);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s-5);max-width:1040px}
+  .gloss{margin:var(--s-6) 0 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s-4) var(--s-6);max-width:1040px}
+  .gloss div{padding-top:var(--s-3);border-top:1px solid var(--paper-line,rgba(0,0,0,.12))}
+  .gloss dt{font-weight:700}
+  .gloss dd{margin:var(--s-1) 0 0;font-size:15px;line-height:1.55;color:var(--paper-ink-2)}
+  .gloss dd a{white-space:nowrap;font-weight:600;color:var(--paper-ink);text-decoration:underline;text-underline-offset:3px}
   .why > div{border-top:2px solid var(--paper-ink);padding-top:var(--s-4)}
   .why > div:first-child{border-top-color:var(--ember)}
   .why b{display:block;font-size:18px;font-weight:800;letter-spacing:-.02em;color:var(--paper-ink)}
@@ -87,6 +92,7 @@ _CSS = """
 
   @media(max-width:820px){
     .why{grid-template-columns:minmax(0,1fr)}
+    .gloss{grid-template-columns:minmax(0,1fr)}
     .pn{grid-template-columns:minmax(0,1fr)}
     .pn .nx{grid-column:1;text-align:left;align-items:flex-start}
     .do{padding:var(--s-5)}
@@ -257,6 +263,16 @@ def render_index() -> str:
   </div>
 </section>
 
+<section class="blog-sec" id="words" aria-labelledby="words-h">
+  <div class="wrap">
+    <div class="k">Glossary</div>
+    <h2 class="disp" id="words-h">The words, explained</h2>
+    <dl class="gloss">""" + "".join(
+        '<div><dt>' + escape(t) + '</dt><dd>' + escape(d)
+        + ' <a href="/learn/' + escape(slug) + '">More</a></dd></div>' for t, d, slug in L.GLOSSARY) + """</dl>
+  </div>
+</section>
+
 <section class="blog-sec end" id="why">
   <div class="wrap">
     <div class="k">Why this course</div>
@@ -362,4 +378,7 @@ def course_markdown() -> str:
         text, label, href = L.do_step(x)
         out += ["Do it in Highlightz: " + text + " (" + (_SITE + href if href.startswith("/") else href) + ")", ""]
         out += ["Sources: " + "; ".join(s.label + " (" + s.url + ")" for s in x.sources), ""]
+    out += ["### The words, explained", ""]
+    out += ["- " + t + ": " + d + " (" + _SITE + "/learn/" + slug + ")" for t, d, slug in L.GLOSSARY]
+    out.append("")
     return "\n".join(out)

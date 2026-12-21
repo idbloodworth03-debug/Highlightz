@@ -14463,3 +14463,39 @@ Owner: "call the learn tab 'clipping school'". `site_nav.LEARN_TAB`,
 `LEARN_TAB_ON` and the footer's `LEARN_LINK` read "Clipping School" (the
 address stays /learn). Browser: one row with no overflow at 1260 to 1600 on /,
 /learn, /blog and /compare; below about 1250 the bar collapses as before.
+
+## The school and the blog: the gaps filled (2026-12-21)
+
+Owner: "make sure the blog and school are covering everything important".
+Checked against what a clipper needs from start to paid; the gaps, now filled:
+
+- **Four new lessons** (13 in all, in this order): 1 how clippers get paid,
+  **2 Set up your clip accounts** (`set-up-your-accounts`: one lane per
+  account, never impersonate, Creator/Business account for TikTok analytics,
+  link accounts to campaigns, 2-step verification, never buy views), 3 pick a
+  campaign, 4 streamers, 5 the moment, 6 edit, 7 post, **8 Read your numbers
+  and fix your clips** (`read-your-numbers`: swiped away, average watch time,
+  retention, sends; what each tells you to change; one change at a time;
+  TikTok numbers take 24 to 48 h), 9 submit and get paid, 10 grow without
+  bans, **11 Copyright: claims, strikes and fair use**
+  (`copyright-claims-and-strikes`: claim vs strike, strikes expire after 90
+  days, three can end a channel, fair use's four factors, what to do; "not
+  legal advice"), **12 Run a streamer's clip channel** (`run-a-clip-channel`:
+  portfolio first, the pitch, pay models without figures, YouTube channel
+  permissions, a written agreement), 13 when the apps pay you, which gained
+  **Facebook and Snapchat** (both invite-only; Snapchat's own help page).
+  X and Instagram were left out: 2026 sources on X's program conflict (it was
+  reported replaced in September), and nothing reliable was found for Instagram.
+- Cross-references between lessons use titles, never "lesson N" (a test holds
+  it: the numbers move when a lesson is added).
+- **Glossary** on /learn (`learn_content.GLOSSARY`, 16 terms, each linking the
+  lesson that says more), in `course_markdown` too, so llms-full has it.
+- **Blog: "Editing, caption and scheduling tools for clippers in 2026"**
+  (`TOOLS_SLUG` = editing-and-posting-tools): editors, captions, schedulers
+  (the apps' own, Buffer's free plan, Metricool, Later's trial), which to
+  pick. Ours only in `shipped` blocks, and no "Approve posts to Shorts" claim
+  there (that follows its own switch). The editing lesson links it.
+- Tests: `tests/test_school_coverage.py`; counts in test_learn and
+  test_blog_tools_only updated.
+- **For the owner:** request indexing for the four new lessons and the tools
+  guide in Search Console.

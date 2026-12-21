@@ -63,6 +63,11 @@ NOT_PUBLISHED = "Not published"
 # come up on google when people search ... 'twitch clipping bot' or
 # 'clipping bot'"), checked and published that day.
 BOTS_SLUG = "best-twitch-clipping-bots"
+# The editing, caption and scheduling tools (2026-12-21, owner: "make sure the
+# blog and school are covering everything important"), checked that day.
+TOOLS_SLUG = "editing-and-posting-tools"
+TOOLS_CHECKED = "21 December 2026"
+TOOLS_PUBLISHED = "2026-12-21"
 BOTS_CHECKED = "9 December 2026"
 BOTS_PUBLISHED = "2026-12-09"
 
@@ -621,6 +626,90 @@ ARTICLES = (
         checked=BOTS_CHECKED,
         published=BOTS_PUBLISHED,
     ),
+    # The tools a clipper edits, captions and posts with (2026-12-21). Ours
+    # only once it is out (the "shipped" blocks), like every guide here.
+    Article(
+        slug=TOOLS_SLUG,
+        title="Editing, caption and scheduling tools for clippers in 2026",
+        seo_title="Editing and Scheduling Tools for Clippers (2026)",
+        description=("The editors, caption tools and schedulers clippers use in 2026: CapCut, "
+                     "DaVinci Resolve, Instagram's Edits, the apps' own editors, Buffer, "
+                     "Metricool and the free schedulers built into the apps."),
+        kicker="Tools",
+        lead=("What to cut, caption and post your clips with, what each one costs, and "
+              "where the free versions stop."),
+        blocks=(
+            ("h", "Editors"),
+            ("shipped",
+             ("list", (
+                 "Highlightz's Clip Editor, on Pro and Studio: the clip Highlightz caught, made "
+                 "vertical with a hook, Blur Bars and the other styles, captions and a title, "
+                 "in your browser.",)),
+             None),
+            ("list", (
+                "[CapCut](https://www.capcut.com/): free on phone and computer, with vertical "
+                "templates and effects. Some features need its paid Pro plan, and what is "
+                "free has changed often.",
+                "[DaVinci Resolve](https://www.blackmagicdesign.com/products/davinciresolve): "
+                "free and professional, on Windows, Mac and Linux, with vertical timelines.",
+                "Instagram's free Edits app: a timeline, auto captions, and exports with no "
+                "watermark.",
+                "The apps' own editors: TikTok's has auto captions and its sound library; the "
+                "YouTube app trims a Short and adds text and music.",
+            )),
+            ("h", "Captions"),
+            ("list", (
+                "Free: TikTok's own auto captions and Instagram's Edits.",
+                "CapCut: auto captions can need the paid Pro plan.",
+                "DaVinci Resolve: automatic captions from speech are in the paid Studio "
+                "version; the free one takes typed captions or a subtitle file.",
+            )),
+            ("shipped",
+             ("p", "In Highlightz's Clip Editor, Add captions writes them for you and you pick "
+                   "the look."),
+             None),
+            ("h", "Scheduling"),
+            ("list", (
+                "Free and built in: YouTube Studio schedules videos and Shorts, Meta Business "
+                "Suite schedules Reels, and TikTok Studio schedules TikToks.",
+                "[Buffer](https://buffer.com/): a free plan for three channels with ten "
+                "scheduled posts each, and it posts Reels, TikToks and Shorts.",
+                "[Metricool](https://metricool.com/): a free plan for one brand with a monthly "
+                "cap on scheduled posts (guides disagree on the number).",
+                "[Later](https://later.com/): built around Instagram and TikTok, with a trial "
+                "rather than a full free plan.",
+            )),
+            ("shipped",
+             ("p", "Highlightz's Scheduler posts an edited clip to the accounts you connect, at "
+                   "the time you choose."),
+             None),
+            ("h", "Which to pick"),
+            ("list", (
+                "Just starting: the apps' own editors and schedulers cost nothing and need no "
+                "export.",
+                "Posting the same clip to three apps: one editor, then a scheduler that posts "
+                "to all three, each with its own caption.",
+                "Whatever you use, export 1080 x 1920, and never post a clip with another "
+                "app's watermark on it.",
+            )),
+            ("p", "How to edit a clip people finish is taught in the Clipping School: "
+                  "[Edit for the phone](/learn/edit-for-the-phone)."),
+            ("h", "Where Highlightz fits"),
+            ("highlightz",),
+            ("note", "Checked on " + TOOLS_CHECKED + ". Prices and free plans change often; "
+                     "each tool's own pricing page is the authority."),
+        ),
+        sources=(
+            Source("CapCut Help — Why some features need payment", "https://www.capcut.com/help/features-needs-to-paid"),
+            Source("Larry Jordan — Vertical video and captions in DaVinci Resolve 20", "https://larryjordan.com/articles/transform-horizontal-to-vertical-video-and-create-captions-in-davinci-resolve-20/"),
+            Source("Meta for Creators — Edits, a video creation app", "https://creators.facebook.com/blog/edits-video-creation-app"),
+            Source("Ripclip — Social media scheduler pricing compared (2026)", "https://ripclip.org/social-media-scheduler-pricing-compared"),
+            Source("Fulin Labs — Best TikTok, Reels and Shorts schedulers", "https://fulinlabs.com/blog/best-tools-schedule-tiktok-reels-shorts-2026/"),
+            Source("Hashtag Tools — Buffer vs Later vs Metricool", "https://hashtagtools.io/blog/buffer-vs-later-vs-metricool-best-scheduler-2026"),
+        ),
+        checked=TOOLS_CHECKED,
+        published=TOOLS_PUBLISHED,
+    ),
     Article(
         slug="clipping-platforms",
         title="The 6 biggest clipping platforms, and every requirement they publish",
@@ -864,12 +953,12 @@ def articles() -> tuple:
 
 
 INDEX_TITLE = "Clipping tools"
-INDEX_LEAD = ("Plain guides to the tools clippers use: clipping bots, the marketplaces "
-              "that pay for clips and what each one requires. Every figure is dated "
-              "and linked to its source.")
-INDEX_DESC = ("Guides to clipping tools: Twitch and Kick clipping bots, chat and Discord "
-              "clip bots, auto clippers, and the clipping marketplaces with every "
-              "requirement they publish.")
+INDEX_LEAD = ("Plain guides to the tools clippers use: clipping bots, editors, caption "
+              "and scheduling tools, and the marketplaces that pay for clips and what "
+              "each one requires. Every figure is dated and linked to its source.")
+INDEX_DESC = ("Guides to clipping tools: Twitch and Kick clipping bots, auto clippers, "
+              "editors, caption and scheduling tools, and the clipping marketplaces with "
+              "every requirement they publish.")
 # How to clip for money is the Clipping School's (2026-12-21); the index
 # points there once, under its list.
 INDEX_SCHOOL = ("Learning how to clip for money? The free [Clipping School](/learn) "
@@ -882,6 +971,9 @@ KEYWORDS = {
     "clipping-platforms": (
         "clipping platforms, Reach clipping, Content Rewards, Whop Content Rewards, Vyro, "
         "Vues, Ssemble Clip Rewards, Clipify, Highlightz Campaigns, get paid to clip"),
+    TOOLS_SLUG: (
+        "best editor for clips, CapCut, DaVinci Resolve, Edits app, auto captions, schedule "
+        "TikTok, schedule YouTube Shorts, Buffer, Metricool, Later"),
     BOTS_SLUG: (
         "twitch clipping bot, clipping bot, clip bot, twitch clip bot, kick clipping bot, "
         "auto clipper, discord clip bot, !clip command"),

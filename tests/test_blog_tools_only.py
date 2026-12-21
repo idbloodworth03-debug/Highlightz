@@ -21,7 +21,7 @@ client = TestClient(api.app)
 
 
 def test_the_blog_lists_only_tool_guides():
-    assert {a.slug for a in B.ARTICLES} == {B.BOTS_SLUG, "clipping-platforms"}
+    assert {a.slug for a in B.ARTICLES} == {B.BOTS_SLUG, B.TOOLS_SLUG, "clipping-platforms"}
     index = H.render_index()
     assert "<h1 class=\"disp\">Clipping tools</h1>" in index
     assert 'href="/learn"' in index, "the index does not point to the school"

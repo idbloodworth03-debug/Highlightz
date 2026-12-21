@@ -62,11 +62,11 @@ COURSE_TITLE = "Clipping School: a free course on making money clipping streams"
 COURSE_SEO_TITLE = "Clipping School: Free Course on Making Money Clipping"
 COURSE_LEAD = ("A free course on getting paid to clip streams: where the money is, "
                "how to pick campaigns and streamers, and how to make clips people "
-               "watch. Nine short lessons, every figure dated and linked to its source.")
+               "watch. Thirteen short lessons, every figure dated and linked to its source.")
 COURSE_DESC = ("A free course on making money clipping Twitch and Kick streams: how "
-               "clippers get paid, picking campaigns and streamers, catching moments, "
-               "editing for the phone, posting, getting paid, growing without bans, "
-               "and TikTok's and YouTube's own pay rules.")
+               "clippers get paid, setting up accounts, campaigns and streamers, editing, "
+               "posting, reading your numbers, getting paid, copyright, running a clip "
+               "channel, and the apps' own pay rules.")
 # The brand line (owner, 2026-12-18): the course and the tool, together.
 BRAND_LINE = ("Everyone else sells you a course or a tool. Highlightz is both, "
               "and the course is free.")
@@ -145,7 +145,7 @@ LESSONS = (
                  "add real value."),
             )),
             ("p", "TikTok's and YouTube's rules in full, and what counts as original, are "
-                  "in [lesson 9](/learn/paid-by-the-apps)."),
+                  "in [When TikTok and YouTube pay you](/learn/paid-by-the-apps)."),
             ("h", "What 1,000 views is worth"),
             ("chart",),
             ("p", "The same thousand views can pay a few cents or a few dollars, "
@@ -176,7 +176,69 @@ LESSONS = (
         ),
     ),
 
+
     # ── 2 ──────────────────────────────────────────────────────────────────
+    # The gaps found 2026-12-21 (owner: "make sure the blog and school are
+    # covering everything important"): accounts, numbers, copyright, clip
+    # channels, and the glossary on the course page.
+    Lesson(
+        slug="set-up-your-accounts",
+        title="Set up your clip accounts",
+        description=("How to set up the accounts you post clips from: one lane per account, "
+                     "a name that says what it is, the account type that shows your numbers, "
+                     "linking them to campaigns, and keeping them safe."),
+        lead=("Every view you are paid for lands on an account you own. Set those up "
+              "properly once, and every campaign after that is easier to join and to "
+              "get paid from."),
+        blocks=(
+            ("h", "One lane per account"),
+            ("list", (
+                "Pick a lane for each account: one streamer, one game or one kind of "
+                "moment. The apps show a clip to people who liked the last one, so an "
+                "account that is about one thing finds its audience faster.",
+                "Say what it is. The name and the bio tell a stranger whose clips these "
+                "are, for example the streamer's name and the word clips.",
+                "Never pass yourself off as the streamer. A clip account that looks like "
+                "the person in it breaks every app's rules on impersonation, and gets "
+                "removed rather than paid.",
+            )),
+            ("h", "Use the account type that shows your numbers"),
+            ("p", "You cannot fix what you cannot see. TikTok shows its analytics on Creator "
+                  "and Business accounts, and switching is free in Settings. YouTube shows "
+                  "every Short's numbers in YouTube Studio, including how many people "
+                  "watched it rather than swiping away. [Read your numbers](/learn/read-your-numbers) is about reading them."),
+            ("h", "Link them to the campaigns"),
+            ("p", "Most marketplaces read your views straight from the app, so they ask you "
+                  "to link the accounts you post from, and some ask you to prove you own "
+                  "them first. Link the exact accounts you post on, before you post: a "
+                  "clip on an account the campaign does not know about is usually not counted."),
+            ("h", "Keep them safe"),
+            ("list", (
+                "Turn on two-step verification on every account. A clip account with "
+                "followers is worth stealing.",
+                "Never give your password to a campaign or a tool. Marketplaces and "
+                "schedulers connect through the app's own sign-in.",
+                "Never buy followers or views. Bought views are flagged, and flagged "
+                "clips are paid nothing.",
+            )),
+        ),
+        remember=(
+            "One lane per account, and a name that says whose clips they are.",
+            "Use the account type that shows your numbers.",
+            "Link the accounts you post from to the campaign before you post.",
+        ),
+        do=("Start a free account, so the moments for your new clip accounts start arriving.",
+            "Start free", "/login"),
+        sources=(
+            Source("YouTube Help — Impersonation policy", "https://support.google.com/youtube/answer/2801947"),
+            Source("TikTok Creator Academy — Analytics", "https://www.tiktok.com/creator-academy/en/article/tool-analytics-intro"),
+            Source("Buffer — TikTok analytics for creators", "https://buffer.com/library/tiktok-analytics/"),
+            Source("YouTube Help — Shorts analytics: viewed vs swiped away", "https://support.google.com/youtube/answer/12942217"),
+            Source("Content Rewards — Creator Terms", "https://contentrewards.com/terms"),
+        ),
+    ),
+
+    # ── 3 ──────────────────────────────────────────────────────────────────
     Lesson(
         slug="pick-a-campaign",
         title="Pick a campaign worth your time",
@@ -476,6 +538,8 @@ LESSONS = (
                 "exports with no watermark; the YouTube app trims a Short and adds text "
                 "and music.",
             )),
+            ("p", "Every editor, caption tool and scheduler, with what each costs, is in "
+                  "[the tools guide](/blog/editing-and-posting-tools)."),
         ),
         remember=(
             "The best seconds go first.",
@@ -622,7 +686,68 @@ LESSONS = (
         ),
     ),
 
-    # ── 7 ──────────────────────────────────────────────────────────────────
+
+    # ── 8 ──────────────────────────────────────────────────────────────────
+    Lesson(
+        slug="read-your-numbers",
+        title="Read your numbers and fix your clips",
+        description=("Which numbers tell you why a clip worked or did not: swipe-aways, "
+                     "average watch time, completion and shares, what each one tells you "
+                     "to change, and how to test one change at a time."),
+        lead=("Every app tells you where people stopped watching. Reading that is how "
+              "your tenth clip becomes better than your first, instead of the same."),
+        blocks=(
+            ("h", "The numbers that matter"),
+            ("req", (
+                ("Swiped away",
+                 "YouTube Studio shows every Short as viewed versus swiped away. Swipes in "
+                 "the first second mean the opening did not stop the scroll."),
+                ("Average watch time",
+                 "How long people stayed, on average. TikTok shows it for every video, next "
+                 "to how many watched the whole thing."),
+                ("The retention chart",
+                 "The line of how many people were still watching, second by second. "
+                 "The steep drops are the seconds to fix."),
+                ("Shares and sends",
+                 "On Instagram, sends per reach is one of the three signals its head names "
+                 "above the rest for reaching people who do not follow you."),
+            )),
+            ("h", "What each one tells you to change"),
+            ("list", (
+                "Most people leave in the first second: the hook. Put the moment first.",
+                "A steep drop in the middle: too much build-up. Cut it shorter.",
+                "People watch to the end but nobody shares: the caption. Say what happened "
+                "and ask something easy to answer.",
+                "Good numbers, few views: the timing or the account's lane. Post the next "
+                "one sooner after the stream, on the account it fits.",
+            )),
+            ("h", "Change one thing at a time"),
+            ("p", "If you change the hook, the length and the caption at once, you will never "
+                  "know which one worked. Post similar moments with one difference, then "
+                  "compare them. Give each a day or two: TikTok's numbers can take 24 to 48 "
+                  "hours to fill in."),
+            ("h", "Keep the log"),
+            ("p", "The log from [Submit, track and get paid](/learn/submit-and-get-paid) is where this adds up. After a few weeks it shows "
+                  "which streamers, which apps and which kind of moment do best for you, "
+                  "and that is what to make more of."),
+        ),
+        remember=(
+            "Swipes in the first second: fix the hook.",
+            "A drop in the middle: cut the build-up shorter.",
+            "Change one thing at a time, and wait a day or two to judge it.",
+        ),
+        do=("Open your Clip Library and post your next clip with one change you want to test.",
+            "Open the Library", "/login?next=library"),
+        sources=(
+            Source("YouTube Help — Shorts analytics: viewed vs swiped away", "https://support.google.com/youtube/answer/12942217"),
+            Source("TikTok Creator Academy — Analytics", "https://www.tiktok.com/creator-academy/en/article/tool-analytics-intro"),
+            Source("Buffer — TikTok analytics for creators", "https://buffer.com/library/tiktok-analytics/"),
+            Source("Metricool Help — TikTok metrics", "https://help.metricool.com/tiktok-metrics-fe7io"),
+            Source("ZoomSphere — Instagram's ranking signals, from Adam Mosseri", "https://www.zoomsphere.com/blog/instagram-algorithm-2026-what-actually-gets-reach"),
+        ),
+    ),
+
+    # ── 9 ──────────────────────────────────────────────────────────────────
     Lesson(
         slug="submit-and-get-paid",
         title="Submit, track and get paid",
@@ -716,6 +841,8 @@ LESSONS = (
                 "A streamer or a record label with Content ID can claim a clip's revenue.",
                 "Leave out added music; it is the most common claim.",
             )),
+            ("p", "Claims, strikes and fair use in full are in "
+                  "[Copyright: claims, strikes and fair use](/learn/copyright-claims-and-strikes)."),
             ("h", "Scale the right way"),
             ("list", (
                 "Grow one account per app before you start another.",
@@ -754,7 +881,145 @@ LESSONS = (
         ),
     ),
 
-    # ── 9 ──────────────────────────────────────────────────────────────────
+
+    # ── 11 ─────────────────────────────────────────────────────────────────
+    Lesson(
+        slug="copyright-claims-and-strikes",
+        title="Copyright: claims, strikes and fair use",
+        description=("The difference between a copyright claim and a strike, what three "
+                     "strikes do to a channel, what fair use is and is not, and what to do "
+                     "when a clip is claimed."),
+        seo_title="Copyright for Clippers: Claims, Strikes and Fair Use",
+        lead=("A claim costs you one clip's money. Three strikes can cost you the whole "
+              "channel. Knowing which is which decides what you do next."),
+        blocks=(
+            ("h", "A claim and a strike are not the same"),
+            ("req", (
+                ("A claim",
+                 "Usually an automatic Content ID match. It affects that one video: the "
+                 "money can go to the rights holder, or the video can be blocked in places. "
+                 "It is not a strike."),
+                ("A strike",
+                 "Follows a formal request to remove the video. The video comes down. A "
+                 "strike expires after 90 days, and the first one means finishing YouTube's "
+                 "Copyright School."),
+                ("Three strikes",
+                 "Three copyright strikes at once and the account, with every channel "
+                 "linked to it, is subject to termination."),
+            )),
+            ("p", "Deleting a video after a strike does not normally remove the strike."),
+            ("h", "Fair use is weighed, not promised"),
+            ("p", "In the US, fair use is judged on four factors, weighed together: the "
+                  "purpose and character of the use, the nature of the original, how much "
+                  "of it is used, and the effect on the original's market. No single factor "
+                  "decides, and nobody can tell you in advance that a clip is fair use. "
+                  "Your commentary and your edit help the first factor; reposting someone "
+                  "else's moment as it was does not."),
+            ("h", "Where clippers get into trouble"),
+            ("list", (
+                "Music. A song in the stream or added under the clip is the most common "
+                "claim.",
+                "Clipping a streamer who said no, or footage a campaign did not give you.",
+                "Reposting another clipper's edit, watermark and all.",
+                "Long stretches of a stream with nothing of yours added.",
+            )),
+            ("h", "When a clip is claimed or struck"),
+            ("list", (
+                "A claim on a clip you had permission for: dispute it, with the "
+                "permission, in YouTube Studio.",
+                "A claim you cannot answer: leave it, or take the clip down and post a "
+                "better one. It does not count against the channel.",
+                "A strike: a counter-notification is a legal statement. Send one only if "
+                "you are sure you had the right to post it.",
+            )),
+            ("p", "Permission is the safest route there is: footage a campaign gives you, or "
+                  "the official clip channel of a streamer who asked you. "
+                  "[Run a streamer's clip channel](/learn/run-a-clip-channel) is about the second."),
+            ("note", "General information, not legal advice. YouTube Help and the US Copyright "
+                     "Office are the authority."),
+        ),
+        remember=(
+            "A claim costs one clip's money; a strike counts against the channel.",
+            "Three copyright strikes and the channel can be ended.",
+            "Fair use is weighed case by case. Permission is the safe route.",
+        ),
+        do=("Clip a streamer whose campaign gives you permission to use the footage.",
+            "Add a channel", "/login?next=streams"),
+        sources=(
+            Source("YouTube Help — Copyright strike basics", "https://support.google.com/youtube/answer/2814000"),
+            Source("YouTube Help — Strikes FAQ", "https://support.google.com/youtube/answer/9235777"),
+            Source("vidIQ — Copyright claim vs copyright strike", "https://vidiq.com/blog/post/youtube-copyright-claim-copyright-strike/"),
+            Source("US Copyright Office — Fair Use Index", "https://www.copyright.gov/fair-use/"),
+            Source("US Copyright Office — More information on fair use", "https://www.copyright.gov/fair-use/more-info.html"),
+            Source("Penn State — Fair use", "https://copyright.psu.edu/fair-use"),
+        ),
+    ),
+
+    # ── 12 ─────────────────────────────────────────────────────────────────
+    Lesson(
+        slug="run-a-clip-channel",
+        title="Run a streamer's clip channel",
+        description=("How to win and run a streamer's official clip channel: what to show "
+                     "before you pitch, what the pitch says, the usual ways it is paid, "
+                     "getting access without passwords, and putting it in writing."),
+        lead=("Clipping with the streamer's permission, on their channel, is the steadiest "
+              "work in clipping. Here is how to get it and keep it."),
+        blocks=(
+            ("h", "Why it is worth it"),
+            ("p", "You are paid by one person who wants the clips, the clips are posted with "
+                  "the owner's permission, and copyright claims stop being your problem. The "
+                  "catch is that one streamer's schedule becomes yours."),
+            ("h", "Before you pitch"),
+            ("list", (
+                "Clip them for a few weeks on your own account first, so there is something "
+                "to show.",
+                "Keep the log from [Submit, track and get paid](/learn/submit-and-get-paid): the clips, the apps and the views. Numbers are "
+                "the pitch.",
+                "Aim at a mid-size streamer, a few hundred to a few thousand viewers. The "
+                "biggest names already have a team.",
+            )),
+            ("h", "The pitch"),
+            ("p", "Short, and about them. Send it where they take business messages: the "
+                  "email on their channel, or their Discord. Say:"),
+            ("list", (
+                "who you are, with a link to the clips you have made of them;",
+                "what you would do: how many clips a week, on which apps;",
+                "what you need: their permission, and access to post;",
+                "how you would like to be paid, and a two-week trial to prove it.",
+            )),
+            ("h", "How it is usually paid"),
+            ("req", (
+                ("Per clip", "A set fee for each clip posted."),
+                ("Monthly", "A set fee for running the channel."),
+                ("A share", "A part of what the channel earns. It only pays if the channel does."),
+            )),
+            ("h", "Access without passwords"),
+            ("p", "On YouTube the owner invites you in YouTube Studio, under Settings and "
+                  "Permissions. An Editor can upload and publish, a Manager can do almost "
+                  "everything, and neither can delete the channel. An invitation lapses after "
+                  "30 days. Where an app has no roles like that, let the streamer keep the "
+                  "login and two-step verification, and post through a scheduler they connect."),
+            ("h", "Put it in writing"),
+            ("p", "A short written agreement saves the friendship: what you post and where, "
+                  "who owns the channel and the clips, what you are paid and when, and how "
+                  "either of you can end it."),
+        ),
+        remember=(
+            "Clip them first; your numbers are the pitch.",
+            "Ask for a role on the channel, never a password.",
+            "Write down the work, the pay and how it ends.",
+        ),
+        do=("Add the streamer you want to pitch, and build a few weeks of clips to show them.",
+            "Add a channel", "/login?next=streams"),
+        sources=(
+            Source("YouTube Help — Channel permissions", "https://support.google.com/youtube/answer/9481328?hl=en"),
+            Source("OpenClip — Get paid to clip streamers", "https://openclip.app/guides/get-paid-to-clip-streamers"),
+            Source("FindClout — Streamer clipping in 2026", "https://findclout.com/blog/streamer-clipping-guide"),
+            Source("ClipSpeed — How to make money clipping streamers", "https://www.clipspeed.ai/blog/make-money-clipping-streamers.html"),
+        ),
+    ),
+
+    # ── 13 ─────────────────────────────────────────────────────────────────
     # The blog's TikTok Creator Rewards and YouTube guides (owner, 2026-12-21:
     # "put all clipping advice in the school"), facts and sources unchanged.
     Lesson(
@@ -762,7 +1027,8 @@ LESSONS = (
         title="When TikTok and YouTube pay you",
         description=("What TikTok's Creator Rewards and the YouTube Partner Program "
                      "require, what each pays, what counts as original, the reused-content "
-                     "rule and Content ID, and what that means for a clip account."),
+                     "rule and Content ID, Facebook's and Snapchat's programs, and what "
+                     "that means for a clip account."),
         seo_title="TikTok Creator Rewards and YouTube for Clippers",
         lead=("TikTok and YouTube pay creators directly, but only big accounts with "
               "original work. Here is every requirement, and why most plain clips of "
@@ -822,6 +1088,17 @@ LESSONS = (
                   "ad revenue to them. Shorts between one and three minutes with a claim "
                   "used to be blocked everywhere; from 24 September 2026 they stay playable. "
                   "Streamers who play copyrighted music are the usual source of claims."),
+            ("h", "The other apps"),
+            ("req", (
+                ("Facebook",
+                 "Its Content Monetization program for Reels and videos is invite-only; "
+                 "you can register interest. Reposts, watermarked videos and compilations "
+                 "of other people's clips are not eligible."),
+                ("Snapchat",
+                 "Its Monetization Program is by invitation too: 18 or older, in an "
+                 "eligible country, a Snap Star, posting original content. A Spotlight "
+                 "video has to be at least 30 seconds long to earn."),
+            )),
             ("h", "What that means for a clip account"),
             ("list", (
                 "On TikTok, clips of someone else's stream are usually better as the place "
@@ -856,8 +1133,48 @@ LESSONS = (
             Source("Creatipi — How the Shorts Creator Pool works", "https://www.creatipi.com/blog/youtube-shorts-revenue-sharing-explained/"),
             Source("AIR Media-Tech — Shorts RPM vs long-form", "https://air.io/en/air-data-findings/youtube-shorts-rpm-vs-long-form-how-much-do-shorts-earn-in-2026"),
             Source("vidIQ — YouTube view count update", "https://vidiq.com/blog/post/youtube-view-count-update/"),
+            Source("Snapchat Support — About Snapchat's Monetization Program", "https://help.snapchat.com/hc/en-us/articles/14669003687444-About-Snapchat-s-Monetization-Program"),
+            Source("Creator Policy Log — Facebook and Instagram monetization rules", "https://creatorpolicylog.com/platforms/meta/"),
         ),
     ),
+)
+
+
+# The words clippers run into, on the course page (2026-12-21). Plain
+# definitions, each figure one a lesson already sources; the link is the
+# lesson that says more.
+GLOSSARY = (
+    ("Brief", "A campaign's rules: the rate, the minimum, which apps and countries count, "
+              "the footage, the tags. Read it before you clip.", "pick-a-campaign"),
+    ("Per 1,000 views (CPM)", "How most campaigns pay: an amount for every 1,000 counted "
+                              "views of your clips.", "how-clippers-get-paid"),
+    ("RPM", "What an app actually pays you per 1,000 views after its share, as on YouTube "
+            "and TikTok.", "paid-by-the-apps"),
+    ("Prize pool", "A fixed amount split between the best clips of a campaign, instead of a "
+                   "rate per view.", "pick-a-campaign"),
+    ("Minimum", "The views a clip, or all your clips together, need before a campaign pays "
+                "anything.", "pick-a-campaign"),
+    ("Qualified view", "A view an app counts for pay. On TikTok: a real account in an "
+                       "eligible region that watches at least 5 seconds.", "paid-by-the-apps"),
+    ("Engaged view", "The views YouTube pays Shorts on, rather than the public count.",
+     "paid-by-the-apps"),
+    ("Hook", "The first second or two of a clip: the best moment, put first, so people "
+             "stay.", "edit-for-the-phone"),
+    ("Swiped away", "Someone who scrolled past a Short instead of watching it. YouTube Studio "
+                    "shows the share.", "read-your-numbers"),
+    ("Retention", "How many people are still watching, second by second.", "read-your-numbers"),
+    ("VOD", "A stream's recording, kept after it ends, that can still be clipped.",
+     "catch-the-moment"),
+    ("Content ID claim", "An automatic match on copyrighted material. It affects one video, "
+                         "not the channel.", "copyright-claims-and-strikes"),
+    ("Copyright strike", "A removal after a formal request. Three at once can end a "
+                         "channel.", "copyright-claims-and-strikes"),
+    ("Fair use", "A US defence weighed on four factors, never a permission given in "
+                 "advance.", "copyright-claims-and-strikes"),
+    ("Clip channel", "A streamer's official clips account, run for them with their "
+                     "permission.", "run-a-clip-channel"),
+    ("Disclosure", "Marking a paid clip as an ad, on the video. Required for paid "
+                   "promotion.", "pick-a-campaign"),
 )
 
 
@@ -873,7 +1190,13 @@ KEYWORDS = {
     "submit-and-get-paid": "submit clips campaign, clipping payout, track clips",
     "grow-without-getting-banned": "reused content, unoriginal content, clip channel ban, grow clipping account",
     "paid-by-the-apps": ("TikTok Creator Rewards, TikTok monetization, YouTube Partner Program, "
-                         "YouTube Shorts monetization, reused content, Content ID, clip channel"),
+                         "YouTube Shorts monetization, reused content, Content ID, clip channel, "
+                         "Facebook Content Monetization, Snapchat Monetization Program"),
+    "set-up-your-accounts": "clip account, clipping account setup, TikTok creator account, link accounts campaign",
+    "read-your-numbers": "TikTok analytics, YouTube Shorts analytics, swiped away, average watch time, retention",
+    "copyright-claims-and-strikes": ("copyright claim vs strike, YouTube copyright strike, fair use clips, "
+                                     "Content ID clips, DMCA clips"),
+    "run-a-clip-channel": "clip channel, run a streamer's clip channel, pitch a streamer, YouTube channel permissions",
 }
 
 
