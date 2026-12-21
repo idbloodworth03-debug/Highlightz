@@ -13,6 +13,11 @@ links)? Read-only; it changes nothing and prints only public page facts.
 And which channel each live campaign's Watch button will add, and its picture:
 
     cd /opt/highlightz && venv/bin/python scripts/reach_campaigns_check.py channels
+
+And every live campaign the marketplace will list, newest first, with the
+lists each one is on (2026-12-21: Reach's own list lagged its newest):
+
+    cd /opt/highlightz && venv/bin/python scripts/reach_campaigns_check.py list
 """
 
 from __future__ import annotations
@@ -121,8 +126,7 @@ def channels() -> None:
     from pathlib import Path
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     from src.campaigns import reach
-    lists = {u: get(u)[2] for u in (reach.REACH_LIST, reach.STORE_LIST)}
-    rows = reach.merge(reach.parse_reach(lists[reach.REACH_LIST]), reach.parse_store(lists[reach.STORE_LIST]))
+    rows, _lists = _merged(reach)
     print(f"== {len(rows)} live campaigns")
     pages = {}
     for r in rows:
@@ -140,10 +144,43 @@ def channels() -> None:
         print(f"  {'':60}     picture: {r['image'][:110] or '(none)'}")
 
 
+def _merged(reach):
+    lists = {u: get(u)[2] for u in (reach.REACH_LIST, reach.STORE_LIST, reach.CR_LIST)}
+    return reach.merge(reach.parse_reach(lists[reach.REACH_LIST]), reach.parse_store(lists[reach.STORE_LIST]),
+                       reach.parse_cr(lists[reach.CR_LIST])), lists
+
+
+def listing() -> None:
+    """Every live campaign the marketplace will list, newest first, and the
+    lists it was found on. Reads only; the saved list is not touched."""
+    import sys
+    import time
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from src.campaigns import reach
+    rows, lists = _merged(reach)
+    own, store, cr = (reach.parse_reach(lists[reach.REACH_LIST]), reach.parse_store(lists[reach.STORE_LIST]),
+                      reach.parse_cr(lists[reach.CR_LIST]))
+    print(f"Reach's own list: {len(own)}   storefront: {len(store)}   Content Rewards: {len(cr)}")
+    now = time.time()
+    rows = reach.newest_first(rows, {}, now, now)
+    print(f"== the marketplace will list {len(rows)}, newest first")
+    for r in rows:
+        on = "".join(k for k, hit in (
+            ("R", any(reach.same_campaign(r, x) for x in own)),
+            ("S", any(reach.same_campaign(r, {**x, "join": x["join"]}) for x in store.values())),
+            ("C", any(reach.same_campaign(r, x) for x in cr))) if hit)
+        when = time.strftime("%b %d", time.gmtime(r["launched"])) if r.get("launched") else "      "
+        print(f"  {when}  {on:3}  {r['title'][:64]}")
+    print("  (R = Reach's own list, S = its storefront, C = Content Rewards)")
+
+
 if __name__ == "__main__":
     import sys
     if sys.argv[1:] == ["channels"]:
         channels()
+    elif sys.argv[1:] == ["list"]:
+        listing()
     else:
         for u in PAGES:
             show(u)

@@ -28,6 +28,27 @@ this: a link to the page shown with its picture). Loaded by the browser from
 Reach with no referrer; never copied to our server. MVR is
 not shown: nothing published says what it stands for.
 
+MISSING THE NEWEST (owner, 2026-12-21: "our marketplace is missing a lot of
+the new campaigns I need this to be fixed so we are constantly covering the
+newest reach clipping campaigns"). Read that day from this box: Reach's own
+list (37 live) lagged its campaigns on Content Rewards. The six newest, among
+them the $20,000 TFUE Tournament campaign launched the day before, were only
+on the storefront and on Content Rewards' Reach page, and merge() used the
+storefront for pay figures alone, so a campaign Reach had not yet put on its
+own list never showed. Now three lists are read and joined, nothing dropped:
+
+  - contentrewards.com/c/reach, Reach's profile on Content Rewards: every
+    live campaign as data in the page (id, title, launch time, budget, spent,
+    rate or pool, picture), newest first, `nextCursor` null when that is all
+    (CR_LIST, parse_cr);
+  - the storefront, whose cards link the same Content Rewards ids;
+  - Reach's own list, which names the streamer and has the Reach page.
+
+One row per campaign (the Content Rewards id where there is one, else the
+same words in the title and the same budget: `same_campaign`), newest first
+(the launch time; a campaign with none counts from when it first appeared
+here, unless it was there on the first read), read every REFRESH_S.
+
 Never wrong rather than always full: a page that stops parsing leaves the last
 good list in place, and a list older than STALE_S is not shown at all, so an
 ended campaign is never advertised as live. Fetch failures are logged at INFO:
@@ -55,9 +76,13 @@ log = structlog.get_logger(__name__)
 
 REACH_LIST = "https://reachclipping.com/campaigns"
 STORE_LIST = "https://reachclipping.whop.site/campaigns"
-REFRESH_S = 30 * 60
+CR_LIST = "https://contentrewards.com/c/reach"
+CR_CAMPAIGN = "https://contentrewards.com/c/campaigns/"
+# Every ten minutes (2026-12-21, was 30): three small page reads, so a new
+# campaign is on the marketplace within minutes of Reach launching it.
+REFRESH_S = 10 * 60
 STALE_S = 6 * 3600
-MAX_ROWS = 40
+MAX_ROWS = 80
 UA = "Mozilla/5.0 (compatible; HighlightzCampaigns/1.0; +https://highlightz.app)"
 # Where a card may send someone: Reach's own pages and the campaign pages on
 # Content Rewards, which Reach's storefront links to. Nothing else, whatever a
@@ -189,6 +214,97 @@ def parse_reach(page: str) -> list[dict]:
     return out
 
 
+def _rsc_text(page: str) -> str:
+    """The data a Next.js page streams into itself (self.__next_f.push), as
+    one string."""
+    out = []
+    for chunk in re.findall(r'self\.__next_f\.push\(\[1,"(.*?)"\]\)', page, re.S):
+        try:
+            out.append(json.loads('"' + chunk + '"'))
+        except ValueError:
+            continue
+    return "".join(out)
+
+
+def _rsc_str(v) -> str:
+    """A string from that data: "$$" is how it writes a leading "$", and the
+    labels carry direction marks (U+2066..U+2069) around amounts."""
+    v = str(v or "")
+    if v.startswith("$$"):
+        v = v[1:]
+    return re.sub(r"[\u2066-\u2069\u200e\u200f]", "", v).strip()
+
+
+def _rate(label: str) -> tuple[float | None, float | None]:
+    """"$1" -> (1, None); "$0.75–$1" -> (0.75, 1)."""
+    nums = [float(x.replace(",", "")) for x in re.findall(r"\$\s*([\d.,]+)", _rsc_str(label))]
+    if not nums:
+        return None, None
+    return nums[0], (nums[1] if len(nums) > 1 and nums[1] != nums[0] else None)
+
+
+def parse_cr(page: str, now: float | None = None) -> list[dict]:
+    """Reach's profile on Content Rewards: [{title, budget, paid, rate,
+    rate_to, pool, join, launched, card_img, cr_id}] for every campaign that
+    is open now, newest first. [] when the page is not that shape."""
+    now = time.time() if now is None else now
+    data = _rsc_text(page)
+    i = data.find('"initialPage":')
+    if i < 0:
+        return []
+    try:
+        ip, _ = json.JSONDecoder().raw_decode(data[data.index("{", i):])
+    except ValueError:
+        return []
+    if ip.get("nextCursor"):
+        # More than one page: the first is the newest, which is what matters
+        # most; say so, so a growing list is noticed.
+        log.info("reach_campaigns_more", source="contentrewards")
+    out = []
+    for c in ip.get("campaigns") or []:
+        if not isinstance(c, dict):
+            continue
+        cid = str(c.get("id") or "")
+        title = _rsc_str(c.get("title"))
+        if not re.fullmatch(r"[0-9a-f-]{8,64}", cid) or not title or len(title) > 140:
+            continue
+        pool = c.get("type") == "pool"
+        budget = (c.get("poolCents") or 0) / 100 if pool and c.get("poolCents") else c.get("budgetTotalRaw")
+        try:
+            budget = float(budget or 0)
+            left = float(c.get("availableBudgetRaw") if c.get("availableBudgetRaw") is not None else budget)
+            launched = float(c.get("launchedAtMs") or 0) / 1000
+        except (TypeError, ValueError):
+            continue
+        if budget <= 0 or (not pool and left <= 0):
+            continue                                  # spent: over, whatever the list says
+        opens = _iso_ts(c.get("opensAt"))
+        closes = _iso_ts(c.get("closesAt"))
+        if (opens and opens > now) or (closes and closes <= now):
+            continue                                  # not open yet, or closed
+        rate, rate_to = (None, None) if pool else _rate(c.get("ratePer1kLabel"))
+        spent = c.get("budgetSpentRaw")
+        out.append({"title": title, "name": "", "budget": budget,
+                    "paid": float(spent) if (not pool and isinstance(spent, (int, float))) else None,
+                    "rate": rate, "rate_to": rate_to, "pool": pool,
+                    "join": CR_CAMPAIGN + cid, "url": CR_CAMPAIGN + cid,
+                    "launched": launched, "card_img": _img_url(str(c.get("thumbnail") or ""), CR_LIST),
+                    "cr_id": cid})
+    out.sort(key=lambda r: -r["launched"])
+    return out
+
+
+def _iso_ts(v) -> float | None:
+    """"2027-01-10T09:00:00.000Z" -> its time, or None."""
+    from datetime import datetime
+    if not v:
+        return None
+    try:
+        return datetime.fromisoformat(str(v).replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return None
+
+
 def parse_store(page: str) -> dict[str, dict]:
     """Reach's storefront: {title key: {rate, pool, paid, join}}."""
     out: dict[str, dict] = {}
@@ -213,24 +329,117 @@ def parse_store(page: str) -> dict[str, dict]:
     return out
 
 
-def merge(reach: list[dict], store: dict[str, dict]) -> list[dict]:
-    """Reach's list with the storefront's pay added; the storefront alone when
-    Reach's own page gave nothing."""
-    rows = []
-    if reach:
-        for r in reach:
-            s = store.get(_key(r["title"]), {})
-            rows.append({**r, "rate": s.get("rate"), "pool": bool(s.get("pool")),
-                         "paid": s.get("paid"), "join": s.get("join") or ""})
-    else:
-        for s in store.values():
-            if s["budget"] and s["join"]:
-                rows.append({"title": s["title"], "name": "", "budget": s["budget"], "url": s["join"],
-                             "rate": s["rate"], "pool": s["pool"], "paid": s["paid"], "join": s["join"]})
+# Words that say nothing about which campaign it is.
+_FILLER = {"campaign", "clipping", "clip", "the", "x", "and", "of", "a", "for", "with"}
+
+
+def _words(title: str) -> frozenset:
+    """A title's distinctive words: no amounts, no numbers, no filler. The
+    two lists write one campaign as "Yusuf7n $2,500 Clipping Campaign" and
+    "$2,500 Yusuf7n Clipping Campaign", or with and without "Clipping
+    Campaign" on the end."""
+    t = re.sub(r"\$\s*[\d.,]+\s*[KkMm]?", " ", title.lower())
+    return frozenset(w for w in re.findall(r"[a-z0-9]+", t) if not w.isdigit() and w not in _FILLER)
+
+
+def same_campaign(a: dict, b: dict) -> bool:
+    """One campaign on two lists: the same Content Rewards page, or the same
+    distinctive words (one list may add a word) and the same budget. The
+    budget is what tells "$20,000 CORE Pool Campaign" from "$30,000 CORE Pool
+    Campaign"."""
+    ja, jb = a.get("join") or "", b.get("join") or ""
+    if ja and jb and CR_CAMPAIGN in ja and CR_CAMPAIGN in jb:
+        return ja == jb
+    wa, wb = _words(a.get("title") or ""), _words(b.get("title") or "")
+    if not wa or not wb or not (wa <= wb or wb <= wa):
+        return False
+    # The amount in the title, else the budget: a budget that was topped up
+    # ("$15,000 CORE GAMING Campaign", $19.4K on the storefront) keeps its
+    # title.
+    ta, tb = _title_amount(a.get("title") or ""), _title_amount(b.get("title") or "")
+    if ta and tb:
+        return ta == tb
+    ba, bb = a.get("budget") or 0, b.get("budget") or 0
+    return bool(ba and bb and abs(ba - bb) <= 0.05 * max(ba, bb))
+
+
+def _title_amount(title: str) -> float | None:
+    m = re.search(r"\$\s*[\d.,]+\s*[KkMm]?(?![\w.,])", title)
+    return _money(m.group(0)) if m else None
+
+
+def _name_from(title: str) -> str:
+    """A name to search for, from a title alone ("$10,000 TimTheTatMan Gaming
+    Campaign" -> "TimTheTatMan"), or "" when the title is not that simple."""
+    t = re.sub(r"\$\s*[\d.,]+\s*[KkMm]?|\(.*?\)|\|", " ", title)
+    words = [w for w in re.findall(r"[A-Za-z0-9&'_.]+", t)
+             if w.lower() not in {"campaign", "clipping", "clip", "gaming", "tournament", "pool",
+                                  "dedicated", "account", "weekly", "day", "days"} and not w.isdigit()]
+    # "Nalopia & Jacque" is two people; "Read The Room x CLIX" is a show and a
+    # guest, and searching it would find nobody.
+    return " ".join(words) if 1 <= len(words) <= 3 and words[0].lower() not in _FILLER else ""
+
+
+def merge(reach: list[dict], store: dict[str, dict], cr: list[dict] | tuple = ()) -> list[dict]:
+    """Every live campaign on any of the three lists, once each: Content
+    Rewards' rows first (they carry the launch time and the exact figures),
+    then the storefront's that Content Rewards did not list, then Reach's own
+    that neither did. A row seen on Reach's own list takes its streamer name
+    and its Reach page from it; one seen on the storefront, its pay where
+    Content Rewards gave none."""
+    rows: list[dict] = [dict(r) for r in cr]
+    for s in store.values():
+        if not (s["budget"] and s["join"]):
+            continue
+        row = {"title": s["title"], "name": "", "budget": s["budget"], "url": s["join"],
+               "rate": s["rate"], "rate_to": None, "pool": s["pool"], "paid": s["paid"], "join": s["join"]}
+        hit = next((x for x in rows if same_campaign(x, row)), None)
+        if hit is None:
+            rows.append(row)
+        else:
+            for k in ("rate", "paid"):
+                if hit.get(k) is None and row[k] is not None:
+                    hit[k] = row[k]
+    for r in reach:
+        hit = next((x for x in rows if same_campaign(x, r)), None)
+        if hit is None:
+            rows.append({"rate": None, "rate_to": None, "pool": False, "paid": None, "join": "", **r})
+        else:
+            # Reach's own page and the streamer's name are Reach's to give.
+            hit.update(name=r["name"], url=r["url"], card_img=hit.get("card_img") or r.get("card_img", ""))
+            hit.setdefault("join", "")
     for r in rows:
+        r.setdefault("rate_to", None)
+        r.setdefault("card_img", "")
+        if not r.get("name"):
+            r["name"] = _name_from(r["title"])
         if r["paid"] is not None and r["paid"] > r["budget"]:
             r["paid"] = None                      # a misread, not a negative balance
     return rows[:MAX_ROWS]
+
+
+def _row_key(r: dict) -> str:
+    return r.get("join") or r["url"]
+
+
+def newest_first(rows_: list[dict], seen: dict, since: float, now: float) -> list[dict]:
+    """Newest first: by launch time; a row with none, from when it first
+    appeared here, unless it was already there when reading began (then it
+    is not new, and goes after the dated ones, in its list's order). `seen`
+    ({key: first seen}) is updated."""
+    for r in rows_:
+        seen.setdefault(_row_key(r), now)
+    live = {_row_key(r) for r in rows_}
+    for k in [k for k in seen if k not in live]:
+        seen.pop(k, None)
+
+    def when(r: dict) -> float:
+        if r.get("launched"):
+            return r["launched"]
+        first = seen.get(_row_key(r), now)
+        return first if first - since > REFRESH_S else 0.0
+    order = sorted(range(len(rows_)), key=lambda i: (-when(rows_[i]), i))
+    return [rows_[i] for i in order]
 
 
 def channels_in(page: str) -> list[list[str]]:
@@ -321,7 +530,9 @@ def load() -> None:
         d = json.loads(_FILE.read_text())
         if isinstance(d.get("rows"), list):
             _state.update(rows=d["rows"], checked_at=float(d.get("checked_at") or 0),
-                          pages=d.get("pages") if isinstance(d.get("pages"), dict) else {})
+                          pages=d.get("pages") if isinstance(d.get("pages"), dict) else {},
+                          seen=d.get("seen") if isinstance(d.get("seen"), dict) else {},
+                          since=float(d.get("since") or 0) or 0.0)
     except (OSError, ValueError):
         pass
 
@@ -374,15 +585,25 @@ async def refresh(get=None) -> bool:
 
 
 async def _refresh(get) -> bool:
-    reach_page, store_page = await asyncio.gather(get(REACH_LIST), get(STORE_LIST))
-    new = merge(parse_reach(reach_page), parse_store(store_page))
+    reach_page, store_page, cr_page = await asyncio.gather(get(REACH_LIST), get(STORE_LIST), get(CR_LIST))
+    cr = parse_cr(cr_page)
+    if cr_page and not cr:
+        # Content Rewards changed shape: the other two still list them.
+        log.info("reach_campaigns_cr_unread", cr_bytes=len(cr_page))
+    new = merge(parse_reach(reach_page), parse_store(store_page), cr)
     if not new:
-        # Both pages down or changed shape: keep the last good list (it goes
+        # Every page down or changed shape: keep the last good list (it goes
         # stale on its own after STALE_S) rather than empty a working section.
-        log.info("reach_campaigns_empty", reach_bytes=len(reach_page), store_bytes=len(store_page))
+        log.info("reach_campaigns_empty", reach_bytes=len(reach_page), store_bytes=len(store_page),
+                 cr_bytes=len(cr_page))
         return False
+    now = time.time()
+    since = _state.setdefault("since", now) or now
+    new = newest_first(new, _state.setdefault("seen", {}), since, now)
     await _read_pages(get, new)
     attach_channels(new, _state["pages"])
+    for r in new:
+        r.pop("cr_id", None)
     before = rows()
     _state.update(rows=new, checked_at=time.time())
     try:
@@ -390,6 +611,6 @@ async def _refresh(get) -> bool:
         atomic_write_json(_FILE, _state)
     except OSError:
         pass
-    log.info("reach_campaigns_read", count=len(new),
+    log.info("reach_campaigns_read", count=len(new), from_cr=len(cr),
              with_channel=sum(1 for r in new if r["channels"]))
     return before["rows"] != new or not before["checked_at"]

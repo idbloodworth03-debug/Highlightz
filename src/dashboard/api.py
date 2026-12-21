@@ -11554,8 +11554,9 @@ async def list_campaigns(request: Request):
 
 # Reach's live campaigns under our own (owner, 2026-12-08: "show people in the
 # clipping marketplace current clipping campaigns that are going on in reach so
-# people can clip them"). Read from Reach's public pages every 30 minutes by
-# reach_campaigns_task (src/campaigns/reach.py). Declared before
+# people can clip them"). Read from Reach's public pages and its Content Rewards
+# page every 10 minutes by reach_campaigns_task (src/campaigns/reach.py),
+# newest first. Declared before
 # /campaigns/{campaign_id}, which would otherwise take "reach" as an id.
 @app.get("/campaigns/reach")
 async def reach_campaigns(request: Request):
@@ -11565,7 +11566,7 @@ async def reach_campaigns(request: Request):
 
 
 async def reach_campaigns_task() -> None:
-    """Reads Reach's lists now and every 30 minutes (started from src/main.py);
+    """Reads Reach's lists now and every 10 minutes (started from src/main.py);
     tells every open marketplace when what it shows changed."""
     from src.campaigns import reach
     reach.load()

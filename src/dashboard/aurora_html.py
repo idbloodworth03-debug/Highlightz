@@ -13718,10 +13718,13 @@ function CampaignsScreen({ campaigns, reach, watching, onWatch, onFind, onPostFo
 // REACH, UNDER OURS (owner, 2026-12-08: "show people in the clipping
 // marketplace current clipping campaigns that are going on in reach so people
 // can clip them. This would help with showing people how they can earn money
-// clipping"). Read from Reach's public pages every 30 minutes on the server
-// (src/campaigns/reach.py); nothing shows when that read is stale or empty.
-// Each card goes to the campaign on Reach, where it is joined and paid.
-const reachPay = r => r.rate ? campMoney(r.rate) + ' per 1,000 views' : r.pool ? 'Prize pool' : '';
+// clipping"). Read from Reach's public pages and its Content Rewards page every
+// 10 minutes on the server (src/campaigns/reach.py), newest first; nothing
+// shows when that read is stale or empty. Each card goes to the campaign on
+// Reach, or on Content Rewards where Reach's own page does not list it yet.
+const reachPay = r => r.rate ? campMoney(r.rate) + (r.rate_to ? '–' + campMoney(r.rate_to) : '') + ' per 1,000 views'
+  : r.pool ? 'Prize pool' : '';
+const reachOnCR = r => ['https://contentrewards.com/', 'https://www.contentrewards.com/'].some(p => (r.url || '').startsWith(p));
 function reachAgo(ts) {
   const m = Math.max(0, Math.round((Date.now() / 1000 - ts) / 60));
   return m < 2 ? 'just now' : m < 60 ? m + ' min ago' : Math.round(m / 60) + ' h ago';
@@ -13796,7 +13799,7 @@ function ReachCampaigns({ data, watching, onWatch, onFind }) {
                     ? <button className="rd-btn sm" onClick={() => onFind(r.find)} title={'Search for ' + r.find + ' in Live Streams'}>
                         <Icon name="search" size={12}/>Find {r.find}</button>
                     : null}
-                <a className="rch-go" href={r.url} target="_blank" rel="noopener noreferrer">Rules &amp; join on Reach <Icon name="link" size={12}/></a>
+                <a className="rch-go" href={r.url} target="_blank" rel="noopener noreferrer">{reachOnCR(r) ? 'Rules & join on Content Rewards' : 'Rules & join on Reach'} <Icon name="link" size={12}/></a>
               </div>
             </div>
           </div>))}

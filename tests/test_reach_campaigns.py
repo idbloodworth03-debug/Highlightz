@@ -168,7 +168,7 @@ def test_the_dashboard_shows_them_and_keeps_them_live():
     assert "<ReachCampaigns data={reach} watching={watching} onWatch={onWatch} onFind={onFind}/>" in js
     assert "reach={reachCamps}" in js
     card = js[js.index("function ReachCampaigns("):js.index("function CampaignPostBanner(")]
-    assert 'target="_blank" rel="noopener noreferrer"' in card and "Rules &amp; join on Reach" in card
+    assert 'target="_blank" rel="noopener noreferrer"' in card and "'Rules & join on Reach'" in card
     assert "MVR" not in card
 
 
@@ -219,14 +219,14 @@ def test_the_content_rewards_page_is_read_when_reachs_names_nobody():
     assert _by_title("Yugi $3,000 Pool Campaign")["channels"] == [{"platform": "kick", "login": "yugi2x"}]
 
 
-def test_a_campaign_page_is_read_once_a_day_not_every_half_hour():
+def test_a_campaign_page_is_read_once_a_day_not_every_refresh():
     seen = []
     asyncio.run(reach.refresh(_fetch(BIG_REACH, STORE_PAGE, PAGES, seen)))
-    first = [u for u in seen if u not in (reach.REACH_LIST, reach.STORE_LIST)]
+    first = [u for u in seen if u not in (reach.REACH_LIST, reach.STORE_LIST, reach.CR_LIST)]
     assert len(first) >= 4
     seen.clear()
     asyncio.run(reach.refresh(_fetch(BIG_REACH, STORE_PAGE, PAGES, seen)))
-    assert seen == [reach.REACH_LIST, reach.STORE_LIST], "every campaign page read again"
+    assert seen == [reach.REACH_LIST, reach.STORE_LIST, reach.CR_LIST], "every campaign page read again"
     assert _by_title("$10,000 Ohnepixel x Caedrel Campaign")["channels"], "the cached channels were lost"
 
 
@@ -396,5 +396,7 @@ def test_highlightz_campaigns_shine_on_the_badge_only():
     assert "@media(prefers-reduced-motion:reduce){\n  .cmp-hz-badge{animation:none" in css
 
 
-def test_the_list_every_30_minutes_and_each_page_every_day():
-    assert reach.REFRESH_S == 30 * 60 and reach.CHANNEL_TTL_S == 24 * 3600
+def test_the_lists_every_10_minutes_and_each_page_every_day():
+    # Every 10 minutes since 2026-12-21 (owner: "constantly covering the
+    # newest reach clipping campaigns"); was 30.
+    assert reach.REFRESH_S == 10 * 60 and reach.CHANNEL_TTL_S == 24 * 3600

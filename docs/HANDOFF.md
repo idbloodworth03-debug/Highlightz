@@ -14315,3 +14315,45 @@ tools on there. put all clipping advice in teh school".
   campaigns, AI-search, AI-brief, landing-guides and school tests updated.
 - **For the owner:** in Search Console, request indexing for
   /learn/paid-by-the-apps; the four old blog URLs need nothing (they redirect).
+
+## Reach in the marketplace: every live campaign, newest first (2026-12-21)
+
+Owner: "our marketplace is missing a lot of the new campaigns I need this to be
+fixed so we are constantly covering the newest reach clipping campaigns".
+
+**Found (read from this box after the owner allowed Reach's hosts; the pages
+are public and the same for everyone):** Reach's own list
+(reachclipping.com/campaigns, 37 "Live") lagged its campaigns on Content
+Rewards. The six newest (the $20,000 TFUE Tournament campaign launched the day
+before, Nalopia & Jacque, TimTheTatMan, Read The Room x CLIX, JNA GOLF, the two
+Lacy 30-day pools) were on the storefront and on Content Rewards only, and
+`merge()` used the storefront for pay figures alone. Title matching was exact
+too, so 21 of 37 rows had no pay figure ("Yusuf7n $2,500 Clipping Campaign" vs
+"$2,500 Yusuf7n Clipping Campaign").
+
+**Fix (`src/campaigns/reach.py`):**
+- A third list, **contentrewards.com/c/reach** (`CR_LIST`, `parse_cr`): the
+  campaigns as data streamed into the page (`self.__next_f.push`,
+  `initialPage.campaigns`): id, title ("$$" = a leading "$"), launch time,
+  budget, spent, rate (a range like "$0.75–$1" kept as `rate`/`rate_to`) or
+  pool, thumbnail, opens/closes. Spent, closed and not-yet-open campaigns are
+  left out. `nextCursor` set logs `reach_campaigns_more` (one page held all 23).
+- `merge(reach, store, cr)`: one row per campaign from all three. Same
+  campaign = the same Content Rewards page, or the same distinctive words
+  (`_words`, order and "Clipping Campaign" ignored) and the same amount in the
+  title (else budget within 5%): keeps "$20,000 CORE Pool" and "$30,000 CORE
+  Pool" apart and the topped-up "$15,000 CORE GAMING" ($19.4K) together.
+  Reach's own list gives the streamer name and the Reach page; a title alone
+  gives a name for Find only when simple (`_name_from`).
+- `newest_first`: by launch time; a row with none counts from when it first
+  appeared (`seen`, saved), unless it was there on the first read (`since`).
+- `REFRESH_S` 10 minutes (was 30); `MAX_ROWS` 80. App: rate ranges, and
+  "Rules & join on Content Rewards" where the card links there.
+- **Live read from this box:** 45 campaigns (23 from Content Rewards), TFUE
+  first, all 45 with a picture, 15 with a Watch button.
+- `scripts/reach_campaigns_check.py list` (read only) prints every campaign the
+  marketplace will list, newest first, with the lists it is on.
+- Tests: `tests/test_reach_newest.py`; `tests/test_reach_campaigns.py` updated
+  for the third read and the 10 minutes.
+- **Verify on prod after the deploy:** `journalctl -u highlightz --since "15 min
+  ago" | grep reach_campaigns_read` shows `count=` and `from_cr=` (above 0).
