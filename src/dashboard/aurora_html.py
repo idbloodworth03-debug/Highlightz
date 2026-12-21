@@ -11514,7 +11514,10 @@ function SaleLine({ me, plan = 'pro' }) {
   // theme just advertise the new prices instead").
   if (sale && sale.kind === 'prices') {
     const q = (sale.plans || []).find(x => x.key === plan);
-    return q ? <div className="hz-saleline"><b>Holiday price drop:</b> <s className="hz-was">{q.was}</s> {q.now}, for good.</div> : null;
+    // The prices go back up (owner, 2026-12-21); bought before then, a plan
+    // keeps its price. "For good" until that day it stopped being true.
+    if (q && sale.rise) return <div className="hz-saleline"><b>{q.now} until {sale.rise.day_short}:</b> then {q.was}. Subscribe now and keep {q.now}.</div>;
+    return q ? <div className="hz-saleline"><b>Holiday price drop:</b> <s className="hz-was">{q.was}</s> {q.now}</div> : null;
   }
   const p = sale && (sale.plans || []).find(x => x.key === plan);
   // No code to advertise (2026-12-08: "advertise the new pricing" instead):
@@ -11528,7 +11531,9 @@ function SaleLine({ me, plan = 'pro' }) {
 function SaleStrip({ me }) {
   const sale = useSale(me);
   // What "hide" remembers: the code, or the new prices (which have none).
-  const code = sale ? (sale.code || ('prices:' + (sale.plans || []).map(p => p.now).join(','))) : '';
+  // A rise is news of its own: hiding the price drop does not hide it.
+  const code = sale ? (sale.code || ('prices:' + (sale.plans || []).map(p => p.now).join(',')
+                                     + (sale.rise ? ':rise:' + sale.rise.day : ''))) : '';
   const readHidden = () => { try { return !!code && localStorage.getItem('hz_sale_hidden') === code; } catch { return false; } };
   const [hidden, setHidden] = useState(readHidden);
   useEffect(()=>{ setHidden(readHidden()); }, [code]);
@@ -11538,10 +11543,18 @@ function SaleStrip({ me }) {
     try { await navigator.clipboard.writeText(sale.code); setCopied(true); setTimeout(()=>setCopied(false), 1600); } catch {}
   };
   const hide = () => { try { localStorage.setItem('hz_sale_hidden', code); } catch {} setHidden(true); };
+  if (sale.kind === 'prices' && sale.rise) return (
+    <div className="hz-salestrip" role="region" aria-label={'Prices go up ' + sale.rise.day}>
+      <span className="hz-salestrip-t"><b>Prices go up {sale.rise.day}:</b> {(sale.plans || []).map((p, i) =>
+        <span key={p.key}>{i ? ' · ' : ''}{p.label} <b>{p.now}</b>, then {p.was}</span>)}. The free plan ends that day, and the smallest plan becomes {sale.rise.free_next}. Subscribe before then to keep today&rsquo;s price.</span>
+      <a className="rd-btn sm grad" href="/billing/paywall" style={{textDecoration:'none'}}>See plans</a>
+      <button className="hz-salestrip-x" aria-label="Hide the price notice" onClick={hide}>×</button>
+    </div>
+  );
   if (sale.kind === 'prices') return (
     <div className="hz-salestrip" role="region" aria-label="Holiday price drop">
       <span className="hz-salestrip-t"><b>Holiday price drop:</b> {(sale.plans || []).map((p, i) =>
-        <span key={p.key}>{i ? ' · ' : ''}{p.label} <s className="hz-was">{p.was}</s> <b>{p.now}</b></span>)}. For good, not just the holidays.</span>
+        <span key={p.key}>{i ? ' · ' : ''}{p.label} <s className="hz-was">{p.was}</s> <b>{p.now}</b></span>)}.</span>
       <a className="rd-btn sm grad" href="/billing/paywall" style={{textDecoration:'none'}}>See plans</a>
       <button className="hz-salestrip-x" aria-label="Hide the holiday price drop" onClick={hide}>×</button>
     </div>

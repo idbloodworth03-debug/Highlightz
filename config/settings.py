@@ -405,6 +405,16 @@ class Settings(BaseSettings):
     # CLIPPER work on Pro only"). The page names only these, and
     # scripts/promo_restrict.py makes the Stripe coupon apply to only these.
     holiday_sale_plans: str = "pro"
+    # The day the prices go back up (owner, 2026-12-21: "the free tier will be
+    # going away after christmas and the price will be going back to the old
+    # 25$ and the old studio price. Free will now 5$ a month and the hours
+    # things will go away"). Until midnight US Pacific at the START of this
+    # day, while Pro or Studio still sells for less than it did, the page,
+    # the plans page and the app say so, with the owner's promise that a
+    # plan bought before then keeps its price (src/dashboard/price_news.py
+    # rise()). Empty or unreadable: no notice. The notice only announces it:
+    # the prices themselves change when the price scripts are run.
+    price_rise_day: str = "2026-12-26"
 
     # Auto-captions (Whisper, on this box — owner's call over a paid API).
     #

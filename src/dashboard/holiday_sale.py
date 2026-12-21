@@ -162,11 +162,11 @@ def _firsts(plans: list[dict]) -> str:
                       ", ".join(parts[:-1]) + " or " + parts[-1])
 
 
-def _clock(left_s: int) -> str:
+def _clock(left_s: int, label: str = "Time left in the holiday sale") -> str:
     left_s = max(0, left_s)
     units = (("d", left_s // 86400, "days"), ("h", left_s % 86400 // 3600, "hours"),
              ("m", left_s % 3600 // 60, "min"), ("s", left_s % 60, "sec"))
-    return ('<div class="hz-clock" role="timer" aria-label="Time left in the holiday sale">'
+    return (f'<div class="hz-clock" role="timer" aria-label="{label}">'
             + "".join(f'<div><b data-u="{u}">{n:02d}</b><span>{label}</span></div>'
                       for u, n, label in units)
             + "</div>")
@@ -224,15 +224,23 @@ def for_app(user: dict | None, now: datetime | None = None) -> dict | None:
     if news:
         # The new prices in the holiday strip instead of a code (2026-12-08),
         # while the theme lasts; after it, the upgrade lines say them plainly.
-        end = theme_end(now)
+        up = price_news.rise(news, now)
+        end = theme_end(now) or (up["at"] if up else None)
         if end is None or (user and not user.get("is_admin")
                            and (user.get("subscription_status") or "none") in _PAYING):
             return None
         last = (end - timedelta(days=1)).date()
-        return {"kind": "prices", "ends_ms": int(end.timestamp() * 1000),
-                "last_day": f"{last:%B} {last.day}",
-                "plans": [{"key": p["key"], "label": p["label"], "now": p["now"], "was": p["was"]}
-                          for p in news["plans"]]}
+        out = {"kind": "prices", "ends_ms": int(end.timestamp() * 1000),
+               "last_day": f"{last:%B} {last.day}",
+               "plans": [{"key": p["key"], "label": p["label"], "now": p["now"], "was": p["was"]}
+                         for p in news["plans"]]}
+        # The coming rise (owner, 2026-12-21): the strip says it, and a tab
+        # left open hides it at the rise (useSale reads ends_ms).
+        if up:
+            out["ends_ms"] = min(out["ends_ms"], int(up["at"].timestamp() * 1000))
+            out["rise"] = {"day": up["day"], "day_short": up["day_short"],
+                           "free_next": price_news.FREE_NEXT}
+        return out
     sale = current(now)
     if not sale:
         return None
@@ -250,7 +258,8 @@ def paywall_pieces(user: dict | None, now: datetime | None = None) -> dict[str, 
     from src.dashboard import price_news
     news = price_news.current()
     if news:
-        return price_news.paywall_pieces(news, holiday=theme_end(now) is not None)
+        return price_news.paywall_pieces(news, holiday=theme_end(now) is not None,
+                                         up=price_news.rise(news, now))
     keys = ["<!--SALE_PAYWALL-->"] + [f"<!--SALE_PAYWALL_{k}-->" for k in ("pro", "studio")]
     out = dict.fromkeys(keys, "")
     s = for_app(user, now)
@@ -373,8 +382,11 @@ def apply(html: str, now: datetime | None = None) -> str:
     news = price_news.current()
     if news:
         end = theme_end(now)
-        if end is not None:
-            return price_news.apply_holiday(html, news, end)
+        # The coming rise (owner, 2026-12-21) in the holiday look, even if
+        # the theme's own last day has gone: it is the season's last word.
+        up = price_news.rise(news, now)
+        if end is not None or up:
+            return price_news.apply_holiday(html, news, end, up)
         return price_news.apply(html, news)
     sale = current(now)
     for k, v in pieces(sale).items():

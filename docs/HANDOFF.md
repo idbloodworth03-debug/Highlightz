@@ -14242,3 +14242,44 @@ link to it from highlightz.app, so:
 - SEO follow-ups for the owner (not code): answer the Product Hunt thread
   "What is the best AI clipping tool for Twitch and Kick streams in 2026?",
   which ranks for "best twitch clipping bots 2026", and ask users for reviews.
+
+## The prices go back up on December 26: the notice (2026-12-21)
+
+Owner: "put on the landing page that the free tier will be going away after
+christmas and the price will be going back to the old 25$ and the old studio
+price. Free will now 5$ a month and the hours things will go away also after
+christmas as well. The hours thing is less important but the price change
+is". Asked and answered the same day: the day is **December 26**, and **a
+plan bought before then keeps its price for as long as it stays subscribed**
+("Yes, they keep it"). That promise is on the page: whatever does the switch
+must NOT move existing $15 Pro or $100 Studio subscriptions.
+
+- **`PRICE_RISE_DAY`** (settings, default `2026-12-26`; empty = no notice).
+  `price_news.rise(news)`: until midnight US Pacific going INTO that day, and
+  only while Pro or Studio still sells for less (`price_news.current()`).
+- **Landing page** (holiday look, `price_news.rise_pieces`): the ribbon
+  ("Prices go up Dec 26 · Lock in Pro $15/mo · Studio $100/yr · N days left"),
+  the hero pill, the gift tag ("Until Dec 26 · $15 · Back to $25"), the card
+  in Pricing (`id="holiday"`, "Lock in today's prices before December 26.",
+  the three plans now/then incl. Free $0 then $5/mo, a countdown to the
+  rise), each column's tag (Free: "Ends Dec 26 · Then $5/mo, no hour limit"),
+  the open FAQ "Are the prices changing?", the closing line. The page script
+  takes every piece down at the rise in an open tab (`END` = the rise).
+- **Plans page:** the line above the plans says it. **App:** `/me.sale.rise`
+  (`for_app`, `ends_ms` = the rise, so `useSale` hides it then); `SaleStrip`
+  and `SaleLine` say it; hiding the old strip does not hide this one.
+- **"For good" is gone everywhere** (the 2026-12-08 wording): the card, the
+  column tags, the FAQ, the fine print, the app's strip and line. The billing
+  FAQ no longer says Free "never expires".
+- Tests: `tests/test_price_rise.py`; `tests/test_price_news.py` holds the
+  plain holiday look with `PRICE_RISE_DAY` empty. Browser: 1440, 390, 360,
+  no overflow.
+
+**NOT DONE: the switch itself.** Nothing changes on December 26 except that
+the notice goes away. Still to build and run before then (each needs the
+owner): Stripe Pro back to $25/month and Studio to $250/year for NEW
+subscriptions only (`PRO_PRICE` / `STUDIO_PRICE` back to the list prices, the
+old $15 and $100 prices kept mapped to their plans so those subscribers keep
+their plan and price); a $5/month plan replacing Free; the free plan's
+weekly hours and pay-by-the-hour removed; what happens to existing free
+accounts (owner's call, not yet asked).

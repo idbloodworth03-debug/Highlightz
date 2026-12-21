@@ -79,14 +79,23 @@ def test_the_code_stays_off_while_the_new_prices_show(lower, monkeypatch):
 
 # ── the Christmas look, with the prices where the code was ──────────────────
 
-def test_over_the_holidays_the_christmas_look_says_the_new_prices(lower):
+@pytest.fixture
+def no_rise(monkeypatch):
+    """The holiday look with no price rise coming (PRICE_RISE_DAY empty);
+    the rise itself is held in tests/test_price_rise.py."""
+    from config.settings import settings
+    monkeypatch.setattr(settings, "price_rise_day", "")
+
+
+def test_over_the_holidays_the_christmas_look_says_the_new_prices(lower, no_rise):
     page = _landing(XMAS)
     for piece in ('class="hz-ribbon hz-only"', 'class="hz-lights"', 'class="hz-tag hz-only"',
                   'class="hz-deal hz-only" id="holiday"', "Happy holidays", 'class="hz-bow"',
-                  "Holiday price drop", "New lower prices, for good.", "Did the prices change?"):
+                  "Holiday price drop", "New lower prices.", "Did the prices change?"):
         assert piece in page, piece
     assert "<s><span class=\"pn-sr\">was </span>$25/mo</s>" in page
     assert 'class="hz-clock"' not in page, "the prices do not count down"
+    assert "for good" not in page, "they go back up (owner, 2026-12-21)"
     assert "data-hz-copy=\"" not in page and "CLIPPER" not in page
     assert 'class="hz-ribbon pn-ribbon"' not in page and "<!--SALE_" not in page
     assert page.count("<section") == api.LANDING_HTML.count("<section")
@@ -98,12 +107,12 @@ def test_after_the_holidays_the_plain_look_takes_over(lower):
     assert 'class="hz-lights"' not in page
 
 
-def test_the_plans_page_is_red_over_the_holidays(lower):
+def test_the_plans_page_is_red_over_the_holidays(lower, no_rise):
     top = holiday_sale.paywall_pieces(None, now=XMAS)["<!--SALE_PAYWALL-->"]
     assert 'class="sale-top pn-holiday"' in top and "Holiday price drop:" in top
 
 
-def test_the_app_gets_the_prices_in_the_holiday_strip(lower):
+def test_the_app_gets_the_prices_in_the_holiday_strip(lower, no_rise):
     s = holiday_sale.for_app({"subscription_status": "none"}, now=XMAS)
     assert s["kind"] == "prices" and s["last_day"] == "January 1"
     assert [(p["key"], p["was"], p["now"]) for p in s["plans"]] == [

@@ -235,8 +235,10 @@ PLAN_LIMITS: dict[str, dict] = {
                 _AHEAD: True},
 }
 
-# PRO IS $15 A MONTH AND STUDIO $100 A YEAR FOR GOOD (owner, 2026-12-08),
-# each with its old price struck through beside it. The numbers come from
+# PRO IS $15 A MONTH AND STUDIO $100 A YEAR (owner, 2026-12-08), each with its
+# old price struck through beside it. NOT for good any more (owner,
+# 2026-12-21): both go back up on PRICE_RISE_DAY, and a subscription bought
+# before then keeps its price (src/dashboard/price_news.py). The numbers come from
 # PRO_PRICE and STUDIO_PRICE, which scripts/pro_price_15.py and
 # scripts/studio_price_100.py write in the same .env write as the new Stripe
 # price, so until each runs the site says (and Stripe bills) the old one.

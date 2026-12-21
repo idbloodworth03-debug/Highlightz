@@ -23,8 +23,49 @@ page. The pricing columns, the plans page and Settings already strike the old
 price beside the new one (api._was_html, /me.was_prices).
 
 Divs and asides only, never a <section>: the page is held to its eight.
+
+THE PRICES GO BACK UP (owner, 2026-12-21). Before PRICE_RISE_DAY every one of
+these pieces says so instead (`rise`): Pro and Studio go back to the price
+struck beside them, the free plan ends and the smallest plan becomes
+FREE_NEXT a month with no weekly hour limit, and a plan bought before that
+day keeps its price for as long as it stays subscribed (the owner's promise,
+2026-12-21: "Yes, they keep it"; the price scripts must not move them). The
+"for good" wording of 2026-12-08 is gone everywhere, rise or not.
 """
 from __future__ import annotations
+
+from datetime import date, datetime, timezone
+
+from config.settings import settings
+
+# What the free plan becomes on PRICE_RISE_DAY (owner, 2026-12-21: "Free will
+# now 5$ a month").
+FREE_NEXT = "$5/month"
+FREE_NEXT_SHORT = "$5/mo"
+FREE_NEXT_WORDS = "$5 a month"
+
+
+def rise_at() -> datetime | None:
+    """The moment the prices go up: midnight US Pacific at the start of
+    PRICE_RISE_DAY. None when the day cannot be read."""
+    from src.dashboard.holiday_sale import PACIFIC
+    try:
+        d = date.fromisoformat(str(settings.price_rise_day or "").strip())
+    except ValueError:
+        return None
+    return datetime(d.year, d.month, d.day, tzinfo=PACIFIC)
+
+
+def rise(news: dict | None, now: datetime | None = None) -> dict | None:
+    """The coming rise, or None. Only while a plan still sells for less than
+    it did (`news`): with the prices already back up there is nothing to
+    lock in, and the notice would be saying a thing that has happened."""
+    at = rise_at()
+    now = now or datetime.now(timezone.utc)
+    if not news or at is None or now >= at:
+        return None
+    return {"at": at, "day": f"{at:%B} {at.day}", "day_short": f"{at:%b} {at.day}",
+            "left_s": int((at - now).total_seconds())}
 
 
 def current() -> dict | None:
@@ -108,11 +149,20 @@ def pieces(news: dict | None) -> dict[str, str]:
     return out
 
 
-def paywall_pieces(news: dict | None, holiday: bool = False) -> dict[str, str]:
+def paywall_pieces(news: dict | None, holiday: bool = False,
+                   up: dict | None = None) -> dict[str, str]:
     """The plans page: one line above the plans (the cards strike the old
-    price themselves), in the sale's red while the holiday look lasts."""
+    price themselves), in the sale's red while the holiday look lasts; the
+    coming rise instead while there is one."""
     keys = ["<!--SALE_PAYWALL-->"] + [f"<!--SALE_PAYWALL_{k}-->" for k in ("pro", "studio")]
     out = dict.fromkeys(keys, "")
+    if news and up:
+        out["<!--SALE_PAYWALL-->"] = (
+            f'<p class="sale-top pn-holiday"><b>Prices go up {up["day"]}:</b> '
+            + " and ".join(f'{p["label"]} goes back to {p["was_words"]}' for p in news["plans"])
+            + f'. Subscribe before then and {_keep(news)} for as long as you stay subscribed. '
+            f'The free plan ends that day, and the smallest plan becomes {FREE_NEXT_WORDS}.</p>')
+        return out
     if news:
         out["<!--SALE_PAYWALL-->"] = (
             ('<p class="sale-top pn-holiday"><b>Holiday price drop:</b> ' if holiday else
@@ -123,30 +173,137 @@ def paywall_pieces(news: dict | None, holiday: bool = False) -> dict[str, str]:
 
 # ── the holiday look (until HOLIDAY_SALE_LAST_DAY) ───────────────────────────
 
-def holiday_ribbon(news: dict) -> str:
-    from src.dashboard.holiday_sale import SNOWFLAKE
+def holiday_ribbon(news: dict, up: dict | None = None) -> str:
+    from src.dashboard.holiday_sale import SNOWFLAKE, _days_left
     first = news["plans"][0]
+    if up:
+        body = (f'<b class="hz-r-k">Prices go up {up["day_short"]}</b>'
+                '<span class="hz-r-long">Lock in '
+                + ' <span aria-hidden="true">&middot;</span> '.join(
+                    f'{p["label"]} <b>{p["now_short"]}</b>' for p in news["plans"])
+                + '</span>'
+                f'<span class="hz-r-short">{first["label"]} <b>{first["now_short"]}</b> '
+                f'until {up["day_short"]}</span>'
+                f'<span class="hz-r-more"><span data-hz-days>{_days_left(up["left_s"])}</span></span>')
+    else:
+        body = ('<b class="hz-r-k">Holiday price drop</b>'
+                '<span class="hz-r-long">'
+                + ' <span aria-hidden="true">&middot;</span> '.join(_struck(p, short=True) for p in news["plans"])
+                + '</span>'
+                f'<span class="hz-r-short">{first["label"]} now <b>{first["now_short"]}</b></span>')
     return ('<div class="hz-ribbon hz-only">'
-            '<a class="hz-ribbon-in" href="#holiday">' + SNOWFLAKE
-            + '<b class="hz-r-k">Holiday price drop</b>'
-            '<span class="hz-r-long">'
-            + ' <span aria-hidden="true">&middot;</span> '.join(_struck(p, short=True) for p in news["plans"])
-            + '</span>'
-            f'<span class="hz-r-short">{first["label"]} now <b>{first["now_short"]}</b></span>'
-            '<span class="hz-r-go" aria-hidden="true">&rarr;</span></a>'
+            '<a class="hz-ribbon-in" href="#holiday">' + SNOWFLAKE + body
+            + '<span class="hz-r-go" aria-hidden="true">&rarr;</span></a>'
             '<div class="hz-lights" aria-hidden="true">' + "<i></i>" * 96 + '</div>'
             '<span class="hz-sr" aria-live="polite" data-hz-said></span>'
             '</div>')
 
 
-def holiday_pieces(news: dict, end) -> dict[str, str]:
+def _rise_sentence(news: dict, up: dict) -> str:
+    """"On December 26, Pro goes back to $25 a month and Studio to $250 a
+    year." """
+    parts = [f'{p["label"]} {"goes back " if i == 0 else ""}to {p["was_words"]}'
+             for i, p in enumerate(news["plans"])]
+    said = parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + " and " + parts[-1]
+    return f'On {up["day"]}, {said}.'
+
+
+def _free_ends(up: dict) -> str:
+    return (f'The free plan ends that day: the smallest plan becomes {FREE_NEXT_WORDS}, '
+            'and the weekly hour limit and paying by the hour end with it.')
+
+
+def _keep(news: dict) -> str:
+    """"you keep $15 a month or $100 a year" """
+    nows = [p["now_words"] for p in news["plans"]]
+    return "you keep " + (nows[0] if len(nows) == 1 else ", ".join(nows[:-1]) + " or " + nows[-1])
+
+
+def rise_pieces(news: dict, up: dict) -> dict[str, str]:
+    """The holiday pieces while the prices are about to go back up: each
+    says the day, what changes, and that buying before it keeps the price."""
+    from src.dashboard.holiday_sale import BOW, HOLLY, SNOWFLAKE, _clock
+    out: dict[str, str] = {}
+    plans = news["plans"]
+    first = plans[0]
+    day, short = up["day"], up["day_short"]
+    out["<!--SALE_HERO-->"] = (
+        f'<a class="proof-new hz-new hz-only" href="#holiday"><b>Prices go up {short} </b><span>'
+        f'Lock in {first["label"]} at {first["now_short"]}</span> <span aria-hidden="true">&rarr;</span></a>')
+    out["<!--SALE_TAG-->"] = (
+        f'<aside class="hz-tag hz-only" aria-label="Prices go up {day}">'
+        '<div class="hz-tag-card"><span class="hz-tag-hole" aria-hidden="true"></span>'
+        f'<p class="hz-tag-k">{SNOWFLAKE}Until {short}</p>'
+        f'<p class="hz-tag-big">{first["now_short"].split("/")[0]}</p>'
+        f'<p class="hz-tag-sub">{first["label"]}, a {"year" if first["now"].endswith("year") else "month"}. '
+        f'Back to {first["was_short"].split("/")[0]} on {short.replace(" ", "&nbsp;")}.</p>'
+        + "".join(f'<div class="hz-tag-code"><span>{p["label"]}</span><b>{p["now_short"]}</b></div>'
+                  for p in plans[1:])
+        + '<a class="hz-copy" href="#holiday">Lock in your price</a></div></aside>')
+    flakes = "".join(
+        f'<span class="hz-flake" style="{pos}">{SNOWFLAKE}</span>'
+        for pos in ("top:var(--s-5);right:var(--s-7)", "bottom:var(--s-6);right:30%",
+                    "top:40%;right:var(--s-5)"))
+    rows = "".join(
+        f'<div class="hz-deal-code"><span>{p["label"]}</span><b>{p["now_short"]}</b>'
+        f'<em>then {p["was_short"]}</em></div>' for p in plans)
+    rows += f'<div class="hz-deal-code"><span>Free</span><b>$0</b><em>then {FREE_NEXT_SHORT}</em></div>'
+    out["<!--SALE_PRICING-->"] = (
+        '<div class="hz-deal hz-only" id="holiday">' + BOW + flakes
+        + '<div class="hz-deal-in">'
+        '<p class="hz-deal-script">' + HOLLY + 'Happy holidays</p>'
+        f'<h3 class="hz-deal-h">Lock in today&rsquo;s prices before {day}.</h3>'
+        f'<p class="hz-deal-p">{_rise_sentence(news, up)} {_free_ends(up)} Subscribe before then '
+        f'and <b>{_keep(news)} for as long as you stay subscribed</b>.</p>'
+        f'<div class="hz-deal-row hz-rise-row">{rows}</div>'
+        '<div class="hz-deal-row">'
+        f'<a class="btn btn-go btn-lg" href="/login?next={first["key"]}">'
+        f'Lock in {first["label"]} at {first["now_short"]}</a></div>'
+        f'<p class="hz-deal-fine">Today&rsquo;s prices end at midnight Pacific time going into {day}. '
+        'Already paying for Pro or Studio? Your price stays where it is. '
+        'Cancel from the Settings tab whenever you like.</p>'
+        '</div>' + _clock(up["left_s"], "Time left before prices go up") + '</div>')
+    for p in plans:
+        out[f"<!--SALE_PLAN_{p['key']}-->"] = (
+            '<p class="hz-plan hz-only"><span class="hz-plan-k">Holiday</span>'
+            f'<span><b>{p["now_short"]}</b> until {short}, then {p["was_short"]}</span></p>')
+    out["<!--SALE_PLAN_free-->"] = (
+        f'<p class="hz-plan hz-only"><span class="hz-plan-k">Ends {short}</span>'
+        f'<span>Then <b>{FREE_NEXT_SHORT}</b>, no hour limit</span></p>')
+    out["<!--SALE_FAQ-->"] = (
+        '    <div class="faq-group hz-faq hz-only">\n'
+        f'      <h3 class="faq-h">Prices go up {day}</h3>\n'
+        '      <details class="faq-item" open>\n'
+        '        <summary class="faq-q">Are the prices changing?</summary>\n'
+        f'        <p class="faq-a">Yes. {_rise_sentence(news, up)} {_free_ends(up)} '
+        f'Subscribe before then and {_keep(news)} for as long as you stay subscribed. '
+        'If you already pay for Pro or Studio, your price does not change.</p>\n'
+        '      </details>\n'
+        '    </div>\n')
+    out["<!--SALE_END-->"] = (
+        f'<p class="hz-end-line hz-only"><span>Prices go up {short}:</span> lock in '
+        + ' <span aria-hidden="true">&middot;</span> '.join(
+            f'{p["label"]} <b>{p["now_short"]}</b>' for p in plans) + '</p>')
+    return out
+
+
+def holiday_pieces(news: dict, end, up: dict | None = None) -> dict[str, str]:
     """The holiday sale's pieces, each saying the new prices where it said
-    the code. No countdown: the prices are not a sale and do not end."""
+    the code; with `up`, the coming rise instead, with a countdown to it."""
     from src.dashboard.holiday_sale import BOW, HOLLY, SCRIPT, SNOWFLAKE
     out = pieces(None)
     plans = news["plans"]
     first = plans[0]
     rest = plans[1:]
+    if up:
+        out.update(rise_pieces(news, up))
+        out["<!--SALE_END_K-->"] = '<p class="hz-end-k hz-only">Happy holidays</p>'
+        out["<!--SALE_FOOT-->"] = '<span class="hz-foot hz-only">Happy holidays from Highlightz</span>'
+        # A tab left open takes the notice down at the rise, the moment the
+        # server stops sending it.
+        stop = min(end, up["at"]) if end is not None else up["at"]
+        out["<!--SALE_SCRIPT-->"] = SCRIPT.replace("__END_MS__", str(int(stop.timestamp() * 1000)))
+        return out
     out["<!--SALE_HERO-->"] = (
         '<a class="proof-new hz-new hz-only" href="#holiday"><b>Holiday price drop </b><span>'
         f'{first["label"]} is now {first["now_short"]}</span> <span aria-hidden="true">&rarr;</span></a>')
@@ -168,7 +325,7 @@ def holiday_pieces(news: dict, end) -> dict[str, str]:
         '<div class="hz-deal hz-only" id="holiday">' + BOW + flakes
         + '<div class="hz-deal-in">'
         '<p class="hz-deal-script">' + HOLLY + 'Happy holidays</p>'
-        '<h3 class="hz-deal-h">New lower prices, for good.</h3>'
+        '<h3 class="hz-deal-h">New lower prices.</h3>'
         f'<p class="hz-deal-p">{_sentence(news)}. Everything each plan includes is unchanged, '
         'and you can cancel from the Settings tab whenever you like.</p>'
         '<div class="hz-deal-row">'
@@ -177,19 +334,19 @@ def holiday_pieces(news: dict, end) -> dict[str, str]:
                   f'<span class="pn-sr">, now</span><b>{p["now_short"]}</b></div>' for p in plans)
         + f'<a class="btn btn-go btn-lg" href="/login?next={first["key"]}">'
         f'Get {first["label"]} for {first["now_short"]}</a></div>'
-        '<p class="hz-deal-fine">Not a sale: these are the prices from now on. If you already '
-        'pay for Pro or yearly Studio, your next bill is at the new price.</p>'
+        '<p class="hz-deal-fine">If you already pay for Pro or yearly Studio, your next bill '
+        'is at the new price.</p>'
         '</div></div>')
     for p in plans:
         out[f"<!--SALE_PLAN_{p['key']}-->"] = (
             '<p class="hz-plan hz-only"><span class="hz-plan-k">Holiday</span>'
-            '<span>New lower price, <b>for good</b></span></p>')
+            '<span>New lower price</span></p>')
     out["<!--SALE_FAQ-->"] = (
         '    <div class="faq-group hz-faq hz-only">\n'
         '      <h3 class="faq-h">Holiday price drop</h3>\n'
         '      <details class="faq-item" open>\n'
         '        <summary class="faq-q">Did the prices change?</summary>\n'
-        f'        <p class="faq-a">Yes, they went down, and they stay down. {_sentence(news)}. '
+        f'        <p class="faq-a">Yes, they went down. {_sentence(news)}. '
         'Every plan includes exactly what it did before. If you already pay for Pro or yearly '
         'Studio, your next bill is at the new price, with nothing to do.</p>\n'
         '      </details>\n'
@@ -203,13 +360,13 @@ def holiday_pieces(news: dict, end) -> dict[str, str]:
     return out
 
 
-def apply_holiday(html: str, news: dict, end) -> str:
+def apply_holiday(html: str, news: dict, end, up: dict | None = None) -> str:
     from src.dashboard.holiday_sale import STYLE as HOLIDAY_STYLE
-    for k, v in holiday_pieces(news, end).items():
+    for k, v in holiday_pieces(news, end, up).items():
         html = html.replace(k, v)
     return html.replace("</head>\n<body>",
                         HOLIDAY_STYLE + HOLIDAY_EXTRA + "\n</head>\n<body class=\"hz-sale\">\n"
-                        + holiday_ribbon(news), 1)
+                        + holiday_ribbon(news, up), 1)
 
 
 # The prices on the holiday colours: struck in the cream, the new price white.
@@ -221,6 +378,12 @@ HOLIDAY_EXTRA = """<style>
   .hz-deal-code s{font-family:var(--mono);font-size:16px}
   .hz-end-line b{color:#fff;font-weight:600}
   .hz-tag a.hz-copy{text-decoration:none}
+  /* The rise: today's price, then what it goes back to. */
+  .hz-rise-row{gap:var(--s-3)}
+  .hz-deal-code em{font-style:normal;font-family:var(--mono);font-size:12px;letter-spacing:.06em;
+    color:rgba(255,227,163,.8);white-space:nowrap}
+  .hz-r-more [data-hz-days]{white-space:nowrap}
+  .hz-rise-row .hz-deal-code{flex-wrap:wrap;row-gap:0;max-width:100%}
   @media(max-width:700px){
     .hz-deal-code b{font-size:18px;letter-spacing:.02em}
     .hz-deal-code span{letter-spacing:.06em}

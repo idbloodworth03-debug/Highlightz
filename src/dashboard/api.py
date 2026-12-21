@@ -17982,7 +17982,9 @@ def _faq() -> str:
                "changed for them." if _hours_from_words() else ""))]
           if _free_metered() else []),
         ("How does billing work?",
-         f"Free is free: it asks for no card and it never expires. "
+         # "and it never expires" until 2026-12-21: the owner is ending the
+         # free plan (PRICE_RISE_DAY, src/dashboard/price_news.py).
+         f"Free is free: it asks for no card. "
          + (f"New accounts watch for {_free_hours()} hours a week on it, and more is "
             f"{_free_price()} an hour. " if _free_metered() else "")
          + f"Pro is <b>${pro['price']}</b> a {period('pro')} and Studio is "
