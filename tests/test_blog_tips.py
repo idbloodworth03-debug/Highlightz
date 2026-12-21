@@ -1,4 +1,4 @@
-"""The money guide with the clipping tips in it, and Reach.
+"""The clipping tips, and Reach.
 
 Owner, 2026-12-08: "lets also add a clipping tips part in the blog. Make this
 combined with the how to make money part. Also try to find some other sites
@@ -10,20 +10,32 @@ site and explain best times to post, how many to post a day ... Tell them
 they can use our own editor to make these or use free ones like capcut,
 davinci resolve or the in app ones."
 
-Pinned: every one of those is on the page; the editor is described and
-pictured only once it is out (the blog's rule 5); our campaigns lead the list
-of places to earn while they are open; Reach is the right Reach and is held to
-the same eight questions as every platform.
+Then, 2026-12-21: "get rid of the clipping advice on the blog page and only
+talk about tools on there. put all clipping advice in teh school". The money
+guide with the tips in it moved into the Clipping School's lessons, and its
+address redirects to the course.
+
+Pinned: every one of those tips is still taught, now in the school; the
+editor is described and pictured only once it is out; our campaigns are among
+the places to earn while they are open; Reach is the right Reach and is held to
+the same eight questions as every platform; the old guide's address lands on
+the course.
 """
 
 import re
 
 import pytest
+from fastapi.testclient import TestClient
 
+from src.dashboard import api
 from src.dashboard import blog_content as B
 from src.dashboard import blog_html as H
+from src.dashboard import learn_html as LH
 
-SLUG = "how-clippers-make-money"
+client = TestClient(api.app)
+
+# Where each part of the old money guide is taught now.
+TIP_LESSONS = ("how-clippers-get-paid", "pick-a-campaign", "edit-for-the-phone", "post-it-right")
 
 
 @pytest.fixture
@@ -39,50 +51,48 @@ def _heads(html: str) -> list:
     return re.findall(r'<h2 id="[^"]*">([^<]+)</h2>', html)
 
 
-def test_the_guide_covers_everything_the_owner_listed(shipped):
+def _school() -> str:
+    return "".join(LH.render_lesson(s) for s in TIP_LESSONS)
+
+
+def test_the_school_covers_everything_the_owner_listed(shipped):
     shipped(True)
-    html = H.render_article(SLUG)
+    html = _school()
     heads = _heads(html)
-    for h in ("Where to get paid", "What 1,000 views is worth", "Make clips that get views",
-              "Open on a hook", "Fill the phone: a blurred background",
-              "Captions people can read with the sound off",
-              "The cover, the caption and the hashtags", "How each app decides who sees a clip",
-              "When to post", "How many to post", "What to make them with", "Where Highlightz fits"):
+    for h in ("The four routes", "What 1,000 views is worth", "Where campaigns are",
+              "The marketplaces, one line each", "1. Open on a hook", "2. Fill the phone",
+              "3. Captions for the sound off", "What to edit with",
+              "The cover, the caption, the hashtags", "How each app decides who sees a clip",
+              "When to post", "How often"):
         assert h in heads, f"missing section: {h}"
-    # Money first, then the tips: it is one guide, not two stapled together.
-    assert heads.index("Where to get paid") < heads.index("Open on a hook")
     for what in ("TikTok", "YouTube Shorts", "Instagram Reels", "CapCut", "DaVinci Resolve",
                  "Edits app", "hashtags", "pin your own one-line take", "Buffer", "Sprout Social",
-                 "Metricool", "three to five posts a week"):
+                 "Metricool", "three to five posts a week", "Reach", "Content Rewards",
+                 "Promote.fun"):
         assert what in html, what
 
 
 def test_the_editor_is_shown_and_pictured_only_once_it_is_out(shipped):
     shipped(True)
-    on = H.render_article(SLUG)
+    on = LH.render_lesson("edit-for-the-phone")
     for f in ("editor-hook.webp", "editor-blur-bars.webp", "editor-captions.webp"):
         assert "/static/blog/" + f in on
     assert "press Hook here" in on and "Blur Bars style" in on and "Add captions listens" in on
     shipped(False)
-    off = H.render_article(SLUG)
+    off = LH.render_lesson("edit-for-the-phone")
     assert "/static/blog/editor-" not in off
-    assert "Clip Editor" not in off.split('<ul class="hz">')[0], \
-        "the editor is pitched before it is out"
+    assert "Clip Editor" not in off, "the editor is pitched before it is out"
     # The tips themselves stay: they are how to do it anywhere.
     assert "Open on a hook" in off and "CapCut" in off
 
 
-def test_our_campaigns_lead_the_places_to_earn_while_they_are_open(monkeypatch):
+def test_our_campaigns_are_a_place_to_earn_while_they_are_open(monkeypatch):
     monkeypatch.setattr(B, "_campaigns_on", lambda: True)
     monkeypatch.setattr(B, "_requests_on", lambda: False)
-    html = H.render_article(SLUG)
-    places = re.search(r"<h2 id=\"where-to-get-paid\">.*?<ul>(.*?)</ul>", html, re.S).group(1)
-    items = re.findall(r"<li>(.*?)</li>", places, re.S)
-    assert 'href="/blog/' + B.CAMPAIGNS_SLUG + '"' in items[0], "ours is not first"
-    assert ">Reach<" in items[1], "Reach comes straight after ours"
+    assert 'href="/blog/' + B.CAMPAIGNS_SLUG + '"' in LH.render_lesson("pick-a-campaign")
     monkeypatch.setattr(B, "_campaigns_on", lambda: False)
-    html = H.render_article(SLUG)
-    assert "/blog/" + B.CAMPAIGNS_SLUG not in html, "ours is offered while campaigns are closed"
+    assert "/blog/" + B.CAMPAIGNS_SLUG not in LH.render_lesson("pick-a-campaign"), \
+        "ours is offered while campaigns are closed"
 
 
 def test_reach_is_reach_clipping_and_answers_the_same_questions():
@@ -102,17 +112,15 @@ def test_content_rewards_is_named_as_it_is_now():
     assert "10% creator fee" in dict(cr.reqs)["Fees"]
 
 
-def test_the_guide_is_dated_the_day_it_was_rewritten():
-    a = B.article(SLUG)
-    assert a.checked == B.UPDATED_ON and a.modified == B.UPDATED
-    html = H.render_article(SLUG)
-    assert '"dateModified": "' + B.UPDATED + '"' in html
-    assert '"datePublished": "' + B.PUBLISHED + '"' in html
+def test_the_old_guide_lands_on_the_course():
+    r = client.get("/blog/how-clippers-make-money", follow_redirects=False)
+    assert r.status_code == 301 and r.headers["location"] == "/learn"
+    assert B.article("how-clippers-make-money") is None
 
 
 def test_the_tips_never_describe_how_highlight_clips_are_found(shipped):
     shipped(True)
-    low = H.render_article(SLUG).lower()
+    low = _school().lower()
     for tell in ("audience clipping", "viewers clip", "clip spike", "crowd-sourced"):
         assert tell not in low
 

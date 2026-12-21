@@ -4,6 +4,9 @@ Owner, 2026-12-08: "advertise the blog page on the landing page use key words
 like 'how to make money clipping' and 'how we compare to others' in big
 letters around the landing page so more people see it".
 
+Since 2026-12-21 (owner: "put all clipping advice in the school") the money
+phrase links to the Clipping School, where that guide now lives.
+
 Held here: both phrases are the links' own text (that is what a search
 engine reads as what the page links to), they appear in four places, all
 inside the existing sections (the page stays at eight), the FAQ answers both
@@ -15,7 +18,7 @@ import re
 from src.dashboard import api, blog_content
 
 HTML = api.LANDING_HTML
-MONEY = "/blog/how-clippers-make-money"
+MONEY = "/learn"
 
 
 def _links(text: str) -> list[str]:
@@ -54,6 +57,8 @@ def test_the_faq_answers_both_searches():
 
 
 def test_the_targets_exist():
-    assert any(a.slug == MONEY.rsplit("/", 1)[1] for a in blog_content.ARTICLES)
     paths = {getattr(r, "path", "") for r in api.app.routes}
-    assert {"/compare", "/blog", "/blog/{slug}"} <= paths
+    assert {"/compare", "/blog", "/blog/{slug}", "/learn"} <= paths
+    # Nothing on the page points at a guide that moved.
+    for old in blog_content.MOVED:
+        assert "/blog/" + old not in HTML, old

@@ -60,9 +60,11 @@ def test_the_full_copy_carries_every_guide_in_full(campaigns):
     f = full()
     for a in B.articles():
         assert f"## {a.title} (from /blog/{a.slug})" in f, a.slug
-    # The tips, the places to earn and every platform's requirements.
-    for h in ("### Open on a hook", "### When to post", "### How many to post",
-              "### How each app decides who sees a clip", "### Where to get paid"):
+    # The tips and the places to earn, in the Clipping School since
+    # 2026-12-21, and every platform's requirements.
+    for h in ("#### 1. Open on a hook", "#### When to post", "#### How often",
+              "#### How each app decides who sees a clip", "#### The marketplaces, one line each",
+              "#### TikTok Creator Rewards: the requirements"):
         assert h in f, h
     for p in B.PLATFORMS:
         assert f"#### {p.name} (Highlightz fit: {p.fit})" in f, p.slug
@@ -89,16 +91,18 @@ def _ld(html: str) -> list:
 def test_the_guides_structured_data_names_the_platforms_and_shows_the_pictures(monkeypatch):
     monkeypatch.setattr(B, "_campaigns_on", lambda: True)
     monkeypatch.setattr(B, "_requests_on", lambda: False)
-    for slug in ("how-clippers-make-money", "clipping-platforms"):
+    for slug in ("clipping-platforms",):
         post = _ld(H.render_article(slug))[0]
         names = [m["name"] for m in post["mentions"]]
         assert names[0] == "Highlightz Campaigns", slug
         assert set(p.name for p in B.PLATFORMS) <= set(names), slug
         assert post["keywords"] and "Reach" in post["keywords"]
         assert post["dateModified"] == B.UPDATED
-    money = _ld(H.render_article("how-clippers-make-money"))[0]
+    # The editor pictures are taught in the Clipping School now (2026-12-21).
+    from src.dashboard import learn_html
+    edit = learn_html.render_lesson("edit-for-the-phone")
     for path in ("blog/editor-hook.webp", "blog/editor-blur-bars.webp", "blog/editor-captions.webp"):
-        assert "https://highlightz.app/static/" + path in money["image"]
+        assert "/static/" + path in edit
 
 
 def test_the_compare_page_states_its_reasons_and_its_faq_as_data():

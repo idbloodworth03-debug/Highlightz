@@ -123,7 +123,7 @@ def test_a_deleted_account_cannot_loop_between_sign_in_and_home(member, store):
 
 # ── 2. the public pages' bar ─────────────────────────────────────────────────
 
-PUBLIC = ["/tos", "/privacy", "/cookies", "/tutorial", "/compare", "/blog", "/blog/how-clippers-make-money"]
+PUBLIC = ["/tos", "/privacy", "/cookies", "/tutorial", "/compare", "/blog", "/blog/best-twitch-clipping-bots"]
 
 
 @pytest.mark.parametrize("path", PUBLIC)

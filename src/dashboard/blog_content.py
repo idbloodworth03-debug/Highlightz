@@ -1,5 +1,13 @@
 """Every claim on /blog, in one place.
 
+THE BLOG IS ABOUT TOOLS (owner, 2026-12-21: "get rid of the clipping advice on
+the blog page and only talk about tools on there. put all clipping advice in
+the school"). It keeps the clipping-bot guide, the marketplaces and their
+requirements, and Highlightz Campaigns. The money guide with its tips, the
+TikTok and YouTube guides and the guide to finding streamer campaigns moved
+into the Clipping School (learn_content), facts and sources with them; their
+old addresses redirect to the lesson that has them now (MOVED).
+
 WHY A CONTENT MODULE. Same split as /compare and /tutorial: the renderer only
 lays out what is here. This matters more on the blog than anywhere: it names
 five real companies, quotes their pay rates and their rules, and tells readers
@@ -543,317 +551,7 @@ class Article:
 
 
 ARTICLES = (
-    # THE MONEY GUIDE WITH THE TIPS IN IT (owner, 2026-12-08: "add a clipping
-    # tips part in the blog. Make this combined with the how to make money
-    # part ... I want to help users as much as possible"). Where to get paid,
-    # what it pays, then how to make clips that get the views: the hook, the
-    # blurred background, captions, the cover/caption/hashtags, how each app
-    # picks what to show, when and how often to post, and what to edit with.
-    # Editor lines are ("shipped", ...) blocks: said only once it is out.
-    Article(
-        slug="how-clippers-make-money",
-        title="How to make money clipping in 2026: where to get paid, and clips that get views",
-        seo_title="How to Make Money Clipping in 2026: Where to Get Paid",
-        description=("Where clippers get paid in 2026, what 1,000 views is worth, and how to "
-                     "make clips that get views: hooks, blurred backgrounds, captions, "
-                     "covers and hashtags, how TikTok, Shorts and Reels pick what to show, "
-                     "when to post and how often."),
-        kicker="The complete guide",
-        lead=("Where the money is, what it pays, and how to make clips people actually "
-              "watch. Everything here is dated and linked to its source."),
-        blocks=(
-            ("h", "Where to get paid"),
-            ("p", "These are the places paying clippers right now. Most pay per 1,000 "
-                  "views of clips you post on your own accounts; some split a prize pool "
-                  "between the best clips. Every one sets its rules per campaign, so read "
-                  "the brief before you clip."),
-            ("list", (
-                "[Reach](https://reachclipping.com/): streamer and creator campaigns, many "
-                "of them prize pools; its campaign pages include Kai Cenat, Lacy and Clix. "
-                "Keeps 10% of each payout.",
-                "[Content Rewards](https://contentrewards.com/), formerly Whop Content "
-                "Rewards: the biggest marketplace, hundreds of live campaigns from "
-                "streamers, creators and brands, typically about $1 to $1.40 per 1,000 views.",
-                "[Vyro](https://vyro.com/): backed by MrBeast, mostly pre-recorded creator "
-                "videos, about $1 to $2 per 1,000 in practice.",
-                "[Clipify](https://docs.sxbot.io/clipify/get-paid-to-clip-on-discord): a "
-                "Discord community built around streamer campaigns.",
-                "[Ssemble Clip Rewards](https://www.ssemble.com/clip-rewards): campaigns "
-                "inside a video editor, $0.35 to $4 per 1,000.",
-                "[Vues](https://vues.app/): mostly brand briefs, and one of the few that "
-                "counts views on X.",
-                "Newer and smaller, worth checking for yourself: "
-                "[Clipping.net](https://clipping.net/), "
-                "[Promote.fun](https://promote.fun/), which pays in crypto, and "
-                "[Elev8or](https://elev8or.io/).",
-            )),
-            ("p", "Every requirement the six biggest publish, side by side, is in "
-                  "[the platform guide](/blog/clipping-platforms). Where to find "
-                  "campaigns for streamers rather than products is in "
-                  "[finding streamer campaigns](/blog/find-streamer-campaigns)."),
-            ("h", "What 1,000 views is worth"),
-            ("chart",),
-            ("p", "The same thousand views can pay a few cents or a few dollars "
-                  "depending on where the money comes from. For most clippers, "
-                  "per-view campaigns pay the most per view and ask the least "
-                  "of a new account."),
-            ("h", "1. Per-view clipping campaigns"),
-            ("p", "A streamer, creator or brand funds a campaign on a marketplace "
-                  "or in their Discord and pays per 1,000 verified views of clips "
-                  "you post on your own accounts. Typical rates run $0.50 to $4 "
-                  "per 1,000. No follower count is needed — only views."),
-            ("req", (("Audience", "None on the main marketplaces"),
-                     ("Rights", "The campaign is the permission to clip that footage"),
-                     ("Catch", "Clips can be rejected, budgets run out, and paid clips are ads that need disclosing"))),
-            ("h", "2. Running a streamer's official clip channel"),
-            ("p", "Many streamers pay an editor to run their clips account, for a "
-                  "flat fee or a share of its revenue. It is the steadiest income "
-                  "of the four, and the one with the fewest platform problems: "
-                  "the clips are posted with the permission of the person who "
-                  "owns them."),
-            ("req", (("Audience", "None — but you need a streamer who says yes"),
-                     ("Rights", "Written permission from the streamer"),
-                     ("Catch", "One streamer's schedule is your income"))),
-            ("h", "3. TikTok Creator Rewards"),
-            ("p", "TikTok pays $0.40 to $1.00 per 1,000 qualified views, but only "
-                  "on original videos longer than one minute — and a plain clip "
-                  "of someone else's stream is not original by TikTok's rules. "
-                  "[The Creator Rewards guide](/blog/tiktok-creator-rewards) has "
-                  "the full requirements and what counts as original."),
-            ("req", (("Audience", "10,000 followers and 100,000 views in 30 days"),
-                     ("Rights", "Original content, judged video by video"),
-                     ("Catch", "Five ineligible videos in 30 days can cost the account"))),
-            ("h", "4. YouTube"),
-            ("p", "Shorts pay very little for gaming — a few cents per 1,000 "
-                  "views — and from February 2027 only channels with 10 million "
-                  "Shorts views every 90 days earn from Shorts ads at all. "
-                  "Long-form compilations pay far more. [The YouTube guide](/blog/youtube-for-clippers) "
-                  "has the thresholds and the rules on reused content."),
-            ("req", (("Audience", "1,000 subscribers plus watch hours or Shorts views"),
-                     ("Rights", "Reused content must add significant value"),
-                     ("Catch", "A violation demonetizes the whole channel"))),
-
-            ("h", "Make clips that get views"),
-            ("p", "Every route above pays for views, and on every app the views come "
-                  "from the same few things: the first seconds stop the scroll, the "
-                  "picture fills a phone, the words can be read with the sound off, and "
-                  "the post tells the app who it is for."),
-            ("shipped",
-             ("p", "You can do all of it in Highlightz's Clip Editor, in a free editor "
-                   "such as CapCut or DaVinci Resolve, or in the apps' own editors — the "
-                   "last section has the differences."),
-             ("p", "You can do all of it in a free editor such as CapCut or DaVinci "
-                   "Resolve, or in the apps' own editors — the last section has the "
-                   "differences.")),
-
-            ("h", "Open on a hook"),
-            ("p", "People decide in the first second or two whether to keep watching, "
-                  "and every app counts that decision: TikTok and Instagram rank on watch "
-                  "time, and YouTube Studio shows how many people watched a Short rather "
-                  "than swiping it away. So do not make them wait for the moment. Put the "
-                  "best few seconds first — the shout, the clutch, the line everyone will "
-                  "quote — then play the clip from its start, so the moment lands twice."),
-            ("shipped",
-             ("p", "In the Clip Editor: play the clip and press Hook here (or the H key) "
-                   "when the moment happens. A pink box marks five to ten seconds on the "
-                   "timeline; drag it to move it, drag its right edge to change the "
-                   "length, and Play hook shows the finished video — the hook, then the "
-                   "clip, with a quick zoom and a whoosh between them."),
-             None),
-            ("shipped", ("shot", "hook"), None),
-            ("p", "In any other editor it is the same by hand: copy the best five to ten "
-                  "seconds to the start, add a quick cut or a whoosh, then the clip from "
-                  "the beginning. A bold line of text over the first seconds works too."),
-
-            ("h", "Fill the phone: a blurred background"),
-            ("p", "Streams are wide and phones are tall. Cropping the middle loses the "
-                  "scoreboard, the facecam and often the joke; shrinking the whole frame "
-                  "leaves two black bars that look unfinished. What most streamer clips "
-                  "do now is the middle way: the whole stream across the middle, and a "
-                  "blurred, zoomed copy of it filling the space above and below."),
-            ("shipped",
-             ("p", "In the Clip Editor that is the Blur Bars style, one click. Cam + Game "
-                   "puts the facecam on top and the game under it instead, and Full Frame "
-                   "crops to the action when nothing at the edges matters."),
-             None),
-            ("shipped", ("shot", "blur"), None),
-            ("p", "In CapCut or DaVinci Resolve: start a 9:16 project, put the clip on "
-                  "two tracks, scale the lower one up until it fills the frame and blur "
-                  "it, and keep the upper one at full width."),
-
-            ("h", "Captions people can read with the sound off"),
-            ("p", "A lot of short video is watched on mute. In a 2019 Verizon Media and "
-                  "Publicis Media survey, 69% of people said they watch with the sound "
-                  "off in public, and 80% said they are more likely to finish a video "
-                  "that has captions. Big, high-contrast words, a few at a time, with the "
-                  "word being spoken lit up, keep someone reading through a clip they "
-                  "cannot hear. Keep them clear of the app's own buttons and text: above "
-                  "the bottom fifth of the screen and away from the right edge."),
-            ("shipped",
-             ("p", "The Clip Editor writes them for you: Add captions listens to the clip, "
-                   "then you choose where they sit, outlined or boxed, and the "
-                   "word-by-word highlight."),
-             None),
-            ("shipped", ("shot", "captions"), None),
-
-            ("h", "The cover, the caption and the hashtags"),
-            ("list", (
-                "The cover. It is what people choose from in search, on profiles and on "
-                "the Shorts shelf. Pick it yourself rather than leaving the first frame: "
-                "the peak of the moment or a face mid-reaction, with two or three words "
-                "of text that read at the size of a stamp. YouTube now lets channels "
-                "upload their own Shorts thumbnail, starting with Partner Program "
-                "channels.",
-                "The caption. Say what the clip is in the words people search for — the "
-                "streamer, the game, what happened — and end with a question that is easy "
-                "to answer. Comments tell every app that people care. Reply to the first "
-                "ones, and pin your own one-line take, or the best comment, to the top.",
-                "The hashtags. Three to five that describe the clip: the streamer, the "
-                "game, the kind of moment, plus every tag a campaign requires. Instagram "
-                "allows five a post at most since December 2025, and says hashtags help "
-                "people find a post rather than spread it. Giant generic tags such as "
-                "#fyp say nothing about who the clip is for.",
-                "Trends, carefully. A trending sound or format can lift a clip, but a "
-                "song under a stream clip can bring a copyright claim, and every music "
-                "track lowers a Short's share of YouTube's Shorts ad pool.",
-            )),
-
-            ("h", "How each app decides who sees a clip"),
-            ("p", "None of the apps publish their formulas, and anyone quoting exact "
-                  "weights is guessing. What they say, and what the people who study them "
-                  "agree on, is consistent: a new post is shown to a small group first, "
-                  "how that group reacts decides whether it goes further, and followers "
-                  "matter less than you would think."),
-            ("req", (
-                ("TikTok",
-                 "Ranks on what people do with a video — whether they watch it through, "
-                 "rewatch, share, comment and like — and on what it is about: its caption, "
-                 "sound and hashtags. TikTok says a strong signal such as watching to the "
-                 "end weighs more than a weak one, and that neither follower count nor an "
-                 "account's past hits are direct factors, which is why a new clip account "
-                 "can reach the For You feed."),
-                ("YouTube Shorts",
-                 "Shows a Short to people and widens its reach when they choose to watch "
-                 "rather than swipe away. YouTube Studio reports exactly that for every "
-                 "Short, as viewed versus swiped away, and pays on engaged views rather "
-                 "than the public count. Swipes in the first second are the number to "
-                 "fix, and the hook is how."),
-                ("Instagram Reels",
-                 "Instagram's head, Adam Mosseri, names three signals above the rest: "
-                 "watch time, likes per reach and sends per reach — sends, people sharing "
-                 "a Reel by message, mattering most for reaching people who do not follow "
-                 "you. Instagram also favours originals: since 2022 it recommends fewer "
-                 "reposts and aggregator accounts, and shows the original when it finds "
-                 "two copies."),
-                ("All of them",
-                 "Barely-changed uploads of someone else's video are pushed down or kept "
-                 "from earning on every app. Your edit, your hook, your captions and your "
-                 "take are what make a clip yours."),
-            )),
-
-            ("h", "When to post"),
-            ("p", "The big studies disagree, because each measures different accounts. "
-                  "Here is what they found, in the viewer's local time:"),
-            ("req", (
-                ("TikTok",
-                 "Buffer, 7 million posts: Sunday 9 a.m. and Monday 1 p.m., with Saturday "
-                 "the best day. Sprout Social: Tuesday to Friday, 2 to 6 p.m. Metricool, "
-                 "2 million posts: 6 to 8 p.m."),
-                ("Instagram Reels",
-                 "Buffer: Thursday 9 a.m. Sprout Social: Tuesday, 1 to 7 p.m., with "
-                 "weekends the weakest. Metricool: 8 p.m. on Tuesdays and Sundays."),
-                ("YouTube",
-                 "Metricool: 6 to 9 p.m. on Mondays and Tuesdays. Buffer's best slot for "
-                 "long videos: Sunday 10 a.m."),
-            )),
-            ("p", "For clips, the moment itself matters more than the clock. A clip posted "
-                  "while the stream is still live, or the same evening, rides everyone "
-                  "looking for what just happened; the same clip a day later competes "
-                  "with twenty others. Post the big moments fast, then use your own "
-                  "analytics, which show when your followers are on the app, to place "
-                  "everything else."),
-
-            ("h", "How many to post"),
-            ("list", (
-                "Per account, aim for at least three to five posts a week on each app. "
-                "Buffer found TikTok accounts posting two to five times a week got about "
-                "17% more views per post than once a week, and Instagram accounts posting "
-                "three to five times a week about 12% more reach.",
-                "More is fine while each clip is good. Metricool's study of nearly "
-                "800,000 Shorts found each one did best at two to four a week, but a "
-                "channel's total views kept rising with more. Campaign clippers usually "
-                "post every day.",
-                "Space them out by a few hours, so each one gets its first test audience "
-                "to itself.",
-                "Never post the same clip twice to one account, or the identical file to "
-                "several accounts on the same app. Post it once to each app instead, "
-                "with that app's caption.",
-                "Keep a steady schedule. A clip a day does more than seven on Monday and "
-                "nothing until Sunday.",
-            )),
-
-            ("h", "What to make them with"),
-            ("shipped",
-             ("list", (
-                 "Highlightz's Clip Editor, on Pro and Studio: the hook, Blur Bars and the "
-                 "other vertical styles, captions, a title, transitions and sound effects, "
-                 "made in your browser from the clip Highlightz caught, then posted from "
-                 "the Scheduler.",)),
-             None),
-            ("list", (
-                "[CapCut](https://www.capcut.com/): free on phone and computer, with "
-                "vertical templates, captions and effects. Some features, auto captions "
-                "among them, can need its paid Pro plan, and what is free has changed "
-                "often.",
-                "[DaVinci Resolve](https://www.blackmagicdesign.com/products/davinciresolve): "
-                "free, professional, on Windows, Mac and Linux, with vertical timelines. "
-                "Automatic captions from speech are in the paid Studio version; the free "
-                "one takes typed captions or an imported subtitle file.",
-                "The apps' own editors: TikTok's editor has auto captions and its sound "
-                "library; Instagram's free Edits app has a timeline, auto captions and "
-                "exports with no watermark; the YouTube app trims a Short and adds text "
-                "and music.",
-                "Whatever you use, export 1080 × 1920, and never post a clip with another "
-                "app's watermark on it.",
-            )),
-
-            ("h", "Where Highlightz fits"),
-            ("highlightz",),
-            ("shot", "live"),
-            ("note", "Figures change. Pay rates were checked on " + CHECKED_ON + "; the "
-                     "places to earn, the tips and the studies on " + UPDATED_ON + ". "
-                     "Everything is linked to its source below. This is general "
-                     "information, not financial or legal advice."),
-        ),
-        sources=PAY_SOURCES + (
-            Source("Reach Clipping", "https://reachclipping.com/"),
-            Source("Content Rewards — Creator Terms", "https://contentrewards.com/terms"),
-            Source("Content Rewards — Clipping data, November 2026", "https://contentrewards.com/articles/clipping-data"),
-            Source("Clipping Atlas — The best clipping platforms in 2026", "https://clippingatlas.com/blog/best-clipping-platforms"),
-            Source("Ssemble — Best clipping platforms 2026", "https://www.ssemble.com/blog/best-clipping-platforms-2026"),
-            Source("TikTok — Creator Rewards Program", "https://www.tiktok.com/creator-academy/article/creator-rewards-program"),
-            Source("YouTube Help — Shorts monetization policies", "https://support.google.com/youtube/answer/12504220?hl=en"),
-            Source("Tubefilter — Stricter Shorts ad eligibility (August 2026)", "https://www.tubefilter.com/2026/08/10/youtube-partner-program-ad-eligibility-requirements-shorts/"),
-            Source("TikTok Newsroom — How TikTok recommends videos #ForYou", "https://newsroom.tiktok.com/en-us/how-tiktok-recommends-videos-for-you"),
-            Source("YouTube Help — Shorts analytics: viewed vs swiped away", "https://support.google.com/youtube/answer/12942217"),
-            Source("ZoomSphere — Instagram's ranking signals, from Adam Mosseri", "https://www.zoomsphere.com/blog/instagram-algorithm-2026-what-actually-gets-reach"),
-            Source("TechCrunch — Instagram's ranking favours original content (2022)", "https://techcrunch.com/2022/04/20/instagram-ranking-system-recommend-original-content/"),
-            Source("Engadget — Instagram rewards originals and penalizes aggregators", "https://www.engadget.com/instagrams-algorithm-overhaul-will-reward-original-content-and-penalize-aggregators-130018977.html"),
-            Source("Social Media Today — Instagram limits hashtags to five", "https://www.socialmediatoday.com/news/instagram-implements-new-limits-on-hashtag-use/808309/"),
-            Source("Social Media Today — YouTube enables custom Shorts thumbnails", "https://www.socialmediatoday.com/news/youtube-enables-custom-shorts-thumbnails/"),
-            Source("3Play Media — Verizon Media and Publicis Media on captions (2019)", "https://www.3playmedia.com/blog/verizon-media-and-publicis-media-find-viewers-want-captions/"),
-            Source("Buffer — Best time to post on social media", "https://buffer.com/resources/best-time-to-post-social-media/"),
-            Source("Sprout Social — Best times to post on social media", "https://sproutsocial.com/insights/best-times-to-post-on-social-media/"),
-            Source("Metricool — Best time to post on social networks", "https://metricool.com/best-time-to-post-social-networks/"),
-            Source("PostEverywhere — How often to post, by platform", "https://posteverywhere.ai/blog/how-often-to-post-on-social-media"),
-            Source("Dailies Studio — How often to post Shorts", "https://www.dailies-studio.com/en/insights/how-often-to-post-shorts/"),
-            Source("CapCut Help — Why some features need payment", "https://www.capcut.com/help/features-needs-to-paid"),
-            Source("Larry Jordan — Vertical video and captions in DaVinci Resolve 20", "https://larryjordan.com/articles/transform-horizontal-to-vertical-video-and-create-captions-in-davinci-resolve-20/"),
-            Source("Meta for Creators — Edits, a video creation app", "https://creators.facebook.com/blog/edits-video-creation-app"),
-        ),
-        checked=UPDATED_ON,
-        modified=UPDATED,
-    ),
+    # Tools only (2026-12-21). Advice belongs in learn_content.
     # What people mean when they search "Twitch clipping bot": three kinds of
     # tool, honestly, and which one fits whom. Ours is the third kind; the
     # keyword pages (bot_content) say the rest.
@@ -936,20 +634,11 @@ ARTICLES = (
         blocks=(
             ("p", PLATFORMS_INTRO),
             ("platforms",),
-            ("h", "Before you join any of them"),
-            ("list", (
-                "Paid clips are ads. US FTC guidance treats a clip you are paid "
-                "per view for as an endorsement that has to be disclosed, "
-                "clearly and on the video itself; TikTok requires its "
-                "commercial-content setting on posts that promote a brand.",
-                "Only clip footage the campaign gives you, or a channel whose "
-                "program you have joined.",
-                "Gambling and crypto campaigns pay the most and carry the most "
-                "risk: TikTok and YouTube restrict gambling promotion, and many "
-                "places regulate it.",
-                "Rejections after views, drained budgets and bot flags are "
-                "normal on every platform. Spread your work across two or three.",
-            )),
+            # What to check before joining, and disclosure, are advice:
+            # the Clipping School teaches them (2026-12-21).
+            ("p", "What to check in a campaign before you clip for it, the red flags, and "
+                  "why paid clips have to be disclosed are taught in the free Clipping "
+                  "School: [Pick a campaign worth your time](/learn/pick-a-campaign)."),
             ("h", "How Highlightz fits"),
             ("highlightz",),
             ("shot", "review"),
@@ -965,177 +654,6 @@ ARTICLES = (
             Source("Cut.Pro — Clipping campaign platforms compared", "https://cut.pro/en/blog/clipping-campaign-platforms-comparison-2026"),
             Source("Growthr — Best clipping platforms", "https://growthr.com/resources/best-clipping-platforms/"),
             Source("ClipAffiliates — Whop and Vyro alternatives", "https://www.clipaffiliates.com/blog/whop-vyro-clipping-alternatives-2026"),
-        ),
-        modified=UPDATED,
-    ),
-    Article(
-        slug="tiktok-creator-rewards",
-        title="TikTok Creator Rewards for clippers: the requirements, plainly",
-        description=("What TikTok's Creator Rewards Program requires — followers, "
-                     "views, video length, qualified views and originality — and "
-                     "why most plain clips of someone else's stream do not qualify."),
-        kicker="TikTok",
-        lead=("TikTok pays for original videos longer than a minute. Here is "
-              "every requirement, and what TikTok counts as original."),
-        blocks=(
-            ("h", "The requirements"),
-            ("req", (
-                ("Age", "18 or older"),
-                ("Followers", "At least 10,000"),
-                ("Views", "At least 100,000 in the last 30 days"),
-                ("Video length", "Longer than one minute — a 60-second video does not qualify"),
-                ("Per video", "At least 1,000 views from the For You feed"),
-                ("Formats", "Not a Duet, Stitch, Photo Mode post or ad"),
-                ("Qualified view", "A real account in an eligible region that watches at least 5 seconds"),
-            )),
-            ("h", "What TikTok counts as original"),
-            ("p", "Original content is “designed, filmed, and produced by you”, "
-                  "or content that “adds new ideas to preexisting content”. "
-                  "Reposts, watermarked content and videos “reproduced from "
-                  "others with only slight modifications” — sped up, filtered, "
-                  "fixed text or stickers — are not. Captions and transitions "
-                  "alone do not make someone else's stream yours."),
-            ("p", "What does add new ideas is you: your voice over the clip with "
-                  "your take, your face reacting with real commentary, or an edit "
-                  "that tells a story rather than trimming one."),
-            ("h", "How it is enforced"),
-            ("list", (
-                "Each video is reviewed on its own and can be appealed within 80 "
-                "days; reviews take about three days.",
-                "Five or more ineligible videos in 30 days can disqualify the account.",
-                "Pay is $0.40 to $1.00 per 1,000 qualified views, weighted by "
-                "originality, watch time, search value and engagement.",
-            )),
-            ("p", "For clipping someone else's stream, TikTok is usually better "
-                  "as the place a campaign counts your views than as the thing "
-                  "that pays you. See [how clippers make money](/blog/how-clippers-make-money)."),
-            ("note", "Checked on " + CHECKED_ON + ". TikTok's own Creator Rewards "
-                     "page in the app is the authority."),
-        ),
-        sources=(
-            Source("TikTok — Creator Rewards Program", "https://www.tiktok.com/creator-academy/article/creator-rewards-program"),
-            Source("TikTok — Creator Rewards eligibility", "https://www.tiktok.com/creator-academy/article/eligibility"),
-            Source("TikTok — Eligible videos", "https://www.tiktok.com/creator-academy/article/monetization-creativity-program-video-eligible"),
-            Source("TikTok Newsroom — The new Creator Rewards Program", "https://newsroom.tiktok.com/en-us/introducing-the-new-creator-rewards-program"),
-            Source("Elev8or — Creator Rewards RPM 2026", "https://www.elev8or.io/blog/tiktok-creator-rewards-rpm-2026"),
-            Source("MonetizedNow — Appealing an unoriginal-content flag", "https://monetizednow.com/creator-rewards-unoriginal-content-appeal"),
-        ),
-    ),
-    Article(
-        slug="youtube-for-clippers",
-        title="YouTube and Shorts for clippers: thresholds, pay and reused content",
-        description=("YouTube Partner Program thresholds now and from February "
-                     "2027, what Shorts pay for gaming clips, the reused-content "
-                     "rule, and how Content ID claims affect clip channels."),
-        kicker="YouTube",
-        lead=("YouTube allows clips that add value, pays little for Shorts, and "
-              "judges the whole channel. What that means for a clip channel."),
-        blocks=(
-            ("h", "Getting into the Partner Program"),
-            ("req", (
-                ("Today", "1,000 subscribers, plus 4,000 long-form watch hours in 12 months or 10 million Shorts views in 90 days"),
-                ("New channels from 1 February 2027", "1,000 subscribers, plus 8,000 watch hours or 20 million Shorts views in 90 days"),
-                ("Shorts ads from 1 February 2027", "Every channel needs 10 million qualified Shorts views every 90 days"),
-                ("Already in", "Existing members keep their place in the program"),
-            )),
-            ("h", "What Shorts pay"),
-            ("p", "Ads between Shorts go into one pool per country, split by each "
-                  "channel's share of engaged views; the channel keeps 45% of its "
-                  "share. Each music track in a Short reduces its share. For "
-                  "gaming that works out to about $0.02–$0.08 per 1,000 views, "
-                  "against $2–$6 for long-form gaming videos."),
-            ("p", "Shorts can be up to three minutes for vertical video. Pay is "
-                  "based on engaged views, not the public view count, which since "
-                  "2025 counts every start or replay."),
-            ("h", "The reused-content rule"),
-            ("p", "Clips, compilations and reactions can be monetized when they add "
-                  "“significant original commentary, substantive modifications, "
-                  "or educational or entertainment value”. Compilations “with "
-                  "little or no narrative” are not. A violation switches off "
-                  "monetization for the whole channel, with a 30-day wait to "
-                  "reapply. Since July 2025 YouTube also names content that looks "
-                  "“made with a template with little to no variation”."),
-            ("h", "Content ID"),
-            ("p", "If a streamer or a record label has Content ID, a claim can send "
-                  "a clip's ad revenue to them. Shorts between one and three "
-                  "minutes with a claim used to be blocked everywhere; from 24 "
-                  "September 2026 they stay playable. Streamers who play "
-                  "copyrighted music are the usual source of claims."),
-            ("h", "What clip channels do on YouTube"),
-            ("list", (
-                "Use Shorts to grow an audience, not as the income.",
-                "Earn from long-form: weekly or per-stream compilations with a story to them.",
-                "Run an official clip channel with the streamer's permission, which also settles Content ID.",
-            )),
-            ("note", "Checked on " + CHECKED_ON + ". YouTube Help is the authority."),
-        ),
-        sources=(
-            Source("YouTube Help — Channel monetization policies", "https://support.google.com/youtube/answer/1311392?hl=en"),
-            Source("YouTube Help — Shorts monetization policies", "https://support.google.com/youtube/answer/12504220?hl=en"),
-            Source("YouTube Help — Three-minute Shorts", "https://support.google.com/youtube/answer/15424877?hl=en"),
-            Source("Tubefilter — Stricter Shorts ad eligibility (August 2026)", "https://www.tubefilter.com/2026/08/10/youtube-partner-program-ad-eligibility-requirements-shorts/"),
-            Source("Social Media Today — Inauthentic content clarified", "https://www.socialmediatoday.com/news/youtube-clarifies-monetization-update-inauthentic-repeated-content/752892/"),
-            Source("Creatipi — How the Shorts Creator Pool works", "https://www.creatipi.com/blog/youtube-shorts-revenue-sharing-explained/"),
-            Source("AIR Media-Tech — Shorts RPM vs long-form", "https://air.io/en/air-data-findings/youtube-shorts-rpm-vs-long-form-how-much-do-shorts-earn-in-2026"),
-            Source("vidIQ — YouTube view count update", "https://vidiq.com/blog/post/youtube-view-count-update/"),
-        ),
-    ),
-    Article(
-        slug="find-streamer-campaigns",
-        title="Where to find clipping campaigns for streamers, not products",
-        description=("Where clippers find paid campaigns from streamers rather "
-                     "than brands: marketplaces, streamers' own clipping programs, "
-                     "Discord hubs and direct deals — and what each pays."),
-        kicker="Finding work",
-        lead=("Most streamer clipping runs through Discord, not marketplaces. "
-              "Four places to look, and what to expect from each."),
-        blocks=(
-            ("h", "1. Marketplaces, filtered for creators"),
-            ("p", "Reach runs mostly streamer campaigns, many of them prize pools. "
-                  "Content Rewards (formerly Whop Content Rewards) has the most "
-                  "streamer campaigns, mixed in with brands. Clipify is built around "
-                  "streamers. Ssemble lists streamers alongside podcasts. "
-                  "[The platform guide](/blog/clipping-platforms) has each one's "
-                  "requirements."),
-            ("h", "2. Streamers' own clipping programs"),
-            ("p", "Bigger streamers and organisations run open programs: join "
-                  "their Discord, clip from their streams or VODs, and submit "
-                  "against a published rate card. Look for a “clipping program” "
-                  "or “clip team” link in their Discord, X or stream panels."),
-            ("req", (
-                ("Per view", "Typically $0.50–$2 per 1,000, often with a 100,000-view minimum before payout"),
-                ("Per clip", "A flat fee for each accepted, posted clip"),
-                ("Bounty pool", "A fixed prize split among the best clips of a stream or week"),
-            )),
-            ("h", "3. Clipping Discord hubs"),
-            ("p", "Servers such as Clip Money, Clipster and /clipping post "
-                  "streamer jobs, and DISBOARD's “clipping” tag lists more."),
-            ("h", "4. Ask a streamer directly"),
-            ("p", "Offer a mid-size streamer — a few hundred to a few thousand "
-                  "viewers — to run their official clips account. It is the "
-                  "steadiest arrangement there is, and the clips are posted with "
-                  "the owner's permission."),
-            ("h", "Two warnings"),
-            ("list", (
-                "Kick gambling campaigns advertise $10 or more per 1,000 views. "
-                "They are streamer campaigns that promote casino sponsors, and "
-                "TikTok and YouTube restrict gambling promotion.",
-                "Paid clips are ads. Disclose them on the video, and turn on "
-                "TikTok's commercial-content setting where it applies.",
-            )),
-            ("h", "Where Highlightz fits"),
-            ("highlightz",),
-            ("shot", "library"),
-            ("note", "Checked on " + CHECKED_ON + "."),
-        ),
-        sources=(
-            Source("OpenClip — Get paid to clip streamers", "https://openclip.app/guides/get-paid-to-clip-streamers"),
-            Source("FindClout — Streamer clipping in 2026", "https://findclout.com/blog/streamer-clipping-guide"),
-            Source("ClipSpeed — How to make money clipping streamers", "https://www.clipspeed.ai/blog/make-money-clipping-streamers.html"),
-            Source("Sx Bot Docs — Get paid to clip on Discord", "https://docs.sxbot.io/clipify/get-paid-to-clip-on-discord"),
-            Source("DISBOARD — Servers tagged clipping", "https://disboard.org/servers/tag/clipping"),
-            Source("ClipAffiliates — Whop and Vyro alternatives", "https://www.clipaffiliates.com/blog/whop-vyro-clipping-alternatives-2026"),
-            Source("Posthype — Clipping and FTC disclosure", "https://www.posthype.news/article/clipping-ftc-disclosure"),
         ),
         modified=UPDATED,
     ),
@@ -1326,83 +844,44 @@ def platforms_intro() -> str:
 
 
 def _with_campaigns(a: Article) -> Article:
-    """The two guides that are about finding paid campaigns, with ours in
-    them. The rest are unchanged."""
+    """The platform guide, with ours above the six. The rest are unchanged."""
     from dataclasses import replace
-    link = "[Highlightz Campaigns](/blog/" + CAMPAIGNS_SLUG + ")"
-    if a.slug == "find-streamer-campaigns":
-        # Ours first (owner, 2026-10-25: "make highlightz listed first"); the
-        # other four keep their order, renumbered 2 to 5.
-        def renumber(b: tuple) -> tuple:
-            if b[0] != "h":
-                return b
-            num, dot, rest = b[1].partition(". ")
-            return ("h", str(int(num) + 1) + dot + rest) if dot and num.isdigit() else b
-        ours = (("h", "1. Highlightz Campaigns"),
-                ("p", "Highlightz runs its own campaigns: a prize pool, put up by a streamer "
-                      "or by Highlightz itself, that the best clips of the streamer's streams "
-                      "win, ranked on a live leaderboard. Joining is free on any plan. "
-                      "Entries are posted from " + _entry_posting() + ". "
-                      + link + " has how they work."))
-        return replace(a, lead=a.lead.replace("Four places to look", "Five places to look"),
-                       description=a.description.replace(
-                           "marketplaces, streamers' own clipping programs",
-                           "Highlightz Campaigns, marketplaces, streamers' own clipping programs"),
-                       blocks=ours + tuple(renumber(b) for b in a.blocks))
     if a.slug == "clipping-platforms":
         # Ours sits above the six (owner, 2026-12-08), and the intro says why
         # it has no fit rating.
         return replace(a, blocks=tuple(("p", platforms_intro()) if blk == ("p", PLATFORMS_INTRO) else blk
                                        for blk in a.blocks))
-    if a.slug == "how-clippers-make-money":
-        # First in "Where to get paid" (owner, 2026-12-08: "mention ours as a
-        # place to earn at").
-        at = next(i for i, b in enumerate(a.blocks)
-                  if b[0] == "list" and b[1][0].startswith("[Reach]"))
-        item = (link + ": prize pools for clips of a streamer's streams, put up by the "
-                "streamer or by Highlightz itself, ranked on a live leaderboard. Some "
-                "campaigns pay prizes instead of a rate per view, and these work that "
-                "way. Joining is free on any plan.")
-        places = ("list", (item,) + a.blocks[at][1])
-        return replace(a, blocks=a.blocks[:at] + (places,) + a.blocks[at + 1:])
     return a
 
 
 def articles() -> tuple:
     """The articles as published right now: ours first while campaigns are
-    open, and the two campaign guides mentioning it."""
+    open, and the platform guide mentioning it."""
     camp = campaigns_article()
     if camp is None:
         return ARTICLES
     return (camp,) + tuple(_with_campaigns(a) for a in ARTICLES)
 
 
-INDEX_TITLE = "Making money clipping"
-INDEX_LEAD = ("Plain guides to getting paid for clips: the platforms, what they "
-              "pay, what they require, and where Highlightz helps. Every figure "
-              "is dated and linked to its source.")
-INDEX_DESC = ("Guides to making money clipping streams: clipping marketplaces "
-              "and their requirements, TikTok Creator Rewards, YouTube Shorts, "
-              "and where to find streamer campaigns.")
+INDEX_TITLE = "Clipping tools"
+INDEX_LEAD = ("Plain guides to the tools clippers use: clipping bots, the marketplaces "
+              "that pay for clips and what each one requires. Every figure is dated "
+              "and linked to its source.")
+INDEX_DESC = ("Guides to clipping tools: Twitch and Kick clipping bots, chat and Discord "
+              "clip bots, auto clippers, and the clipping marketplaces with every "
+              "requirement they publish.")
+# How to clip for money is the Clipping School's (2026-12-21); the index
+# points there once, under its list.
+INDEX_SCHOOL = ("Learning how to clip for money? The free [Clipping School](/learn) "
+                "teaches it, from your first campaign to getting paid.")
 
 
 # What each guide is about, in the words people search with. Goes into the
 # guide's structured data ("keywords"); never shown, never stuffed into copy.
 KEYWORDS = {
-    "how-clippers-make-money": (
-        "make money clipping, clipping tips, how to clip streams, clipping platforms, "
-        "Reach clipping, Content Rewards, Highlightz Campaigns, TikTok algorithm, "
-        "YouTube Shorts algorithm, Instagram Reels algorithm, best time to post, "
-        "how often to post, hook, blurred background, captions, CapCut, DaVinci Resolve"),
     "clipping-platforms": (
         "clipping platforms, Reach clipping, Content Rewards, Whop Content Rewards, Vyro, "
         "Vues, Ssemble Clip Rewards, Clipify, Highlightz Campaigns, get paid to clip"),
-    "tiktok-creator-rewards": (
-        "TikTok Creator Rewards, TikTok monetization, original content, clippers"),
-    "youtube-for-clippers": (
-        "YouTube Shorts monetization, YouTube Partner Program, reused content, Content ID, clip channel"),
-    "find-streamer-campaigns": (
-        "streamer clipping campaigns, clipping programs, clipping Discord, get paid to clip streamers"),
     BOTS_SLUG: (
         "twitch clipping bot, clipping bot, clip bot, twitch clip bot, kick clipping bot, "
         "auto clipper, discord clip bot, !clip command"),
@@ -1419,6 +898,23 @@ def paths() -> tuple:
     """Every public blog URL right now — the index and each article. The
     router, the sitemap and the tests read this one list."""
     return ("/blog",) + tuple("/blog/" + a.slug for a in articles())
+
+
+# The guides that moved to the Clipping School (2026-12-21), and the lesson
+# each one's address now sends a reader to, permanently (301), so links and
+# search results that point at the old address still land on the advice.
+MOVED = {
+    "how-clippers-make-money": "/learn",
+    "tiktok-creator-rewards": "/learn/paid-by-the-apps",
+    "youtube-for-clippers": "/learn/paid-by-the-apps",
+    "find-streamer-campaigns": "/learn/pick-a-campaign",
+}
+
+
+def moved_paths() -> tuple:
+    """The old addresses that redirect: public, so a signed-out reader gets
+    the redirect and not the 404."""
+    return tuple("/blog/" + k for k in MOVED)
 
 
 def all_paths() -> tuple:

@@ -57,7 +57,7 @@ def test_while_campaigns_are_off_the_blog_is_unchanged(flags):
     assert PATH in api._OPEN_PATHS, "the allowlist is built at startup and must already know it"
     assert anon.get(PATH, follow_redirects=False).status_code == 404
     assert SLUG not in H.render_index() and PATH not in anon.get("/sitemap.xml").text
-    assert "Four places to look" in H.render_article("find-streamer-campaigns")
+    assert B.platforms_intro() == B.PLATFORMS_INTRO
     assert not any("Campaigns" in t for t, _ in B.highlightz_points())
 
 
@@ -88,18 +88,12 @@ def test_it_is_dated_its_own_day_and_the_others_keep_theirs(flags):
 
 def test_the_guides_about_paid_campaigns_mention_ours(flags):
     flags()
-    find = H.render_article("find-streamer-campaigns")
-    assert "Five places to look" in find and 'href="' + PATH + '"' in find
-    # Ours first (owner: "make highlightz listed first"), the four after it in
-    # their own order, renumbered.
-    heads = re.findall(r'<h2 id="[^"]*">(\d+\. [^<]+)</h2>', find)
-    assert heads == ["1. Highlightz Campaigns", "2. Marketplaces, filtered for creators",
-                     "3. Streamers&#x27; own clipping programs", "4. Clipping Discord hubs",
-                     "5. Ask a streamer directly"], heads
-    assert B.article("find-streamer-campaigns").description.startswith(
-        "Where clippers find paid campaigns from streamers rather than brands: Highlightz Campaigns,")
-    money = H.render_article("how-clippers-make-money")
-    assert "Some campaigns pay prizes instead of a rate per view" in money
+    # The guides on finding campaigns moved to the Clipping School
+    # (2026-12-21); its lesson on picking one names ours while it is open.
+    from src.dashboard import learn_html
+    assert 'href="' + PATH + '"' in learn_html.render_lesson("pick-a-campaign")
+    # The platform guide puts ours above the six.
+    assert "carries no fit rating" in H.render_article("clipping-platforms")
     # Every "Where Highlightz fits", in every guide that has one, says so.
     for a in B.articles():
         if ("highlightz",) in a.blocks:
@@ -130,13 +124,14 @@ def test_it_is_honest_about_entering_and_results(flags):
     assert "guarantee" not in text.lower()
     flags(uploads=False)
     assert "posting from Highlightz opens on Pro" in _text(H.render_article(SLUG))
-    assert "posting from Highlightz opens on Pro" in _text(H.render_article("find-streamer-campaigns"))
 
 
 def test_the_blogs_rules_hold_for_the_new_copy(flags):
     flags()
     from src.dashboard.bot_content import paths as bot_paths
-    known = set(B.paths()) | set(bot_paths()) | {"/promote", "/tos#campaigns", "/compare", "/tutorial"}
+    from src.dashboard.learn_content import paths as learn_paths
+    known = (set(B.paths()) | set(bot_paths()) | set(learn_paths())
+             | {"/promote", "/tos#campaigns", "/compare", "/tutorial"})
     for a in B.articles():
         texts = [b[1] for b in a.blocks if b[0] in ("p", "note")]
         texts += [x for b in a.blocks if b[0] == "list" for x in b[1]]

@@ -81,6 +81,7 @@ app.mount("/static", CachedStaticFiles(directory=str(_STATIC_DIR)), name="static
 
 from src.dashboard.blog_content import paths as _blog_paths  # noqa: E402
 from src.dashboard.blog_content import all_paths as _blog_all_paths  # noqa: E402
+from src.dashboard.blog_content import moved_paths as _blog_moved_paths  # noqa: E402
 from src.dashboard.bot_content import paths as _bot_paths  # noqa: E402
 from src.dashboard.learn_content import paths as _learn_paths  # noqa: E402
 from src.dashboard import indexnow as _indexnow  # noqa: E402
@@ -110,6 +111,9 @@ _OPEN_PATHS    = {"/login", "/logout", "/health", "/favicon.ico", "/apple-touch-
                   # slug is not a page. all_paths(): the campaigns article
                   # too, whose route answers 404 while campaigns are off.
                   *_blog_all_paths(),
+                  # The guides that moved to the Clipping School (2026-12-21):
+                  # their old addresses answer with a permanent redirect.
+                  *_blog_moved_paths(),
                   # The Clipping School (learn_content): the course page and
                   # each lesson, exact paths, public so anyone can read it.
                   *_learn_paths(),
@@ -13078,9 +13082,14 @@ async def blog_index(request: Request):
 @app.get("/blog/{slug}", response_class=HTMLResponse)
 async def blog_article(request: Request, slug: str):
     """One article. Only the slugs in blog_content exist; anything else is the
-    site's 404, never an empty article."""
+    site's 404, never an empty article. A guide that moved to the Clipping
+    School (blog_content.MOVED) redirects there for good (301), so its links
+    and search results keep landing on the advice."""
+    from src.dashboard.blog_content import MOVED
     from src.dashboard.blog_html import render_article
     from src.dashboard.site_nav import campaigns_tab
+    if slug in MOVED:
+        return RedirectResponse(MOVED[slug], status_code=301)
     html = render_article(slug)
     if html is None:
         raise HTTPException(status_code=404)
@@ -15580,7 +15589,7 @@ LANDING_HTML = """<!DOCTYPE html>
       <a href="/login" class="btn btn-go btn-lg">Start clipping free</a>
       <p class="proof-note">Free plan &middot; one channel, Twitch or Kick &middot; no card &middot; <!--FREETIME_SHORT--></p>
     </div>
-    <p class="proof-guides"><a href="/blog/how-clippers-make-money">How to make money clipping <span aria-hidden="true">&rarr;</span></a><a href="/compare">How we compare to others <span aria-hidden="true">&rarr;</span></a></p>
+    <p class="proof-guides"><a href="/learn">How to make money clipping <span aria-hidden="true">&rarr;</span></a><a href="/compare">How we compare to others <span aria-hidden="true">&rarr;</span></a></p>
     <!--SALE_TAG-->
   </div>
   <div class="fan">
@@ -15599,10 +15608,10 @@ LANDING_HTML = """<!DOCTYPE html>
 <section class="numbers" id="numbers" aria-label="By the numbers">
   <div class="wrap"><!--BIGNUMS--><!--REVIEWS-->
     <div class="guides">
-      <a class="guide" href="/learn"><span class="k guide-k">Clipping School &middot; free course</span><span class="guide-t">Learn to clip for money <span aria-hidden="true">&rarr;</span></span></a>
-      <a class="guide" href="/blog/how-clippers-make-money"><span class="k guide-k">Free guide</span><span class="guide-t">How to make money clipping <span aria-hidden="true">&rarr;</span></span></a>
+      <a class="guide" href="/learn"><span class="k guide-k">Clipping School &middot; free course</span><span class="guide-t">How to make money clipping <span aria-hidden="true">&rarr;</span></span></a>
+      <a class="guide" href="/blog/best-twitch-clipping-bots"><span class="k guide-k">Tools</span><span class="guide-t">The kinds of clipping bot <span aria-hidden="true">&rarr;</span></span></a>
       <a class="guide" href="/compare"><span class="k guide-k">Side by side</span><span class="guide-t">How we compare to others <span aria-hidden="true">&rarr;</span></span></a>
-      <a class="guides-all" href="/blog">Every clipping guide on the blog</a>
+      <a class="guides-all" href="/blog">Every clipping tool guide on the blog</a>
     </div>
   </div>
 </section>
@@ -15766,7 +15775,7 @@ LANDING_HTML = """<!DOCTYPE html>
       <a href="/login" class="btn btn-go btn-lg">Start clipping free</a>
       <a href="/tutorial" class="btn btn-ghost btn-lg">Read the walkthrough</a>
     </div>
-    <p class="end-guides"><a href="/learn">The free Clipping School <span aria-hidden="true">&rarr;</span></a><a href="/blog/how-clippers-make-money">How to make money clipping <span aria-hidden="true">&rarr;</span></a><a href="/compare">How we compare to others <span aria-hidden="true">&rarr;</span></a></p>
+    <p class="end-guides"><a href="/learn">How to make money clipping <span aria-hidden="true">&rarr;</span></a><a href="/compare">How we compare to others <span aria-hidden="true">&rarr;</span></a></p>
     <!--SALE_END-->
   </div>
 </section>
@@ -17850,8 +17859,8 @@ def _faq() -> str:
         # from this markup carries them to search engines.
         ("How do clippers make money?",
          "Mostly from clipping campaigns, which pay for the views your clips of a streamer or a "
-         "brand get, and from TikTok's and YouTube's own creator programs. Our guide, "
-         "<a href=\"/blog/how-clippers-make-money\">how to make money clipping</a>, lists where to get paid in 2026, "
+         "brand get, and from TikTok's and YouTube's own creator programs. Our free course, the "
+         "<a href=\"/learn\">Clipping School</a>, teaches where to get paid in 2026, "
          "what 1,000 views is worth on each, and how to make clips that get views."),
         ("How does Highlightz compare to other clipping tools?",
          "Side by side with Opus Clip and Eklipse, on what each one does and what each one costs, "

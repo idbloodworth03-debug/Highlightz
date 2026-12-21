@@ -13750,7 +13750,7 @@ function ReachCampaigns({ data, watching, onWatch, onFind }) {
           <h3>Paying now on Reach</h3>
           <p className="cmp-muted">Live clipping campaigns on Reach, another clipping marketplace. Watch the streamer with
             Highlightz, post the moments it catches, and submit your links on Reach.
-            New to it? <a href="/blog/how-clippers-make-money" target="_blank" rel="noopener">How to make money clipping</a>.</p>
+            New to it? <a href="/learn" target="_blank" rel="noopener">The free Clipping School</a> teaches it.</p>
         </div>
         <span className="rch-when">{rows.length} live · checked {reachAgo(data.checked_at)}</span>
       </div>

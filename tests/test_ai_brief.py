@@ -173,7 +173,11 @@ def test_no_page_says_only_a_streamer_funds_the_pool(flags):
     flags()
     b, f = flat(brief()), full().splitlines()[2]
     art = B.campaigns_article()
-    find = next(a for a in B.articles() if a.slug == "find-streamer-campaigns")
+    # The guide to finding campaigns is the Clipping School's lesson 2 now
+    # (2026-12-21); its line about ours is what a reader sees there.
+    from src.dashboard import learn_content as L
+    pick = L.lesson("pick-a-campaign")
+    find_line = next(b[1][1] for b in pick.blocks if b[0] == "campaigns")
     fits = dict(B.highlightz_points())["Campaigns with prize pools"]
     html = api.render_landing()
     card = html[html.index("<h3>Clippers play for the pool</h3>"):]
@@ -184,7 +188,7 @@ def test_no_page_says_only_a_streamer_funds_the_pool(flags):
         "llms-full opening": f,
         "guide": art.blocks[1][1],
         "guide snippet": art.description,
-        "find-campaigns guide": next(t for k, t in find.blocks if k == "p" and "Highlightz runs" in t),
+        "pick-a-campaign lesson": find_line,
         "where Highlightz fits": fits,
         "landing clipper card": card,
     }

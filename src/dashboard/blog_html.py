@@ -77,6 +77,7 @@ _CSS = BASE_CSS + """
   .blog-sec > .wrap > .k{color:var(--paper-ink-3)}
   .blog-sec h2.disp{font-size:clamp(28px,3.4vw,44px);max-width:18ch;margin-top:var(--s-4);color:var(--paper-ink)}
   .blog-sec .sub{margin-top:var(--s-4);font-size:17px;line-height:1.55;color:var(--paper-ink-2);max-width:var(--measure)}
+  .blog-sec .school-go{margin-top:var(--s-5)}
 
   /* The index: each guide a hairline row, the landing page's FAQ rhythm. */
   .posts{margin-top:var(--s-6);list-style:none;max-width:960px}
@@ -770,7 +771,7 @@ def _shot_urls(a: "B.Article") -> list:
 def _mentions(a: "B.Article") -> list:
     """The marketplaces a guide names, as organisations: what lets a search
     engine or an AI answer connect "Reach" or "Content Rewards" with this page."""
-    if a.slug not in ("how-clippers-make-money", "clipping-platforms"):
+    if a.slug != "clipping-platforms":
         return []
     ours = B.campaigns_platform()
     orgs = []
@@ -802,7 +803,7 @@ def render_index() -> str:
 <section class="blog-sec" id="guides">
   <div class="wrap">
     <div class="k">The guides</div>
-    <h2 class="disp">Start with the money, then the platforms</h2>
+    <h2 class="disp">Bots, auto clippers and marketplaces</h2>
     """ + _post_rows(B.articles()) + """
   </div>
 </section>
@@ -810,17 +811,18 @@ def render_index() -> str:
 <section class="blog-sec" id="platforms">
   <div class="wrap">
     <div class="k">""" + ("Our marketplace and the six platforms" if B.campaigns_platform() else "The six platforms") + """</div>
-    <h2 class="disp">Where clippers get paid, and how well Highlightz fits</h2>
+    <h2 class="disp">The marketplaces, and how well Highlightz fits</h2>
     <p class="sub">""" + escape(B.platforms_intro()) + """</p>
     """ + _glance("/blog/clipping-platforms") + """
   </div>
 </section>
 
-<section class="blog-sec end" id="rates">
+<section class="blog-sec end" id="school">
   <div class="wrap">
-    <div class="k">At a glance</div>
-    <h2 class="disp">What 1,000 views is worth</h2>
-    """ + _chart() + """
+    <div class="k">Clipping School</div>
+    <h2 class="disp">How to clip for money is in the school</h2>
+    <p class="sub">""" + _inline(B.INDEX_SCHOOL) + """</p>
+    <p class="school-go"><a class="btn btn-go btn-lg" href="/learn">Open the Clipping School</a></p>
   </div>
 </section>
 </main>

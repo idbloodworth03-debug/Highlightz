@@ -146,7 +146,9 @@ def test_inline_links_only_point_at_real_articles():
     from src.dashboard.bot_content import paths as bot_paths
     # The guides may link to the site's other public pages too, never to one
     # that does not exist.
-    known = set(B.paths()) | set(bot_paths()) | {"/compare", "/tutorial"}
+    from src.dashboard.learn_content import paths as learn_paths
+    # The Clipping School too: the blog points there for advice (2026-12-21).
+    known = set(B.paths()) | set(bot_paths()) | set(learn_paths()) | {"/compare", "/tutorial"}
     for a in B.ARTICLES:
         texts = [b[1] for b in a.blocks if b[0] in ("p", "note")]
         texts += [x for b in a.blocks if b[0] == "list" for x in b[1]]
@@ -156,7 +158,9 @@ def test_inline_links_only_point_at_real_articles():
 
 
 def test_the_chart_states_its_numbers_as_text_too():
-    html = H.render_article("how-clippers-make-money")
+    # The chart lives in the Clipping School's first lesson now (2026-12-21).
+    from src.dashboard import learn_html
+    html = learn_html.render_lesson("how-clippers-get-paid")
     for label, lo, hi, _ in B.PAY_PER_1K:
         rng = "$" + format(lo, ".2f") + "–$" + format(hi, ".2f")
         assert html.count(rng) >= 2, f"{label}: shown on the bar but not in the table"
@@ -177,7 +181,7 @@ def test_plan_numbers_come_from_the_real_plans():
 def test_the_editor_and_scheduler_are_never_sold_before_release(monkeypatch, shipped):
     from src.dashboard import compare_content
     monkeypatch.setattr(compare_content, "_shipped", lambda: shipped)
-    html = H.render_article("how-clippers-make-money")
+    html = H.render_article("clipping-platforms")
     if shipped:
         assert "The Clip Editor turns a clip vertical" in html
     else:

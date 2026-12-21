@@ -14283,3 +14283,35 @@ old $15 and $100 prices kept mapped to their plans so those subscribers keep
 their plan and price); a $5/month plan replacing Free; the free plan's
 weekly hours and pay-by-the-hour removed; what happens to existing free
 accounts (owner's call, not yet asked).
+
+## The blog is tools only; the advice is in the Clipping School (2026-12-21)
+
+Owner: "get rid of the clipping advice on the blog page and only talk about
+tools on there. put all clipping advice in teh school".
+
+- **The blog keeps** the clipping-bot guide, the platform guide (the six
+  marketplaces and their requirements; its "Before you join" advice became a
+  pointer to lesson 2) and Highlightz Campaigns. Index retitled "Clipping
+  tools"; the pay chart section became a pointer to the school with a button.
+- **Moved into the school, every fact and source kept:** the money guide with
+  its tips (lesson 2 gained the marketplaces one by one and how streamer
+  programs pay; lesson 5 the step-by-step edits and "What to edit with";
+  lesson 6 how each app ranks a clip, posting times per app and how often),
+  the find-campaigns guide (lesson 2: Discord servers, rate cards, the Kick
+  gambling warning), and the TikTok and YouTube guides as **new lesson 9,
+  `paid-by-the-apps`** ("When TikTok and YouTube pay you"). Nine lessons now.
+- **Old addresses 301 to the lesson** (`blog_content.MOVED`, public through
+  `moved_paths()` in `_OPEN_PATHS`): how-clippers-make-money -> /learn,
+  tiktok-creator-rewards and youtube-for-clippers -> /learn/paid-by-the-apps,
+  find-streamer-campaigns -> /learn/pick-a-campaign. They left the sitemap;
+  the lessons are in it.
+- **Links repointed:** the landing page's "How to make money clipping" (hero,
+  numbers band, closing row; the owner's 2026-12-08 SEO phrase) now goes to
+  /learn, the band's second card is the clipping-bot guide, the FAQ answer
+  names the Clipping School, and the app's Reach panel says "New to it? The
+  free Clipping School teaches it." (dashboard.js rebuilt).
+- Tests: `tests/test_blog_tools_only.py` (tools only, the four redirects, the
+  facts in the lessons, no page links an old address); the blog, tips,
+  campaigns, AI-search, AI-brief, landing-guides and school tests updated.
+- **For the owner:** in Search Console, request indexing for
+  /learn/paid-by-the-apps; the four old blog URLs need nothing (they redirect).
