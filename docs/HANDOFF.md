@@ -7450,8 +7450,8 @@ or URL-prefix with `SITE_VERIFICATION_TAGS="google-site-verification=..."`),
 submit `https://highlightz.app/sitemap.xml`, URL-inspect + Request indexing
 for /, /blog and /blog/highlightz-campaigns. Bing Webmaster Tools: "Import
 from Google Search Console" (or `msvalidate.01=...` in the same setting).
-`ORG_PROFILES` (api.py) is still empty: the official social profile URLs go
-there for schema.org sameAs, and only genuinely ours.
+`ORG_PROFILES` (api.py) holds the official profile URLs for schema.org
+sameAs, and only genuinely ours (Product Hunt since 2026-12-21; see the end).
 
 ## The Campaigns promo video: `promo/` (2026-10-27)
 
@@ -14226,3 +14226,19 @@ channel_id=` returned the same site-wide clips for every channel (not used).
   fallback. Verify after deploy with `scripts/kick_highlights_check.py`
   ("from the web address", RESULT working) and new Kick Highlights in Clip
   Review within a few minutes of a watched Kick channel being clipped live.
+
+### Product Hunt linked from the site (2026-12-21)
+
+The owner is on Product Hunt (`https://www.producthunt.com/products/highlightz`,
+the product page, not one launch). A search found neither the listing nor any
+link to it from highlightz.app, so:
+- `site_nav.PH_LINK` ("Product Hunt", plain text, `rel="noopener"`) closes the
+  footer's first group on every public page, through the same `FOOT_MARK`
+  replacement as Affiliates and Learn.
+- `api.ORG_PROFILES` names it, so the Organization JSON-LD carries `sameAs`.
+  Add another profile there only when the owner confirms it is theirs (the
+  "Highlightz Official" YouTube channel has not been confirmed).
+- Tests: `tests/test_product_hunt.py`. No dashboard change, nothing realtime.
+- SEO follow-ups for the owner (not code): answer the Product Hunt thread
+  "What is the best AI clipping tool for Twitch and Kick streams in 2026?",
+  which ranks for "best twitch clipping bots 2026", and ask users for reviews.

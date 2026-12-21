@@ -29,6 +29,12 @@ AFF_TAB_ON = '<a href="/affiliates" class="nav-link on" aria-current="page">Affi
 LEARN_TAB = '<a href="/learn" class="nav-link">Learn</a>'
 LEARN_TAB_ON = '<a href="/learn" class="nav-link on" aria-current="page">Learn</a>'
 LEARN_LINK = '<a href="/learn">Learn</a>'
+# Our Product Hunt page (owner, 2026-12-21), last in the footer's first group,
+# on every public page. A link from our own site is what lets a search engine
+# find the listing and tie it to the brand; api.ORG_PROFILES says the same in
+# the structured data. Plain text, no logo.
+PRODUCT_HUNT_URL = "https://www.producthunt.com/products/highlightz"
+PH_LINK = f'<a href="{PRODUCT_HUNT_URL}" rel="noopener">Product Hunt</a>'
 
 
 def campaigns_tab(html: str, *, current: bool = False, show: bool | None = None,
@@ -44,7 +50,7 @@ def campaigns_tab(html: str, *, current: bool = False, show: bool | None = None,
     # every public page whether or not Campaigns is open.
     learn = LEARN_TAB_ON if learn_current else LEARN_TAB
     html = (html.replace(NAV_MARK, learn + nav + (AFF_TAB_ON if aff_current else AFF_TAB))
-                .replace(FOOT_MARK, (FOOT_LINK if show else "") + AFF_LINK + LEARN_LINK))
+                .replace(FOOT_MARK, (FOOT_LINK if show else "") + AFF_LINK + LEARN_LINK + PH_LINK))
     return for_visitor(html, signed_in)
 
 

@@ -135,7 +135,8 @@ OG_CARD = SITE_ORIGIN + "/static/og-card-v6.png"
 # is a claim that this URL is the SAME organisation, so only put a profile here
 # that is genuinely ours — a wrong one is worse than an empty list. Filling this
 # in is what links the social accounts to the brand in a knowledge panel.
-ORG_PROFILES: tuple[str, ...] = ()
+# Product Hunt confirmed by the owner, 2026-12-21.
+ORG_PROFILES: tuple[str, ...] = ("https://www.producthunt.com/products/highlightz",)
 
 
 def _social_head(path: str, title: str, desc: str) -> str:
