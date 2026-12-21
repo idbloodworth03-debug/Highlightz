@@ -25,12 +25,12 @@ import tempfile
 import time
 import uuid
 from html import escape as html_escape, unescape
-from typing import Any, NamedTuple
+from typing import Annotated, Any, NamedTuple
 from pathlib import Path
 
 import structlog
 from fastapi import (FastAPI, WebSocket, WebSocketDisconnect, HTTPException,
-                     Request, Form, File, UploadFile)
+                     Request, Form, File, UploadFile, Query)
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.exception_handlers import http_exception_handler as _fastapi_http_exception_handler
 from fastapi.responses import (HTMLResponse, RedirectResponse, JSONResponse,
@@ -5818,7 +5818,8 @@ _popular_kick_cache: tuple[float, list] = (0.0, [])
 
 
 @app.get("/streams/suggest")
-async def stream_suggestions(request: Request, q: str = "", platform: str = "twitch"):
+async def stream_suggestions(request: Request, q: str = "", platform: str = "twitch",
+                             include_watched: Annotated[bool, Query(alias="all")] = False):
     """Suggestions for the add-stream box, so users don't have to type exact
     channel names. With q: partial-name search on the platform. Without q
     (zero state): the user's previously monitored channels on that platform
@@ -5826,13 +5827,20 @@ async def stream_suggestions(request: Request, q: str = "", platform: str = "twi
     channels right now. Channels the user already monitors — or has cleared
     from the recent list — are filtered out. Kick (owner, 2026-09-15: "make
     it so it suggests kick streamers like on twitch") goes through
-    src/ingestion/platform/kick.py and has its own popular cache."""
+    src/ingestion/platform/kick.py and has its own popular cache.
+
+    `all=1` (the VOD scanner's name box, owner, 2026-12-21: "suggests
+    streamers when you start typing so you dont have to type out the full
+    name"): channels the user monitors are suggested too, since scanning a
+    past stream of a channel you watch is exactly what the box is for."""
     from src.output import twitch_clips
     from src.ingestion.platform import kick as kick_plat
     uid = _current_user_id(request)
     platform = platform if platform in _VALID_PLATFORMS else "twitch"
     monitored = {(s.get("channel") or "").lower() for s in _streams.values()
                  if s.get("user_id") == uid and (s.get("platform") or "twitch") == platform}
+    if include_watched:
+        monitored = set()
     q = q.strip()
     search = kick_plat.search_channels if platform == "kick" else twitch_clips.search_channels
     top = kick_plat.top_streams if platform == "kick" else twitch_clips.get_top_streams

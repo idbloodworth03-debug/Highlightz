@@ -1406,6 +1406,9 @@ a.cmp-chip:hover{border-color:var(--hair-2)}
    thumbnail, title, when and how long, and a Scan button. */
 .rd-vod .vod-find{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .rd-vod .vod-find .rd-input{flex:1 1 240px;min-width:0}
+.rd-vod .vod-find .vod-who{flex:1 1 240px}
+.rd-vod .vod-findcard{position:relative;z-index:5}
+.rd-suggitem.on{background:rgba(255,255,255,.06)}
 .rd-vod .vod-pf{display:flex;gap:4px}
 .rd-vod .vod-mine{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}
 .rd-vod .vod-list{display:flex;flex-direction:column;gap:8px;margin-top:16px}
@@ -12524,6 +12527,32 @@ function VodScreen({ clips = {}, me, streams = {}, onOpen }) {
   const [past, setPast]       = useState(null);
   const [listing, setListing] = useState(false);
   const [listErr, setListErr] = useState('');
+  // Names suggested while typing (owner, 2026-12-21: "it suggests streamers
+  // when you start typing so you dont have to type out the full name"): the
+  // Live Streams search (/streams/suggest), with channels you already watch
+  // included (all=1), debounced. Only the answer to the latest text is shown.
+  const [whoSugg, setWhoSugg] = useState(null);
+  const [whoOpen, setWhoOpen] = useState(false);
+  const [whoHi, setWhoHi] = useState(-1);
+  const whoT = useRef(null);
+  const whoQ = useRef('');
+  const fetchWho = (q, platform) => {
+    whoQ.current = platform + ':' + q;
+    if(!q){ setWhoSugg(null); return; }
+    fetch('/streams/suggest?all=1&platform=' + encodeURIComponent(platform) + '&q=' + encodeURIComponent(q))
+      .then(r => r.ok ? r.json() : null)
+      .then(d => { if(d && whoQ.current === platform + ':' + q){ setWhoSugg(d.results || []); setWhoHi(-1); } })
+      .catch(()=>{});
+  };
+  const onWhoInput = (v) => {
+    setWho(v); setWhoOpen(true);
+    clearTimeout(whoT.current);
+    const q = v.trim().replace(/^@/, '');
+    whoT.current = setTimeout(() => fetchWho(q, pf), q ? 250 : 0);
+  };
+  // A list for one platform is never shown under the other.
+  useEffect(()=>{ setWhoSugg(null); setWhoHi(-1); if(who.trim()) fetchWho(who.trim().replace(/^@/, ''), pf); }, [pf]);
+  useEffect(()=>()=>clearTimeout(whoT.current), []);
 
   useEffect(()=>{
     const load = ()=>fetch('/vod/jobs').then(r=>r.ok?r.json():[]).then(j=>{ setJobs(j); j.forEach(jb=>{ jobRef.current[jb.id]=jb; }); }).catch(()=>{});
@@ -12572,6 +12601,7 @@ function VodScreen({ clips = {}, me, streams = {}, onOpen }) {
   const findPast = async (name, platform) => {
     const n = String(name || '').trim().replace(/^@/, '');
     if(!n){ setListErr('Type a streamer\u2019s name first'); return; }
+    clearTimeout(whoT.current); setWhoOpen(false);
     setListErr(''); setListing(true); setPf(platform); setWho(n);
     try {
       const r = await fetch('/vod/list?platform=' + encodeURIComponent(platform) + '&channel=' + encodeURIComponent(n));
@@ -12672,7 +12702,9 @@ function VodScreen({ clips = {}, me, streams = {}, onOpen }) {
               <SaleLine me={me}/>
             </div>
           : <>
-          <div className="rd-card glass">
+          {/* vod-findcard: above the card after it, so the name suggestions
+              paint over it (each glass card is its own stacking context). */}
+          <div className="rd-card glass vod-findcard">
           <h3><span className="si"><Icon name="film" size={17}/></span>Pick a past stream</h3>
           {freeScan && <div className="desc" style={{color:'var(--fg)'}}><b>One free scan, on us.</b> Pick any past stream and its best moments land in your review queue. More scans come with Pro.</div>}
           <div className="desc">Any streamer on Twitch or Kick: type their name, pick one of their past streams, and scan it.</div>
@@ -12682,8 +12714,45 @@ function VodScreen({ clips = {}, me, streams = {}, onOpen }) {
                 <button key={p} className={'rd-btn sm'+(pf===p?' grad':'')} aria-pressed={pf===p} onClick={()=>setPf(p)} disabled={listing}>{p==='twitch'?'Twitch':'Kick'}</button>
               ))}
             </div>
-            <input className="rd-input" placeholder="Streamer name" value={who} aria-label="Streamer name"
-              onChange={e=>setWho(e.target.value)} onKeyDown={e=>e.key==='Enter'&&!listing&&findPast(who, pf)} disabled={listing}/>
+            <div className="rd-suggwrap vod-who">
+              <input className="rd-input" placeholder="Start typing a streamer's name" value={who} aria-label="Streamer name"
+                role="combobox" aria-autocomplete="list" aria-expanded={!!(whoOpen && whoSugg && who.trim())}
+                aria-controls="vod-who-list" aria-activedescendant={whoHi >= 0 ? 'vod-who-' + whoHi : undefined}
+                autoComplete="off" spellCheck={false}
+                onChange={e=>onWhoInput(e.target.value)}
+                onFocus={()=>{ if(who.trim()) setWhoOpen(true); }}
+                onBlur={()=>setTimeout(()=>setWhoOpen(false),150)}
+                onKeyDown={e=>{
+                  const list = (whoOpen && whoSugg) || [];
+                  if(e.key==='ArrowDown' && list.length){ e.preventDefault(); setWhoHi(i => (i + 1) % list.length); }
+                  else if(e.key==='ArrowUp' && list.length){ e.preventDefault(); setWhoHi(i => (i <= 0 ? list.length : i) - 1); }
+                  else if(e.key==='Escape'){ setWhoOpen(false); }
+                  else if(e.key==='Enter' && !listing){
+                    e.preventDefault();
+                    findPast(whoHi >= 0 && list[whoHi] ? list[whoHi].login : who, pf);
+                  }
+                }} disabled={listing}/>
+              {whoOpen && whoSugg && who.trim() && (
+                <div className="rd-sugg" id="vod-who-list" role="listbox" aria-label="Streamers">
+                  {whoSugg.length
+                    ? whoSugg.map((r, i)=>(
+                        <div key={r.login} id={'vod-who-' + i} role="option" aria-selected={i === whoHi}
+                          className={'rd-suggitem' + (i === whoHi ? ' on' : '')}
+                          onMouseEnter={()=>setWhoHi(i)}
+                          onMouseDown={e=>{ e.preventDefault(); findPast(r.login, pf); }}>
+                          {r.avatar ? <img src={r.avatar} alt="" style={{width:22,height:22,borderRadius:'50%',flexShrink:0}}/> : <span style={{width:22,flexShrink:0}}/>}
+                          <div style={{minWidth:0,flex:1}}>
+                            <div style={{display:'flex',alignItems:'center',gap:4}}>
+                              <span style={{fontWeight:600,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{r.name||r.login}</span>
+                              {r.is_live && <span className="rd-sugglive">LIVE</span>}
+                            </div>
+                            {r.game ? <div className="meta2">{r.game}</div> : null}
+                          </div>
+                        </div>))
+                    : <div className="rd-suggempty">No {pf === 'kick' ? 'Kick' : 'Twitch'} channels match. Press Show streams to look the name up as typed.</div>}
+                </div>
+              )}
+            </div>
             <button className="rd-btn grad" onClick={()=>findPast(who, pf)} disabled={listing}>
               {listing?<><Spinner/>Loading…</>:<><Icon name="search" size={14}/>Show streams</>}
             </button>

@@ -14357,3 +14357,27 @@ too, so 21 of 37 rows had no pay figure ("Yusuf7n $2,500 Clipping Campaign" vs
   for the third read and the 10 minutes.
 - **Verify on prod after the deploy:** `journalctl -u highlightz --since "15 min
   ago" | grep reach_campaigns_read` shows `count=` and `from_cr=` (above 0).
+
+## VOD scanner: streamer names suggested while typing (2026-12-21)
+
+Owner: "make it so in the vod scanner where you can look up a streamer it
+suggests streamers when you start typing so you dont have to type out the full
+name of the streamer".
+
+- The "Pick a past stream" name box (`VodScreen`) is a combobox now: typing
+  asks `/streams/suggest?all=1&platform=<pf>&q=` (the Live Streams search:
+  Helix on Twitch, Kick's search on Kick), 250 ms after the last key, and only
+  the answer to the latest text is shown (`whoQ`). Rows: avatar, name, LIVE,
+  game. Click, or arrow keys and Enter, picks one and shows that streamer's
+  past streams (`findPast`); Enter with nothing highlighted looks up the name
+  as typed, as before. Switching Twitch/Kick re-asks for the other platform.
+- `all=1` (`include_watched`, an `Annotated` query alias so a direct call
+  defaults to False): channels the user already monitors are suggested too;
+  the Live Streams box still leaves them out.
+- `.vod-findcard` lifts the card above the "Or paste a VOD link" card, which
+  otherwise painted over the list (each glass card is its own stacking
+  context, as the Live Streams rail found).
+- Nothing new is fetched on mount and no state is shared, so nothing to add to
+  `refetchAll` or the socket.
+- Tests: `tests/test_vod_suggest.py`. Browser: 1280 and 390, list visible over
+  the next card, keyboard and click both open the right streamer.
