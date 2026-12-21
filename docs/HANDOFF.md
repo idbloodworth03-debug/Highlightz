@@ -14456,3 +14456,10 @@ as new clips (random `uuid4` ids), so the queue held both sets.
 - Tests: `tests/test_vod_consistent.py` (re-scan after the bar moved, pinned
   viewer clips, empty pin filled, TTL and scope, stable ids, the existing
   clip kept); `tests/conftest.py` isolates `_PINS_FILE`.
+
+## The Learn tab is "Clipping School" (2026-12-21)
+
+Owner: "call the learn tab 'clipping school'". `site_nav.LEARN_TAB`,
+`LEARN_TAB_ON` and the footer's `LEARN_LINK` read "Clipping School" (the
+address stays /learn). Browser: one row with no overflow at 1260 to 1600 on /,
+/learn, /blog and /compare; below about 1250 the bar collapses as before.

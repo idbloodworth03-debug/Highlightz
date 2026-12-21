@@ -179,10 +179,10 @@ def test_figures_are_the_blogs():
 def test_a_learn_tab_on_every_public_bar_and_footer():
     for p in ["/", "/tutorial", "/compare", "/blog", "/affiliates", "/tos", "/twitch-clipping-bot"]:
         page = client.get(p).text
-        assert '<a href="/learn" class="nav-link">Learn</a>' in page, f"{p}: no tab"
-        assert '<a href="/learn">Learn</a>' in page, f"{p}: no footer link"
+        assert '<a href="/learn" class="nav-link">Clipping School</a>' in page, f"{p}: no tab"
+        assert '<a href="/learn">Clipping School</a>' in page, f"{p}: no footer link"
     page = client.get("/learn").text
-    assert '<a href="/learn" class="nav-link on" aria-current="page">Learn</a>' in page
+    assert '<a href="/learn" class="nav-link on" aria-current="page">Clipping School</a>' in page
     assert '<a href="/blog" class="nav-link">Blog</a>' in page        # the blog is not marked current
 
 

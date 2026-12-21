@@ -26,9 +26,11 @@ AFF_TAB_ON = '<a href="/affiliates" class="nav-link on" aria-current="page">Affi
 # The Clipping School (owner, 2026-12-18: "make our brand around the clipping
 # software that actually teaches people how to make money clipping"): a tab
 # on every public bar, before Campaigns, and a footer link after Affiliates.
-LEARN_TAB = '<a href="/learn" class="nav-link">Learn</a>'
-LEARN_TAB_ON = '<a href="/learn" class="nav-link on" aria-current="page">Learn</a>'
-LEARN_LINK = '<a href="/learn">Learn</a>'
+# Named "Clipping School" since 2026-12-21 (owner: "call the learn tab
+# 'clipping school'"); it was "Learn".
+LEARN_TAB = '<a href="/learn" class="nav-link">Clipping School</a>'
+LEARN_TAB_ON = '<a href="/learn" class="nav-link on" aria-current="page">Clipping School</a>'
+LEARN_LINK = '<a href="/learn">Clipping School</a>'
 # Our Product Hunt page (owner, 2026-12-21), last in the footer's first group,
 # on every public page. A link from our own site is what lets a search engine
 # find the listing and tie it to the brand; api.ORG_PROFILES says the same in
