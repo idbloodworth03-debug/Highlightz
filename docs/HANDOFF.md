@@ -13853,6 +13853,62 @@ leave YouTube out); the owner chose "Try a spare account".
 - Sign-ins expire (weeks): when the check or, later, the service logs
   `youtube_blocked`, the fix is a fresh export through the same script.
 
+### YouTube Live, step 1c: the refusal was the first request, not the server (2026-12-22)
+
+Owner: "really youtube is the important one lets build that out. First lets
+get back to working on youtube live then we can work on links" (links = one
+box that takes any Twitch, Kick or YouTube link; not started).
+
+`www.youtube.com` is now allowed in the dev workspace, so the page and chat
+readers were run against the real site for the first time, signed out, from a
+data-centre address. streamlink cannot run in the dev container (the local
+urllib3 clash that fails `tests/test_streamlink_urllib3.py`), and YouTube's
+video hosts are not reachable from it, so **the video step is still unproven
+and only prod can prove it.**
+
+- **The page.** YouTube refused the FIRST request of a new visit and served
+  the next one, which carried the visitor cookies its first answer set: eight
+  fresh visits out of eight, then twenty requests in a row with no refusal.
+  The Dec 16 check stopped at its first refusal, which is why it said the
+  server was refused. `read_live_page()` now asks again in the same visit
+  (`BLOCKED_RETRIES` 2, `BLOCKED_PAUSE_S` 1.5, `attempts` in the answer, log
+  `youtube_block_cleared`) before it says blocked. Live, offline, a channel
+  that does not exist and viewer counts all read correctly on real channels.
+- **The chat.** Works on the real site. Two things found:
+  - The first answer after connecting is history (59 messages, the oldest
+    over an hour old). It is now counted (`received`, `backlog`) and never
+    handed to the engine (`delivered`), or every session would start with a
+    false chat spike.
+  - **To do before users get it:** YouTube asks for a poll every 10 s, so
+    chat arrives in lumps and the engine's 15-second window sees one or two
+    lumps. Spread each lump by the messages' own `timestampUsec`, and move
+    the clip window back by the delay that adds.
+  - Sky News and ABC News have chat switched off (read correctly as no chat);
+    Lofi Girl and Al Jazeera have it on, so they come first in the check.
+- **The video.** The watch page carries no HLS address for a live broadcast
+  now (only `serverAbrStreamingUrl` and adaptive formats), so the recorder
+  depends on streamlink's own lookup, and that lookup was refused from the
+  dev workspace's address in a fresh visit. Whether prod's streamlink is let
+  through, signed out or with the spare account, is what the check answers.
+  Asking YouTube for a video address as one of its phone or TV apps to get
+  round the check was NOT tried and is not to be built unless the owner
+  decides it: it is a different thing from signing in.
+- **The check** (`scripts/youtube_live_check.py`) tries every channel before
+  it says refused, says when a page was "refused at first, served on request
+  N", and its RESULT line now tells a video refusal ("refused the VIDEO ...
+  while signed out / even signed in") from any other video failure.
+- **Next, by what the check prints on prod:**
+  - page, video and chat work: build step 2 (the list under step 1), plus the
+    chat spreading above, and pass the cookies file to streamlink in the
+    recorder and the audio meter (neither does yet) if the pass needed it.
+  - video refused while signed out: the owner does the spare-account sign-in
+    (`scripts/youtube_signin.py`, steps under step 1b) and runs the check
+    again.
+  - video refused even signed in: stop and tell the owner; the remaining
+    choices (a paid residential proxy, or leaving YouTube out) are theirs.
+
+Tests: `tests/test_youtube_live.py`.
+
 ## One contact address: business@highlightz.app (2026-12-16)
 
 Owner (screenshot of ToS section 16): "change this and any other spot that

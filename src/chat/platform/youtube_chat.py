@@ -16,6 +16,19 @@ Super Chats, Super Stickers, new members and gifted memberships go to
 `hype_cb`, YouTube's equivalent of Twitch subs and bits. The message attached
 to a Super Chat also counts as chat.
 
+THE FIRST ANSWER IS HISTORY (measured on the real site, 2026-12-22). The
+first answer after opening the chat is not new chat: it carried 59 messages,
+the oldest typed over an hour earlier. Handed to the engine as they arrive,
+they would read as 59 messages in one second, a chat spike at the start of
+every session and after every reconnect. So the first answer of each
+connection is counted (`received`, `backlog`) and thrown away; only what
+follows reaches the engine (`delivered`).
+
+STILL TO DO before users get it: YouTube asked for a poll every 10 seconds, so
+chat arrives in lumps, and the engine's 15-second window sees one or two
+lumps, not a steady stream. Each message carries its own time
+(`timestampUsec`), which is what to spread them by.
+
 When a broadcast has no chat (turned off, or members-only), run() does NOT
 return: returning would end the whole capture session, and the audio signal
 still works without chat. It waits and tries again now and then.
@@ -143,7 +156,9 @@ class YouTubeChatMonitor:
         self._running = False
         self._session: aiohttp.ClientSession | None = None
         self._cookies: dict[str, str] = {}
-        self.received = 0          # messages seen, for the server check script
+        self.received = 0          # messages read from YouTube, history included
+        self.backlog = 0           # of those, history from before we connected
+        self.delivered = 0         # of those, handed to the engine
 
     async def _open(self) -> dict | None:
         async with self._session.get(CHAT_PAGE.format(self.video_id)) as resp:
@@ -191,6 +206,7 @@ class YouTubeChatMonitor:
                 log.info("youtube_chat_connected", video_id=self.video_id)
                 failures = 0
                 token = cfg["continuation"]
+                history = True     # the first answer of a connection is old chat
                 while self._running and token:
                     try:
                         got = parse_chat_response(await self._fetch(cfg, token))
@@ -203,15 +219,21 @@ class YouTubeChatMonitor:
                         await self._sleep(min(30.0, 2.0 * failures))
                         continue
                     failures = 0
-                    for author, text in got["messages"]:
-                        self.received += 1
-                        await self.on_message(author, text)
-                    if got["hype"] and self.hype_cb:
-                        for _ in range(got["hype"]):
-                            try:
-                                self.hype_cb(1)
-                            except Exception:
-                                pass
+                    self.received += len(got["messages"])
+                    if history:
+                        # Not chat that just happened: see the note at the top.
+                        history = False
+                        self.backlog += len(got["messages"])
+                    else:
+                        for author, text in got["messages"]:
+                            self.delivered += 1
+                            await self.on_message(author, text)
+                        if got["hype"] and self.hype_cb:
+                            for _ in range(got["hype"]):
+                                try:
+                                    self.hype_cb(1)
+                                except Exception:
+                                    pass
                     token = got["continuation"]
                     wait = (got["timeout_ms"] or 2000) / 1000.0
                     await self._sleep(max(MIN_POLL_S, min(MAX_POLL_S, wait)))

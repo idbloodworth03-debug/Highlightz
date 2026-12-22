@@ -66,6 +66,90 @@ def test_a_bot_check_is_blocked_not_offline():
         asyncio.run(Fake().is_live("someone"))
 
 
+def test_one_refusal_is_asked_again_before_it_is_believed(monkeypatch):
+    """Measured on the real site, 2026-12-22: the first request of a visit is
+    refused and the next is served. The Dec 16 check stopped at the first."""
+    monkeypatch.setattr(Y, "BLOCKED_PAUSE_S", 0)
+    blocked = {"state": "blocked", "reason": "Sign in to confirm you\u2019re not a bot"}
+
+    class Clears(Y.YouTubePlatform):
+        calls = 0
+
+        async def _read_once(self, channel):
+            self.calls += 1
+            return dict(blocked) if self.calls == 1 else Y.parse_live_page(_page(LIVE))
+    yt = Clears()
+    page = asyncio.run(yt.read_live_page("chan"))
+    assert page["state"] == "live" and page["attempts"] == 2 and yt.calls == 2
+
+    class Stays(Y.YouTubePlatform):
+        calls = 0
+
+        async def _read_once(self, channel):
+            self.calls += 1
+            return dict(blocked)
+    yt = Stays()
+    page = asyncio.run(yt.read_live_page("chan"))
+    assert page["state"] == "blocked" and yt.calls == 1 + Y.BLOCKED_RETRIES
+    with pytest.raises(Y.YouTubeBlocked):
+        asyncio.run(Stays().is_live("chan"))
+
+    class Offline(Y.YouTubePlatform):
+        calls = 0
+
+        async def _read_once(self, channel):
+            self.calls += 1
+            return {"state": "offline", "reason": "x"}
+    yt = Offline()
+    assert asyncio.run(yt.read_live_page("chan"))["attempts"] == 1 and yt.calls == 1, \
+        "only a refusal is asked again"
+
+
+def _check():
+    import importlib.util
+    import pathlib
+    path = pathlib.Path(__file__).resolve().parent.parent / "scripts" / "youtube_live_check.py"
+    spec = importlib.util.spec_from_file_location("youtube_live_check", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_the_server_check_tries_every_channel(monkeypatch, capsys):
+    K = _check()
+    answers = {"a": {"state": "blocked", "reason": "bot", "attempts": 3},
+               "b": {"state": "offline", "reason": "nothing on"},
+               "c": {**Y.parse_live_page(_page(LIVE)), "attempts": 2}}
+
+    class Fake:
+        async def read_live_page(self, ch):
+            return answers[ch]
+
+        async def close(self):
+            pass
+    monkeypatch.setattr(Y, "YouTubePlatform", Fake)
+    page, problem = asyncio.run(K.step_page(["a", "b", "c"]))
+    assert page and page["video_id"] == "vid12345678" and problem is None
+    assert "served on request 2" in capsys.readouterr().out
+    page, problem = asyncio.run(K.step_page(["a", "b"]))
+    assert page is None and problem["state"] == "blocked", "refused only after every channel was tried"
+    page, problem = asyncio.run(K.step_page(["b"]))
+    assert page is None and problem is None, "nobody live is not a refusal"
+
+
+def test_the_check_names_a_video_refusal():
+    K = _check()
+    assert K.video_refused("error: Could not get video info - LOGIN_REQUIRED: Sign in to confirm you\u2019re not a bot")
+    assert not K.video_refused("error: The specified stream(s) '720p60' could not be found")
+    assert "works from this server" in K.result_line(True, True, False)
+    assert "refused the VIDEO" in K.result_line("refused", True, False)
+    assert "while signed out" in K.result_line("refused", True, False)
+    assert "even signed in" in K.result_line("refused", True, True)
+    assert "the video did not" in K.result_line(False, True, False)
+    assert "the chat did not" in K.result_line(True, False, False)
+    assert K.ALWAYS_LIVE[0] == "LofiGirl", "a channel with chat on comes first"
+
+
 def test_an_unreadable_page_is_an_error_not_offline():
     assert Y.parse_live_page("<html>nothing here</html>")["state"] == "unknown"
 
@@ -138,13 +222,22 @@ def test_one_chat_answer():
 
 def test_the_chat_reader_feeds_messages_and_hype(monkeypatch):
     seen, hype = [], []
+
+    def text(author, words):
+        return {"addChatItemAction": {"item": {"liveChatTextMessageRenderer": {
+            "authorName": {"simpleText": author}, "message": {"runs": [{"text": words}]}}}}}
+
+    sticker = {"addChatItemAction": {"item": {"liveChatPaidStickerRenderer": {
+        "authorName": {"simpleText": "b"}}}}}
     answers = iter([
+        # The first answer of a connection is history (an hour of it on the
+        # real site): counted, never handed to the engine, hype included.
         {"continuationContents": {"liveChatContinuation": {
             "continuations": [{"timedContinuationData": {"continuation": "N2", "timeoutMs": 1}}],
-            "actions": [{"addChatItemAction": {"item": {"liveChatTextMessageRenderer": {
-                "authorName": {"simpleText": "a"}, "message": {"runs": [{"text": "hi"}]}}}}},
-                        {"addChatItemAction": {"item": {"liveChatPaidStickerRenderer": {
-                            "authorName": {"simpleText": "b"}}}}}]}}},
+            "actions": [text("old1", "from an hour ago"), text("old2", "so is this"), sticker]}}},
+        {"continuationContents": {"liveChatContinuation": {
+            "continuations": [{"timedContinuationData": {"continuation": "N3", "timeoutMs": 1}}],
+            "actions": [text("a", "hi"), sticker]}}},
     ])
 
     async def on_message(author, text):
@@ -166,7 +259,8 @@ def test_the_chat_reader_feeds_messages_and_hype(monkeypatch):
     monkeypatch.setattr(mon, "_fetch", fake_fetch)
     monkeypatch.setattr(C, "MIN_POLL_S", 0.0)
     asyncio.run(asyncio.wait_for(mon.run(), timeout=10))
-    assert seen == [("a", "hi")] and hype == [1] and mon.received == 1
+    assert seen == [("a", "hi")] and hype == [1]
+    assert (mon.received, mon.backlog, mon.delivered) == (3, 2, 1)
 
 
 def test_youtube_is_not_offered_to_users_yet():

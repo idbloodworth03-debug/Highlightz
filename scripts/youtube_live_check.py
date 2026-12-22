@@ -16,6 +16,11 @@ argument checks a channel of your own (an @handle or a UC... channel id).
 
 Signed in (2026-12-16): when scripts/youtube_signin.py has saved a spare
 account's cookies, every step sends them, and the first line says so.
+
+One refusal is not the answer (2026-12-22): YouTube often refuses the first
+request of a visit and serves the next. The page reader now asks again, and
+this check tries every channel before it says the server is refused, so it
+reaches the video and chat steps, which are the ones not yet proven here.
 """
 
 import asyncio
@@ -30,8 +35,11 @@ import time
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-# Public channels that broadcast all day, every day. The first one live is used.
-ALWAYS_LIVE = ["LofiGirl", "SkyNews", "aljazeeraenglish", "ABCNews"]
+# Public channels that broadcast all day, every day. The first one live is
+# used. Those with chat switched ON come first (measured 2026-12-22: Lofi Girl
+# and Al Jazeera have chat, Sky News and ABC News do not), since the chat step
+# needs messages to count.
+ALWAYS_LIVE = ["LofiGirl", "aljazeeraenglish", "SkyNews", "ABCNews"]
 
 
 def say(msg=""):
@@ -39,9 +47,11 @@ def say(msg=""):
 
 
 async def step_page(channels):
+    """(the first live page, None) or (None, what went wrong). Every channel
+    is tried: one refusal or one odd page does not end the check."""
     from src.ingestion.platform.youtube import YouTubePlatform
     yt = YouTubePlatform()
-    failed = 0
+    failed, problem = 0, None
     try:
         for ch in channels:
             try:
@@ -51,16 +61,19 @@ async def step_page(channels):
                 say(f"   @{ch}: could not load the page ({type(exc).__name__}: {exc})")
                 continue
             state = page["state"]
+            again = page.get("attempts", 1) > 1
             if state == "live":
-                say(f"   @{ch}: LIVE, video {page['video_id']}, {page.get('viewers', 0):,} watching")
+                say(f"   @{ch}: LIVE, video {page['video_id']}, {page.get('viewers', 0):,} watching"
+                    + (f" (refused at first, served on request {page['attempts']})" if again else ""))
                 say(f"   title: {page.get('title', '')[:80]}")
                 return page, None
-            say(f"   @{ch}: {state} ({page.get('reason', '')})")
-            if state in ("blocked", "unknown"):
-                return None, page
+            say(f"   @{ch}: {state} ({page.get('reason', '')})"
+                + (f", asked {page['attempts']} times" if again else ""))
+            if state == "blocked" or (state == "unknown" and not problem):
+                problem = page
         if failed == len(channels):
             return None, {"state": "unreachable"}
-        return None, None
+        return None, problem
     finally:
         await yt.close()
 
@@ -102,10 +115,20 @@ def step_video(video_id):
     if size > 100_000:
         say(f"   recorded {size / 1e6:.1f} MB in {time.time() - t0:.0f} s (quality {settings.clip_capture_quality})")
         return True
+    said = (r.stderr or r.stdout or "").strip()
     say(f"   nothing recorded (exit {r.returncode})")
-    for line in (r.stderr or r.stdout or "").strip().splitlines()[-6:]:
+    for line in said.splitlines()[-6:]:
         say(f"     {line[:200]}")
+    if video_refused(said):
+        return "refused"
     return False
+
+
+def video_refused(output: str) -> bool:
+    """streamlink was turned away by YouTube's bot check, as opposed to any
+    other failure (no such quality, a network error)."""
+    low = (output or "").lower()
+    return "login_required" in low or "not a bot" in low or "sign in to confirm" in low
 
 
 async def step_chat(video_id, seconds=20):
@@ -129,7 +152,8 @@ async def step_chat(video_id, seconds=20):
     except (asyncio.TimeoutError, Exception) as exc:
         if not isinstance(exc, asyncio.TimeoutError):
             say(f"   the chat reader stopped with {type(exc).__name__}: {exc}")
-    say(f"   {mon.received} messages and {len(hype)} Super Chats or memberships in {seconds} s")
+    say(f"   {mon.received} messages read in {seconds} s: {mon.backlog} from before we connected, "
+        f"{mon.delivered} new, {len(hype)} Super Chats or memberships")
     return mon.received > 0
 
 
@@ -169,11 +193,19 @@ async def main():
     say("3. The chat (20 seconds)")
     chat_ok = await step_chat(page["video_id"])
     say()
-    if video_ok and chat_ok:
-        say("RESULT: YouTube Live works from this server: page, video and chat. Paste this to Claude.")
-    else:
-        parts = [n for n, ok in (("video", video_ok), ("chat", chat_ok)) if not ok]
-        say(f"RESULT: the page works, but the {' and '.join(parts)} did not. Paste this to Claude.")
+    say(result_line(video_ok, chat_ok, bool(cookies and is_signed_in(cookies))))
+
+
+def result_line(video_ok, chat_ok, signed_in: bool) -> str:
+    if video_ok is True and chat_ok:
+        return "RESULT: YouTube Live works from this server: page, video and chat. Paste this to Claude."
+    if video_ok == "refused":
+        who = "even signed in" if signed_in else "while signed out"
+        tail = "" if chat_ok else " The chat did not answer either."
+        return (f"RESULT: the page works, but YouTube refused the VIDEO to this server {who}."
+                f"{tail} Paste this to Claude.")
+    parts = [n for n, ok in (("video", video_ok is True), ("chat", chat_ok)) if not ok]
+    return f"RESULT: the page works, but the {' and '.join(parts)} did not. Paste this to Claude."
 
 
 if __name__ == "__main__":

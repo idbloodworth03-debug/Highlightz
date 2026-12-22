@@ -22,6 +22,16 @@ What can go wrong, and what each looks like here:
 
 `scripts/youtube_live_check.py` runs all of this on the server for real.
 
+THE FIRST REQUEST OF A VISIT (measured 2026-12-22, from a data-centre
+address, signed out). YouTube answered the first request of a new visit with
+its bot check and served the very next one, which carried the visitor cookies
+its first answer had set: eight fresh visits out of eight, then twenty
+requests in a row with no refusal. So one refusal is not "this server is
+refused". read_live_page() asks again in the same visit before it says
+blocked, and the session is kept for the life of the platform object so the
+visit is established once. The Dec 16 check on prod stopped at its first
+refusal, which is why it reported the server as refused.
+
 SIGNED IN (2026-12-16). The first run on prod was refused by the bot check,
 and the owner chose to sign the server in with a SPARE YouTube account (never
 the one that posts their Shorts). `scripts/youtube_signin.py` saves its
@@ -32,6 +42,7 @@ signed out, as before.
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import pathlib
@@ -57,6 +68,11 @@ HEADERS = {
 # Answers the cookie-consent interstitial YouTube shows some regions, which
 # otherwise replaces every page with a consent form.
 COOKIES = {"CONSENT": "YES+cb", "SOCS": "CAI"}
+
+# A refusal is asked again this many times, in the same visit, before it is
+# believed (see "THE FIRST REQUEST OF A VISIT" above).
+BLOCKED_RETRIES = 2
+BLOCKED_PAUSE_S = 1.5
 
 _CHANNEL_ID_RE = re.compile(r"UC[A-Za-z0-9_-]{22}")
 _HANDLE_RE = re.compile(r"[A-Za-z0-9._-]{3,30}")
@@ -245,9 +261,7 @@ class YouTubePlatform(BasePlatform):
                 timeout=aiohttp.ClientTimeout(total=20))
         return self._session
 
-    async def read_live_page(self, channel: str) -> dict:
-        """Fetch and parse the channel's /live page. Raises aiohttp errors for
-        network trouble; never decides anything itself."""
+    async def _read_once(self, channel: str) -> dict:
         session = await self._ensure_session()
         async with session.get(live_url(channel), allow_redirects=True) as resp:
             if resp.status == 404:
@@ -257,6 +271,25 @@ class YouTubePlatform(BasePlatform):
             resp.raise_for_status()
             html = await resp.text()
         return parse_live_page(html)
+
+    async def read_live_page(self, channel: str) -> dict:
+        """Fetch and parse the channel's /live page. Raises aiohttp errors for
+        network trouble; never decides anything itself.
+
+        A refusal is asked again in the same visit before it is returned: the
+        first request of a new visit is often refused and the next one served.
+        `attempts` says how many requests it took."""
+        page: dict = {}
+        for attempt in range(1, BLOCKED_RETRIES + 2):
+            page = await self._read_once(channel)
+            page["attempts"] = attempt
+            if page["state"] != "blocked":
+                if attempt > 1:
+                    log.info("youtube_block_cleared", channel=channel, attempts=attempt)
+                return page
+            if attempt <= BLOCKED_RETRIES:
+                await asyncio.sleep(BLOCKED_PAUSE_S)
+        return page
 
     async def get_stream_info(self, channel: str) -> StreamInfo:
         page = await self.read_live_page(channel)
