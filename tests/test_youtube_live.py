@@ -358,7 +358,10 @@ def test_signin_refuses_what_is_not_a_signed_in_export(tmp_path, monkeypatch):
     assert not f.exists(), "a refusal writes nothing"
     monkeypatch.setattr("sys.stdin", io.StringIO(COOKIES_TXT))
     S.main()
-    assert f.read_text() == COOKIES_TXT and os.stat(f).st_mode & 0o007 == 0, "not world-readable"
+    saved = f.read_text()
+    assert "sid-value" in saved and "__Secure-3PSID" in saved and "PREF" in saved
+    assert "not-ours" not in saved, "the Google account's other cookies are not kept"
+    assert os.stat(f).st_mode & 0o007 == 0, "not world-readable"
 
 
 def test_the_cookies_file_is_never_committed():

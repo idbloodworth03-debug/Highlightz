@@ -42,6 +42,15 @@ def _isolate_vod_pins(tmp_path, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _isolate_youtube_signin(tmp_path, monkeypatch):
+    """The admin page saves YouTube's sign-in under clips/
+    (src/ingestion/platform/youtube.py, page_cookies_path); a test must
+    neither read a real one nor leave one behind."""
+    from src.ingestion.platform import youtube
+    monkeypatch.setattr(youtube, "page_cookies_path", lambda: tmp_path / "page_youtube_cookies.txt")
+
+
+@pytest.fixture(autouse=True)
 def _isolate_youtube_tally(tmp_path, monkeypatch):
     """The Admin tile's YouTube upload tally (src/publish/youtube_quota.py) is
     a file under clips/; a test that posts to a fake YouTube must not add to

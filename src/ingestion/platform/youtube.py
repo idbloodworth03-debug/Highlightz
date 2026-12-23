@@ -83,10 +83,99 @@ SIGNED_IN_COOKIES = ("SID", "__Secure-3PSID", "LOGIN_INFO")
 _cookie_cache: dict = {"key": None, "cookies": {}}
 
 
-def cookies_path() -> pathlib.Path:
+def server_cookies_path() -> pathlib.Path:
+    """Where scripts/youtube_signin.py, run as root, saves the sign-in."""
     from config.settings import settings
     p = pathlib.Path(settings.youtube_cookies_file or "youtube_cookies.txt")
     return p if p.is_absolute() else ROOT / p
+
+
+def page_cookies_path() -> pathlib.Path:
+    """Where the admin page saves the sign-in (2026-12-23). The service may
+    only write inside its storage folder (the unit's ReadWritePaths), so the
+    page cannot use the file the root script writes. Nothing in that folder is
+    served by name: it is where users.json lives."""
+    from config.settings import settings
+    return pathlib.Path(settings.local_storage_path) / "youtube_cookies.txt"
+
+
+def cookies_path() -> pathlib.Path:
+    """The sign-in in use: whichever of the two files was saved last. When
+    neither exists, the server one, so messages can name a place."""
+    found = []
+    for p in (server_cookies_path(), page_cookies_path()):
+        try:
+            found.append((p.stat().st_mtime, p))
+        except OSError:
+            pass
+    return max(found, key=lambda f: f[0])[1] if found else server_cookies_path()
+
+
+MAX_COOKIES_CHARS = 300_000
+
+
+def check_cookies_text(text: str) -> tuple[dict, list[str]]:
+    """The YouTube cookies in `text`, and what is wrong with them (empty when
+    nothing is). Shared by the root script and the admin page."""
+    cookies = parse_cookies_txt(text or "")
+    problems = []
+    if not cookies:
+        problems.append("that is not a cookies.txt file with youtube.com cookies in it. "
+                        "Export it from youtube.com with the browser extension, then paste the whole file.")
+    elif not is_signed_in(cookies):
+        problems.append("those cookies are from a browser that is NOT signed in to YouTube. "
+                        "Sign in to the spare account first, then export again.")
+    return cookies, problems
+
+
+def save_cookies_text(text: str, path: pathlib.Path, mode: int = 0o640) -> None:
+    """Write the sign-in where only the service (and root) can read it, in one
+    step, so a half-written file is never read."""
+    import os
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, mode)
+    with os.fdopen(fd, "w") as f:
+        f.write(youtube_only(text))
+    try:
+        import grp
+        os.chown(str(tmp), 0, grp.getgrnam("highlightz").gr_gid)
+    except (KeyError, PermissionError, ImportError, OSError):
+        pass        # not root, or no service group: the file is already ours
+    os.replace(tmp, path)
+
+
+def _is_youtube(domain: str) -> bool:
+    d = domain.lstrip(".").lower()
+    return d == "youtube.com" or d.endswith(".youtube.com")
+
+
+def _cookie_fields(raw: str) -> list[str] | None:
+    """The seven fields of one cookies.txt line, or None for a comment, a
+    blank or anything else."""
+    line = raw.strip()
+    if line.startswith("#HttpOnly_"):
+        line = line[len("#HttpOnly_"):]
+    elif not line or line.startswith("#"):
+        return None
+    parts = line.split("\t")
+    if len(parts) != 7:
+        parts = line.split(None, 6)
+    return parts if len(parts) == 7 else None
+
+
+def youtube_only(text: str) -> str:
+    """The file with every line that is not a youtube.com cookie taken out.
+
+    An export of the whole browser also carries the Google account's other
+    cookies. Nothing here ever sends them, so they are not kept on the
+    server."""
+    keep = ["# Netscape HTTP Cookie File"]
+    for raw in (text or "").splitlines():
+        parts = _cookie_fields(raw)
+        if parts and _is_youtube(parts[0]) and parts[5]:
+            keep.append(raw.rstrip("\r\n"))
+    return "\n".join(keep) + "\n"
 
 
 def parse_cookies_txt(text: str) -> dict[str, str]:
@@ -97,18 +186,11 @@ def parse_cookies_txt(text: str) -> dict[str, str]:
     whitespace (cookie names and values never contain spaces)."""
     out: dict[str, str] = {}
     for raw in text.splitlines():
-        line = raw.strip()
-        if line.startswith("#HttpOnly_"):
-            line = line[len("#HttpOnly_"):]
-        elif not line or line.startswith("#"):
-            continue
-        parts = line.split("\t")
-        if len(parts) != 7:
-            parts = line.split(None, 6)
-        if len(parts) != 7:
+        parts = _cookie_fields(raw)
+        if not parts:
             continue
         domain, _flag, _path, _secure, _expires, name, value = parts
-        if domain.lstrip(".").endswith("youtube.com") and name:
+        if _is_youtube(domain) and name:
             out[name] = value.strip()
     return out
 

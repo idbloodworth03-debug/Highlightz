@@ -10982,6 +10982,154 @@ async def admin_usage(request: Request):
             "rows": rows[:_USAGE_ROWS_MAX], "more": max(0, len(rows) - _USAGE_ROWS_MAX)}
 
 
+# ── Admin: YouTube sign-in and the server check (owner, 2026-12-23) ──────────
+# YouTube refuses this server signed out (prod, 2026-12-22: four channels,
+# three asks each). The owner chose to sign it in with a SPARE account, and
+# pasting a cookies file into a terminal did not work out, so the admin page
+# takes the exported file instead and runs scripts/youtube_live_check.py from
+# a button. Nothing here returns or logs a cookie.
+_YT_CHECK: dict = {"running": False, "started": 0.0, "finished": 0.0, "lines": [], "result": ""}
+_YT_CHECK_MAX_S = 240
+_YT_CHECK_LINES = 200
+_YT_CHECK_SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "youtube_live_check.py"
+
+
+def _youtube_admin_state() -> dict:
+    from src.ingestion.platform import youtube as yt
+    cookies = yt.load_cookies()
+    path = yt.cookies_path()
+    try:
+        saved_at = path.stat().st_mtime
+    except OSError:
+        saved_at = 0.0
+    return {
+        "signed_in": bool(cookies) and yt.is_signed_in(cookies),
+        "cookies": len(cookies),
+        "saved_at": saved_at,
+        # "page": saved here, and Remove can delete it. "server": saved by the
+        # root script, which this service cannot delete.
+        "saved_by": "" if not saved_at else ("page" if path == yt.page_cookies_path() else "server"),
+        "offered": "youtube" in _VALID_PLATFORMS,
+        "check": {"running": _YT_CHECK["running"], "started": _YT_CHECK["started"],
+                  "finished": _YT_CHECK["finished"], "lines": list(_YT_CHECK["lines"]),
+                  "result": _YT_CHECK["result"]},
+    }
+
+
+async def _run_youtube_check() -> None:
+    """The same script the owner would run by hand, line by line into
+    _YT_CHECK. It prints no cookie (its streamlink step passes them in a
+    private file), and it changes nothing."""
+    import sys
+    proc = None
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            sys.executable, str(_YT_CHECK_SCRIPT),
+            cwd=str(_YT_CHECK_SCRIPT.parent.parent),
+            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT)
+
+        async def pump():
+            assert proc.stdout is not None
+            while True:
+                raw = await proc.stdout.readline()
+                if not raw:
+                    break
+                line = raw.decode("utf-8", "replace").rstrip()[:300]
+                # The readers' own log lines (console or JSON) are noise on
+                # this screen.
+                if (not line.strip() or " [info" in line or " [warning" in line
+                        or line.lstrip().startswith("{")):
+                    continue
+                if len(_YT_CHECK["lines"]) < _YT_CHECK_LINES:
+                    _YT_CHECK["lines"].append(line)
+                if line.startswith("RESULT:"):
+                    _YT_CHECK["result"] = line
+            await proc.wait()
+
+        await asyncio.wait_for(pump(), timeout=_YT_CHECK_MAX_S)
+    except asyncio.TimeoutError:
+        _YT_CHECK["result"] = "RESULT: the check did not finish in four minutes and was stopped."
+        _YT_CHECK["lines"].append(_YT_CHECK["result"])
+    except Exception as exc:
+        log.error("youtube_check_failed", error=str(exc))
+        _YT_CHECK["result"] = "RESULT: the check could not be started on this server."
+        _YT_CHECK["lines"].append(_YT_CHECK["result"])
+    finally:
+        if proc is not None and proc.returncode is None:
+            try:
+                proc.kill()
+            except ProcessLookupError:
+                pass
+        if not _YT_CHECK["result"]:
+            _YT_CHECK["result"] = "RESULT: the check ended without an answer."
+            _YT_CHECK["lines"].append(_YT_CHECK["result"])
+        _YT_CHECK["running"] = False
+        _YT_CHECK["finished"] = time.time()
+
+
+class _YouTubeSigninRequest(BaseModel):
+    text: str = Field(..., min_length=1, max_length=300_000)
+
+
+@app.get("/admin/youtube")
+async def admin_youtube(request: Request):
+    """Whether the server is signed in to YouTube, and the last check."""
+    _require_admin(request)
+    return _youtube_admin_state()
+
+
+@app.post("/admin/youtube/signin")
+async def admin_youtube_signin(req: _YouTubeSigninRequest, request: Request):
+    """Save a spare account's exported cookies.txt. Checked before anything is
+    written, like the root script: a refusal changes nothing."""
+    _require_admin(request)
+    from src.ingestion.platform import youtube as yt
+    cookies, problems = yt.check_cookies_text(req.text)
+    if problems:
+        raise HTTPException(status_code=400,
+                            detail=f"Not saved: {problems[0]} Nothing was changed.")
+    try:
+        yt.save_cookies_text(req.text, yt.page_cookies_path(), mode=0o600)
+    except OSError as exc:
+        log.error("youtube_signin_save_failed", error=str(exc))
+        raise HTTPException(status_code=500,
+                            detail="The server could not save the file. Nothing was changed.")
+    log.info("youtube_signin_saved", by=request.session.get("user_id", ""), cookies=len(cookies))
+    return _youtube_admin_state()
+
+
+@app.post("/admin/youtube/signout")
+async def admin_youtube_signout(request: Request):
+    """Take the sign-in off the server. Only the file this page saved: the one
+    the root script wrote is not this service's to delete."""
+    _require_admin(request)
+    from src.ingestion.platform import youtube as yt
+    try:
+        yt.page_cookies_path().unlink()
+    except FileNotFoundError:
+        pass
+    except OSError as exc:
+        log.error("youtube_signout_failed", error=str(exc))
+        raise HTTPException(status_code=500, detail="The server could not remove the file.")
+    log.info("youtube_signin_removed", by=request.session.get("user_id", ""))
+    state = _youtube_admin_state()
+    if state["saved_by"] == "server":
+        state["note"] = ("A sign-in saved from the server's terminal is still there. "
+                         "Only someone on the server can remove that one.")
+    return state
+
+
+@app.post("/admin/youtube/check")
+async def admin_youtube_check(request: Request):
+    """Start the server check (about a minute). One at a time; the page reads
+    its lines from GET /admin/youtube while it runs."""
+    _require_admin(request)
+    if not _YT_CHECK["running"]:
+        _YT_CHECK.update(running=True, started=time.time(), finished=0.0, lines=[], result="")
+        _YT_CHECK["task"] = asyncio.create_task(_run_youtube_check())
+    return _youtube_admin_state()
+
+
 _TZ_NAME_RE = re.compile(r"^[A-Za-z0-9_+\-]+(?:/[A-Za-z0-9_+\-]+){0,2}$")
 
 
@@ -19134,6 +19282,15 @@ ADMIN_HTML = """<!DOCTYPE html>
   #panel-usage .nw{white-space:nowrap}
   .ug-using{color:var(--good)} .ug-looking{color:var(--ink)} .ug-never{color:var(--ink-3)}
   .ug-quiet{color:var(--ember)} .ug-silent{color:var(--bad)}
+  /* YouTube tab: the sign-in steps and the check's own words. */
+  .yt-steps{margin:0 0 var(--s-4) var(--s-5);padding:0;font-size:14px;color:var(--ink-2);line-height:1.6;max-width:74ch}
+  .yt-steps li{margin-bottom:var(--s-1)}
+  .yt-steps b{color:var(--ink);font-weight:600}
+  .yt-out{font-family:var(--mono);font-size:12px;line-height:1.6;color:var(--ink-2);background:var(--wall);
+    border:1px solid var(--hair-2);border-radius:3px;padding:var(--s-3);margin-top:var(--s-3);
+    white-space:pre-wrap;overflow-wrap:anywhere;max-width:100ch}
+  .yt-state{font-size:14px;color:var(--ink);margin-bottom:var(--s-3)}
+  .yt-state.good{color:var(--good)} .yt-state.bad{color:var(--bad)}
   .tagm{font-family:var(--mono);font-size:12px;letter-spacing:.12em;text-transform:uppercase;
     color:var(--ember);border:1px solid rgba(247,167,69,.35);padding:0 var(--s-1);border-radius:2px;margin-left:var(--s-2);
     font-weight:600;vertical-align:middle}
@@ -19448,6 +19605,7 @@ ADMIN_HTML = """<!DOCTYPE html>
     <button class="tab" data-tab="notify">Announce<span class="c" id="tc-notify"></span></button>
     <button class="tab" data-tab="cleanup">Clean up<span class="c" id="tc-cleanup"></span></button>
     <button class="tab" data-tab="hours">Hours<span class="c" id="tc-hours"></span></button>
+    <button class="tab" data-tab="youtube">YouTube<span class="c" id="tc-youtube"></span></button>
   </div>
 
   <!-- ── USERS ── -->
@@ -19811,6 +19969,34 @@ ADMIN_HTML = """<!DOCTYPE html>
     <div class="tw"><div id="us-wrap" class="loading">Loading&hellip;</div></div>
   </div>
 
+  <!-- ── YOUTUBE (owner, 2026-12-23): sign the server in to YouTube with a
+       spare account and run the server check, without a terminal.
+       GET /admin/youtube, POST /admin/youtube/signin|signout|check. -->
+  <div class="panel" id="panel-youtube">
+    <div class="block-head"><h2>YouTube Live sign-in</h2><span class="c" id="yt-c"></span></div>
+    <p class="lede">
+      YouTube refuses this server unless it is signed in. Sign it in with a <b>spare</b> Google account,
+      never the one that posts your Shorts: YouTube could suspend the account used here.
+      YouTube Live stays hidden from users until the check below passes.
+    </p>
+    <ol class="yt-steps">
+      <li>Make a new Google account that is only for this.</li>
+      <li>In Chrome, add the extension <b>Get cookies.txt LOCALLY</b> and allow it in Incognito.</li>
+      <li>Open an Incognito window, go to youtube.com and sign in with the spare account.</li>
+      <li>Click the extension and press <b>Export</b>. It saves a small text file.</li>
+      <li>Close the Incognito window <b>without signing out</b> (signing out ends the sign-in).</li>
+      <li>Choose that file below, press <b>Save sign-in</b>, then <b>Run the check</b>.</li>
+    </ol>
+    <p class="yt-state" id="yt-state">Loading&hellip;</p>
+    <div class="toolbar">
+      <input class="field" type="file" id="yt-file" accept=".txt,text/plain" aria-label="The exported cookies file">
+      <button class="btn btn-key" id="yt-save">Save sign-in</button>
+      <button class="btn" id="yt-check">Run the check</button>
+      <button class="btn btn-bad" id="yt-remove">Remove sign-in</button>
+    </div>
+    <pre class="yt-out" id="yt-out" hidden></pre>
+  </div>
+
   <div class="panel" id="panel-hours">
     <div class="block-head"><h2>Watching hours</h2><span class="c" id="hr-c"></span></div>
     <p class="lede" id="hr-lede">
@@ -19936,6 +20122,7 @@ document.getElementById('tabs').addEventListener('click', e => {
   if(b.dataset.tab === 'cancellations') loadCancellations();
   if(b.dataset.tab === 'hours') loadHours();
   if(b.dataset.tab === 'usage') loadUsage();
+  if(b.dataset.tab === 'youtube') loadYouTube();
 });
 
 // ── hours ───────────────────────────────────────────────────────────────
@@ -20321,6 +20508,84 @@ function usageOpen(){
 }
 window.addEventListener('focus', () => { if(usageOpen()) loadUsage(); });
 setInterval(() => { if(usageOpen()) loadUsage(); }, 60000);
+
+// ── youtube: sign the server in, and run the server check ──────────────────
+// GET /admin/youtube. Re-read on open, on coming back to the window, and
+// every 2 seconds while a check is running (this page has no socket), so the
+// check's lines appear as it prints them and survive leaving the tab.
+let YT_LOADED = false, YT_DATA = null, YT_TIMER = null;
+
+function renderYouTube(d){
+  YT_DATA = d;
+  const st = document.getElementById('yt-state');
+  const ck = d.check || {};
+  if(d.signed_in){
+    st.className = 'yt-state good';
+    st.textContent = 'Signed in: yes. Saved ' + ago(d.saved_at)
+      + (d.saved_by === 'server' ? ' from the terminal on the server.' : ' from this page.');
+  } else if(d.cookies){
+    st.className = 'yt-state bad';
+    st.textContent = 'Signed in: no. The saved file is from a browser that was not signed in. Export it again.';
+  } else {
+    st.className = 'yt-state';
+    st.textContent = 'Signed in: no. Nothing is saved yet.';
+  }
+  document.getElementById('yt-c').textContent = d.offered ? 'offered to users' : 'not offered to users yet';
+  document.getElementById('tc-youtube').textContent = d.signed_in ? 'on' : '';
+  document.getElementById('yt-remove').disabled = d.saved_by !== 'page';
+  const btn = document.getElementById('yt-check');
+  btn.disabled = !!ck.running;
+  btn.textContent = ck.running ? 'Checking (about a minute)' : 'Run the check';
+  const out = document.getElementById('yt-out');
+  const lines = ck.lines || [];
+  out.hidden = !lines.length && !ck.running;
+  // No backslash in this script (Python would eat it): the line break by its code.
+  const NL = String.fromCharCode(10);
+  out.textContent = lines.join(NL) + (ck.running ? NL + '...' : '');
+  if(ck.running && !YT_TIMER) YT_TIMER = setInterval(loadYouTube, 2000);
+  if(!ck.running && YT_TIMER){ clearInterval(YT_TIMER); YT_TIMER = null; }
+}
+
+async function loadYouTube(){
+  YT_LOADED = true;
+  try { renderYouTube(await api('/admin/youtube')); }
+  catch(e){
+    const st = document.getElementById('yt-state');
+    st.className = 'yt-state bad'; st.textContent = 'Could not load the YouTube sign-in.';
+  }
+}
+
+document.getElementById('yt-save').addEventListener('click', async () => {
+  const input = document.getElementById('yt-file');
+  const file = input.files && input.files[0];
+  if(!file){ toast('Choose the exported file first.', false); return; }
+  if(file.size > 300000){ toast('That file is too big to be a cookies file.', false); return; }
+  let text;
+  try { text = await file.text(); }
+  catch(e){ toast('Your browser could not read that file.', false); return; }
+  try {
+    renderYouTube(await apiJson('/admin/youtube/signin', 'POST', {text: text}));
+    input.value = '';
+    toast('Sign-in saved. Now run the check.');
+  } catch(e){ toast(e.message, false); }
+});
+document.getElementById('yt-check').addEventListener('click', async () => {
+  try { renderYouTube(await api('/admin/youtube/check', 'POST')); }
+  catch(e){ toast(e.message, false); }
+});
+document.getElementById('yt-remove').addEventListener('click', async () => {
+  if(!confirm('Remove the YouTube sign-in from the server?')) return;
+  try {
+    const d = await api('/admin/youtube/signout', 'POST');
+    renderYouTube(d);
+    toast(d.note || 'Sign-in removed.', !d.note);
+  } catch(e){ toast(e.message, false); }
+});
+function youtubeOpen(){
+  const panel = document.getElementById('panel-youtube');
+  return YT_LOADED && panel && panel.classList.contains('on') && !document.hidden;
+}
+window.addEventListener('focus', () => { if(youtubeOpen()) loadYouTube(); });
 
 async function loadDownloads(){
   DL_LOADED = true;

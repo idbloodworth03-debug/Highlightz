@@ -13909,6 +13909,45 @@ and only prod can prove it.**
 
 Tests: `tests/test_youtube_live.py`.
 
+### YouTube Live, step 1d: prod is refused signed out; the sign-in moves to the admin page (2026-12-23)
+
+The fixed check on prod, signed out: all four channels blocked, three asks
+each. So asking again got through from the dev workspace's address but not
+from prod's, and the Dec 16 verdict stands for prod: it must be signed in.
+The owner then ran `youtube_signin.py`, got the paste prompt, pressed Enter
+and cancelled; nothing was saved. Pasting a cookies file into a terminal is
+the wrong tool for this owner, and the sign-in has to be redone every few
+weeks anyway, so it is now a tab on the admin page.
+
+- **Admin, YouTube tab** (last tab). The six steps are written on the page
+  (spare account, the "Get cookies.txt LOCALLY" extension, Incognito, Export,
+  close without signing out). Choose the exported file, **Save sign-in**,
+  then **Run the check**: the check's own lines appear as it prints them and
+  end in its RESULT line. **Remove sign-in** deletes it. The page has no
+  socket, so it re-reads on open, on window focus and every 2 s while a
+  check runs.
+- **Endpoints** (admin only): `GET /admin/youtube` (signed in or not, when
+  and where it was saved, the last check), `POST /admin/youtube/signin`
+  `{text}` (checked by the same `check_cookies_text` as the script; a refusal
+  says "Nothing was changed"), `POST /admin/youtube/signout`,
+  `POST /admin/youtube/check` (starts `scripts/youtube_live_check.py` as a
+  child process, one at a time, stopped after four minutes). No answer and no
+  log line carries a cookie.
+- **Two files, newest wins.** The service may write only inside `clips/`
+  (the unit's `ReadWritePaths`), so the page saves to
+  `clips/youtube_cookies.txt` (`page_cookies_path`, mode 600) and the root
+  script still saves to the repo root (`server_cookies_path`). `cookies_path()`
+  is whichever was saved last. Remove deletes only the page's file. Both are
+  gitignored, and nothing serves `clips/` by file name.
+- **Only YouTube's cookies are kept** (`youtube_only`): an export of the
+  whole browser also carries the Google account's other cookies, which
+  nothing here sends, so they are dropped on save, by the script too.
+- **Next** is unchanged from step 1c: by the RESULT line. Works: build step
+  2. Video refused even signed in: stop, the remaining choices are the
+  owner's.
+
+Tests: `tests/test_youtube_admin.py`, `tests/test_youtube_live.py`.
+
 ## One contact address: business@highlightz.app (2026-12-16)
 
 Owner (screenshot of ToS section 16): "change this and any other spot that

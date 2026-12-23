@@ -2,6 +2,10 @@
 
     cd /opt/highlightz && venv/bin/python scripts/youtube_signin.py
 
+The easier way is the admin page's YouTube tab (2026-12-23): choose the
+exported file there and press Save. This script stays for when the site
+itself is down.
+
 YouTube refuses this server unless it is signed in (see docs/HANDOFF.md,
 "YouTube Live"). This asks for the cookies.txt file exported from a browser
 signed in to a spare account, checks it, and saves it where the YouTube code
@@ -56,35 +60,19 @@ def read_paste(stream) -> str:
 
 def check(text: str) -> tuple[dict, list[str]]:
     """The YouTube cookies in `text`, and what is wrong with them (empty when
-    nothing is)."""
-    from src.ingestion.platform.youtube import is_signed_in, parse_cookies_txt
-    cookies = parse_cookies_txt(text)
-    problems = []
-    if not cookies:
-        problems.append("that is not a cookies.txt file with youtube.com cookies in it. "
-                        "Export it from youtube.com with the browser extension, then paste the whole file.")
-    elif not is_signed_in(cookies):
-        problems.append("those cookies are from a browser that is NOT signed in to YouTube. "
-                        "Sign in to the spare account first, then export again.")
-    return cookies, problems
+    nothing is). The admin page's upload uses the same check."""
+    from src.ingestion.platform.youtube import check_cookies_text
+    return check_cookies_text(text)
 
 
 def save(text: str, path: pathlib.Path) -> None:
-    tmp = path.with_name(path.name + ".tmp")
-    fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o640)
-    with os.fdopen(fd, "w") as f:
-        f.write(text)
-    try:
-        import grp
-        os.chown(str(tmp), 0, grp.getgrnam("highlightz").gr_gid)
-    except (KeyError, PermissionError, ImportError, OSError):
-        pass        # dev machine: no service group, nothing to hand it to
-    os.replace(tmp, path)
+    from src.ingestion.platform.youtube import save_cookies_text
+    save_cookies_text(text, path)
 
 
 def main():
-    from src.ingestion.platform.youtube import cookies_path
-    path = cookies_path()
+    from src.ingestion.platform.youtube import server_cookies_path
+    path = server_cookies_path()
     say("Paste the whole cookies.txt file from the spare YouTube account now.")
     say("(It finishes by itself after the last line. If it waits, press Enter.)")
     say()
