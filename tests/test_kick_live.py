@@ -295,7 +295,9 @@ def test_switching_platform_is_a_sweep_not_a_repaint():
 def test_a_file_only_clip_plays_in_the_modal_and_links_to_kick():
     from src.dashboard.aurora_html import DASHBOARD_HTML as h
     modal = h[h.index("function ClipModal("):h.index("function ", h.index("function ClipModal(") + 10)]
-    assert "const fileSrc = (!embedSrc && clip.has_file) ? '/clips/' + clip.id + '/file' : ''" in modal
+    # `!fileFailed` (2026-12-23): a file that will not load is taken off the
+    # screen, tests/test_cleared_videos.py.
+    assert "const fileSrc = (!embedSrc && clip.has_file && !fileFailed) ? '/clips/' + clip.id + '/file' : ''" in modal
     assert "<video src={fileSrc}" in modal
     assert "const outHref = twHref || clip.platform_url || ''" in modal
     assert "Open channel on Kick" in modal

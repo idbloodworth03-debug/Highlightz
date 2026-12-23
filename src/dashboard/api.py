@@ -4375,8 +4375,11 @@ def _file_state(clip: dict, listing=None) -> str:
     except Exception:
         return "missed"
     # Cleared on purpose by the admin clean-up (cleanup_run): recorded, so it
-    # is never mistaken for a moment the buffer missed.
-    if clip.get("file_cleared_at"):
+    # is never mistaken for a moment the buffer missed. The same for a video
+    # the size cap cleared to make room (announce_cleared_videos): the store
+    # evicts unreviewed clips first, not oldest first, so "older than anything
+    # we still hold" below would call it a miss.
+    if clip.get("file_cleared_at") or clip.get("file_evicted_at"):
         return "expired"
     if not settings.clip_capture_enabled:
         return "off"
@@ -4387,6 +4390,61 @@ def _file_state(clip: dict, listing=None) -> str:
     if horizon and created and created < horizon:
         return "expired"
     return "missed"
+
+
+async def announce_cleared_videos() -> int:
+    """Tell each owner's open tabs that a clip's video was cleared to make
+    room, so the card and the clip window stop offering a file that is gone.
+    Returns how many clips were announced.
+
+    THE OTHER HALF OF clip_file_ready. That event turns a card's Download on
+    when the video lands; nothing turned it off when the size cap took the
+    video away again (src/clips/files.py, note_cleared). The clip is sent
+    whole as `clip_updated`, which the dashboard already applies to the card
+    and to an open clip window, exactly as the admin clean-up does.
+
+    A clip whose video is back by now (re-cut or fetched again) is left
+    alone. The record is marked so its state reads "expired", with the
+    sentence that is true of it, not "the buffer missed this one"."""
+    from src.clips import files as clip_files
+    ids = clip_files.take_cleared()
+    if not ids:
+        return 0
+    listing = clip_files.existing_ids()
+    now = time.time()
+    told: list[dict] = []
+    async with _data_lock:
+        for cid in dict.fromkeys(ids):
+            clip = _clips.get(cid)
+            if not clip or not clip.get("user_id") or cid in listing:
+                continue
+            clip["file_evicted_at"] = now
+            told.append(clip)
+        if told:
+            _save_clips()
+    for clip in told:
+        await broadcast({"event": "clip_updated", "clip": _clip_out(clip, listing)},
+                        user_id=clip["user_id"])
+    if told:
+        log.info("clip_videos_cleared_announced", clips=len(told),
+                 accounts=len({c["user_id"] for c in told}))
+    return len(told)
+
+
+async def cleared_videos_task() -> None:
+    """Every few seconds, announce whatever the size cap or the age sweep has
+    cleared since. A loop rather than a call after each trim because the trim
+    runs from four places (a cut, a fetch, a worker asking, the 6-hourly
+    sweep), one of them in a thread, and a fifth caller should not be able to
+    forget this."""
+    while True:
+        try:
+            await asyncio.sleep(5)
+            await announce_cleared_videos()
+        except asyncio.CancelledError:
+            break
+        except Exception as exc:
+            log.warning("clip_videos_cleared_announce_failed", error=str(exc))
 
 
 def _clip_out(clip: dict, listing=None) -> dict:
@@ -4523,7 +4581,7 @@ async def on_clip_file_ready(clip_id: str) -> None:
     clip = _clips.get(clip_id)
     # It has a video again (a Twitch clip fetched after the clean-up cleared
     # it), so a later eviction must not be described as the clean-up's.
-    if clip and clip.pop("file_cleared_at", None):
+    if clip and (clip.pop("file_cleared_at", None), clip.pop("file_evicted_at", None)) != (None, None):
         _save_clips()
     if clip and not clip.get("thumbnail_url"):
         from src.clips import thumbs as clip_thumbs

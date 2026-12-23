@@ -1253,6 +1253,8 @@ async def main() -> None:
         asyncio.create_task(sweep_dead_clips_task(), name="dead-clip-sweep"),
         asyncio.create_task(dashboard_api.sweep_videoless_kick_clips_task(),
                             name="videoless-kick-sweep"),
+        # Tells open tabs when the size cap clears a clip's video.
+        asyncio.create_task(dashboard_api.cleared_videos_task(), name="cleared-videos"),
         asyncio.create_task(reap_orphan_capture_task(), name="capture-orphan-reaper"),
         asyncio.create_task(dashboard_api.idle_stream_reaper(), name="idle-reaper"),
         # Free, queue full: paused when away, and after 15 minutes at capacity

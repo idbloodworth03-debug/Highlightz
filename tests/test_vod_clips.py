@@ -283,7 +283,7 @@ def _src():
 
 def test_the_clip_window_plays_the_cut_and_cuts_it_again():
     src = _src()
-    assert "const vodFile = !!clip.is_vod_moment && !!clip.has_file;" in src
+    assert "const vodFile = !!clip.is_vod_moment && !!clip.has_file && !fileFailed;" in src
     assert "(embed && !gated && !vodFile)" in src
     assert "|| !!clip.vod_cut;" in src, "an evicted VOD clip is not cut again on open"
     assert "Cutting this clip from the VOD." in src

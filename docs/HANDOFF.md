@@ -14054,34 +14054,44 @@ clip).
 Tests: `tests/test_youtube_moments.py`, `tests/test_youtube_live.py`,
 `tests/test_youtube_admin.py`.
 
-## OPEN: VOD scan clips that will not play (2026-12-23)
+## A cleared video no longer leaves a dead player (2026-12-23)
 
 Owner: "3 clips I got from a VOD scan are not playable at all". The clip
-window showed a dead `<video>` at 0:00 with Download, Edit and Post offered,
-so the dashboard believed the clip had a file. The one in the screenshot was
-a 60 s Highlight, which a scan keeps as the viewer's own Twitch clip, fetched
-by streamlink (`fetch._run`), not cut from the VOD.
+window showed a dead `<video>` at 0:00 with Download, Edit and Post offered.
 
-**Diagnosis only so far; nothing was changed.** Ruled out on a dev machine,
-with a real 60 s Twitch clip of the same channel downloaded the way streamlink
-does it: the file is H.264 + AAC with its index at the front, `GET
-/clips/{id}/file` answers 200 and 206 correctly, and the real dashboard plays
-it in the clip window (readyState 4, 60 s). So the files on prod differ, or
-are gone while the open tab still says `has_file`.
+**Cause, verified on prod and reproduced.** `scripts/vod_clips_check.py`
+(read-only, kept: it says for each recent VOD scan clip whether its file is
+there and whether a browser can play it) showed the files were MISSING, not
+broken: unreviewed clips without their video, approved ones with it, the
+store near its cap. That is the size cap doing what it is meant to
+(`files.trim_to_cap`: unreviewed first, approved last). The bug was that
+nothing told an open tab. `has_file` is said when the clip arrives and
+`clip_file_ready` turns it on; no event turned it off. On a dev machine: a
+real Twitch clip's file plays in the clip window through the real app; with
+the file removed behind an open tab the same window is a `<video>` with error
+4 and a 404 for `/clips/{id}/file`.
 
-**Next:** the owner runs `scripts/vod_clips_check.py` on prod (read-only: for
-each VOD scan clip of the last two days, is the file there and can a browser
-play it) and pastes the output with the journal lines for failed cuts,
-fetches, sweeps and trims. What to look at first, by what it prints:
-- FILE MISSING: something deleted the file after the card was sent (the size
-  cap's trim, or the orphan sweep 5 minutes after each restart), and no event
-  told the open tab. Fix there, and tell the tab.
-- NOT PLAYABLE, not H.264 or under a second: the cut or the fetch accepted a
-  file it should have refused (both accept anything over 0 bytes with exit
-  code 0). Check the file before it is kept, and on a re-scan do not treat an
-  unplayable file as the clip (`analyzer`: `_clip_files.exists(m["id"])`).
-- All "plays": the fault is in the browser or between it and the server, and
-  the next thing to read is nginx's log for `/clips/.../file`.
+**Fixed, both ends:**
+- The store notes every video the cap or the age sweep clears
+  (`files.note_cleared` / `take_cleared`; an orphan is not noted). The web
+  process announces them every 5 s (`api.cleared_videos_task`, started in
+  `main.py`; `announce_cleared_videos`): `clip_updated` with the clip as it
+  now is, to its owner only. The record is marked `file_evicted_at` so its
+  state reads "expired" (held a while, then cleared to make room) and not
+  "the recording missed this"; the mark goes when a file arrives
+  (`on_clip_file_ready`).
+- The clip window takes a video that will not load off the screen at once
+  (`onFileError`, `fileFailed`) and asks the server what is true of that clip
+  (`hz_clip_check`, App: `GET /clips/{id}`), once per clip. Then the existing
+  paths take over: a viewer's Twitch clip plays in Twitch's player, a VOD cut
+  is cut again on opening, Download fetches on demand.
+
+**Not changed, and the owner's to decide if it matters:** how long an
+unreviewed clip keeps its video. With the store near its cap that is short
+(the guarantee is one hour, `_TRIM_MIN_AGE_S`); approving a clip is what
+keeps its video longest, and a bigger disk is what lengthens it for the rest.
+
+Tests: `tests/test_cleared_videos.py`.
 
 ## One contact address: business@highlightz.app (2026-12-16)
 

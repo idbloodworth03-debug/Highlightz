@@ -25,6 +25,7 @@ is one regex.
 
 import os
 import re
+import collections
 import time
 from pathlib import Path
 
@@ -150,6 +151,38 @@ def delete(clip_id: str) -> bool:
     except OSError as exc:
         log.warning("clip_file_delete_failed", clip_id=clip_id, error=str(exc))
     return False
+
+
+# ── videos cleared to make room, waiting to be announced (2026-12-23) ───────
+#
+# A clip's card and its window say "this has a video" from what the server
+# told the tab when the clip arrived. The size cap then clears videos nobody
+# reviewed, hours later, from a thread, and nothing told the tab: the player
+# asked for a file that was gone and sat dead at 0:00 with Download, Edit and
+# Post still offered (owner, 2026-12-23: "3 clips I got from a VOD scan are
+# not playable at all"; the server check that day showed unreviewed VOD scan
+# clips without their video, approved ones with it, and a store near its cap).
+#
+# The trim and the age sweep note each id here; the web process takes them
+# (api.announce_cleared_videos) and tells the owner's open tabs. A deque,
+# because the trim runs in a thread and the taking happens on the loop; capped,
+# because an announcement nobody collected must not grow for ever.
+_CLEARED: collections.deque = collections.deque(maxlen=20000)
+
+
+def note_cleared(clip_id: str) -> None:
+    if clip_id:
+        _CLEARED.append(clip_id)
+
+
+def take_cleared() -> list[str]:
+    """The ids whose video was cleared since this was last asked, oldest first."""
+    out: list[str] = []
+    while True:
+        try:
+            out.append(_CLEARED.popleft())
+        except IndexError:
+            return out
 
 
 def clear_video(clip_id: str) -> int:
@@ -564,6 +597,7 @@ def trim_to_cap(keep_ids: set | None = None, exempt_ids: set | None = None,
             p.unlink()
         except OSError:
             continue
+        note_cleared(p.stem)        # its owner's open tabs are told
         total -= size
         removed += 1
         _paid, _kick = rank.get(p.stem, (0, 0))
@@ -621,6 +655,8 @@ def sweep(live_ids: set[str] | None = None) -> int:
             orphan = live_ids is not None and clip_id not in live_ids
             if too_old or orphan:
                 p.unlink()
+                if not orphan:
+                    note_cleared(clip_id)    # an orphan has no clip to tell about
                 removed += 1
                 log.info("clip_file_swept", clip_id=clip_id,
                          reason="age" if too_old else "orphan")

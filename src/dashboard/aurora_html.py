@@ -4342,6 +4342,29 @@ function ClipModal({ clip, onClose, onApprove, onReject, onEdit, onPost, isAdmin
   // A CLIP CUT FROM A VOD (2026-12-18) likewise: its video was cleared to make
   // room, so opening it cuts the same stretch again rather than falling back
   // to the whole stream.
+  // THE FILE THE TAB BELIEVES IN MAY BE GONE (2026-12-23). `has_file` is what
+  // the server said when the clip arrived; the size cap clears unreviewed
+  // videos later, and until that day nothing told the tab, so the player
+  // asked for a file that was not there and sat dead at 0:00 with Download,
+  // Edit and Post beside it. Tabs are told now (clip_updated), and this is
+  // the belt to that pair of braces: a video that will not load is taken off
+  // the screen at once, in favour of the platform's own player when there is
+  // one, and the server is asked what is true of this clip (hz_clip_check,
+  // owned by App). When it answers "no file", the lines below do what they
+  // always did: a VOD cut is cut again, a Twitch clip plays from Twitch.
+  // Once per file: a video that is there and still will not play is not
+  // asked for again and again.
+  const [fileFailed, setFileFailed] = useState(false);
+  const checkedFile = useRef('');
+  useEffect(()=>{ setFileFailed(false); },[clip&&clip.id, clip&&clip.file_state]);
+  const onFileError = ()=>{
+    if(!clip) return;
+    setFileFailed(true);
+    if(checkedFile.current === clip.id) return;
+    checkedFile.current = clip.id;
+    window.dispatchEvent(new CustomEvent('hz_clip_check',{detail:{id:clip.id}}));
+  };
+  useEffect(()=>{ if(!clip) checkedFile.current = ''; },[clip&&clip.id]);
   const askedFetch = useRef('');
   useEffect(()=>{
     if(!clip){ askedFetch.current = ''; return; }
@@ -4383,7 +4406,7 @@ function ClipModal({ clip, onClose, onApprove, onReject, onEdit, onPost, isAdmin
   // A VOD scan's clip plays as the file it was cut into, never as the whole
   // broadcast (owner, 2026-12-18: "I want it to send an actual clip"). Its
   // embed, if any, is only for when that file is gone.
-  const vodFile = !!clip.is_vod_moment && !!clip.has_file;
+  const vodFile = !!clip.is_vod_moment && !!clip.has_file && !fileFailed;
   // Being cut again from its VOD right now: one line says so, in place of
   // the platform's own "no video" lines.
   const vodRecut = !!clip.vod_cut && (clip.file_state==='fetching' || clip.file_state==='pending');
@@ -4397,7 +4420,7 @@ function ClipModal({ clip, onClose, onApprove, onReject, onEdit, onPost, isAdmin
   // Which now includes every gated clip, so the whole media area opens Twitch.
   // A Kick clip has no embed and no clip page: it is the file Highlightz cut
   // from live capture, played right here, and it links out to the channel.
-  const fileSrc = (!embedSrc && clip.has_file) ? '/clips/' + clip.id + '/file' : '';
+  const fileSrc = (!embedSrc && clip.has_file && !fileFailed) ? '/clips/' + clip.id + '/file' : '';
   const outHref = twHref || clip.platform_url || '';
   const outName = platLabel(clip.platform);
   // A KICK CLIP IS NEVER ON KICK. It exists only as the file Highlightz cut, so
@@ -4432,7 +4455,7 @@ function ClipModal({ clip, onClose, onApprove, onReject, onEdit, onPost, isAdmin
           {embedSrc
             ? <iframe key={playerTry} src={embedSrc+'&_r='+playerTry} allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowFullScreen frameBorder="0" scrolling="no" style={{position:'absolute',inset:0,width:'100%',height:'100%',background:'#000'}}/>
             : fileSrc
-              ? <video src={fileSrc} poster={pic || undefined} controls playsInline preload="metadata" style={{position:'absolute',inset:0,width:'100%',height:'100%',background:'#000',objectFit:'contain'}}/>
+              ? <video src={fileSrc} poster={pic || undefined} controls playsInline preload="metadata" onError={onFileError} style={{position:'absolute',inset:0,width:'100%',height:'100%',background:'#000',objectFit:'contain'}}/>
             : thumb
               ? <><img key={thumb + '|' + pic} src={hiResThumb(thumb)} data-orig={hiResThumb(thumb)!==thumb?thumb:''} data-local={pic && pic!==thumb ? pic : ''} alt="" onError={e=>thumbFallback(e, clip.channel)} style={{position:'absolute',inset:0,width:'100%',height:'100%',objectFit:'cover'}}/>{canLinkOut&&<div className="rd-modal-play"><span className="ring"><Icon name="play" size={26}/></span></div>}</>
               : <><div className="thumb" style={{background:thumbFor(clip.channel)}}/>{canLinkOut&&<div className="rd-modal-play"><span className="ring"><Icon name="play" size={26}/></span></div>}</>}
@@ -15608,6 +15631,31 @@ function RdApp() {
     };
     window.addEventListener('hz_fetch_clip', onFetch);
     return ()=>window.removeEventListener('hz_fetch_clip', onFetch);
+  },[]);
+  // A clip window's video would not load (ClipModal, onFileError). Ask the
+  // server for the clip as it is now and take its word: whether it has a
+  // video, why not, and whether one can be had. A clip that is gone
+  // altogether (404) leaves with its card.
+  useEffect(()=>{
+    const onCheck = async (e)=>{
+      const id = (e.detail||{}).id;
+      if(!id) return;
+      try{
+        const r = await fetch('/clips/'+encodeURIComponent(id), {headers:{'Accept':'application/json'}});
+        if(r.status===404){
+          setClips(p=>{ if(!p[id]) return p; const n={...p}; delete n[id]; return n; });
+          setModalClip(prev=>prev&&prev.id===id?null:prev);
+          return;
+        }
+        if(!r.ok) return;
+        const c = await r.json();
+        if(!c || c.id!==id) return;
+        setClips(p=>p[id]?{...p,[id]:c}:p);
+        setModalClip(prev=>prev&&prev.id===id?c:prev);
+      }catch{}
+    };
+    window.addEventListener('hz_clip_check', onCheck);
+    return ()=>window.removeEventListener('hz_clip_check', onCheck);
   },[]);
 
   const grabFeature = async (id)=>{
