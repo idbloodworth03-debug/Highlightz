@@ -60,6 +60,7 @@ from src.trigger import dismissed_suggestions as _dismissed
 from src.billing import plans as _plans
 from src.publish.release import live_platforms as _release_live_platforms
 from src.publish.release import youtube_note as _release_youtube_note
+from src import youtube_live as _youtube_live
 from src import language as _language
 from src.dashboard.aurora_html import DASHBOARD_HTML
 # What is actually served: compiled ahead of time when the file matches
@@ -550,7 +551,10 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
             "media-src 'self' blob:; "
             "font-src 'self' https://fonts.gstatic.com; "
             + ("connect-src 'self' wss:; " if settings.dashboard_https_only else "connect-src 'self' wss: ws:; ")
-            + "frame-src https://clips.twitch.tv https://player.twitch.tv; "
+            # youtube-nocookie.com: a YouTube moment plays in YouTube's own
+            # embedded player (2026-12-23), as a Twitch clip plays in Twitch's.
+            # Its privacy-enhanced address (src/output/youtube_links.py).
+            + "frame-src https://clips.twitch.tv https://player.twitch.tv https://www.youtube-nocookie.com; "
             "frame-ancestors 'none';"
         )
         if settings.dashboard_https_only:
@@ -680,8 +684,16 @@ def _atomic_write(path: Path, content: str) -> None:
 
 # ── Input validation ──────────────────────────────────────────────────────────
 
-_CHANNEL_RE      = re.compile(r'^[A-Za-z0-9_\-]{1,64}$')
-_VALID_PLATFORMS = {"twitch", "kick"}
+# A full stop is allowed INSIDE a name, never at either end and never doubled
+# (see _clean_channel): YouTube handles have them (2026-12-23). This is what a
+# stored channel may look like; Twitch and Kick names are still held to the
+# stricter _TWITCH_KICK_CHANNEL_RE when one is added.
+_CHANNEL_RE      = re.compile(r'^[A-Za-z0-9_\-](?:[A-Za-z0-9_\-.]{0,62}[A-Za-z0-9_\-])?$')
+_TWITCH_KICK_CHANNEL_RE = re.compile(r'^[A-Za-z0-9_\-]{1,64}$')
+# YouTube is a platform a channel can be ON; whether an account may add one is
+# the admin's switch (src/youtube_live.py, checked in add_stream), off until
+# the owner turns it on.
+_VALID_PLATFORMS = {"twitch", "kick", "youtube"}
 _VALID_PRESETS   = {"default", "fps", "chess", "irl", "small", "variety", "moba", "casino", "sports"}
 
 
@@ -691,7 +703,7 @@ def _clean_channel(channel: str) -> str:
     add_stream stores channels lowercased, so path-param routes must apply the
     same regex + lowercasing or lookups silently miss (and malformed input is
     rejected before it reaches the stream/clip pipeline)."""
-    if not _CHANNEL_RE.fullmatch(channel):
+    if not _CHANNEL_RE.fullmatch(channel) or ".." in channel:
         raise HTTPException(status_code=400, detail="Invalid channel name")
     return channel.lower()
 
@@ -2252,6 +2264,10 @@ async def me(request: Request):
                                 # campaign: the Promote screen.
                                 "campaign_requests": settings.campaign_requests_enabled,
                                 "captions": settings.captions_enabled,
+                                # May this account watch YouTube channels: the
+                                # admin's switch (src/youtube_live.py). The
+                                # dashboard's third side exists only while true.
+                                "youtube_live": _youtube_live.allowed(user or None),
                                 # A VOD scan's moments arrive as clips cut
                                 # from the VOD (needs CLIP_FETCH_ENABLED), so
                                 # the VOD screen says which it does.
@@ -4339,6 +4355,11 @@ def _file_state(clip: dict, listing=None) -> str:
     single-clip callers want. With it, serialising 1,606 clips costs one
     directory read instead of 1,606 — see `files.existing_ids`.
     """
+    if _is_youtube_moment(clip):
+        # "link": there is no file and there is never going to be one. Not one
+        # of the states above, because every one of those is about a file
+        # that could have existed; the dashboard shows YouTube's own player.
+        return "link"
     try:
         from src.clips import files as clip_files
         from src.clips import fetch as clip_fetch
@@ -4995,6 +5016,7 @@ async def fetch_clip_file(request: Request, clip_id: str):
     clip = _clips.get(clip_id)
     if not clip or clip.get("user_id") != uid:
         raise HTTPException(status_code=404, detail="Clip not found")
+    _refuse_youtube_moment(clip)
     if clip_files.exists(clip_id):
         return {"file_state": "ready"}
     where = "Kick" if clip.get("platform") == "kick" else "Twitch"
@@ -5070,6 +5092,7 @@ async def _clip_into_library(clip_id: str, uid: str):
     clip = _clips.get(clip_id)
     if not clip or clip.get("user_id") != uid:
         raise HTTPException(status_code=404, detail="Clip not found")
+    _refuse_youtube_moment(clip)
 
     # Already sent. Return the existing upload rather than making a second
     # copy: without this, clicking Edit twice silently spends the user's
@@ -5370,8 +5393,11 @@ async def approve_clip(request: Request, clip_id: str):
     # file is copied into the Clip Editor library (seconds for a big capture),
     # and Autopilot (src/autopilot) renders and schedules it when switched on.
     from src.autopilot import runner as _autopilot
-    _autopilot.kick(library_copy_if_approved(clip_id))
-    _autopilot.kick(_autopilot.maybe_run(clip))
+    # Neither applies to a YouTube moment: both start from the clip's video,
+    # and a moment has none (YOUTUBE_NO_FILE).
+    if not _is_youtube_moment(clip):
+        _autopilot.kick(library_copy_if_approved(clip_id))
+        _autopilot.kick(_autopilot.maybe_run(clip))
     # Accepted: the queue has room again, and the 15-minute clock restarts.
     _reviewed(uid)
     return _clip_out(clip)
@@ -5489,7 +5515,7 @@ def _clip_platform_filter(platform: str | None) -> str | None:
     if platform is None or platform == "":
         return None
     p = platform.lower()
-    if p not in ("twitch", "kick"):
+    if p not in ("twitch", "kick", "youtube"):
         raise HTTPException(status_code=400, detail=f"Unknown platform '{platform}'.")
     return p
 
@@ -5704,16 +5730,11 @@ async def get_profile(request: Request, channel: str):
 
 
 class StreamRequest(BaseModel):
-    channel:         str = Field(min_length=1, max_length=64)
+    # `platform` is declared BEFORE `channel` on purpose: fields are checked
+    # in this order, and what a channel may look like depends on where it is.
     platform:        str = "twitch"
+    channel:         str = Field(min_length=1, max_length=200)
     preset:          str = "default"
-
-    @field_validator("channel")
-    @classmethod
-    def clean_channel(cls, v: str) -> str:
-        if not _CHANNEL_RE.fullmatch(v):
-            raise ValueError("Channel name must be 1–64 alphanumeric/underscore/hyphen characters")
-        return v.lower()
 
     @field_validator("platform")
     @classmethod
@@ -5721,6 +5742,18 @@ class StreamRequest(BaseModel):
         if v not in _VALID_PLATFORMS:
             raise ValueError(f"platform must be one of {_VALID_PLATFORMS}")
         return v
+
+    @field_validator("channel")
+    @classmethod
+    def clean_channel(cls, v: str, info) -> str:
+        if info.data.get("platform") == "youtube":
+            # A pasted address, an @name or a channel id: one channel, or a
+            # sentence saying why not (shown to the user as written).
+            from src.ingestion.platform.youtube import normalize_channel
+            return normalize_channel(v)
+        if not _TWITCH_KICK_CHANNEL_RE.fullmatch(v):
+            raise ValueError("Channel name must be 1–64 alphanumeric/underscore/hyphen characters")
+        return v.lower()
 
     @field_validator("preset")
     @classmethod
@@ -5836,6 +5869,10 @@ async def stream_suggestions(request: Request, q: str = "", platform: str = "twi
     from src.output import twitch_clips
     from src.ingestion.platform import kick as kick_plat
     uid = _current_user_id(request)
+    if platform == "youtube":
+        # No search and no "live now" list for YouTube: both would be more
+        # pages asked of a site that already refuses this server signed out.
+        return {"results": []} if q.strip() else {"recent": [], "popular": []}
     platform = platform if platform in _VALID_PLATFORMS else "twitch"
     monitored = {(s.get("channel") or "").lower() for s in _streams.values()
                  if s.get("user_id") == uid and (s.get("platform") or "twitch") == platform}
@@ -6211,6 +6248,8 @@ async def _auto_preset_for(channel: str) -> str:
 @app.post("/streams", status_code=201)
 async def add_stream(request: Request, req: StreamRequest):
     uid        = _current_user_id(request)
+    if req.platform == "youtube":
+        req = await _youtube_channel_to_add(uid, req)
     # Kick is open to every account (owner, 2026-09-16: "open kick to all
     # users"; for the day after going live it was admins only).
     # Kick has no clip-creation API, so a Kick clip IS the file cut from the
@@ -6313,6 +6352,76 @@ async def add_stream(request: Request, req: StreamRequest):
     if _publish_new_stream:
         await _publish_new_stream(req.channel, req.platform, preset, uid)
     return record
+
+
+YOUTUBE_NO_FILE = ("A YouTube moment has no video file. YouTube does not let Highlightz "
+                   "record its streams, so the moment plays on YouTube and cannot be "
+                   "downloaded, edited or posted from here.")
+
+
+def _is_youtube_moment(clip: dict | None) -> bool:
+    return bool(clip and clip.get("platform") == "youtube")
+
+
+def _refuse_youtube_moment(clip: dict | None) -> None:
+    """For every door that needs a clip's video: a YouTube moment never has
+    one, and the reason is not "try again later"."""
+    if _is_youtube_moment(clip):
+        raise HTTPException(status_code=409, detail=YOUTUBE_NO_FILE)
+
+
+def _youtube_live_allowed(uid: str) -> bool:
+    from src.auth import users as user_store
+    return _youtube_live.allowed(user_store.get_by_id(uid))
+
+
+async def _youtube_channel_to_add(uid: str, req: StreamRequest) -> StreamRequest:
+    """The request with its channel as the @handle it will be stored under.
+
+    Refused first when the account is not offered YouTube (the admin's
+    switch). Then YouTube is asked once: a channel id becomes its handle
+    (ids are case-sensitive and every stored channel is lowercase), and a
+    handle that does not exist is refused now with a sentence, where it would
+    otherwise sit on the list as "offline" for ever. If YouTube is refusing
+    the server the channel is added as typed: the refusal is not the user's
+    mistake, and the worker asks again when it clears."""
+    if not _youtube_live_allowed(uid):
+        raise HTTPException(status_code=403,
+                            detail="YouTube Live is not open on your account yet.")
+    from src.ingestion.platform import youtube as yt
+    channel = req.channel
+    plat = yt.YouTubePlatform()
+    try:
+        if yt._CHANNEL_ID_RE.fullmatch(channel):
+            handle = await plat.handle_for(channel)
+            if not handle:
+                raise HTTPException(
+                    status_code=400,
+                    detail="That channel was not found, or it has no @name on YouTube. "
+                           "Highlightz needs the @name: type it, like @lofigirl.")
+            channel = handle
+        else:
+            await plat.read_live_page(channel)
+    except HTTPException:
+        raise
+    except ValueError:
+        # 400, not 404: this app answers every 404 with its own "page not
+        # found", which would replace the sentence below.
+        raise HTTPException(status_code=400,
+                            detail=f"There is no YouTube channel called @{channel}.")
+    except Exception as exc:
+        # Refused, rate-limited or unreachable: none of them says the channel
+        # is wrong. A channel id could not be turned into a name, though, and
+        # cannot be stored as it is.
+        log.warning("youtube_channel_not_checked", channel=channel, error=str(exc))
+        if yt._CHANNEL_ID_RE.fullmatch(channel):
+            raise HTTPException(
+                status_code=503,
+                detail="YouTube did not answer just now. Try again in a minute, "
+                       "or type the channel's @name instead of its address.")
+    finally:
+        await plat.close()
+    return req.model_copy(update={"channel": channel})
 
 
 class StreamPatch(BaseModel):
@@ -11009,7 +11118,16 @@ def _youtube_admin_state() -> dict:
         # "page": saved here, and Remove can delete it. "server": saved by the
         # root script, which this service cannot delete.
         "saved_by": "" if not saved_at else ("page" if path == yt.page_cookies_path() else "server"),
-        "offered": "youtube" in _VALID_PLATFORMS,
+        # Who is offered YouTube moments (src/youtube_live.py), and how many
+        # channels are being watched because of it.
+        "mode": _youtube_live.mode(),
+        "modes": [{"key": k, "label": _youtube_live.LABELS[k]} for k in _youtube_live.MODES],
+        "offered": _youtube_live.mode() != "off",
+        "channels": sum(1 for s in _streams.values() if s.get("platform") == "youtube"),
+        # The last time YouTube refused this server, which is how the owner
+        # learns the sign-in has run out (it lasts weeks).
+        "blocked_at": float(yt.last_blocked.get("at") or 0.0),
+        "blocked_reason": str(yt.last_blocked.get("reason") or "")[:200],
         "check": {"running": _YT_CHECK["running"], "started": _YT_CHECK["started"],
                   "finished": _YT_CHECK["finished"], "lines": list(_YT_CHECK["lines"]),
                   "result": _YT_CHECK["result"]},
@@ -11117,6 +11235,48 @@ async def admin_youtube_signout(request: Request):
         state["note"] = ("A sign-in saved from the server's terminal is still there. "
                          "Only someone on the server can remove that one.")
     return state
+
+
+class _YouTubeOfferRequest(BaseModel):
+    mode: str
+
+    @field_validator("mode")
+    @classmethod
+    def known(cls, v: str) -> str:
+        if v not in _youtube_live.MODES:
+            raise ValueError(f"mode must be one of {_youtube_live.MODES}")
+        return v
+
+
+@app.post("/admin/youtube/offer")
+async def admin_youtube_offer(req: _YouTubeOfferRequest, request: Request):
+    """Set who is offered YouTube moments: nobody, staff and early access, or
+    everyone. Narrowing it stops the YouTube channels of every account that
+    loses it (their moments stay where they are), so nothing is left being
+    watched for somebody who can no longer see it. Every open dashboard is
+    told, and gains or loses its YouTube side without a reload."""
+    _require_admin(request)
+    from src.auth import users as user_store
+    before = _youtube_live.mode()
+    stopped = 0
+    if req.mode != before:
+        losing = [(s.get("channel") or "", s.get("user_id") or "")
+                  for s in list(_streams.values())
+                  if s.get("platform") == "youtube"
+                  and not _youtube_live.allowed(user_store.get_by_id(s.get("user_id") or ""),
+                                                at=req.mode)]
+        _youtube_live.set_mode(req.mode)
+        for channel, uid in losing:
+            try:
+                if await stop_stream_internal(channel, uid):
+                    stopped += 1
+            except Exception as exc:
+                log.warning("youtube_offer_stop_failed", channel=channel, error=str(exc))
+        log.info("youtube_live_offer_changed", by=request.session.get("user_id", ""),
+                 before=before, after=req.mode, stopped=stopped)
+        # Genuinely global: every account's /me may have changed.
+        await broadcast({"event": "youtube_live_changed"}, user_id=None)
+    return {**_youtube_admin_state(), "stopped": stopped}
 
 
 @app.post("/admin/youtube/check")
@@ -13147,13 +13307,13 @@ async def tos_page(request: Request):
 @app.get("/privacy", response_class=HTMLResponse)
 async def privacy_page(request: Request):
     from src.dashboard.site_nav import campaigns_tab
-    return HTMLResponse(campaigns_tab(PRIVACY_HTML, signed_in=_signed_in(request)))
+    return HTMLResponse(campaigns_tab(_legal_with_youtube(PRIVACY_HTML), signed_in=_signed_in(request)))
 
 
 @app.get("/cookies", response_class=HTMLResponse)
 async def cookies_page(request: Request):
     from src.dashboard.site_nav import campaigns_tab
-    return HTMLResponse(campaigns_tab(COOKIES_HTML, signed_in=_signed_in(request)))
+    return HTMLResponse(campaigns_tab(_legal_with_youtube(COOKIES_HTML), signed_in=_signed_in(request)))
 
 
 @app.get("/tutorial", response_class=HTMLResponse)
@@ -18795,7 +18955,7 @@ PRIVACY_HTML = """<!DOCTYPE html>
     <li><strong>Uploaded video</strong> — if you upload a video to the Clip Editor, that file is stored on our servers under your account so it can be played back and edited. It is visible only to you, and it is deleted when you delete it or when you delete your account.</li>
     <li><strong>Billing information</strong> — payment processing is handled entirely by Stripe. We store only your Stripe Customer ID and subscription status. We never see or store your card details.</li>
     <li><strong>Watching hours</strong> — on the free plan we count how long your channels are live and being monitored each week, and keep your balance of hours you have bought. If you buy hours we keep a record of each purchase: when, how many hours, the amount paid and the Stripe Checkout session id, never card details. Deleting your account deletes the balance; the purchase records stay, as the record of a payment.</li>
-    <li><strong>Clip metadata</strong> — channel names, platform identifiers, timestamps, trigger scores, the Twitch clip links generated for your account, and for a Kick clip the channel page it came from; for a Highlight clip from Kick, the clip's Kick identifier and the address of its video on Kick, which is where we retrieve it from. For a Highlight clip we also store the two numbers used to rank it, an audience-interest count and a view count — counts, not identities; we do not store who anyone was. We record whether the channel is flagged on Twitch as intended for mature audiences, which is Twitch's own label on the channel rather than anything about a person, so the dashboard knows to send you to Twitch to watch it.<!--FILEONLY_FIELDS--> The clip itself is hosted by Twitch; for video we hold, see the next entry.</li>
+    <li><strong>Clip metadata</strong> — channel names, platform identifiers, timestamps, trigger scores, the Twitch clip links generated for your account, and for a Kick clip the channel page it came from; for a Highlight clip from Kick, the clip's Kick identifier and the address of its video on Kick, which is where we retrieve it from. For a Highlight clip we also store the two numbers used to rank it, an audience-interest count and a view count — counts, not identities; we do not store who anyone was. We record whether the channel is flagged on Twitch as intended for mature audiences, which is Twitch's own label on the channel rather than anything about a person, so the dashboard knows to send you to Twitch to watch it.<!--FILEONLY_FIELDS--><!--YOUTUBE_FIELDS--> The clip itself is hosted by Twitch; for video we hold, see the next entry.</li>
     <li><strong>Recorded stream video</strong> — while a channel you added is being monitored, we may record a short rolling segment of that live public broadcast so a detected moment can be saved as a video file for you. The rolling buffer is a few minutes long and is continuously overwritten. A file saved from it is stored under your account, is visible only to you, and is deleted when you delete the clip, when you delete your account, or after a retention period of up to <!--CLIPDAYS--> days, whichever comes first. Where the rolling recording did not capture a moment, we retrieve the clip's video from Twitch when you ask for it, and a clip a viewer made on a Kick channel you added is retrieved from Kick so it can play for you. When you scan a past broadcast, the stretch of it around each moment the scan finds, about a minute at most, is retrieved from Twitch or Kick so the moment arrives as a clip. All of these are stored under the same terms. A channel that has opted out is never recorded and its clips are never retrieved.</li>
     <li><strong>Public clip records</strong> — for a channel being watched, we keep a record of the public clips other Twitch users create on it while it is live: the clip's id, title, time, and view count, and what our own score was at that moment, which is how we measure and improve the detector. In place of the clipper we store a one-way code derived from their Twitch id, so the same person is not counted twice; we do not store their name, and the code cannot be turned back into who they are.</li>
     <li><strong>Session data</strong> — a server-side session cookie that keeps you signed in (see our <a href="/cookies">Cookie Policy</a>).</li>
@@ -18903,6 +19063,27 @@ _FILEONLY_FIELDS = (" Where Twitch did not create a clip and the recorded video 
                     "no Twitch clip link, and that clip is not hosted by Twitch.")
 
 
+# YOUTUBE MOMENTS (2026-12-23). Said on the legal pages only while YouTube
+# Live is offered to somebody (the admin's switch, src/youtube_live.py). The
+# switch is a file read while the server runs, not a setting read at start,
+# so these are filled in per request (_legal_with_youtube), not at import.
+_YOUTUBE_FIELDS = (" For a YouTube moment we store the YouTube video identifier of the "
+                   "broadcast and where in it the moment starts and ends, in seconds. We "
+                   "do not record or store any video of a YouTube broadcast; the moment "
+                   "plays in YouTube's own player.")
+_YOUTUBE_COOKIES = (" A YouTube moment plays in YouTube's own player, in its "
+                    "privacy-enhanced mode, which may set cookies on YouTube's domain "
+                    "when the moment is played. These are governed by "
+                    '<a href="https://policies.google.com/privacy" target="_blank" '
+                    'rel="noopener">Google\'s Privacy Policy</a>.')
+
+
+def _legal_with_youtube(html: str) -> str:
+    on = _youtube_live.mode() != "off"
+    return (html.replace("<!--YOUTUBE_FIELDS-->", _YOUTUBE_FIELDS if on else "", 1)
+                .replace("<!--YOUTUBE_COOKIES-->", _YOUTUBE_COOKIES if on else "", 1))
+
+
 def _legal_with_fallback(tos: str, privacy: str, on: bool) -> tuple[str, str]:
     return (tos.replace("<!--FILEONLY_TOS-->", _FILEONLY_TOS if on else "", 1),
             privacy.replace("<!--FILEONLY_PRIVACY-->", _FILEONLY_PRIVACY if on else "", 1)
@@ -18959,7 +19140,7 @@ COOKIES_HTML = """<!DOCTYPE html>
   <p>We do not use advertising cookies, tracking pixels, or third-party analytics cookies. We do not use Google Analytics or any equivalent service.</p>
 
   <h2>Third-Party Cookies</h2>
-  <p>When you sign in via Twitch, Twitch may set cookies on their own domain as part of the OAuth2 flow. These are governed by <a href="https://www.twitch.tv/p/legal/privacy-notice/" target="_blank" rel="noopener">Twitch's Privacy Notice</a>. When you complete a payment via Stripe, Stripe may set cookies on their domain. These are governed by <a href="https://stripe.com/privacy" target="_blank" rel="noopener">Stripe's Privacy Policy</a>. Clips are embedded from Twitch's own player, which may set cookies on Twitch's domain when a clip is played. We have no control over or access to any third-party cookies set on their respective domains.</p>
+  <p>When you sign in via Twitch, Twitch may set cookies on their own domain as part of the OAuth2 flow. These are governed by <a href="https://www.twitch.tv/p/legal/privacy-notice/" target="_blank" rel="noopener">Twitch's Privacy Notice</a>. When you complete a payment via Stripe, Stripe may set cookies on their domain. These are governed by <a href="https://stripe.com/privacy" target="_blank" rel="noopener">Stripe's Privacy Policy</a>. Clips are embedded from Twitch's own player, which may set cookies on Twitch's domain when a clip is played.<!--YOUTUBE_COOKIES--> We have no control over or access to any third-party cookies set on their respective domains.</p>
 
   <h2>Managing Cookies</h2>
   <p>You can control cookies through your browser settings. Blocking or deleting the session cookie will sign you out of the Service and require you to sign in again on your next visit. Most browsers allow you to:</p>
@@ -19289,6 +19470,7 @@ ADMIN_HTML = """<!DOCTYPE html>
   .yt-out{font-family:var(--mono);font-size:12px;line-height:1.6;color:var(--ink-2);background:var(--wall);
     border:1px solid var(--hair-2);border-radius:3px;padding:var(--s-3);margin-top:var(--s-3);
     white-space:pre-wrap;overflow-wrap:anywhere;max-width:100ch}
+  .yt-h{font-size:14px;font-weight:600;color:var(--ink);margin:var(--s-5) 0 var(--s-2)}
   .yt-state{font-size:14px;color:var(--ink);margin-bottom:var(--s-3)}
   .yt-state.good{color:var(--good)} .yt-state.bad{color:var(--bad)}
   .tagm{font-family:var(--mono);font-size:12px;letter-spacing:.12em;text-transform:uppercase;
@@ -19977,8 +20159,15 @@ ADMIN_HTML = """<!DOCTYPE html>
     <p class="lede">
       YouTube refuses this server unless it is signed in. Sign it in with a <b>spare</b> Google account,
       never the one that posts your Shorts: YouTube could suspend the account used here.
-      YouTube Live stays hidden from users until the check below passes.
+      Even signed in, YouTube will not give this server the video, so a YouTube moment is a
+      <b>second in the broadcast</b>, played in YouTube's own player. It has no file to download, edit or post.
     </p>
+    <h3 class="yt-h">Who gets YouTube Live</h3>
+    <div class="toolbar">
+      <div class="chips" id="yt-modes"></div>
+      <span class="sub" id="yt-mode-note"></span>
+    </div>
+    <h3 class="yt-h">The server's sign-in</h3>
     <ol class="yt-steps">
       <li>Make a new Google account that is only for this.</li>
       <li>In Chrome, add the extension <b>Get cookies.txt LOCALLY</b> and allow it in Incognito.</li>
@@ -20530,8 +20719,18 @@ function renderYouTube(d){
     st.className = 'yt-state';
     st.textContent = 'Signed in: no. Nothing is saved yet.';
   }
-  document.getElementById('yt-c').textContent = d.offered ? 'offered to users' : 'not offered to users yet';
-  document.getElementById('tc-youtube').textContent = d.signed_in ? 'on' : '';
+  const modeLabel = ((d.modes || []).find(m => m.key === d.mode) || {}).label || d.mode;
+  document.getElementById('yt-c').textContent = d.offered
+    ? 'offered to: ' + modeLabel.toLowerCase() + ' · ' + n0(d.channels) + ' channel' + (d.channels === 1 ? '' : 's') + ' watched'
+    : 'not offered to anybody';
+  document.getElementById('tc-youtube').textContent = d.offered ? 'on' : '';
+  document.getElementById('yt-modes').innerHTML = (d.modes || []).map(m =>
+    '<button class="chip' + (m.key === d.mode ? ' on' : '') + '" data-mode="' + esc(m.key) + '">' + esc(m.label) + '</button>').join('');
+  // The refusal is news only while it is newer than the sign-in in use.
+  const refused = d.blocked_at && d.blocked_at > (d.saved_at || 0);
+  document.getElementById('yt-mode-note').textContent = refused
+    ? 'YouTube refused this server ' + ago(d.blocked_at) + '. Export the sign-in again and save it below.'
+    : (d.offered && !d.signed_in ? 'Not signed in: YouTube will refuse the server, and channels will not come up.' : '');
   document.getElementById('yt-remove').disabled = d.saved_by !== 'page';
   const btn = document.getElementById('yt-check');
   btn.disabled = !!ck.running;
@@ -20568,6 +20767,19 @@ document.getElementById('yt-save').addEventListener('click', async () => {
     input.value = '';
     toast('Sign-in saved. Now run the check.');
   } catch(e){ toast(e.message, false); }
+});
+document.getElementById('yt-modes').addEventListener('click', async e => {
+  const b = e.target.closest('.chip'); if(!b || !YT_DATA || b.dataset.mode === YT_DATA.mode) return;
+  const to = b.dataset.mode, order = ['off', 'staff', 'everyone'];
+  // Narrowing stops channels: say so before it happens, not after.
+  if(order.indexOf(to) < order.indexOf(YT_DATA.mode) && YT_DATA.channels
+     && !confirm('This stops the YouTube channels of every account that loses it. Their moments stay. Go ahead?')) return;
+  try {
+    const d = await apiJson('/admin/youtube/offer', 'POST', {mode: to});
+    renderYouTube(d);
+    toast('YouTube Live is now offered to: ' + b.textContent.toLowerCase() + '.'
+      + (d.stopped ? ' Stopped ' + n0(d.stopped) + ' channel' + (d.stopped === 1 ? '' : 's') + '.' : ''));
+  } catch(err){ toast(err.message, false); }
 });
 document.getElementById('yt-check').addEventListener('click', async () => {
   try { renderYouTube(await api('/admin/youtube/check', 'POST')); }

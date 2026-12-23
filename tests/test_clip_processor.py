@@ -104,7 +104,9 @@ async def test_no_token_raises_before_any_api_call():
 
 @pytest.mark.asyncio
 async def test_unsupported_platform_raises():
-    job = _job(platform="youtube")
+    # YouTube became a platform on 2026-12-23 (a moment, not a clip:
+    # tests/test_youtube_moments.py), so the unsupported one is another.
+    job = _job(platform="rumble")
     processor = ClipProcessor()
-    with pytest.raises(RuntimeError, match="only supports Twitch and Kick"):
+    with pytest.raises(RuntimeError, match="only supports Twitch, Kick and YouTube"):
         await processor.process(job)

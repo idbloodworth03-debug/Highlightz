@@ -26,6 +26,7 @@ class CapacityQueued(RuntimeError):
 from src.ingestion.platform.base import BasePlatform, ChannelOffline, StreamInfo
 from src.chat.platform.twitch_chat import TwitchChatMonitor
 from src.chat.platform.youtube_chat import YouTubeChatMonitor
+from src.ingestion.platform.youtube import YouTubeBlocked
 from src.trigger.engine import TriggerEngine
 from src.trigger.signals import TriggerEvent
 from src.queue.job_queue import JobQueue, ClipJob
@@ -168,6 +169,9 @@ class StreamWorker:
         # each one waits and then cuts. Tracked so stop() can cancel them:
         # otherwise a removed stream keeps writing files for minutes.
         self._cut_tasks: set[asyncio.Task] = set()
+        # YouTube only: the chat reader of the session in progress, asked how
+        # late chat reaches the engine when a moment is placed in the broadcast.
+        self._youtube_chat = None
         self._engine: TriggerEngine | None = None
         self._profile: StreamerProfile | None = None
         # Resolved once per worker — the viewer-clip watcher needs it and the
@@ -208,6 +212,7 @@ class StreamWorker:
                 # 30 seconds, while a genuine fault still says so loudly.
                 offline = False
                 queued  = False
+                refused = False
                 try:
                     try:
                         await self._run_session()
@@ -229,6 +234,16 @@ class StreamWorker:
                     queued = True
                     log.info("stream_queued_for_capacity",
                              channel=self._config.channel, retry_in=30)
+                except YouTubeBlocked as exc:
+                    # YouTube is refusing the SERVER (its sign-in ran out), not
+                    # this channel. Not offline, so the card must not say so,
+                    # and not this user's fault or theirs to fix, so no error
+                    # toast every half minute either. The admin page shows the
+                    # refusal (youtube.last_blocked); the worker waits longer
+                    # than usual before asking again.
+                    refused = True
+                    log.warning("youtube_refused_worker_waiting",
+                                channel=self._config.channel, error=str(exc), retry_in=120)
                 except Exception as exc:
                     log.error("worker_session_error", channel=self._config.channel, error=str(exc), traceback=traceback.format_exc())
                     await host.broadcast({
@@ -242,7 +257,7 @@ class StreamWorker:
                     # stops mislabelling a waiting channel as reconnecting.
                     status = ("queued" if queued else
                               "offline" if offline else "reconnecting")
-                    if not offline and not queued:
+                    if not offline and not queued and not refused:
                         log.info("worker_reconnecting", channel=self._config.channel, delay=30)
                     _sk = self._stream_key
                     host.set_status(_sk, status)
@@ -251,7 +266,14 @@ class StreamWorker:
                         "channel": self._config.channel,
                         "status": status,
                     }, user_id=self._config.user_id)
-                    await asyncio.sleep(30)
+                    if refused:
+                        await asyncio.sleep(120)
+                    elif self._config.platform_name == "youtube":
+                        # A YouTube channel that is not live is looked at once
+                        # a minute, not twice: every look is a page from YouTube.
+                        await asyncio.sleep(60)
+                    else:
+                        await asyncio.sleep(30)
         finally:
             # However the worker ends — stopped, crashed or cancelled — its
             # platform's HTTP session ends with it. _cleanup closes it after a
@@ -379,19 +401,30 @@ class StreamWorker:
             "status": "live",
         }, user_id=self._config.user_id)
 
+        # A YOUTUBE SESSION IS CHAT AND NOTHING ELSE (2026-12-23). YouTube
+        # refuses this server the video even signed in, so there is no sound
+        # to measure and nothing to record: the engine runs on chat alone, and
+        # a moment is a second in the broadcast, shown in YouTube's own player
+        # (see _on_trigger). It starts no subprocess, so it takes no hardware
+        # slot either: rationing it would only hold back a channel that costs
+        # the box a few requests a minute.
+        youtube = self._stream_info.platform == "youtube"
+        if youtube:
+            await self._note_youtube_broadcast(_sk)
+
         # THE HARDWARE GATE, and it sits here for a reason: get_stream_info
         # above is what raises ChannelOffline, so by this line the channel is
         # confirmed live and about to start costing two subprocesses. Asking
         # any earlier would ration channels that are not running; any later and
         # the meter is already spawned.
-        if not await host.acquire_live_slot(_sk):
+        if not youtube and not await host.acquire_live_slot(_sk):
             raise CapacityQueued(f"{channel} is live but the box is full")
 
         await self._resolve_preset(_sk)
 
         # Audio-only loudness probe (no recording). Disabled if the operator
         # turns off audio detection — the engine then runs chat-only.
-        if settings.enable_audio_detection:
+        if settings.enable_audio_detection and not youtube:
             from src.ingestion.restart import kick_url_refresher
             self._buffer = AudioMeter(
                 channel, self._stream_info.stream_url,
@@ -410,7 +443,7 @@ class StreamWorker:
         # file, exactly as before this feature existed.
         from src.ingestion import clip_recorder
         try:
-            self._recorder = await clip_recorder.ensure(
+            self._recorder = None if youtube else await clip_recorder.ensure(
                 channel, self._stream_info.stream_url,
                 platform=self._stream_info.platform,
                 broadcaster_id=self._stream_info.broadcaster_id)
@@ -474,8 +507,44 @@ class StreamWorker:
                 info.chat_channel_id, on_message,
                 hype_cb=lambda _: self._engine.notify_sub_raid() if self._engine else None,
             )
+            # _on_trigger asks it how late chat reaches the engine.
+            self._youtube_chat = monitor
 
         await monitor.run()
+
+    async def _note_youtube_broadcast(self, stream_key: str) -> None:
+        """Put the broadcast on the stream's record: which video it is, and
+        when it began. A manual "clip now" is built from the record, not by
+        this worker, and needs both to name a second in the broadcast."""
+        info = self._stream_info
+        record = host.streams().get(stream_key)
+        if record is None or info is None:
+            return
+        record["youtube_video_id"] = info.chat_channel_id
+        record["youtube_started_at"] = info.started_at
+        record["youtube_latency_s"] = info.latency_s
+        await host.broadcast({"event": "stream_updated", "stream": record},
+                             user_id=self._config.user_id)
+
+    def _youtube_moment(self, fired_at: float, pre_roll: float, post_roll: float) -> dict:
+        """Where in the broadcast a moment that triggered at `fired_at` is.
+
+        Chat reacts to what viewers SEE, and they see it `latency_s` after the
+        broadcaster sent it; then chat reaches the engine `delay_s` late (it
+        is read in lumps and spread back out, see youtube_chat). Both come off
+        before the usual run-up is taken. `start_s` is -1 when YouTube did not
+        say when the broadcast began: the moment then links to the broadcast,
+        not to a second in it."""
+        from src.output import youtube_links
+        info = self._stream_info
+        chat = self._youtube_chat
+        if not info:
+            return {"source_video_id": "", "source_start_s": -1.0, "source_end_s": -1.0}
+        start, end = youtube_links.window(
+            fired_at, info.started_at,
+            (chat.delay_s if chat else 0.0) + info.latency_s, pre_roll, post_roll)
+        return {"source_video_id": info.chat_channel_id,
+                "source_start_s": start, "source_end_s": end}
 
     async def _liveness_check(self) -> None:
         _consecutive_errors = 0
@@ -610,9 +679,9 @@ class StreamWorker:
         if self._config.platform_name == "kick":
             await self._record_kick_clips()
             return
-        # Twitch from here on: viewer clips come from Helix, and a Kick
-        # channel with the same name would be looked up as a Twitch user of
-        # that name.
+        # Twitch from here on: viewer clips come from Helix, and a Kick or
+        # YouTube channel with the same name would be looked up as a Twitch
+        # user of that name.
         if self._config.platform_name != "twitch":
             return
         # Gate is shared across every worker on this channel: five users
@@ -759,6 +828,9 @@ class StreamWorker:
             clip_title=_language.localize_title(event.clip_title, event.channel,
                                                 _language.for_user_id(self._config.user_id)),
             user_id=self._config.user_id,
+            **(self._youtube_moment(time.time(), event.pre_roll,
+                                    event.clip_post_roll or event.post_roll)
+               if self._config.platform_name == "youtube" else {}),
         )
         await self._queue.push(job)
 

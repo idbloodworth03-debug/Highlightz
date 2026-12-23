@@ -195,10 +195,14 @@ def test_the_stream_worker_goes_through_the_seam_for_everything():
                  "await host.watchers_of(self._config.channel, self._config.platform_name)", "await host.suggestion_room(uid)",
                  "await host.on_clip_file_ready(clip_id)", "await host.notify_clip_ready(meta.to_dict())"):
         assert src.count(call) == 1, call
-    assert src.count("await host.broadcast(") == 6
-    # Its record is read once (the preset) and its status is only ever SET
-    # through set_status, which is where "paused stays paused" is held.
-    assert src.count("host.streams()") == 1 and src.count("host.set_status(") == 2
+    # Seven: the six there were, and a YouTube channel going live saying which
+    # broadcast it is (_note_youtube_broadcast, 2026-12-23).
+    assert src.count("await host.broadcast(") == 7
+    # Its record is read twice (the preset, and the YouTube broadcast put on
+    # it, each followed by the stream_updated that tells the web process) and
+    # its status is only ever SET through set_status, which is where "paused
+    # stays paused" is held.
+    assert src.count("host.streams()") == 2 and src.count("host.set_status(") == 2
     assert '["status"] =' not in src
 
 

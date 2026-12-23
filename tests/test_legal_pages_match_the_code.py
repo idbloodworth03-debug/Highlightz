@@ -139,6 +139,11 @@ def test_what_the_code_stores_on_a_clip_is_what_the_policy_describes():
         # A Highlight from Kick: the clip's Kick id and its video's address
         # on Kick, disclosed in the clip-metadata bullet (2026-12-08).
         "kick_clip_id", "kick_video_url",
+        # A YouTube moment: which broadcast, and where in it. Disclosed in the
+        # clip-metadata bullet while YouTube Live is offered to anybody
+        # (api._YOUTUBE_FIELDS, filled in per request); never set while it is
+        # off. tests/test_youtube_moments.py holds both directions.
+        "youtube_video_id", "start_seconds", "end_seconds",
     }
     actual = {f.name for f in dataclasses.fields(ClipMetadata)}
     undisclosed = actual - covered

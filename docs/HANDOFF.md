@@ -13948,6 +13948,112 @@ weeks anyway, so it is now a tab on the admin page.
 
 Tests: `tests/test_youtube_admin.py`, `tests/test_youtube_live.py`.
 
+### YouTube Live, step 2: MOMENTS, not clips (2026-12-23)
+
+**The check on prod, signed in with the spare account:** the live page works,
+the chat works, and the video is refused ("LOGIN_REQUIRED: Sign in to confirm
+you're not a bot" from streamlink's own lookup). So nothing can be recorded.
+The owner was given three routes (moments with no file, leave YouTube out, a
+paid residential proxy) and **chose "Moments, no file"**. Do not relitigate:
+no recorder, no proxy, and nothing that pretends to be one of YouTube's apps
+to get round the refusal.
+
+**What a YouTube moment is.** Highlightz watches a YouTube stream's chat,
+scores it with the same formula (chat only: there is no sound to measure),
+and when it triggers it stores WHERE in the broadcast that was. In review it
+plays in YouTube's own embedded player starting at that second, with an "Open
+on YouTube" link to the same second. There is no file: no download, no
+Editor, no Scheduler, no Autopilot for a moment, and each of those says why.
+
+- **Who gets it: the admin's switch**, Admin, YouTube tab, "Who gets YouTube
+  Live": Nobody (the default), Staff and early access, Everyone.
+  `src/youtube_live.py`, a file in `clips/` (`youtube_live.json`), so no
+  terminal and no restart. `/me.features.youtube_live` carries it;
+  `POST /admin/youtube/offer {mode}` sets it, broadcasts
+  `youtube_live_changed` to every socket (handled in `ws.onmessage` by
+  `refetchAll()`), and **narrowing it stops the YouTube channels of every
+  account that loses it** (`stop_stream_internal`; their moments stay).
+- **The dashboard has a third side, YouTube,** only while `ytOn`. Live
+  Streams, Clip Review, Clip Library and Settings work on it. VOD Scanner,
+  Editor and Scheduler are closed there (`YT_BLOCKED`, `YouTubeNoFile`), in
+  the route and the nav alike. Somebody on the YouTube side when it is taken
+  away is put back on Twitch, once `/me` has answered.
+- **Adding a channel.** The box takes `@name`, a bare name,
+  `youtube.com/@name[/live]` or `youtube.com/channel/UC...`
+  (`youtube.normalize_channel`; a video link is refused with a sentence, and
+  the dashboard now shows a 422's sentence as written, `errText`). A channel
+  id is stored as its @name (`YouTubePlatform.handle_for`), since stored
+  channels are lowercase and ids are case-sensitive. YouTube is asked once
+  whether the channel exists (400 with a sentence if not: this app turns
+  every 404 into its "page not found"). If YouTube is refusing the server the
+  channel is added as typed. No search and no "live now" list for YouTube.
+- **Names with a full stop.** YouTube handles have them, so `_CHANNEL_RE`
+  (api) and `_CHANNEL_RE_Q` (job queue) allow one INSIDE a name, never at an
+  end and never doubled. Twitch and Kick names are still held to the old
+  rule when added (`_TWITCH_KICK_CHANNEL_RE`).
+- **The worker** (`stream_worker.py`): a YouTube session starts no audio
+  meter and no recorder and takes no hardware slot. It puts
+  `youtube_video_id`, `youtube_started_at` and `youtube_latency_s` on the
+  stream's record (`_note_youtube_broadcast`, then `stream_updated`), which is
+  what a manual "Clip" builds its moment from (`main._force_clip`). An
+  offline YouTube channel is looked at once a minute, not twice.
+  `YouTubeBlocked` (the server's sign-in ran out) is status "reconnecting"
+  with no error toast and a 120 s wait; the Admin tab shows "YouTube refused
+  this server ... ago" (`youtube.last_blocked`) until a newer sign-in is saved.
+- **One read of a channel's page serves everybody for 45 s**
+  (`youtube._page_cache`, a refusal for 90 s), so several workers and several
+  accounts on one channel cost YouTube one request.
+- **Where in the broadcast** (`src/output/youtube_links.py`, `window`):
+  trigger time, less the broadcast's latency (3, 7 or 15 s by its
+  `latencyClass`: chat reacts to what viewers see), less how late chat reaches
+  the engine, less the usual run-up, counted from `startTimestamp`. A
+  broadcast that has run more than 12 hours gets no second (YouTube only lets
+  viewers go back 12 hours, and a round-the-clock channel "began" years ago):
+  the moment then links to the broadcast itself, and the card says so.
+- **Chat in lumps is spread back out** (`youtube_chat.py`): YouTube asks for a
+  poll every 10 s; each message is handed to the engine at its own typed time
+  plus a fixed delay, using only differences between YouTube's stamps, so a
+  wrong server clock changes nothing. Measured on real chats: 15 messages
+  from a lump-fed chat arrived at 15 different moments.
+- **The record** (`ClipMetadata`): `youtube_video_id`, `start_seconds`,
+  `end_seconds`, `embed_url` (on `www.youtube-nocookie.com`, the player's
+  privacy-enhanced address; CSP `frame-src` allows it), `platform_url`,
+  `thumbnail_url` (the broadcast's picture, not the moment's). `_file_state`
+  is `"link"`. `_clip_into_library` (Editor, Scheduler, post now) and the
+  fetch endpoint answer 409 with `YOUTUBE_NO_FILE`; approving a moment starts
+  neither the library copy nor Autopilot.
+- **Legal pages say it only while it is offered** (`_legal_with_youtube`, per
+  request): the Privacy Policy's clip-metadata entry (the video id and the
+  two seconds, and that no video is recorded) and the Cookies page (YouTube's
+  player may set cookies when played).
+
+**Not verified, and only prod or a browser can:**
+- A real trigger on a real YouTube broadcast end to end (the dev container
+  has no Redis queue running and no long-lived worker). The pieces were each
+  run: the page and chat readers on the real site, the worker session with
+  fakes, the processor, and the dashboard driven in a browser against the
+  real app with a stored moment.
+- **Whether YouTube's embedded player honours `start=` on a broadcast that
+  is still live.** It does on a finished one. If a live moment opens at the
+  live edge instead, "Open on YouTube" (`&t=`) is the fallback, and this is
+  the first thing to look at in the staff test.
+- The split (`INGEST_WORKERS`, not production): the worker sets the YouTube
+  fields on its own mirror and sends `stream_updated`; whether the web
+  process copies them onto its record there was not checked.
+
+**Before switching it to Everyone** (none of it is done, on purpose, until
+the owner has tried it as staff): the public copy that says "Twitch and Kick"
+(landing, llms, compare, tutorial, Terms section 1), an opt-out for YouTube
+channels (today's opt-out proves identity with a Twitch or Kick sign-in, and
+nothing does that for YouTube), the same-name limit (a stream is keyed by
+account and name, so one account cannot watch `name` on Twitch and `@name`
+on YouTube at once; Kick has the same limit today), and plan wording (a
+moment counts against the review queue and the weekly keep limit like a
+clip).
+
+Tests: `tests/test_youtube_moments.py`, `tests/test_youtube_live.py`,
+`tests/test_youtube_admin.py`.
+
 ## One contact address: business@highlightz.app (2026-12-16)
 
 Owner (screenshot of ToS section 16): "change this and any other spot that

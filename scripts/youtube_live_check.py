@@ -201,9 +201,12 @@ def result_line(video_ok, chat_ok, signed_in: bool) -> str:
         return "RESULT: YouTube Live works from this server: page, video and chat. Paste this to Claude."
     if video_ok == "refused":
         who = "even signed in" if signed_in else "while signed out"
-        tail = "" if chat_ok else " The chat did not answer either."
+        if chat_ok:
+            # What YouTube moments need (2026-12-23): the page and the chat.
+            return (f"RESULT: YouTube MOMENTS work from this server: the page and the chat answer. "
+                    f"YouTube refused the VIDEO {who}, so there are no clip files.")
         return (f"RESULT: the page works, but YouTube refused the VIDEO to this server {who}."
-                f"{tail} Paste this to Claude.")
+                " The chat did not answer either. Paste this to Claude.")
     parts = [n for n, ok in (("video", video_ok is True), ("chat", chat_ok)) if not ok]
     return f"RESULT: the page works, but the {' and '.join(parts)} did not. Paste this to Claude."
 

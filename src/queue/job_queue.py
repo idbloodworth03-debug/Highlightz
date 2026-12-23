@@ -32,7 +32,10 @@ AHEAD_KEY = "superclipbot:clip_jobs:ahead"
 _KEYS = (PRIORITY_KEY, AHEAD_KEY, QUEUE_KEY)
 PROCESSING_KEY = "superclipbot:processing"
 
-_CHANNEL_RE_Q = _re.compile(r'^[A-Za-z0-9_\-]{1,64}$')
+# A full stop is allowed inside a name, never at either end: YouTube handles
+# have them (2026-12-23). Twitch and Kick names never do, and POST /streams
+# still refuses one there.
+_CHANNEL_RE_Q = _re.compile(r'^[A-Za-z0-9_\-](?:[A-Za-z0-9_\-.]{0,62}[A-Za-z0-9_\-])?$')
 
 
 @dataclass
@@ -58,6 +61,12 @@ class ClipJob:
     # on the job rather than being looked up later, because by the time the
     # processor runs the stream may have ended and the flag would be gone.
     age_restricted: bool = False
+    # A YOUTUBE MOMENT (2026-12-23) is not a file: it is a stretch of the
+    # broadcast, in seconds from its start, shown in YouTube's own player.
+    # -1 means YouTube did not say when the broadcast began.
+    source_video_id: str = ""
+    source_start_s: float = -1.0
+    source_end_s: float = -1.0
     # Wall-clock time the moment was captured (enqueue time). The clip processor
     # drops jobs older than the Twitch capture window — see MAX_CLIP_JOB_AGE_SECS
     # in src/main.py — so a backlog can never drain stale moments into
@@ -131,7 +140,7 @@ class JobQueue:
         if not _CHANNEL_RE_Q.fullmatch(job.channel):
             log.warning("job_queue_bad_channel", channel=job.channel)
             return None
-        if job.platform not in ("twitch", "kick"):
+        if job.platform not in ("twitch", "kick", "youtube"):
             log.warning("job_queue_bad_platform", platform=job.platform)
             return None
         # trigger_score is on a 0–100 scale (see TriggerEngine._compute_score)

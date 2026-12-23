@@ -1177,8 +1177,34 @@ async def main() -> None:
                 except Exception:
                     pass
             return
-        if platform not in ("twitch", "kick"):
+        if platform not in ("twitch", "kick", "youtube"):
             return
+        moment = {}
+        if platform == "youtube":
+            # A YouTube moment is a stretch of the broadcast, not a file, so a
+            # manual one needs to know which broadcast and when it began. The
+            # worker puts both on the record when the channel goes live
+            # (_note_youtube_broadcast); without them the channel is not live.
+            from src.output import youtube_links
+            vid = str(stream.get("youtube_video_id") or "")
+            if stream.get("status") != "live" or not youtube_links.valid_video_id(vid):
+                if user_id:
+                    try:
+                        await dashboard_api.broadcast(
+                            {"event": "clip_failed", "channel": channel,
+                             "message": f"{channel} is not live on YouTube right now, "
+                                        "so there is no moment to mark."},
+                            user_id=user_id,
+                        )
+                    except Exception:
+                        pass
+                return
+            # The person pressing the button is watching the broadcast, and
+            # sees it its latency late.
+            start, end = youtube_links.window(
+                time.time(), float(stream.get("youtube_started_at") or 0.0),
+                float(stream.get("youtube_latency_s") or 0.0), 60, 10)
+            moment = {"source_video_id": vid, "source_start_s": start, "source_end_s": end}
         job = ClipJob(
             channel=channel,
             platform=platform,
@@ -1190,6 +1216,7 @@ async def main() -> None:
             pre_roll=60,
             post_roll=10,
             user_id=user_id,
+            **moment,
         )
         await _queue.push(job)
 

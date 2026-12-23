@@ -48,6 +48,20 @@ def _isolate_youtube_signin(tmp_path, monkeypatch):
     neither read a real one nor leave one behind."""
     from src.ingestion.platform import youtube
     monkeypatch.setattr(youtube, "page_cookies_path", lambda: tmp_path / "page_youtube_cookies.txt")
+    # One read of a channel's page is shared for a while (PAGE_TTL_S); one
+    # test's "chan" must not answer the next test's.
+    monkeypatch.setattr(youtube, "_page_cache", {})
+    monkeypatch.setattr(youtube, "last_blocked", {"at": 0.0, "reason": ""})
+
+
+@pytest.fixture(autouse=True)
+def _isolate_youtube_live_switch(tmp_path, monkeypatch):
+    """Who is offered YouTube Live is a file under clips/ (src/youtube_live.py);
+    every test starts with it off, and none leaves it on."""
+    from src import youtube_live
+    monkeypatch.setattr(youtube_live, "_path", lambda: tmp_path / "youtube_live.json")
+    monkeypatch.setitem(youtube_live._cache, "key", None)
+    monkeypatch.setitem(youtube_live._cache, "mode", "off")
 
 
 @pytest.fixture(autouse=True)

@@ -380,6 +380,13 @@ a.rd-btn{text-decoration:none}
 .kick-theme .rd-filter.active{box-shadow:0 4px 14px -4px rgba(83,252,24,.5)}
 .kick-theme .rd-navitem.active::before{background:rgba(83,252,24,.1)}
 .kick-theme .rd-navitem.active .ic{color:#53fc18}
+/* The YouTube side (2026-12-23), offered only while the admin's switch says
+   so. Same five rules as Kick's, in YouTube's red. */
+.yt-theme{--acc:#ff5a52;--acc-2:#e0352b;--grad:linear-gradient(135deg,#ff5a52 0%,#e0352b 100%);--grad-soft:linear-gradient(135deg,rgba(255,90,82,.14),rgba(224,53,43,.10));--glow:0 0 0 1px rgba(255,90,82,.3),0 8px 30px -6px rgba(224,53,43,.4)}
+.yt-theme .rd-btn.grad{box-shadow:0 6px 18px -6px rgba(255,90,82,.5)}
+.yt-theme .rd-filter.active{box-shadow:0 4px 14px -4px rgba(255,90,82,.5)}
+.yt-theme .rd-navitem.active::before{background:rgba(255,90,82,.1)}
+.yt-theme .rd-navitem.active .ic{color:#ff5a52}
 .rd-btn.grad{background:var(--grad);border:none;color:#fff;box-shadow:0 6px 18px -6px rgba(184,106,220,.6)}
 .rd-btn.grad:hover{filter:brightness(1.08);box-shadow:0 8px 24px -6px rgba(184,106,220,.75)}
 .rd-btn.live{background:var(--live);color:#052012;border:none}
@@ -635,9 +642,13 @@ a.rd-btn{text-decoration:none}
 .plat-sw-pill{position:absolute;top:3px;bottom:3px;left:3px;width:calc(50% - 3px);border-radius:99px;pointer-events:none;transition:transform var(--dur-slow) var(--ease-spring),background var(--dur-slow) ease,box-shadow var(--dur-slow) ease}
 .plat-sw-pill.kick{transform:translateX(100%);background:#53fc18;box-shadow:0 2px 14px -3px rgba(83,252,24,.7)}
 .plat-sw-pill.twitch{transform:translateX(0);background:#9146ff;box-shadow:0 2px 14px -3px rgba(145,70,255,.7)}
+/* Three sides when YouTube is offered: the pill is a third wide and its
+   third stop is YouTube's. */
+.plat-switch.three .plat-sw-pill{width:calc((100% - 6px) / 3)}
+.plat-sw-pill.youtube{transform:translateX(200%);background:#ff5a52;box-shadow:0 2px 14px -3px rgba(255,90,82,.7)}
 .plat-sw-btn{position:relative;z-index:1;flex:1;border:none;border-radius:99px;padding:8px 16px;font-size:12px;font-weight:700;cursor:pointer;background:transparent;transition:color var(--dur-slow) ease,transform var(--dur-fast) ease;-webkit-tap-highlight-color:transparent}
 .plat-sw-btn:active{transform:scale(.93)}
-.plat-sw-btn.sw-on-twitch{color:#fff}.plat-sw-btn.sw-on-kick{color:#0a0a0e}.plat-sw-btn.sw-off{color:var(--fg-2)}
+.plat-sw-btn.sw-on-twitch{color:#fff}.plat-sw-btn.sw-on-youtube{color:#fff}.plat-sw-btn.sw-on-kick{color:#0a0a0e}.plat-sw-btn.sw-off{color:var(--fg-2)}
 /* ── Platform-switch sweep ─────────────────────────────────────────────────
    A skewed band in the target platform's colour crosses the whole app in
    800ms (PLAT_SWEEP_MS in the script: the swap happens at 400ms, while the
@@ -649,6 +660,8 @@ a.rd-btn{text-decoration:none}
   transform:translateX(-135%) skewX(-14deg);animation:plat-band 800ms ease-in-out both}
 .plat-wipe-twitch .plat-wipe-band{background:linear-gradient(135deg,#9146ff 0%,#7c6bff 100%)}
 .plat-wipe-kick .plat-wipe-band{background:linear-gradient(135deg,#53fc18 0%,#39b515 100%)}
+.plat-wipe-youtube .plat-wipe-band{background:linear-gradient(135deg,#ff5a52 0%,#e0352b 100%)}
+.plat-wipe-youtube .plat-wipe-word{color:#fff}
 @keyframes plat-band{0%{transform:translateX(-135%) skewX(-14deg)}36%,64%{transform:translateX(0) skewX(-14deg)}100%{transform:translateX(135%) skewX(-14deg)}}
 .plat-wipe-word{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
   animation:plat-word 800ms ease-in-out both}
@@ -3293,7 +3306,7 @@ function RdStream({ s, scoreData, profile, onRemove, onForce, ahead }) {
   // and labelled, because the bare word means nothing to a viewer.
   const statusColor = s.status==='live' ? 'var(--live)' : (s.status==='reconnecting'||s.status==='queued') ? 'var(--pending)' : 'var(--fg-2)';
   const statusLabel = s.status==='queued' ? 'waiting for a slot' : s.status==='paused' ? (s.hold==='billing' ? 'paused · payment failed' : s.hold==='queue_full' ? 'paused · review queue full' : s.hold==='hours' ? 'paused · out of watching hours' : 'paused · 2 hours away') : s.status;
-  const platColor = s.platform==='kick' ? '#53fc18' : 'var(--acc)';
+  const platColor = s.platform==='kick' ? '#53fc18' : s.platform==='youtube' ? '#ff5a52' : 'var(--acc)';
   // Paused for going quiet (no hold): the person may be right here, with the
   // tab open and untouched (Free pauses after 2 hours without a request), so
   // the card offers the way back instead of waiting for a click elsewhere.
@@ -3312,7 +3325,7 @@ function RdStream({ s, scoreData, profile, onRemove, onForce, ahead }) {
         <div>
           <div className="nm"><span className="plat" style={{background:platColor,boxShadow:`0 0 8px ${platColor}`}}/>{s.channel}</div>
           <div className="mt">
-            <span className="rd-chip" style={s.platform==='kick'?{background:'rgba(83,252,24,.12)',color:'#53fc18',border:'1px solid rgba(83,252,24,.3)'}:{}}>{s.platform}</span>
+            <span className="rd-chip" style={s.platform==='kick'?{background:'rgba(83,252,24,.12)',color:'#53fc18',border:'1px solid rgba(83,252,24,.3)'}:s.platform==='youtube'?{background:'rgba(255,90,82,.12)',color:'#ff5a52',border:'1px solid rgba(255,90,82,.3)'}:{}}>{s.platform==='youtube'?'YouTube':s.platform}</span>
             <span className="rd-chip">{s.preset}</span>
             <span style={{color:statusColor,fontWeight:600}}
                   title={s.status==='queued'?('This channel is live. Every monitoring slot on the server is busy, so it starts as soon as one frees up.'+(ahead?'':' Channels on Pro and Studio go first.')):(s.status==='paused'&&s.hold==='queue_full')?'Your review queue is full, so there is no room for another clip. Accept or reject one and it starts again.':''}>{statusLabel}</span>
@@ -3354,7 +3367,7 @@ function RdStream({ s, scoreData, profile, onRemove, onForce, ahead }) {
             </span>
           </div>
           <div className="rd-cal-note">
-            Learning what normal looks like here — chat pace, audio and viewers.
+            Learning what normal looks like here — {s.platform==='youtube' ? 'chat pace and viewers' : 'chat pace, audio and viewers'}.
             Nothing is clipped until it knows, so the first few minutes are quiet
             on purpose.
           </div>
@@ -3452,7 +3465,7 @@ function RdClip({ clip, onApprove, onReject, onDelete, onOpen, onEdit, onPost, l
   const twHref = clip.twitch_url || '';
   // A Kick clip has no hosted clip page; it links to the channel instead.
   const outHref = twHref || clip.platform_url || '';
-  const outName = clip.platform === 'kick' ? 'Kick' : 'Twitch';
+  const outName = platLabel(clip.platform);
   // A Twitch moment Twitch would not clip, kept as the video Highlightz
   // recorded (TWITCH_FILE_FALLBACK). There is no clip on Twitch to open, so
   // its link says what it really opens: the channel.
@@ -4363,6 +4376,10 @@ function ClipModal({ clip, onClose, onApprove, onReject, onEdit, onPost, isAdmin
   //
   // So do not render it. Send them where it plays, and say why in one line.
   const gated = !!clip.age_restricted;
+  // A YOUTUBE MOMENT (2026-12-23) is not a clip and has no file: it is a
+  // second in the broadcast, and its embed is YouTube's own player starting
+  // there. Nothing below about files, fetching or Twitch applies to it.
+  const yt = clip.platform === 'youtube';
   // A VOD scan's clip plays as the file it was cut into, never as the whole
   // broadcast (owner, 2026-12-18: "I want it to send an actual clip"). Its
   // embed, if any, is only for when that file is gone.
@@ -4371,7 +4388,7 @@ function ClipModal({ clip, onClose, onApprove, onReject, onEdit, onPost, isAdmin
   // the platform's own "no video" lines.
   const vodRecut = !!clip.vod_cut && (clip.file_state==='fetching' || clip.file_state==='pending');
   const embedSrc = (embed && !gated && !vodFile)
-    ? embed + (embed.indexOf('?')>=0?'&':'?') + 'parent=' + location.hostname + '&autoplay=false'
+    ? (yt ? embed : embed + (embed.indexOf('?')>=0?'&':'?') + 'parent=' + location.hostname + '&autoplay=false')
     : '';
   // With no inline embed (no embed_url stored) the clip can only play on
   // Twitch — make the whole media area a tap target so it opens even when the
@@ -4382,7 +4399,7 @@ function ClipModal({ clip, onClose, onApprove, onReject, onEdit, onPost, isAdmin
   // from live capture, played right here, and it links out to the channel.
   const fileSrc = (!embedSrc && clip.has_file) ? '/clips/' + clip.id + '/file' : '';
   const outHref = twHref || clip.platform_url || '';
-  const outName = clip.platform === 'kick' ? 'Kick' : 'Twitch';
+  const outName = platLabel(clip.platform);
   // A KICK CLIP IS NEVER ON KICK. It exists only as the file Highlightz cut, so
   // with no file there is nothing to open: no tap-through, no play ring, and
   // never the "plays on Kick" line. Until 2026-11-10 a mature-flagged Kick
@@ -4404,7 +4421,8 @@ function ClipModal({ clip, onClose, onApprove, onReject, onEdit, onPost, isAdmin
     const k = (s.type||'').replace('SignalType.','');
     sigMap[k] = (s.value||0)*100;
   }
-  const sigKeys = ['CHAT_VELOCITY','KEYWORD','SENTIMENT','AUDIO_SPIKE'];
+  // A YouTube moment is found from chat alone: there is no sound to measure.
+  const sigKeys = ['CHAT_VELOCITY','KEYWORD','SENTIMENT'].concat(clip.platform === 'youtube' ? [] : ['AUDIO_SPIKE']);
   const sug = !!clip.suggested;
 
   return (
@@ -4459,7 +4477,14 @@ function ClipModal({ clip, onClose, onApprove, onReject, onEdit, onPost, isAdmin
           {outHref && <a href={outHref} target="_blank" rel="noopener" className="rd-btn sm"
             style={{textDecoration:'none',flexShrink:0}}>Watch on {outName} ↗</a>}
         </div>}
-        {embedSrc && <div style={{display:'flex',alignItems:'center',justifyContent:'center',gap:12,padding:'8px 12px',fontSize:12,background:'rgba(99,102,241,.10)',borderBottom:'1px solid rgba(255,255,255,.06)'}}>
+        {yt && <div style={{display:'flex',alignItems:'center',justifyContent:'center',flexWrap:'wrap',gap:12,padding:'8px 12px',fontSize:12,background:'rgba(255,90,82,.10)',borderBottom:'1px solid rgba(255,255,255,.06)'}}>
+          <span style={{color:'var(--fg-3)'}}>{clip.start_seconds >= 0
+            ? <><b style={{color:'var(--fg)'}}>A moment in the broadcast, played by YouTube.</b> It starts where chat took off.</>
+            : <><b style={{color:'var(--fg)'}}>YouTube did not say where in the broadcast this was.</b> The player opens the broadcast itself.</>}</span>
+          {embedSrc && <button className="rd-btn sm" onClick={()=>setPlayerTry(t=>t+1)}>Reload player</button>}
+          {outHref && <a href={outHref} target="_blank" rel="noopener" style={{color:'var(--acc)',textDecoration:'none',fontWeight:600}}>Open on YouTube ↗</a>}
+        </div>}
+        {embedSrc && !yt && <div style={{display:'flex',alignItems:'center',justifyContent:'center',gap:12,padding:'8px 12px',fontSize:12,background:'rgba(99,102,241,.10)',borderBottom:'1px solid rgba(255,255,255,.06)'}}>
           <span style={{color:'var(--fg-3)'}}>Player showing an error?</span>
           <button className="rd-btn sm" onClick={()=>setPlayerTry(t=>t+1)}>Reload player</button>
           {twHref && <a href={twHref} target="_blank" rel="noopener" style={{color:'var(--acc)',textDecoration:'none',fontWeight:600}}>Watch on Twitch ↗</a>}
@@ -4527,7 +4552,7 @@ function ClipModal({ clip, onClose, onApprove, onReject, onEdit, onPost, isAdmin
             <div>
               <div className="rd-eyebrow" style={{marginBottom:12}}>Details</div>
               <div className="rd-meta-row"><span className="mk">Duration</span><span className="mv">{dur||'—'}</span></div>
-              <div className="rd-meta-row"><span className="mk">Platform</span><span className="mv" style={{textTransform:'capitalize'}}>{clip.platform}</span></div>
+              <div className="rd-meta-row"><span className="mk">Platform</span><span className="mv">{platLabel(clip.platform)}</span></div>
               <div className="rd-meta-row"><span className="mk">Game</span><span className="mv">{clip.game||'—'}</span></div>
               <div className="rd-meta-row"><span className="mk">Captured</span><span className="mv">{time}</span></div>
               {/* The clipper count reframed as what it is to a reviewer: how
@@ -4555,7 +4580,17 @@ function ClipModal({ clip, onClose, onApprove, onReject, onEdit, onPost, isAdmin
                   broadcaster's control in their Creator Dashboard — telling a
                   clipper to go and get it there sends them somewhere the
                   button does not exist. */}
-              {clip.file_state === 'pending'
+              {yt
+                ? <>
+                    {outHref && <a href={outHref} target="_blank" rel="noopener" className="rd-btn grad sm"
+                      style={{textDecoration:'none',marginTop:12,width:'100%',justifyContent:'center'}}>
+                      <Icon name="play" size={14}/>Open on YouTube</a>}
+                    <div className="rd-dl-note" style={{marginTop:8}}><b>A moment, not a file.</b> YouTube
+                      does not let Highlightz record its streams, so this plays on YouTube and cannot
+                      be downloaded, edited or posted from here. To share it, use the Clip button
+                      under the video on YouTube.</div>
+                  </>
+                : clip.file_state === 'pending'
                 ? <div className="rd-dl-note"><b>Preparing the download…</b> Highlightz cuts
                     the video a few seconds after the moment ends. This turns into a
                     download button on its own — no need to reload.</div>
@@ -4817,7 +4852,10 @@ function AddStreamPanel({ streams, scores, profiles, activePlatform, onAdd, onRe
   const suggT = useRef(null);
   const inputRef = useRef(null);
   const canSugg = activePlatform === 'twitch' || activePlatform === 'kick';
-  const platName = activePlatform === 'kick' ? 'Kick' : 'Twitch';
+  const platName = platLabel(activePlatform);
+  // YouTube has no search or "live now" list here: the box takes the
+  // channel's @name or its address, and the server says if it is not one.
+  const onYouTube = activePlatform === 'youtube';
   // A list fetched for one platform must not be shown under the other.
   useEffect(()=>{ setSugg(null); setSuggOpen(false); }, [activePlatform]);
   const fetchSugg = (q) => {
@@ -4906,9 +4944,13 @@ function AddStreamPanel({ streams, scores, profiles, activePlatform, onAdd, onRe
             Connect your Twitch account to clip Twitch channels: a Twitch clip is made under your own Twitch login.{' '}
             <a href="/auth/twitch?intent=link" style={{color:'inherit',fontWeight:700}}>Connect Twitch</a>
           </div>}
+          {onYouTube && <div className="ed-warn" style={{marginBottom:8}}>
+            YouTube gives <b>moments</b>, not clip files. Highlightz watches the chat, marks the second, and it
+            plays in YouTube's own player: nothing to download, edit or post.
+          </div>}
           <div className="rd-addrow">
             <div className="rd-suggwrap">
-              <input className="rd-input" placeholder="search a streamer" value={ch}
+              <input className="rd-input" placeholder={onYouTube ? '@name or youtube.com/@name' : 'search a streamer'} value={ch}
                 ref={inputRef}
                 onChange={e=>onChInput(e.target.value)}
                 onFocus={()=>{ if(canSugg){ setSuggOpen(true); fetchSugg(ch.trim()); } }}
@@ -4992,7 +5034,7 @@ function AddStreamPanel({ streams, scores, profiles, activePlatform, onAdd, onRe
           </div>
           <div style={{display:'flex',alignItems:'center',gap:4,marginTop:4,padding:'4px 8px',borderRadius:8,background:'rgba(255,255,255,.04)',border:'1px solid var(--hair)'}}>
             <span style={{width:7,height:7,borderRadius:'50%',background:'var(--acc)',boxShadow:'0 0 6px var(--acc)',flexShrink:0}}/>
-            <span style={{fontSize:12,fontWeight:600,color:'var(--fg-2)',textTransform:'capitalize'}}>{activePlatform}</span>
+            <span style={{fontSize:12,fontWeight:600,color:'var(--fg-2)'}}>{platLabel(activePlatform)}</span>
           </div>
           <button className="rd-btn grad" onClick={add} style={{marginTop:8}}><Icon name="plus" size={15}/>Monitor stream</button>
         </div>
@@ -6007,7 +6049,7 @@ function SettingsScreen({ streams, profiles = {}, me = null, activePlatform = 't
   const canEditor = canPublishFor(me);
   const [saving, setSaving] = useState({});     // channel or pref key -> true while in flight
   const [err, setErr] = useState('');
-  const platName = activePlatform === 'kick' ? 'Kick' : 'Twitch';
+  const platName = platLabel(activePlatform);
   const rows = Object.values(streams).filter(s => (s.platform || 'twitch') === activePlatform)
     .sort((a, b) => String(a.channel).localeCompare(String(b.channel)));
 
@@ -6377,6 +6419,20 @@ const NAV=[{id:'streams',label:'Live Streams',icon:'radio'},{id:'review',label:'
 // Feedback, the platform switch and Sign out always stay live so Kick is
 // never a trap.
 const KICK_BLOCKED=['review','streams','library','vod','uploads','schedule','settings'];
+// YOUTUBE (2026-12-23). A YouTube moment has no video file: YouTube refuses
+// the server the stream, so a moment is a second in the broadcast, played in
+// YouTube's own player. The screens that work on a clip's video are closed on
+// that side, for the route and the nav alike (as KICK_BLOCKED is).
+const YT_BLOCKED=['vod','uploads','schedule'];
+const PLAT_NAMES={twitch:'Twitch',kick:'Kick',youtube:'YouTube'};
+const platLabel=p=>PLAT_NAMES[p]||'Twitch';
+// The server's refusal as a sentence. A 422 carries a list, and the sentence
+// written for the person sits in its first entry, after "Value error, ".
+const errText=e=>{
+  const d=e&&e.detail;
+  if(Array.isArray(d)) return String((d[0]&&d[0].msg)||'failed').replace('Value error, ','');
+  return d||'failed';
+};
 // How long the platform-switch sweep runs. Mirrors the .plat-wipe animation
 // duration in the stylesheet; the screen swaps at the halfway point.
 const PLAT_SWEEP_MS=800;
@@ -13187,7 +13243,7 @@ function WakeSequence({ channel, platform = 'twitch', score, onDone, reduceMotio
     return ()=>clearInterval(id);
   },[beat]);
   const cls = 'wake' + (beat>=1?' b1':'') + (beat>=2?' b2':'') + (beat>=3?' b3':'');
-  const platName = platform === 'kick' ? 'Kick' : 'Twitch';
+  const platName = platLabel(platform);
   return (
     <div className={cls} role="status" aria-live="polite" onClick={done} title="Click to skip">
       <div className="wake-in">
@@ -13260,6 +13316,16 @@ function KickUnderConstruction() {
       We're building fully-automated Kick clipping to the same standard as our Twitch detection.
       It isn't ready yet, so this section is temporarily closed off. In the meantime, switch back to
       <b style={{color:'var(--fg)'}}> Twitch</b> to keep capturing highlights.
+    </UnderConstruction>
+  );
+}
+
+function YouTubeNoFile() {
+  return (
+    <UnderConstruction theme="violet" title="Not for YouTube moments" icon="film">
+      A YouTube moment plays on YouTube and has no video file, so there is nothing here to scan, edit or
+      schedule. Your moments are in <b style={{color:'var(--fg)'}}>Clip Review</b> and
+      <b style={{color:'var(--fg)'}}> Clip Library</b>. Switch to Twitch or Kick to use this screen.
     </UnderConstruction>
   );
 }
@@ -14625,6 +14691,18 @@ function RdApp() {
   const [modalClip, setModalClip] = useState(null);
   const [me, setMe] = useState({username:'', avatar_url:''});
   useEffect(()=>{ prefsRef.current = (me && me.prefs) || {}; },[me]);
+  // YOUTUBE LIVE is offered by the admin's switch, per account (/me.features.
+  // youtube_live), and can be taken away while this tab is open. Somebody on
+  // the YouTube side when that happens (or whose browser remembers it from
+  // before) is put back on Twitch, but only once /me has actually answered:
+  // before it does, "not offered" just means "not known yet".
+  const ytOn = !!(me && me.features && me.features.youtube_live);
+  useEffect(()=>{
+    if(activePlatform==='youtube' && me && me.features && !me.features.youtube_live){
+      try{localStorage.setItem('hz_platform','twitch');}catch{}
+      setActivePlatform('twitch');
+    }
+  },[activePlatform, me]);
   // Publishing targets + their limits, from the server so the editor's
   // fit-check and src/publish/platforms.py can never disagree.
   const [platforms, setPlatforms] = useState([]);
@@ -15081,6 +15159,12 @@ function RdApp() {
           // keep every open Landing Page screen and clip modal in sync.
           fetch('/landing/showcase').then(r=>r.json()).then(d=>setFeatured(d.clips||[])).catch(()=>{});
         }
+        else if(msg.event==='youtube_live_changed'){
+          // The admin changed who is offered YouTube Live (src/youtube_live.py).
+          // /me says whether this account has it; the YouTube side of the
+          // switch appears or goes with it, no reload and no toast.
+          refetchAll();
+        }
         else if(msg.event==='roles_updated'){
           // Admin granted/revoked a role (e.g. trainer) — re-pull /me so the
           // nav reflects it live, without a refresh.
@@ -15319,7 +15403,7 @@ function RdApp() {
   const addStream = async(channel,preset,platform='twitch')=>{
     try{
       const r=await fetch('/streams',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({channel,platform,preset})});
-      if(!r.ok){const e=await r.json();flash('Error: '+(e.detail||'failed'));return false;}
+      if(!r.ok){const e=await r.json().catch(()=>({}));flash('Error: '+errText(e));return false;}
       const s=await r.json();
       // Use s.channel (backend-normalised, lowercased) as the key so the
       // subsequent WebSocket stream_added event doesn't create a duplicate entry.
@@ -15680,6 +15764,7 @@ function RdApp() {
   // again is a one-line change and a tab can never be clickable-but-dead.
   const kickOpen = true;
   if(activePlatform==='kick' && !kickOpen && KICK_BLOCKED.includes(view)) screen=<KickUnderConstruction/>;
+  else if(activePlatform==='youtube' && YT_BLOCKED.includes(view)) screen=<YouTubeNoFile/>;
   else if(view==='uploads' && !clipTabOn) screen=<UploadsUnderConstruction/>;
   else if(view==='review') screen=<ReviewScreen {...{streams:platformStreams,scores,profiles,onWatch:watchChannel,clips:platformClips,activePlatform,onApprove:approveClip,onReject:rejectClip,onOpen:setModalClip,onEdit:onEditClip,lost:lostClips,me,onDismissLost:dismissMissNotice,refusals,onDismissRefusal:dismissRefusal,onGoTutorial:()=>setRoute('tutorial'),autopilot,uploadsOn,onOpenAutopilot:openAutopilot}}/>;
   else if(view==='streams') screen=<StreamsScreen {...{streams:platformStreams,scores,profiles,histories,clips:platformClips,activePlatform,onAdd:addStream,onRemove:removeStream,onForce:forceClip,me,clipMarks,
@@ -15763,7 +15848,7 @@ function RdApp() {
   }
 
   return (
-    <div className={'rd-app'+(activePlatform==='kick'?' kick-theme':'')} id="rd-app" data-grad="violet" data-density="comfortable" data-glow="on">
+    <div className={'rd-app'+(activePlatform==='kick'?' kick-theme':activePlatform==='youtube'?' yt-theme':'')} id="rd-app" data-grad="violet" data-density="comfortable" data-glow="on">
 
       <div className={'rd-navscrim'+(navOpen?' open':'')} onClick={()=>setNavOpen(false)}/>
       <nav className={'rd-nav'+(navOpen?' open':'')}>
@@ -15772,10 +15857,11 @@ function RdApp() {
           // On Kick every platform-specific tab is closed off, so the button is
           // genuinely disabled — not just visually dimmed. `disabled` is what
           // actually stops the click; the class only makes that visible.
-          const blocked = activePlatform==='kick' && !kickOpen && KICK_BLOCKED.includes(n.id);
+          const ytBlocked = activePlatform==='youtube' && YT_BLOCKED.includes(n.id);
+          const blocked = ytBlocked || (activePlatform==='kick' && !kickOpen && KICK_BLOCKED.includes(n.id));
           return (
           <button key={n.id} disabled={blocked} aria-disabled={blocked}
-            title={blocked?'Not available on Kick yet':undefined}
+            title={ytBlocked?'A YouTube moment has no video file':blocked?'Not available on Kick yet':undefined}
             className={'rd-navitem'+(route===n.id?' active':'')+(blocked?' blocked':'')}
             onClick={()=>{ if(blocked) return; setRoute(n.id); setNavOpen(false); }}>
             {n.id==='review'&&pending>0&&!blocked&&<span className="navbadge">{pending}</span>}
@@ -15796,10 +15882,11 @@ function RdApp() {
           <button className="rd-menubtn" aria-label="Menu" onClick={()=>setNavOpen(o=>!o)}><Icon name="menu" size={19}/></button>
           <div><div className="htitle">{(HEAD[view]||HEAD.review)[0]}</div><div className="hsub">{(HEAD[view]||HEAD.review)[1]}</div></div>
           <div className="spacer"/>
-          <div className="plat-switch">
-            <div className={'plat-sw-pill '+(activePlatform==='kick'?'kick':'twitch')}/>
+          <div className={'plat-switch'+(ytOn?' three':'')}>
+            <div className={'plat-sw-pill '+(activePlatform==='kick'?'kick':activePlatform==='youtube'?'youtube':'twitch')}/>
             <button className={'plat-sw-btn '+(activePlatform==='twitch'?'sw-on-twitch':'sw-off')} onClick={()=>switchPlatform('twitch')}>Twitch</button>
             <button className={'plat-sw-btn '+(activePlatform==='kick'?'sw-on-kick':'sw-off')} onClick={()=>switchPlatform('kick')}>Kick</button>
+            {ytOn && <button className={'plat-sw-btn '+(activePlatform==='youtube'?'sw-on-youtube':'sw-off')} onClick={()=>switchPlatform('youtube')}>YouTube</button>}
           </div>
           <span className="rd-live"><span className="dot"/>Live</span>
           <HoursPill wh={me.watch_hours}/>
@@ -15860,7 +15947,7 @@ function RdApp() {
           <div className="plat-wipe-band"/>
           <div className="plat-wipe-word">
             <span className="plat-wipe-k">Switching to</span>
-            <b>{platFx.to==='kick'?'Kick':'Twitch'}</b>
+            <b>{platLabel(platFx.to)}</b>
           </div>
         </div>}
       </div>

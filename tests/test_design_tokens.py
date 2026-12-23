@@ -564,7 +564,8 @@ def test_the_wake_plays_on_every_channel_and_can_be_skipped():
     assert 'onClick={done}' in wake and "finished.current" in wake, "a click does not end the wake"
     assert "e.key === 'Escape'" in wake, "no keyboard way out"
     assert "Click anywhere to skip" in wake
-    assert "{channel} · {platName}" in wake and "platform === 'kick' ? 'Kick' : 'Twitch'" in wake
+    assert "{channel} · {platName}" in wake and "const platName = platLabel(platform);" in wake
+    assert "const PLAT_NAMES={twitch:'Twitch',kick:'Kick',youtube:'YouTube'};" in d
 
 
 def test_the_wake_animates_only_transform_and_opacity():

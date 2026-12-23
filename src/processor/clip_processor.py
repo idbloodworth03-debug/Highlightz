@@ -2,7 +2,10 @@
 Clip processor: picks up a clip job and, on Twitch, creates a clip through
 Helix with the requesting user's OAuth token (hosted by Twitch, attributed to
 the user). On Kick there is no clip API, so the record is file-only and the
-video is whatever the stream worker cut from its live capture buffer.
+video is whatever the stream worker cut from its live capture buffer. On
+YouTube there is no clip API and no video either (YouTube refuses this server
+the stream), so the record is a moment: a stretch of the broadcast, played in
+YouTube's own player.
 
 The file a user downloads is cut from the live capture buffer by the stream
 worker (src/ingestion/clip_recorder.py) and addressed by the same clip_id this
@@ -18,6 +21,7 @@ import structlog
 from src.queue.job_queue import ClipJob
 from src.auth import users as user_store
 from src.output import twitch_clips
+from src.output import youtube_links
 from .metadata import ClipMetadata
 
 log = structlog.get_logger(__name__)
@@ -124,8 +128,11 @@ class ClipProcessor:
         if job.platform == "kick":
             return await self._process_kick(job, meta, channel)
 
+        if job.platform == "youtube":
+            return self._process_youtube(job, meta, channel)
+
         if job.platform != "twitch":
-            raise RuntimeError(f"Clip creation only supports Twitch and Kick (got '{job.platform}')")
+            raise RuntimeError(f"Clip creation only supports Twitch, Kick and YouTube (got '{job.platform}')")
 
         return await self._process_twitch(job, meta, channel)
 
@@ -202,6 +209,38 @@ class ClipProcessor:
             file_only=True,
             fallback_reason=reason,
         )
+
+    def _process_youtube(self, job: ClipJob, meta: ClipMetadata, channel: str) -> ClipMetadata:
+        """A YouTube moment: no clip is made anywhere and nothing is recorded.
+
+        The record names a stretch of the broadcast and carries two links to
+        it, both YouTube's own: its embedded player starting at the second
+        (`embed_url`), and the watch page at the same second (`platform_url`).
+        The same video id keeps working after the broadcast ends, for as long
+        as the broadcaster keeps the recording up.
+
+        Nothing to wait for and nothing to ask YouTube, so this is not async
+        and cannot hold the queue. A job with no video id (queued while the
+        channel's broadcast was not known) is refused: a card that links to
+        nothing is worse than no card."""
+        vid = (getattr(job, "source_video_id", "") or "").strip()
+        if not youtube_links.valid_video_id(vid):
+            raise RuntimeError(f"YouTube moment for '{channel}' has no broadcast to point at")
+        start = float(getattr(job, "source_start_s", -1.0))
+        end = float(getattr(job, "source_end_s", -1.0))
+        tail = job.clip_post_roll or job.post_roll
+        meta.youtube_video_id = vid
+        meta.start_seconds = start if start >= 0 else -1.0
+        meta.end_seconds = end if (start >= 0 and end > start) else -1.0
+        meta.embed_url = youtube_links.embed(vid, meta.start_seconds, meta.end_seconds)
+        meta.platform_url = youtube_links.watch(vid, meta.start_seconds)
+        meta.thumbnail_url = youtube_links.thumbnail(vid)
+        meta.duration_seconds = round(meta.end_seconds - meta.start_seconds if meta.end_seconds > 0
+                                      else float(job.pre_roll + tail), 1)
+        meta.status = "pending"
+        log.info("youtube_moment_ready", clip_id=meta.id, channel=channel, video_id=vid,
+                 start_s=round(meta.start_seconds), end_s=round(meta.end_seconds))
+        return meta
 
     async def _process_kick(self, job: ClipJob, meta: ClipMetadata, channel: str) -> ClipMetadata:
         """A Kick clip is the FILE the stream worker cuts from its live capture

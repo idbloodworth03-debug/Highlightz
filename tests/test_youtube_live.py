@@ -79,7 +79,7 @@ def test_one_refusal_is_asked_again_before_it_is_believed(monkeypatch):
             self.calls += 1
             return dict(blocked) if self.calls == 1 else Y.parse_live_page(_page(LIVE))
     yt = Clears()
-    page = asyncio.run(yt.read_live_page("chan"))
+    page = asyncio.run(yt.read_live_page("chan1"))
     assert page["state"] == "live" and page["attempts"] == 2 and yt.calls == 2
 
     class Stays(Y.YouTubePlatform):
@@ -89,10 +89,13 @@ def test_one_refusal_is_asked_again_before_it_is_believed(monkeypatch):
             self.calls += 1
             return dict(blocked)
     yt = Stays()
-    page = asyncio.run(yt.read_live_page("chan"))
+    page = asyncio.run(yt.read_live_page("chan2"))
     assert page["state"] == "blocked" and yt.calls == 1 + Y.BLOCKED_RETRIES
+    assert Y.last_blocked["at"] > 0 and "bot" in Y.last_blocked["reason"], "the admin page is told"
+    again = Stays()
     with pytest.raises(Y.YouTubeBlocked):
-        asyncio.run(Stays().is_live("chan"))
+        asyncio.run(again.is_live("chan2"))
+    assert again.calls == 0, "a refusal is remembered: the server backs off instead of asking harder"
 
     class Offline(Y.YouTubePlatform):
         calls = 0
@@ -101,8 +104,70 @@ def test_one_refusal_is_asked_again_before_it_is_believed(monkeypatch):
             self.calls += 1
             return {"state": "offline", "reason": "x"}
     yt = Offline()
-    assert asyncio.run(yt.read_live_page("chan"))["attempts"] == 1 and yt.calls == 1, \
+    assert asyncio.run(yt.read_live_page("chan3"))["attempts"] == 1 and yt.calls == 1, \
         "only a refusal is asked again"
+
+
+def test_one_read_of_a_page_serves_everybody_for_a_while(monkeypatch):
+    class Counts(Y.YouTubePlatform):
+        calls = 0
+
+        async def _read_once(self, channel):
+            Counts.calls += 1
+            return Y.parse_live_page(_page(LIVE))
+    a, b = Counts(), Counts()
+    asyncio.run(a.read_live_page("@SomeOne"))
+    asyncio.run(b.read_live_page("someone"))
+    asyncio.run(b.get_stream_info("someone"))
+    assert Counts.calls == 1, "two workers, three asks, one request to YouTube"
+    monkeypatch.setattr(Y, "PAGE_TTL_S", 0)
+    asyncio.run(a.read_live_page("someone"))
+    assert Counts.calls == 2, "and it is read again once it is old"
+
+    class Odd(Y.YouTubePlatform):
+        calls = 0
+
+        async def _read_once(self, channel):
+            Odd.calls += 1
+            return {"state": "unknown", "reason": "no player on the page"}
+    monkeypatch.setattr(Y, "PAGE_TTL_S", 45)
+    asyncio.run(Odd().read_live_page("odd"))
+    asyncio.run(Odd().read_live_page("odd"))
+    assert Odd.calls == 2, "a page that could not be read is not remembered"
+
+
+def test_the_broadcast_start_and_latency_are_read():
+    live = json.loads(json.dumps(LIVE))
+    live["microformat"]["playerMicroformatRenderer"]["liveBroadcastDetails"]["startTimestamp"] = \
+        "2026-11-03T18:00:39+00:00"
+    live["videoDetails"]["latencyClass"] = "MDE_STREAM_OPTIMIZATIONS_RENDERER_LATENCY_LOW"
+    live["videoDetails"]["isLiveDvrEnabled"] = True
+    p = Y.parse_live_page(_page(live))
+    assert p["started_at"] == 1793728839.0 and p["latency_s"] == 7.0 and p["dvr"] is True
+    assert Y.parse_live_page(_page(LIVE))["started_at"] == 0.0, "missing reads as unknown, not as zero o'clock"
+    assert Y.parse_live_page(_page(LIVE))["latency_s"] == 15.0
+    assert Y.parse_started_at("nonsense") == 0.0
+
+    class Fake(Y.YouTubePlatform):
+        async def _read_once(self, channel):
+            return Y.parse_live_page(_page(live))
+    info = asyncio.run(Fake().get_stream_info("startchan"))
+    assert info.started_at == 1793728839.0 and info.latency_s == 7.0
+
+
+def test_what_a_user_pastes_becomes_a_channel():
+    n = Y.normalize_channel
+    assert n("@LofiGirl") == "lofigirl" and n("LofiGirl") == "lofigirl"
+    assert n("https://www.youtube.com/@LofiGirl/live") == "lofigirl"
+    assert n("youtube.com/@some.name?si=abc") == "some.name"
+    assert n("https://m.youtube.com/@Lofi_Girl/streams") == "lofi_girl"
+    uc = "UCSJ4gkVC6NrvII8umztf0Ow"
+    assert n("https://www.youtube.com/channel/" + uc) == uc, "an id is case-sensitive and kept as written"
+    assert n(uc) == uc
+    for bad in ("", "ab", "https://www.youtube.com/watch?v=4t4AQ15yj1M", "no spaces here",
+                ".dot", "dot.", "two..dots", "a/b", "x" * 31):
+        with pytest.raises(ValueError):
+            n(bad)
 
 
 def _check():
@@ -145,6 +210,8 @@ def test_the_check_names_a_video_refusal():
     assert "refused the VIDEO" in K.result_line("refused", True, False)
     assert "while signed out" in K.result_line("refused", True, False)
     assert "even signed in" in K.result_line("refused", True, True)
+    assert "MOMENTS work" in K.result_line("refused", True, True), "page and chat are all a moment needs"
+    assert "MOMENTS work" not in K.result_line("refused", False, True)
     assert "the video did not" in K.result_line(False, True, False)
     assert "the chat did not" in K.result_line(True, False, False)
     assert K.ALWAYS_LIVE[0] == "LofiGirl", "a channel with chat on comes first"
@@ -263,10 +330,15 @@ def test_the_chat_reader_feeds_messages_and_hype(monkeypatch):
     assert (mon.received, mon.backlog, mon.delivered) == (3, 2, 1)
 
 
-def test_youtube_is_not_offered_to_users_yet():
-    # Switched on only after scripts/youtube_live_check.py passes on the server.
-    from src.dashboard import api
-    assert "youtube" not in api._VALID_PLATFORMS
+def test_youtube_is_offered_to_nobody_until_the_owner_turns_it_on():
+    # The admin's switch (src/youtube_live.py) starts at "off", and anything
+    # unreadable is "off" too: tests/test_youtube_moments.py holds the rest.
+    from src import youtube_live
+    assert youtube_live.mode() == "off"
+    assert not youtube_live.allowed({"id": "u", "is_admin": True})
+    youtube_live._path().write_text("{not json")
+    youtube_live._cache["key"] = None
+    assert youtube_live.mode() == "off"
 
 
 # ── Signed in with a spare account (owner, 2026-12-16: "Try a spare account"),

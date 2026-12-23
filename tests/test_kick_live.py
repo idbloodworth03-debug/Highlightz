@@ -300,7 +300,7 @@ def test_a_file_only_clip_plays_in_the_modal_and_links_to_kick():
     assert "const outHref = twHref || clip.platform_url || ''" in modal
     assert "Open channel on Kick" in modal
     card = h[h.index("function RdClip("):h.index("function ClipModal(")]
-    assert "Open on {outName}" in card and "clip.platform === 'kick' ? 'Kick' : 'Twitch'" in card
+    assert "Open on {outName}" in card and "const outName = platLabel(clip.platform);" in card
 
 
 def test_the_legal_pages_and_the_brief_say_what_kick_actually_is(app):

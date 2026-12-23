@@ -43,6 +43,15 @@ class ClipMetadata:
     # (not_authorized, title_automod, classification, twitch_failed).
     file_only: bool = False
     fallback_reason: str = ""
+    # A YOUTUBE MOMENT (2026-12-23): the opposite of file_only. YouTube
+    # refuses this server the video, so nothing is recorded and there is never
+    # a file. The record is a stretch of the broadcast: `embed_url` is
+    # YouTube's own player starting at `start_seconds`, `platform_url` opens
+    # the same second on YouTube. -1 means the second is not known and both
+    # links go to the broadcast itself.
+    youtube_video_id: str = ""
+    start_seconds: float = -1.0
+    end_seconds: float = -1.0
     # Captured from a channel Twitch flags as intended for mature audiences.
     # NOT a judgement about the clip: it decides how the clip is PLAYED. An
     # age-gated clip cannot be shown in our embedded player, because Twitch
@@ -99,4 +108,9 @@ class ClipMetadata:
             **({"kick_clip_id": self.kick_clip_id,
                 "kick_video_url": self.kick_video_url}
                if (self.kick_clip_id or self.kick_video_url) else {}),
+            # Only on a YouTube moment, for the same reason.
+            **({"youtube_video_id": self.youtube_video_id,
+                "start_seconds": self.start_seconds,
+                "end_seconds": self.end_seconds}
+               if self.youtube_video_id else {}),
         }

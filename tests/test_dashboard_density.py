@@ -238,7 +238,10 @@ def test_each_screen_still_chooses_which_signals_it_lists():
     """Sharing the NAMES must not have silently changed which rows appear: the
     modal shows the four the formula scores on, the streams panel shows every
     weight the learner has touched."""
-    assert "const sigKeys = ['CHAT_VELOCITY','KEYWORD','SENTIMENT','AUDIO_SPIKE'];" in JS
+    # The fourth row is left out for a YouTube moment only: it is found from
+    # chat alone, there is no sound to measure (2026-12-23).
+    assert ("const sigKeys = ['CHAT_VELOCITY','KEYWORD','SENTIMENT']"
+            ".concat(clip.platform === 'youtube' ? [] : ['AUDIO_SPIKE']);") in JS
     assert "const WK=['CHAT_VELOCITY','KEYWORD','SENTIMENT','AUDIO_SPIKE'," \
            "'VIEWER_SPIKE','SILENCE_BURST'];" in JS
 

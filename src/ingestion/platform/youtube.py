@@ -74,6 +74,26 @@ COOKIES = {"CONSENT": "YES+cb", "SOCS": "CAI"}
 BLOCKED_RETRIES = 2
 BLOCKED_PAUSE_S = 1.5
 
+# ONE READ OF A CHANNEL'S PAGE SERVES EVERYBODY FOR A WHILE (2026-12-23). A
+# watched channel is asked about twice a minute by each worker (is it still
+# live, how many are watching), an offline one every time its worker looks
+# again, and several accounts can watch the same channel. All of them share
+# this, so YouTube sees one request per channel per PAGE_TTL_S however many
+# are asking. A refusal is remembered a little longer, so a server that is
+# being refused backs off instead of asking harder.
+PAGE_TTL_S = 45.0
+BLOCKED_TTL_S = 90.0
+_page_cache: dict[str, tuple[float, dict]] = {}
+_PAGE_CACHE_MAX = 500
+
+# When YouTube last refused this server, for the admin page: the sign-in
+# lasts weeks, and this is how the owner learns it has run out.
+last_blocked: dict = {"at": 0.0, "reason": ""}
+
+# How long after the broadcaster sends a moment the viewers see it, by the
+# latency the broadcast is set to. Chat reacts to what viewers see.
+LATENCY_S = {"ULTRA_LOW": 3.0, "LOW": 7.0, "NORMAL": 15.0}
+
 _CHANNEL_ID_RE = re.compile(r"UC[A-Za-z0-9_-]{22}")
 _HANDLE_RE = re.compile(r"[A-Za-z0-9._-]{3,30}")
 
@@ -247,6 +267,53 @@ def streamlink_config(cookies: dict[str, str], path: pathlib.Path) -> pathlib.Pa
     return path
 
 
+def normalize_channel(raw: str) -> str:
+    """What a user typed or pasted, as the channel this module is asked about:
+    a lowercased handle (no @), or a channel id (UC + 22 characters, exactly as
+    written: ids are case-sensitive). Raises ValueError with a sentence fit to
+    show when it is neither.
+
+    Taken: `@Handle`, `handle`, `youtube.com/@handle`, `youtube.com/@handle/live`,
+    `youtube.com/channel/UC...`, with or without https:// and www."""
+    v = (raw or "").strip()
+    m = re.match(r"^(?:https?://)?(?:www\.|m\.)?youtube\.com/(.+)$", v, re.I)
+    if m:
+        path = m.group(1).split("?")[0].split("#")[0].strip("/")
+        parts = path.split("/")
+        if parts[0].lower() == "channel" and len(parts) > 1:
+            v = parts[1]
+        elif parts[0].startswith("@"):
+            v = parts[0]
+        else:
+            raise ValueError("Paste the channel's own address (youtube.com/@name) or type its @name. "
+                             "A link to one video is not a channel.")
+    if _CHANNEL_ID_RE.fullmatch(v):
+        return v
+    v = v.lstrip("@").lower()
+    if not _HANDLE_RE.fullmatch(v) or v.startswith(".") or v.endswith(".") or ".." in v:
+        raise ValueError("That is not a YouTube channel. Type its @name, like @lofigirl, "
+                         "or paste youtube.com/@name.")
+    return v
+
+
+def parse_started_at(stamp: str) -> float:
+    """YouTube's broadcast start ("2026-11-03T18:00:39+00:00") as a clock
+    time, 0.0 when it is missing or unreadable."""
+    try:
+        from datetime import datetime
+        return datetime.fromisoformat((stamp or "").replace("Z", "+00:00")).timestamp()
+    except (ValueError, TypeError):
+        return 0.0
+
+
+def latency_of(details: dict) -> float:
+    label = str((details or {}).get("latencyClass") or "").upper()
+    for key, seconds in LATENCY_S.items():
+        if label.endswith("LATENCY_" + key):
+            return seconds
+    return LATENCY_S["NORMAL"]
+
+
 class YouTubeBlocked(RuntimeError):
     """YouTube refused this server (its "not a bot" check). Not offline."""
 
@@ -316,7 +383,10 @@ def parse_live_page(html: str) -> dict:
     micro = ((player.get("microformat") or {}).get("playerMicroformatRenderer") or {})
     live_details = micro.get("liveBroadcastDetails") or {}
     base = {"video_id": details.get("videoId") or "", "title": details.get("title") or "",
-            "author": details.get("author") or "", "channel_id": details.get("channelId") or ""}
+            "author": details.get("author") or "", "channel_id": details.get("channelId") or "",
+            "started_at": parse_started_at(live_details.get("startTimestamp") or ""),
+            "latency_s": latency_of(details),
+            "dvr": bool(details.get("isLiveDvrEnabled"))}
 
     if status.get("status") == "LOGIN_REQUIRED" and (
             "bot" in reason.lower() or "sign in" in reason.lower()):
@@ -361,6 +431,11 @@ class YouTubePlatform(BasePlatform):
         A refusal is asked again in the same visit before it is returned: the
         first request of a new visit is often refused and the next one served.
         `attempts` says how many requests it took."""
+        key = (channel or "").strip().lstrip("@").lower()
+        now = time.time()
+        hit = _page_cache.get(key)
+        if hit and now - hit[0] < (BLOCKED_TTL_S if hit[1].get("state") == "blocked" else PAGE_TTL_S):
+            return dict(hit[1])
         page: dict = {}
         for attempt in range(1, BLOCKED_RETRIES + 2):
             page = await self._read_once(channel)
@@ -368,10 +443,40 @@ class YouTubePlatform(BasePlatform):
             if page["state"] != "blocked":
                 if attempt > 1:
                     log.info("youtube_block_cleared", channel=channel, attempts=attempt)
-                return page
+                break
             if attempt <= BLOCKED_RETRIES:
                 await asyncio.sleep(BLOCKED_PAUSE_S)
+        if page.get("state") == "blocked":
+            last_blocked.update(at=time.time(), reason=str(page.get("reason") or ""))
+        # An unreadable page is not remembered: the next ask should look again.
+        if page.get("state") in ("live", "offline", "upcoming", "blocked"):
+            if len(_page_cache) >= _PAGE_CACHE_MAX:
+                for old_key, _ in sorted(_page_cache.items(), key=lambda kv: kv[1][0])[:50]:
+                    _page_cache.pop(old_key, None)
+            _page_cache[key] = (time.time(), dict(page))
         return page
+
+    async def handle_for(self, channel_id: str) -> str:
+        """The @handle of a channel id, lowercased and without the @. Empty
+        when the channel has none. Raises ValueError when there is no such
+        channel, YouTubeBlocked when the server is refused."""
+        session = await self._ensure_session()
+        url = f"https://www.youtube.com/channel/{channel_id}"
+        async with session.get(url, allow_redirects=True) as resp:
+            if resp.status == 404:
+                raise ValueError(f"YouTube channel '{channel_id}' not found")
+            if resp.status == 429:
+                raise YouTubeBlocked("YouTube rate-limited this server (429)")
+            resp.raise_for_status()
+            html = await resp.text()
+        m = (re.search(r'"canonicalBaseUrl"\s*:\s*"/@([^"/?]+)"', html)
+             or re.search(r'"vanityChannelUrl"\s*:\s*"https?://www\.youtube\.com/@([^"/?]+)"', html))
+        if not m:
+            return ""
+        try:
+            return normalize_channel(m.group(1))
+        except ValueError:
+            return ""
 
     async def get_stream_info(self, channel: str) -> StreamInfo:
         page = await self.read_live_page(channel)
@@ -392,6 +497,8 @@ class YouTubePlatform(BasePlatform):
             title=page.get("title", ""),
             game="",
             viewer_count=int(page.get("viewers") or 0),
+            started_at=float(page.get("started_at") or 0.0),
+            latency_s=float(page.get("latency_s") or LATENCY_S["NORMAL"]),
         )
 
     async def is_live(self, channel: str) -> bool:

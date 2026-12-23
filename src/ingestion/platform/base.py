@@ -42,6 +42,12 @@ class StreamInfo:
     # Kick only: the channel owner's user id, which is what Kick's chat
     # webhooks are subscribed by (src/chat/platform/kick_events.py).
     broadcaster_id: str = ""
+    # YouTube only (2026-12-23). A YouTube moment has no file: it is a second
+    # in the broadcast, shown in YouTube's own player. That second is counted
+    # from when the broadcast began, and viewers see the picture `latency_s`
+    # after it is sent, so chat reacts that much late.
+    started_at: float = 0.0
+    latency_s: float = 0.0
 
 
 class BasePlatform(ABC):
