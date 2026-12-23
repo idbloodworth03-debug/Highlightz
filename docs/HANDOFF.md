@@ -14054,6 +14054,35 @@ clip).
 Tests: `tests/test_youtube_moments.py`, `tests/test_youtube_live.py`,
 `tests/test_youtube_admin.py`.
 
+## OPEN: VOD scan clips that will not play (2026-12-23)
+
+Owner: "3 clips I got from a VOD scan are not playable at all". The clip
+window showed a dead `<video>` at 0:00 with Download, Edit and Post offered,
+so the dashboard believed the clip had a file. The one in the screenshot was
+a 60 s Highlight, which a scan keeps as the viewer's own Twitch clip, fetched
+by streamlink (`fetch._run`), not cut from the VOD.
+
+**Diagnosis only so far; nothing was changed.** Ruled out on a dev machine,
+with a real 60 s Twitch clip of the same channel downloaded the way streamlink
+does it: the file is H.264 + AAC with its index at the front, `GET
+/clips/{id}/file` answers 200 and 206 correctly, and the real dashboard plays
+it in the clip window (readyState 4, 60 s). So the files on prod differ, or
+are gone while the open tab still says `has_file`.
+
+**Next:** the owner runs `scripts/vod_clips_check.py` on prod (read-only: for
+each VOD scan clip of the last two days, is the file there and can a browser
+play it) and pastes the output with the journal lines for failed cuts,
+fetches, sweeps and trims. What to look at first, by what it prints:
+- FILE MISSING: something deleted the file after the card was sent (the size
+  cap's trim, or the orphan sweep 5 minutes after each restart), and no event
+  told the open tab. Fix there, and tell the tab.
+- NOT PLAYABLE, not H.264 or under a second: the cut or the fetch accepted a
+  file it should have refused (both accept anything over 0 bytes with exit
+  code 0). Check the file before it is kept, and on a re-scan do not treat an
+  unplayable file as the clip (`analyzer`: `_clip_files.exists(m["id"])`).
+- All "plays": the fault is in the browser or between it and the server, and
+  the next thing to read is nginx's log for `/clips/.../file`.
+
 ## One contact address: business@highlightz.app (2026-12-16)
 
 Owner (screenshot of ToS section 16): "change this and any other spot that
