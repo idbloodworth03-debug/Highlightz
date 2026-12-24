@@ -14123,6 +14123,63 @@ Tests: `tests/test_export_is_not_a_post.py`. Driven in a browser against the
 real app: an export made one POST (the save), the queue stayed empty, and
 the button added exactly one item.
 
+## Reach campaigns: the launch day on each card, and a read line for the owner (2026-12-24)
+
+Owner: "also make sure we updating the reach campaigns I see a lot on there
+that I dont see on mine that just came", then "can we also put the date it
+was put out at if possible also".
+
+**What was checked, and what was not.** The reader was run from a dev box
+that day, through the server's own code path (`reach.refresh`, httpx): all
+three lists answered, and every campaign on any of them was listed, the two
+launched the day before on top. So nothing in the code drops a new campaign.
+**What production's own server gets from the three pages has not been seen
+yet**, and that is the open question: the storefront and Content Rewards
+pages were only ever read from a dev box (Reach's own list and the storefront
+from production on 2026-12-08, Content Rewards never), and a site can serve
+one box and refuse another. If production reads Reach's own list alone, the
+newest campaigns are missing, because that list lags the other two by days.
+Do not change the reader on a guess: read the line below first.
+
+- **The read line.** Every read keeps how each list answered
+  (`reach.sources()`: campaigns from Reach's own list, the storefront and
+  Content Rewards, the time, and why a list was not read: "HTTP 403",
+  "ConnectTimeout", "not read"). `/campaigns/reach` sends it to admins only,
+  and the Marketplace shows them one small line under the Reach heading:
+  "Lists read 3 min ago: Reach's own 18 · storefront 26 · Content Rewards 23".
+  A 0 there is the answer. A change in those counts counts as a change, so
+  `reach_campaigns_changed` goes out and the line is live like the list.
+- **The check** (`scripts/reach_campaigns_check.py list`, read-only) now
+  starts with how each page answered that box (HTTP status, size, campaigns
+  found, and what a refusal said) and ends with the server's saved list:
+  how old, what its last read got from each list, and every campaign just
+  read that is NOT on it.
+- **If a list is refused on production:** do not send a browser's name to get
+  round it. Ask Reach for a feed, or find another public page that lists the
+  same campaigns, and say so to the owner.
+- **The launch day.** Each card reads "On Reach · Launched Dec 23"
+  (`reachDay`, the viewer's own date format, the year only when it is not
+  this one). The time is Content Rewards' launch time for the campaigns on
+  its list. The rest are dated from the campaign's own Content Rewards page,
+  whose description (JSON-LD) carries `datePublished`, the same moment
+  (`reach.published_at`): the page the storefront card links, or the one
+  Reach's own campaign page links (`reach.cr_link`, only when it links
+  exactly one). Read with the daily page read that already finds the channel
+  and the picture, one more page at most, and kept with it, so a campaign
+  that later leaves the dated list keeps its date. A campaign nothing dates
+  shows no date, never a made-up one. Pages are read BEFORE the sort now, so
+  a campaign dated from its page is ordered by that date.
+- **A wrong name on the newest campaign, fixed.** "$5,300 Kazlic Clipping
+  Campaign" was read as the amount "$5,300 K" and the name "azlic" (so the
+  card offered "Find azlic"). An amount's K or M now counts only when it is
+  written onto the number (`_AMOUNT`: "$15K" yes, "$5,300 Kazlic" no).
+- **Not touched:** the Clipt and Vyro sections, the ten-minute cadence, the
+  six-hour stale rule, the Watch and Find buttons.
+
+Tests: `tests/test_reach_launch_dates.py`. Seen in a browser against the
+real app with that day's real list: 31 cards, 28 dated, newest first, the
+read line for the admin only, nothing overflowing on a phone.
+
 ## One contact address: business@highlightz.app (2026-12-16)
 
 Owner (screenshot of ToS section 16): "change this and any other spot that

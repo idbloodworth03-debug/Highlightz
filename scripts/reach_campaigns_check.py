@@ -15,7 +15,10 @@ And which channel each live campaign's Watch button will add, and its picture:
     cd /opt/highlightz && venv/bin/python scripts/reach_campaigns_check.py channels
 
 And every live campaign the marketplace will list, newest first, with the
-lists each one is on (2026-12-21: Reach's own list lagged its newest):
+lists each one is on (2026-12-21: Reach's own list lagged its newest). Since
+2026-12-24 it starts with how each of the three pages answered THIS box
+(a site can serve one box and refuse another) and ends with what the running
+server last saved, and which campaigns that is missing:
 
     cd /opt/highlightz && venv/bin/python scripts/reach_campaigns_check.py list
 """
@@ -144,8 +147,13 @@ def channels() -> None:
         print(f"  {'':60}     picture: {r['image'][:110] or '(none)'}")
 
 
-def _merged(reach):
-    lists = {u: get(u)[2] for u in (reach.REACH_LIST, reach.STORE_LIST, reach.CR_LIST)}
+def _merged(reach, answers: dict | None = None):
+    lists = {}
+    for u in (reach.REACH_LIST, reach.STORE_LIST, reach.CR_LIST):
+        status, _headers, body = get(u)
+        lists[u] = body if status == 200 else ""
+        if answers is not None:
+            answers[u] = (status, len(body), "" if status == 200 else re.sub(r"\s+", " ", body[:120]))
     return reach.merge(reach.parse_reach(lists[reach.REACH_LIST]), reach.parse_store(lists[reach.STORE_LIST]),
                        reach.parse_cr(lists[reach.CR_LIST])), lists
 
@@ -158,10 +166,18 @@ def listing() -> None:
     from pathlib import Path
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     from src.campaigns import reach
-    rows, lists = _merged(reach)
+    answers: dict = {}
+    rows, lists = _merged(reach, answers)
     own, store, cr = (reach.parse_reach(lists[reach.REACH_LIST]), reach.parse_store(lists[reach.STORE_LIST]),
                       reach.parse_cr(lists[reach.CR_LIST]))
-    print(f"Reach's own list: {len(own)}   storefront: {len(store)}   Content Rewards: {len(cr)}")
+    print("== how each page answered this box")
+    for label, u, n in (("Reach's own list", reach.REACH_LIST, len(own)), ("storefront", reach.STORE_LIST, len(store)),
+                        ("Content Rewards", reach.CR_LIST, len(cr))):
+        status, size, body = answers[u]
+        verdict = "ok" if n else ("REFUSED OR DOWN" if status != 200 else "READ, BUT NO CAMPAIGNS FOUND IN IT")
+        print(f"  {label:17} HTTP {status or 'none'}  {size:>7} bytes  {n:>3} campaigns  {verdict}")
+        if status != 200 and body:
+            print(f"  {'':17} it said: {body}")
     now = time.time()
     rows = reach.newest_first(rows, {}, now, now)
     print(f"== the marketplace will list {len(rows)}, newest first")
@@ -173,6 +189,35 @@ def listing() -> None:
         when = time.strftime("%b %d", time.gmtime(r["launched"])) if r.get("launched") else "      "
         print(f"  {when}  {on:3}  {r['title'][:64]}")
     print("  (R = Reach's own list, S = its storefront, C = Content Rewards)")
+    _saved(reach, rows, now)
+
+
+def _saved(reach, rows: list, now: float) -> None:
+    """What the running server last saved, against what was just read."""
+    try:
+        saved = json.loads(reach._FILE.read_text())
+    except (OSError, ValueError):
+        print(f"== the server has saved no list yet ({reach._FILE})")
+        return
+    have = saved.get("rows") or []
+    at = float(saved.get("checked_at") or 0)
+    ago = f"{int((now - at) / 60)} min ago" if at else "never"
+    print(f"== the server's saved list: {len(have)} campaigns, last good read {ago}")
+    src = saved.get("sources") or {}
+    if src:
+        notes = src.get("notes") or {}
+        print("   its last read: " + ", ".join(
+            f"{label} {src.get(k, 0)}" + (f" ({notes[k]})" if notes.get(k) else "")
+            for k, label in (("reach", "Reach's own"), ("store", "storefront"), ("cr", "Content Rewards"))))
+    missing = [r for r in rows if not any(reach.same_campaign(r, h) for h in have)]
+    if not rows:
+        print("   nothing was read just now, so there is nothing to compare it with")
+    elif missing:
+        print(f"   NOT ON THE MARKETPLACE: {len(missing)} campaigns read just now")
+        for r in missing:
+            print(f"     {r['title'][:70]}")
+    else:
+        print("   every campaign read just now is on it")
 
 
 if __name__ == "__main__":

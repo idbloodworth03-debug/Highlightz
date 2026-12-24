@@ -107,8 +107,12 @@ def test_a_read_saves_the_list_and_says_whether_it_changed():
 
 def test_a_broken_read_keeps_the_last_good_list_and_a_stale_one_is_not_shown():
     asyncio.run(reach.refresh(_fetch(REACH_PAGE, STORE_PAGE)))
+    # It says "changed" once, for the admin's line of what each list read
+    # (2026-12-24), and not again while it stays broken.
+    assert asyncio.run(reach.refresh(_fetch("", "<html>changed</html>"))) is True
     assert asyncio.run(reach.refresh(_fetch("", "<html>changed</html>"))) is False
     assert len(reach.rows()["rows"]) == 2, "a changed page emptied a working list"
+    assert reach.sources()["reach"] == 0 and reach.sources()["notes"]["reach"] == "not read"
     later = reach._state["checked_at"] + reach.STALE_S + 1
     assert reach.rows(now=later) == {"rows": [], "checked_at": 0}, "an old list could advertise ended campaigns"
 

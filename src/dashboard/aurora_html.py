@@ -948,6 +948,7 @@ body.hz-player .rd-sugbadge{animation:none;box-shadow:0 3px 14px -3px rgba(184,1
 .rch-watching:hover{text-decoration:underline}
 .rch-watching:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:4px}
 .rch-on{font-size:12px;font-weight:700;color:var(--fg-3);letter-spacing:.04em}
+.rch-day{color:var(--fg-2);letter-spacing:0}
 .rch-img{text-decoration:none}
 .rch-img .cmp-status.live{background:rgba(10,8,14,.78)}
 .rch-go{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;color:var(--acc);text-decoration:none}
@@ -13923,6 +13924,26 @@ function reachAgo(ts) {
   const m = Math.max(0, Math.round((Date.now() / 1000 - ts) / 60));
   return m < 2 ? 'just now' : m < 60 ? m + ' min ago' : Math.round(m / 60) + ' h ago';
 }
+// THE DAY IT WENT OUT (owner, 2026-12-24: "can we also put the date it was put
+// out at if possible"). Reach's launch time for the campaign, from its list on
+// Content Rewards or the campaign's own page (reach.published_at); a campaign
+// neither dates shows none. The year only when it is not this one.
+function reachDay(ts) {
+  const d = new Date(ts * 1000);
+  const o = d.getFullYear() === new Date().getFullYear() ? {month: 'short', day: 'numeric'}
+    : {month: 'short', day: 'numeric', year: 'numeric'};
+  return d.toLocaleDateString(undefined, o);
+}
+// FOR THE OWNER: how each of Reach's three lists last read from the server
+// (admins only; /campaigns/reach sends `sources` to nobody else). A list at 0
+// is why new campaigns are missing, and it says so here instead of in a log.
+function reachSources(s) {
+  if (!s || !s.at) return '';
+  const notes = s.notes || {};
+  const one = (k, label) => label + ' ' + (s[k] || 0) + (notes[k] ? ' (' + notes[k] + ')' : '');
+  return 'Lists read ' + reachAgo(s.at) + ': ' + one('reach', "Reach's own") + ' · ' + one('store', 'storefront')
+    + ' · ' + one('cr', 'Content Rewards');
+}
 // THE STREAMER, ONE PRESS AWAY (owner, 2026-12-08: "add a button under them for
 // people to queue up the correct streamer connected to the campaign"). The
 // channels come from the campaign's own page on Reach (reach.channels_in), so
@@ -13955,6 +13976,7 @@ function ReachCampaigns({ data, watching, onWatch, onFind }) {
           big I need it to be a small disclaimer ... just say something like make
           sure to check the rules when posting to these. dont highlight it". */}
       <p className="rch-note">Make sure to check each campaign's rules on Reach before you post to it.</p>
+      {reachSources(data.sources) && <p className="rch-note">{reachSources(data.sources)}</p>}
       <div className="cmp-grid">
         {rows.map(r => (
           <div key={r.url} className="cmp-card rch-card">
@@ -13967,7 +13989,7 @@ function ReachCampaigns({ data, watching, onWatch, onFind }) {
               <span className="cmp-status live">Live</span>
             </a>
             <div className="cmp-body">
-              <span className="rch-on">On Reach</span>
+              <span className="rch-on">On Reach{r.launched ? <span className="rch-day"> · Launched {reachDay(r.launched)}</span> : null}</span>
               <a className="cmp-title rch-title" href={r.url} target="_blank" rel="noopener noreferrer">{r.title}</a>
               <div className="cmp-meta">
                 <span className="cmp-pool">{campMoney(r.budget)}</span>

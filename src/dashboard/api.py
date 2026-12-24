@@ -11977,8 +11977,14 @@ async def list_campaigns(request: Request):
 @app.get("/campaigns/reach")
 async def reach_campaigns(request: Request):
     from src.campaigns import reach
-    _campaign_viewer(request)
-    return reach.rows()
+    _uid, admin = _campaign_viewer(request)
+    out = reach.rows()
+    if admin:
+        # How each of Reach's three lists last read from THIS server (owner,
+        # 2026-12-24: "make sure we updating the reach campaigns"): a list
+        # that reads 0 is why new campaigns are missing. Admins only.
+        out["sources"] = reach.sources()
+    return out
 
 
 async def reach_campaigns_task() -> None:
