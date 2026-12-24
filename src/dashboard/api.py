@@ -18342,13 +18342,13 @@ def _faq() -> str:
          "press, reframes it for vertical with five templates, adds a title, transitions and a sound "
          "on the cut, and exports it frame by frame at up to 1080×1920, in your browser, "
          "with nothing waiting on a render queue. "
-         + ("The Scheduler holds every clip you export with one caption, checked against "
-            "the platform's limits first, and you post it to TikTok with one press, on "
+         + ("The Scheduler holds the clips you send it, each with one caption checked against "
+            "the platform's limits first, and you post each one to TikTok with one press, on "
             "TikTok's own posting screen. Autopilot, also Pro, does the editing for you: "
             "switch it on and every clip you approve is reframed for vertical and queued "
             "in the Scheduler by itself. " + _rel_held_sentence()
             if settings.uploads_enabled and not _rel_auto() else
-            "The Scheduler takes every clip you export and posts it to the "
+            "The Scheduler takes any clip you send it and posts it to the "
             + _rel_accounts() + " you connect" + (" as a Short" if _rel_only_youtube() else "")
             + ", at the time you pick, with one caption "
             "checked against the platform's limits first"
@@ -18359,7 +18359,7 @@ def _faq() -> str:
             "to " + _rel_auto_names() + " by itself. "
             + _rel_held_sentence() + _rel_youtube_sentence()
             if _rel_mixed() else
-            "The Scheduler takes every clip you export and "
+            "The Scheduler takes any clip you send it and "
             "posts it to the YouTube and Instagram accounts you connect, at the time you pick, "
             "with one caption checked against each platform's limits first; TikTok you post with one "
             "press, on TikTok's own posting screen. " + _rel_youtube_sentence())

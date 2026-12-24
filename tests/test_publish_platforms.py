@@ -156,4 +156,5 @@ def test_the_javascript_checks_format_too():
 
 
 def test_the_editor_sends_the_container_it_actually_produced():
-    assert "fmt: ext" in SRC, "export never tells the queue what format it made"
+    # Sent with Add to Scheduler, from what the export produced (2026-12-24).
+    assert "fmt: outFile.ext" in SRC, "the queue is never told what format the export made"

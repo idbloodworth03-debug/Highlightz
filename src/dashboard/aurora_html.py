@@ -6459,7 +6459,7 @@ const errText=e=>{
 // How long the platform-switch sweep runs. Mirrors the .plat-wipe animation
 // duration in the stylesheet; the screen swaps at the halfway point.
 const PLAT_SWEEP_MS=800;
-const HEAD={streams:['Live Streams','Add channels and watch them score in real time'],review:['Clip Review','Approve or reject the highlights the bot caught'],library:['Clip Library','Every clip you have approved, and every edit'],vod:['VOD Scanner','Find highlight moments in finished streams'],uploads:['Editor','Edit clips for vertical, or let Autopilot do it for every clip you accept'],schedule:['Scheduler','Everything you have exported, posted for you at the time you set'],marketplace:['Marketplace','Campaigns to clip for prizes and pay, or one to fund for your stream'],training:['Training Studio','Blind-score clips to calibrate the formula'],landing:['Landing Page','Curate the example clips visitors see'],tutorial:['Tutorial','How every screen works, start to finish'],settings:['Settings','Your channels, defaults, plan and connected accounts'],feedback:['Feedback','Questions, bugs & suggestions']};
+const HEAD={streams:['Live Streams','Add channels and watch them score in real time'],review:['Clip Review','Approve or reject the highlights the bot caught'],library:['Clip Library','Every clip you have approved, and every edit'],vod:['VOD Scanner','Find highlight moments in finished streams'],uploads:['Editor','Edit clips for vertical, or let Autopilot do it for every clip you accept'],schedule:['Scheduler','Your clips, posted for you at the time you set'],marketplace:['Marketplace','Campaigns to clip for prizes and pay, or one to fund for your stream'],training:['Training Studio','Blind-score clips to calibrate the formula'],landing:['Landing Page','Curate the example clips visitors see'],tutorial:['Tutorial','How every screen works, start to finish'],settings:['Settings','Your channels, defaults, plan and connected accounts'],feedback:['Feedback','Questions, bugs & suggestions']};
 
 function TrainingScreen() {
   // Blind scoring studio: the queue endpoint strips every bot judgment
@@ -9052,6 +9052,12 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
   // phone, into the real app, with no OAuth and no platform app-review. Dropping
   // the blob after download would force a re-export to share.
   const [outFile, setOutFile] = useState(null);  // {blob, ext, name}
+  // AN EXPORT IS NOT A POST (owner, 2026-12-24: "dont make it auto upload to
+  // the scheduler when you download a clip"). Export used to add every render
+  // to the Scheduler's queue by itself, so downloading a clip to keep left an
+  // item waiting there that nobody had asked for. Now it is a button, pressed
+  // or not: '' not asked, 'adding', 'added'.
+  const [sched, setSched] = useState('');
 
   // Auto Edit: the server's job for this upload. FULLY AUTOMATIC (owner,
   // 2026-09-28) — there is no hook to choose; the template comes from
@@ -9880,6 +9886,26 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
     else download(outFile.blob, outFile.ext);
   };
 
+  // Add to Scheduler: the one way an export reaches the queue. The render is
+  // already on the server (outFile.id), so this sends its id and what it is.
+  // The server announces schedule_added, which is what puts it in the queue
+  // of every open tab; nothing is added to local state here.
+  const addToScheduler = async () => {
+    if (!outFile || !outFile.id || sched) return;
+    setSched('adding'); setErr('');
+    try {
+      const r = await fetch('/publish/schedule', { method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ upload_id: outFile.id, caption: '', platforms: [], due_at: 0,
+                               duration_s: outFile.secs, ratio: outFile.ratio, fmt: outFile.ext }) });
+      if (!r.ok) throw new Error((await r.json().catch(()=>({}))).detail || 'the server refused it');
+      setSched('added');
+    } catch (e) {
+      setSched('');
+      setErr('Could not add it to your Scheduler' + (e && e.message ? ' (' + e.message + ')' : '') + '.');
+    }
+  };
+
   // Every wait in the export is time-boxed. The first version awaited a
   // 'seeked' that never came and an AudioContext.resume() that could stall,
   // and an export that hangs at 0% with a Cancel button is the worst outcome
@@ -10053,7 +10079,8 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
       if (!blob.size) throw new Error('Export produced an empty file.');
       const name = (clip.filename || 'clip').replace(RE_EXT, '')
                    + '-' + ratio.replace(':', 'x') + '.' + ext;
-      setOutFile({ blob, ext, name });
+      setOutFile({ blob, ext, name, ratio, secs: editSecs });
+      setSched('');
       rememberStyle();
       // NOT ON AN iPHONE. A blob download clicked by script is unreliable
       // there: depending on the browser it is dropped, asks first, or takes
@@ -10064,15 +10091,12 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
       if (!IS_IOS) download(blob, ext);
       setPct(100);
       // The render goes to the server as well as to the downloads folder. Not
-      // for our benefit — it is what lets the Scheduler tab, and the user's
-      // PHONE, share the edited clip. A blob living in one tab's memory is
-      // unreachable from the device that has the TikTok app on it.
-      // schedulerOn follows the plan (Pro, or admin) — the same gate as the
-      // Scheduler tab itself. For anyone else the render is saved to their
-      // Clip Editor library and the wording says that: "added to your
-      // Scheduler" with no Scheduler tab would be a promise about a screen
-      // they cannot see.
-      const where = schedulerOn ? 'Scheduler' : 'Clip Editor library';
+      // for our benefit — it is what lets the user's PHONE get the edited
+      // clip, and what Add to Scheduler below sends on. A blob living in one
+      // tab's memory is unreachable from the device that has the TikTok app
+      // on it. It is saved to the Editor library and NOWHERE ELSE: nothing is
+      // added to the Scheduler unless Add to Scheduler is pressed.
+      const where = 'Editor library';
       setDone('Exported. Saving to your ' + where + '…');
       try {
         const fd = new FormData();
@@ -10083,14 +10107,7 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
         // The server's copy is Save video's fallback on a phone whose share
         // sheet cannot take a file.
         setOutFile(f => (f && f.blob === blob) ? { ...f, id: saved.id } : f);
-        if (schedulerOn) {
-          await fetch('/publish/schedule', { method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ upload_id: saved.id, caption: '', platforms: [],
-                                   due_at: 0, duration_s: editSecs, ratio, fmt: ext }) });
-        }
-        setDone((schedulerOn ? 'Exported and added to your Scheduler.'
-                             : 'Exported and saved to your Editor library.')
+        setDone('Exported and saved to your Editor library.'
                 + (IS_IOS ? ' Tap Save video to keep it on this phone.' : ''));
       } catch (e) {
         // The user still HAS the file: in their downloads, or on an iPhone
@@ -10589,11 +10606,16 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
             {IS_IOS
               ? <button className="rd-btn sm grad" onClick={saveToPhone}><Icon name="download" size={13}/>&nbsp;Save video</button>
               : <button className="rd-btn sm" onClick={()=>download(outFile.blob, outFile.ext)}>Download again</button>}
-            {/* The render is in the Scheduler now — that is where posting
-                lives, so the editor stays about editing. */}
-            {schedulerOn && onOpenScheduler
-              ? <button className="rd-btn sm" onClick={() => { onClose(); onOpenScheduler(); }}>Post it from the Scheduler</button>
-              : <span className="ed-note">Caption it and post from the <b>Scheduler</b> tab.</span>}
+            {/* Posting lives in the Scheduler, and an export goes there only
+                when this is pressed. Until the save to the server has
+                finished there is nothing to send, so it waits. */}
+            {schedulerOn && (sched === 'added'
+              ? (onOpenScheduler
+                  ? <button className="rd-btn sm" onClick={() => { onClose(); onOpenScheduler(); }}>In your Scheduler. Open it</button>
+                  : <span className="ed-note">Added to your Scheduler.</span>)
+              : <button className="rd-btn sm" disabled={!outFile.id || sched === 'adding'} onClick={addToScheduler}
+                  title={!outFile.id ? 'Still saving the video' : 'Put this video in your Scheduler to caption and post'}>
+                  {sched === 'adding' ? 'Adding…' : 'Add to Scheduler'}</button>)}
           </div>}
           </>}
         </div>
@@ -11334,8 +11356,8 @@ function SlotPicker({ at, items, onPick, onClose }) {
         </div>
         {items.length === 0
           ? <div className="wk-pick-empty">
-              Nothing waiting to be scheduled. Export a clip in the Clip Editor and it
-              lands here, ready to drop on a time.
+              Nothing waiting to be scheduled. Press Add a clip, or Add to Scheduler
+              after exporting in the Editor, and it lands here, ready to drop on a time.
             </div>
           : <div className="wk-pick-list">
               {items.map(it=>(
@@ -12114,7 +12136,7 @@ function ScheduleScreen({ me, queue = [], clips = {}, platforms = [], connection
       {/* First run only: the three steps say where clips come from and what
           to do with them. Once there is a clip the calendar says it. */}
       {items.length === 0 && <div className="rd-how">
-        {[['download','1','Export a clip','Anything you export in the Editor lands here.'],
+        {[['plus','1','Add a clip','Press Add a clip here, or Add to Scheduler after exporting in the Editor.'],
           ['chat','2','Write it once','One caption, reused for every platform. We check it fits before it goes out.'],
           ['clock','3','Post it','Click a half hour in the week, or drag a clip onto one. Connected ' + autoPosting(connections).and + ' accounts are posted to for you; TikTok and the rest get a reminder and one-tap share.']
         ].map(([icon,n,title,body])=>(

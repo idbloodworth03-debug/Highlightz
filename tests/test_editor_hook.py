@@ -203,5 +203,9 @@ def test_both_exporters_render_the_pieces():
         "the seek between pieces would be recorded"
     run = ed[ed.index("const runExport = async () => {"):ed.index("const clipSecs = Math.max(0, outPt - inPt);")]
     assert "v, c, paint: paintAt, segs, outW" in run
-    assert "duration_s: editSecs" in run, "the Scheduler would get the cut's length, not the video's"
+    # The length is kept with the export and sent when Add to Scheduler is
+    # pressed (2026-12-24: an export no longer adds itself to the Scheduler).
+    assert "setOutFile({ blob, ext, name, ratio, secs: editSecs });" in run, \
+        "the Scheduler would get the cut's length, not the video's"
+    assert "duration_s: outFile.secs" in ed
     assert "Export · {shape[2]} {ratio} · {editSecs.toFixed(1)}s" in ed

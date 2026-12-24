@@ -14093,6 +14093,36 @@ keeps its video longest, and a bigger disk is what lengthens it for the rest.
 
 Tests: `tests/test_cleared_videos.py`.
 
+## An export is not a post: nothing is added to the Scheduler by itself (2026-12-24)
+
+Owner: "dont make it auto upload to the scheduler when you download a clip".
+
+The Editor's Export downloaded the video, saved the render to the Editor
+library, and (for accounts with the Scheduler) also added it to the
+Scheduler's queue by itself. So downloading a clip to keep left an item
+waiting to be posted that nobody had asked for.
+
+- **Export now downloads and saves to the Editor library, and that is all**
+  (`runExport` in `aurora_html.py`; the save stays because the phone's Save
+  video and the button below both need the server's copy).
+- **Add to Scheduler is a button** in the row under Export, beside Download
+  again (`addToScheduler`): it sends the saved render with the ratio and
+  length it was exported at, waits for the save before it can be pressed,
+  and then reads "In your Scheduler. Open it". The server's `schedule_added`
+  is what puts it in every open tab's queue, as before.
+- **Wording that said exports arrive by themselves is gone:** the Scheduler's
+  first-run step and its empty picker (now "Press Add a clip, or Add to
+  Scheduler after exporting"), its header, and three public sentences in
+  `api.py` ("The Scheduler takes any clip you send it", not "every clip you
+  export").
+- **Not changed:** Autopilot, which is the feature whose job is to queue
+  clips by itself when switched on, and the Scheduler's own Add a clip and
+  Post a clip now.
+
+Tests: `tests/test_export_is_not_a_post.py`. Driven in a browser against the
+real app: an export made one POST (the save), the queue stayed empty, and
+the button added exactly one item.
+
 ## One contact address: business@highlightz.app (2026-12-16)
 
 Owner (screenshot of ToS section 16): "change this and any other spot that

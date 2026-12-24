@@ -274,14 +274,16 @@ def test_the_editor_tab_explains_the_flow_before_asking_for_a_file():
 
 
 def test_the_scheduler_tab_explains_itself_the_same_way():
-    """It is a new tab with clips already in it that the user did not put
-    there. Without the strip, "why is this here and what do I do" has no
-    answer on screen."""
+    """An empty Scheduler has to say how a clip gets into it and what to do
+    with one. Since 2026-12-24 a clip is there only because the user added it
+    (an export no longer adds itself: tests/test_export_is_not_a_post.py), so
+    the first step is "Add a clip", and it names both ways in."""
     steps = _how_steps("ScheduleScreen")
     assert [n for n, _ in steps] == ["1", "2", "3"], f"steps not 1-2-3: {steps}"
     titles = " ".join(t.lower() for _, t in steps)
-    assert "export" in titles, "never says where these clips come from"
+    assert "add a clip" in titles, "never says where these clips come from"
     assert "post" in titles, "never says what to do with them"
+    assert "Press Add a clip here, or Add to Scheduler after exporting in the Editor." in SRC
 
 
 def test_the_twitch_list_says_why_those_clips_cannot_be_edited():

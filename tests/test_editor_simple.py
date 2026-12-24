@@ -163,7 +163,7 @@ def test_the_app_buttons_overlay_is_never_exported():
 
 
 def test_the_last_style_comes_back_but_not_auto_edit():
-    assert "rememberStyle();" in ED[ED.index("setOutFile({ blob, ext, name });"):][:200]
+    assert "rememberStyle();" in ED[ED.index("setOutFile({ blob, ext, name, ratio, secs: editSecs });"):][:200]
     load = ED[ED.index("JSON.parse(localStorage.getItem(ED_STYLE_KEY)"):][:400]
     assert "saved.tpl === 'auto'" in load and "ED_STYLE_KEYS.forEach" in load
     keys = re.search(r"const ED_STYLE_KEYS = \[(.*?)\];", SRC, re.S).group(1)
