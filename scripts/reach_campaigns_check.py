@@ -21,6 +21,13 @@ lists each one is on (2026-12-21: Reach's own list lagged its newest). Since
 server last saved, and which campaigns that is missing:
 
     cd /opt/highlightz && venv/bin/python scripts/reach_campaigns_check.py list
+
+And how the server's own reads went over the last days, from its log: how
+many campaigns each read listed, the reads that listed fewer, and every page
+that was refused or timed out (2026-12-25: the pages answered that box and
+the saved list was whole, so the question became whether it had dipped):
+
+    cd /opt/highlightz && venv/bin/python scripts/reach_campaigns_check.py history
 """
 
 from __future__ import annotations
@@ -220,12 +227,94 @@ def _saved(reach, rows: list, now: float) -> None:
         print("   every campaign read just now is on it")
 
 
+HISTORY_DAYS = 6
+_LIST_NAMES = (("reachclipping.com/campaigns", "Reach's own list"), ("whop.site/campaigns", "storefront"),
+               ("contentrewards.com/c/reach", "Content Rewards list"))
+
+
+def _journal() -> list[str]:
+    """The server's log lines about Reach reads, oldest first."""
+    import subprocess
+    try:
+        out = subprocess.run(["journalctl", "-u", "highlightz", "--since", f"{HISTORY_DAYS} days ago",
+                              "--no-pager", "-o", "short-iso"], capture_output=True, text=True, timeout=120).stdout
+    except (OSError, subprocess.SubprocessError) as e:
+        print(f"(could not read the log: {type(e).__name__}: {e})")
+        return []
+    return [ln for ln in out.splitlines() if "reach_campaigns_" in ln]
+
+
+def history(lines: list[str] | None = None) -> None:
+    """Every read the server logged: per day, how many, how many campaigns
+    they listed, the short ones, and the pages that failed. Reads only."""
+    lines = _journal() if lines is None else lines
+    days: dict = {}
+    short: list = []
+    for ln in lines:
+        i = ln.find("{")
+        if i < 0:
+            continue
+        try:
+            d = json.loads(ln[i:])
+        except ValueError:
+            continue
+        when = ln.split(" ", 1)[0]
+        day = days.setdefault(when[:10], {"reads": [], "empty": 0, "fails": {}, "errors": 0})
+        ev = d.get("event")
+        if ev == "reach_campaigns_read":
+            day["reads"].append((when, int(d.get("count") or 0), d.get("from_cr"), d.get("from_store"), d.get("from_reach")))
+        elif ev == "reach_campaigns_empty":
+            day["empty"] += 1
+        elif ev == "reach_campaigns_error":
+            day["errors"] += 1
+        elif ev == "reach_campaigns_fetch":
+            url = str(d.get("url") or "")
+            name = next((n for part, n in _LIST_NAMES if part in url), "a campaign's page")
+            why = f"HTTP {d['status']}" if d.get("status") else str(d.get("error") or "?")
+            key = (name, why)
+            day["fails"][key] = day["fails"].get(key, 0) + 1
+    if not days:
+        print(f"== no Reach reads in the server's log for the last {HISTORY_DAYS} days")
+        return
+    print(f"== the server's Reach reads, last {HISTORY_DAYS} days (one read every 10 minutes is 144 a day)")
+    total = bad = 0
+    for name in sorted(days):
+        day = days[name]
+        counts = sorted(c for _w, c, *_ in day["reads"])
+        usual = counts[len(counts) // 2] if counts else 0
+        # Short: a read that listed clearly fewer than that day's usual, or
+        # one that got nothing from Content Rewards, where the newest are.
+        low = [r for r in day["reads"] if r[1] < usual - 3 or r[2] == 0]
+        total += len(day["reads"]) + day["empty"]
+        bad += len(low) + day["empty"]
+        short += low
+        span = f"{counts[0]} to {counts[-1]}" if counts and counts[0] != counts[-1] else (str(usual) if counts else "none")
+        print(f"  {name}  reads: {len(day['reads']):>3}   campaigns listed: {span:9}  short reads: {len(low):>3}"
+              f"   reads with every page down: {day['empty']}" + (f"   crashes: {day['errors']}" if day["errors"] else ""))
+        for (who, why), n in sorted(day["fails"].items(), key=lambda kv: -kv[1]):
+            print(f"  {'':10}  not read {n:>3} times: {who} ({why})")
+    if short:
+        print(f"== the last short reads (of {len(short)})")
+        for when, count, cr, store, own in short[-8:]:
+            parts = [f"Content Rewards {cr}"] if cr is not None else []
+            parts += [f"storefront {store}"] if store is not None else []
+            parts += [f"Reach's own {own}"] if own is not None else []
+            print(f"  {when[:16].replace('T', ' ')}  listed {count}" + (f"  ({', '.join(parts)})" if parts else ""))
+    if bad:
+        print(f"RESULT: {bad} of {total} reads listed fewer campaigns than usual. For the ten minutes after each,")
+        print("        the marketplace showed fewer, the newest ones first to go.")
+    else:
+        print(f"RESULT: all {total} reads listed the full set. The server has been keeping up.")
+
+
 if __name__ == "__main__":
     import sys
     if sys.argv[1:] == ["channels"]:
         channels()
     elif sys.argv[1:] == ["list"]:
         listing()
+    elif sys.argv[1:] == ["history"]:
+        history()
     else:
         for u in PAGES:
             show(u)

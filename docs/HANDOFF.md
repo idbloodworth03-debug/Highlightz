@@ -14154,6 +14154,23 @@ Do not change the reader on a guess: read the line below first.
   found, and what a refusal said) and ends with the server's saved list:
   how old, what its last read got from each list, and every campaign just
   read that is NOT on it.
+- **Production, 2026-12-25 (the owner ran the check):** all three pages
+  answered the server, every campaign read was on its saved list, and the
+  list was the same one a dev box gets. So production is NOT being refused,
+  and the reader was whole at that moment. Still unexplained: what the owner
+  saw missing. Two things left to look at before changing anything: whether
+  some earlier reads were short (`scripts/reach_campaigns_check.py history`
+  reads the server's log for the last six days: reads per day, the campaigns
+  each listed, the short ones, every page that failed), and the name of a
+  campaign the owner sees on Reach that is not on the marketplace. Also
+  looked at that day, from a dev box: Reach's home page, its storefront's
+  home page and its other Content Rewards page link more campaigns than the
+  three lists, but every one of those not on the marketplace is paused,
+  ended or gone, so no live campaign Reach lists in public is missing. Known and
+  not yet changed: when ONE list page fails on a read, its campaigns drop
+  out until the next good read ten minutes later, while all three failing
+  keeps the whole list. If the history shows short reads, hold a failed
+  list's last campaigns over (bounded by `STALE_S`) instead.
 - **If a list is refused on production:** do not send a browser's name to get
   round it. Ask Reach for a feed, or find another public page that lists the
   same campaigns, and say so to the owner.

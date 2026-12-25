@@ -309,3 +309,51 @@ def test_the_check_says_how_each_page_answered_and_what_the_server_is_missing(mo
     assert "storefront 0 (not read)" in out
     assert "NOT ON THE MARKETPLACE: 2 campaigns read just now" in out
     assert "$5,300 Kazlic Clipping Campaign" in out.split("NOT ON THE MARKETPLACE")[1]
+
+
+# ── how the server's reads went, from its log ────────────────────────────────
+
+def _check():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("reach_check_h", Path("scripts/reach_campaigns_check.py"))
+    check = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(check)
+    return check
+
+
+def _line(when, **fields):
+    return f"{when}+0000 box highlightz[812]: " + json.dumps({**fields, "level": "info", "timestamp": when})
+
+
+def test_the_history_counts_the_short_reads_and_names_the_page_that_failed(capsys):
+    lines = [_line(f"2026-12-23T10:{m:02d}:00", event="reach_campaigns_read", count=31, from_cr=23, with_channel=11)
+             for m in (0, 10, 20, 30)]
+    lines += [
+        _line("2026-12-23T10:40:00", event="reach_campaigns_fetch", url="https://contentrewards.com/c/reach", status=403),
+        _line("2026-12-23T10:40:01", event="reach_campaigns_fetch",
+              url="https://reachclipping.whop.site/campaigns", error="ReadTimeout"),
+        _line("2026-12-23T10:40:02", event="reach_campaigns_read", count=18, from_cr=0, with_channel=9),
+        _line("2026-12-23T10:50:00", event="reach_campaigns_read", count=31, from_cr=23, with_channel=11),
+        "2026-12-23T10:51:00+0000 box highlightz[812]: not json reach_campaigns_ at all",
+    ]
+    _check().history(lines)
+    out = capsys.readouterr().out
+    assert "2026-12-23  reads:   6   campaigns listed: 18 to 31" in out and "short reads:   1" in out
+    assert "not read   1 times: Content Rewards list (HTTP 403)" in out
+    assert "not read   1 times: storefront (ReadTimeout)" in out
+    assert "2026-12-23 10:40  listed 18  (Content Rewards 0)" in out
+    assert "RESULT: 1 of 6 reads listed fewer campaigns than usual." in out
+
+
+def test_a_clean_history_says_the_server_kept_up(capsys):
+    lines = [_line(f"2026-12-24T09:{m:02d}:00", event="reach_campaigns_read", count=30 + (m > 20), from_cr=23,
+                   from_store=26, from_reach=18) for m in (0, 10, 20, 30, 40)]
+    _check().history(lines)
+    out = capsys.readouterr().out
+    assert "short reads:   0" in out, "a new campaign arriving was counted as a short read"
+    assert "RESULT: all 5 reads listed the full set. The server has been keeping up." in out
+
+
+def test_no_log_lines_is_said_plainly(capsys):
+    _check().history([])
+    assert "no Reach reads in the server's log" in capsys.readouterr().out
