@@ -122,7 +122,8 @@ def _our_plans() -> tuple[Plan, ...]:
         Plan(free["label"], (_price_text(_entry_key(), "short") if _closed() else f"${free['price']}"),
              f"{chans(free)}, {free['max_pending']}-clip queue, "
              f"{free['max_suggested']} Highlight clips, {keeps(free)}. "
-             + ("No time limit." if _closed() else "No card, " + _wh.public_words("long") + ".")),
+             + (((str(free["vod_scans_month"]) + " VOD scans a month. ") if free.get("vod_scans_month") else "")
+                + "No time limit." if _closed() else "No card, " + _wh.public_words("long") + ".")),
         Plan("Pro", _price_text("pro", "short"),
              _down_from("pro") +
              f"{chans(pro)}, {pro['max_pending']}-clip queue, {keeps(pro)}, "

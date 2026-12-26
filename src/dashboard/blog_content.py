@@ -463,6 +463,12 @@ def _entry_price(style: str = "words") -> str:
     return price_text(ENTRY_PLAN, style)
 
 
+def _entry_vod_scans() -> int:
+    """Basic's VOD scans a month (0 while Free is the smallest plan)."""
+    from src.billing.plans import ENTRY_PLAN, PLAN_LIMITS, vod_scans_month
+    return vod_scans_month(PLAN_LIMITS[ENTRY_PLAN]) if _closed() else 0
+
+
 def _limit(plan: str) -> int:
     from src.billing.plans import ENTRY_PLAN, PLAN_LIMITS
     if plan == "free" and _closed():

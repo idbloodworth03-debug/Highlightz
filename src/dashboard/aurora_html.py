@@ -6947,7 +6947,7 @@ function AccountScreen({ me, connections = [], accountsOn = false, embedded = fa
               {/* The admin cap is a large sentinel, not a real number, so it is
                   named rather than printed — "1000000000 pending clips" reads
                   as a bug, which is how anyone seeing it would report it. */}
-              <div className="fd">{me.plan_limits ? `${me.plan_limits.max_streams} monitored stream${me.plan_limits.max_streams===1?'':'s'} · ${me.plan_limits.max_pending >= 1000000000 ? 'unlimited' : me.plan_limits.max_pending} pending clips · ${me.plan_limits.max_library_week >= 1000000000 ? 'unlimited clips kept' : me.plan_limits.max_library_week + ' clips kept a week'} · VOD scanner ${me.plan_limits.vod?'included':'not included'}${me.plan_limits.priority ? ' · front of the line when the server is busy' : ''}${me.plan_limits.keep_files ? ` · clip videos kept ${me.plan_limits.keep_days || 30} days` : ''}${me.plan_limits.no_campaign_fee ? ' · no fee on campaigns you run' : ''}` : ''}</div>
+              <div className="fd">{me.plan_limits ? `${me.plan_limits.max_streams} monitored stream${me.plan_limits.max_streams===1?'':'s'} · ${me.plan_limits.max_pending >= 1000000000 ? 'unlimited' : me.plan_limits.max_pending} pending clips · ${me.plan_limits.max_library_week >= 1000000000 ? 'unlimited clips kept' : me.plan_limits.max_library_week + ' clips kept a week'} · ${me.plan_limits.vod ? 'VOD scanner included' : me.vod_scans ? me.vod_scans.limit + ' VOD scans a month' : 'VOD scanner not included'}${me.plan_limits.priority ? ' · front of the line when the server is busy' : ''}${me.plan_limits.keep_files ? ` · clip videos kept ${me.plan_limits.keep_days || 30} days` : ''}${me.plan_limits.no_campaign_fee ? ' · no fee on campaigns you run' : ''}` : ''}</div>
             </div>
             <span style={{fontWeight:700,color:'var(--acc)'}}>{me.plan_label}</span>
           </div>}
@@ -12823,7 +12823,15 @@ function VodScreen({ clips = {}, me, streams = {}, onOpen }) {
   // while /me loads.
   const vodLocked = !!(me && me.plan_limits && !me.plan_limits.vod);
   const freeScan = vodLocked && !!(me && me.free_vod_scan);
-  if (vodLocked && !freeScan && jobs.length === 0) {
+  // BASIC SCANS 5 A MONTH (owner, 2026-12-26). /me.vod_scans says how many
+  // are left and when the next one comes back; the `free_vod_changed` event
+  // and refetchAll keep it current. With one left the scanner is the scanner;
+  // with none, the card below says the day the next one returns.
+  const vodMonth = vodLocked ? ((me && me.vod_scans) || null) : null;
+  const monthLeft = vodMonth ? vodMonth.left : 0;
+  const monthBack = vodMonth && vodMonth.next_at
+    ? new Date(vodMonth.next_at * 1000).toLocaleDateString(undefined, {month: 'long', day: 'numeric'}) : '';
+  if (vodLocked && !freeScan && !vodMonth && jobs.length === 0) {
     return (
       <div className="rd-scroll">
         <div className="rd-settings">
@@ -12853,11 +12861,11 @@ function VodScreen({ clips = {}, me, streams = {}, onOpen }) {
       <div className="rd-settings rd-vod">
         <div className="rd-section-title"><h2>Past Streams</h2><span className="cnt">Scan finished streams for highlights</span></div>
 
-        {vodLocked && !freeScan
+        {vodLocked && !freeScan && monthLeft <= 0
           ? <div className="rd-card glass" style={{textAlign:'center'}}>
-              <h3 style={{justifyContent:'center'}}>That was your free scan</h3>
-              <div className="desc" style={{maxWidth:440,margin:'0 auto 16px'}}>Pro scans every past stream, with 10 monitored streams and a 200-clip review queue.</div>
-              <a href="/billing/portal" className="rd-btn grad" style={{textDecoration:'none',display:'inline-flex',gap:8,alignItems:'center'}}>
+              <h3 style={{justifyContent:'center'}}>{vodMonth ? 'That was your ' + vodMonth.limit + ' scans for this month' : 'That was your free scan'}</h3>
+              <div className="desc" style={{maxWidth:440,margin:'0 auto 16px'}}>{vodMonth ? (monthBack ? 'The next one comes back on ' + monthBack + '. ' : '') + 'Pro scans every past stream without a limit, with 10 monitored streams and a 200-clip review queue.' : 'Pro scans every past stream, with 10 monitored streams and a 200-clip review queue.'}</div>
+              <a href={vodMonth ? '/billing/change?plan=pro' : '/billing/portal'} className="rd-btn grad" style={{textDecoration:'none',display:'inline-flex',gap:8,alignItems:'center'}}>
                 <Icon name="zap" size={14}/>Upgrade to Pro — {((me||{}).prices||{}).pro || '$25/month'}</a>
               <SaleLine me={me}/>
             </div>
@@ -12867,6 +12875,7 @@ function VodScreen({ clips = {}, me, streams = {}, onOpen }) {
           <div className="rd-card glass vod-findcard">
           <h3><span className="si"><Icon name="film" size={17}/></span>Pick a past stream</h3>
           {freeScan && <div className="desc" style={{color:'var(--fg)'}}><b>One free scan, on us.</b> Pick any past stream and its best moments land in your review queue. More scans come with Pro.</div>}
+          {vodMonth && monthLeft > 0 && <div className="desc" style={{color:'var(--fg)'}}><b>{monthLeft} of {vodMonth.limit} scans left this month.</b> Each one comes back 30 days after you use it. Pro scans without a limit.</div>}
           <div className="desc">Any streamer on Twitch or Kick: type their name, pick one of their past streams, and scan it.</div>
           <div className="vod-find">
             <div className="vod-pf" role="group" aria-label="Platform">
@@ -13069,7 +13078,9 @@ function VodScreen({ clips = {}, me, streams = {}, onOpen }) {
           </div>
         ))}
 
-        {jobs.length===0 && !scanning && (
+        {/* Not while the card above says there is no scan to start: "pick a
+            stream above" would point at a picker that is not there. */}
+        {jobs.length===0 && !scanning && !(vodLocked && !freeScan && monthLeft <= 0) && (
           <div className="rd-grid-empty" style={{paddingTop:32}}>
             <div className="ic"><Icon name="video" size={42}/></div>
             <div className="big">No VOD scans yet</div>
@@ -13196,11 +13207,11 @@ function FirstClipWait({ streams, scores, profiles = {}, me, onWatch, activePlat
           <b>{arr.length ? 'Nothing you watch is live right now.' : 'You are not watching a channel yet.'}</b> Clips only come from live streams, so a busy live channel gets you your first one fastest.
           <LivePicks platforms={[activePlatform]} onPick={pick} busyName={picking} title="Live right now · one tap to watch"/>
         </div>)}
-      {me && me.free_vod_scan && scanTarget && scan.state!=='running' && (
+      {me && (me.free_vod_scan || (me.vod_scans && me.vod_scans.left > 0)) && scanTarget && scan.state!=='running' && (
         <div className="fw-box">
-          <b>Or get clips right now: scan {scanTarget.channel}’s last stream.</b> One free scan, on us. It finds the best moments of their most recent past stream and puts them here.
+          <b>Or get clips right now: scan {scanTarget.channel}’s last stream.</b> {me.free_vod_scan ? 'One free scan, on us.' : 'It uses one of your ' + me.vod_scans.left + ' scans left this month.'} It finds the best moments of their most recent past stream and puts them here.
           <div className="fw-acts"><button className="rd-btn grad sm" onClick={freeScan} disabled={scan.state==='busy'}>
-            <Icon name="zap" size={13}/>{scan.state==='busy' ? 'Starting…' : 'Scan their last stream free'}</button></div>
+            <Icon name="zap" size={13}/>{scan.state==='busy' ? 'Starting…' : me.free_vod_scan ? 'Scan their last stream free' : 'Scan their last stream'}</button></div>
           {scan.state==='err' && <div className="fw-err">{scan.msg}</div>}
         </div>)}
       {scan.state==='running' && <div className="fw-box">{scan.msg}</div>}

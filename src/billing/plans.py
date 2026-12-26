@@ -128,6 +128,21 @@ UNLIMITED_PENDING = 1_000_000_000
 _SUGGESTED = "max_suggested"
 
 
+def vod_scans_month(limits: dict) -> int:
+    """How many VOD scans a month this plan includes without the scanner
+    itself: 5 on Basic, 0 everywhere else."""
+    return int(limits.get("vod_scans_month", 0) or 0)
+
+
+def vod_text(limits: dict) -> str:
+    """A plan's VOD Scanner cell, as every plan table prints it: "Yes" with
+    the scanner, "5 a month" with an allowance, "1 free scan" with neither."""
+    if limits.get("vod"):
+        return "Yes"
+    n = vod_scans_month(limits)
+    return f"{n} a month" if n else "1 free scan"
+
+
 def highlights_text(limits: dict) -> str:
     """A plan's Highlight clip budget as the pages print it: a number, or
     "Unlimited" (Pro and Studio since 2026-12-08), never the sentinel."""
@@ -214,8 +229,19 @@ LEVEL_NONE, LEVEL_AHEAD, LEVEL_FRONT = 0, 1, 2
 # src/billing/watch_hours.py. Every other plan watches without a meter.
 _METERED = "meters_watching"
 
+# VOD SCANS ON A PLAN WITH NO SCANNER (owner, 2026-12-26: "lets make it so
+# people get 5 VOD scans a month on the basic membership"). How many past
+# streams the plan may scan in any VOD_SCAN_WINDOW_S; 0 on a plan without the
+# allowance. Pro and Studio have the scanner itself (`vod`) and no count; an
+# account with neither still has the one free scan (api._free_vod_available).
+# ROLLING THIRTY DAYS, not a calendar month, for the reason the library week
+# rolls: a reset on the 1st hands somebody who joins on the 28th ten scans in
+# a week. Each scan comes back thirty days after it was used.
+_VOD_MONTH = "vod_scans_month"
+VOD_SCAN_WINDOW_S = 30 * 86400
+
 _STANDARD = {_PRIORITY: False, _KEEP_FILES: False, _NO_CAMPAIGN_FEE: False, _SUPPORT: False,
-             _AHEAD: False, _METERED: False}
+             _AHEAD: False, _METERED: False, _VOD_MONTH: 0}
 
 PLAN_LIMITS: dict[str, dict] = {
     # "Trial ended" was accurate while every account began with a free week.
@@ -241,7 +267,7 @@ PLAN_LIMITS: dict[str, dict] = {
     "basic":   {"label": "Basic", "price": 5, "max_streams": 1,
                 "max_pending": 20, _SUGGESTED: 5, _LIB_WEEK: 30,
                 "vod": False, "uploads": False, _HL_PRIORITY: True, _IDLE_PAUSE: False,
-                **_STANDARD},
+                **{**_STANDARD, _VOD_MONTH: 5}},
     # Not sold any more (SELLABLE_PLANS); kept whole for the subscribers on it.
     "starter": {"label": "Starter", "price": 10, "max_streams": 3,
                 "max_pending": 50, _SUGGESTED: 25, _LIB_WEEK: 100,
@@ -262,7 +288,7 @@ PLAN_LIMITS: dict[str, dict] = {
                 "max_pending": 1000, _SUGGESTED: UNLIMITED_PENDING, _LIB_WEEK: UNLIMITED_PENDING,
                 "vod": True, "uploads": True, _HL_PRIORITY: False, _IDLE_PAUSE: False,
                 _PRIORITY: True, _KEEP_FILES: True, _NO_CAMPAIGN_FEE: True, _SUPPORT: True,
-                _AHEAD: True},
+                _AHEAD: True, _METERED: False, _VOD_MONTH: 0},
 }
 
 # PRO IS $15 A MONTH AND STUDIO $100 A YEAR (owner, 2026-12-08), each with its

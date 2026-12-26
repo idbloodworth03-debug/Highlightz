@@ -1003,6 +1003,46 @@ def set_free_vod_used(user_id: str, at: float | None) -> None:
             return
 
 
+# VOD SCANS USED ON A MONTHLY ALLOWANCE (Basic: 5 in any thirty days, owner
+# 2026-12-26; plans._VOD_MONTH). `vod_scans_at` on the record is when each was
+# used, pruned to the window as it is written, so it never grows.
+def vod_scan_times(user: dict | None, now: float | None = None) -> list[float]:
+    """When this account used a VOD scan in the last thirty days, oldest first."""
+    from src.billing.plans import VOD_SCAN_WINDOW_S
+    now = time.time() if now is None else now
+    out = []
+    for t in (user or {}).get("vod_scans_at") or []:
+        if isinstance(t, (int, float)) and not isinstance(t, bool) and now - VOD_SCAN_WINDOW_S < t <= now + 60:
+            out.append(float(t))
+    return sorted(out)
+
+
+def add_vod_scan(user_id: str, at: float) -> None:
+    """Count one scan against the account's monthly allowance."""
+    users = _load()
+    for u in users:
+        if u["id"] == user_id:
+            u["vod_scans_at"] = vod_scan_times(u, at) + [float(at)]
+            _save(users)
+            return
+
+
+def remove_vod_scan(user_id: str, at: float) -> None:
+    """Give one back: a scan that failed or was cancelled before finding
+    anything was not a scan anybody got."""
+    users = _load()
+    for u in users:
+        if u["id"] == user_id:
+            kept = list(u.get("vod_scans_at") or [])
+            for t in kept:
+                if isinstance(t, (int, float)) and abs(float(t) - float(at)) < 0.001:
+                    kept.remove(t)
+                    break
+            u["vod_scans_at"] = kept
+            _save(users)
+            return
+
+
 # WHEN AN ACCOUNT STARTED PAYING (`paying_since`). Owner, 2026-11-18: "Give me
 # a paying section that shows the different paying users from the different
 # time increments". Nothing recorded it: the record held a status, not the day

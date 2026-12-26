@@ -193,7 +193,7 @@ def test_the_plans_page_before_the_close_is_as_it_was():
 def test_the_plans_page_speaks_to_whoever_is_reading(closed):
     inside = api._paywall_copy("new", OLD)
     assert inside["headline"] == "Free ends on January 9"
-    assert "Basic watches 1 channel with a queue of 20 clips for $5 a month" in inside["subline"]
+    assert "Basic watches 1 channel with a queue of 20 clips and 5 VOD scans a month for $5 a month" in inside["subline"]
     never = api._paywall_copy("new", NEW)
     assert never["headline"] == "Pick a plan to start clipping"
     closed["now"] = CLOSED + 15 * DAY

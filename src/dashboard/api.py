@@ -2224,6 +2224,10 @@ async def me(request: Request):
         # The one free VOD scan (Free plan, unused). Kept current by the
         # `free_vod_changed` event; this is the reload/reconnect.
         "free_vod_scan":       _free_vod_available(user),
+        # Basic's VOD scans a month (2026-12-26): how many are left and when
+        # the next one comes back. None on any other plan. Kept current by
+        # the same `free_vod_changed` event; this is the reload/reconnect.
+        "vod_scans":           _vod_month(user or None),
         # The affiliate programme's terms, for the Settings card (one source:
         # src/auth/affiliates.py).
         "affiliate_terms":     _affiliate_terms(),
@@ -3519,6 +3523,20 @@ def _llms_cancel() -> str:
     return "Cancelling returns the account to Free\nand keeps every approved clip."
 
 
+def _vod_cell(limits: dict) -> str:
+    """A plan's VOD Scanner cell: "Yes", "5 a month" (Basic) or "1 free scan"."""
+    from src.billing.plans import vod_text
+    return vod_text(limits)
+
+
+def _entry_vod_words() -> str:
+    """" and 5 VOD scans a month" for the smallest plan when it has an
+    allowance (Basic), else ""."""
+    from src.billing.plans import vod_scans_month
+    n = vod_scans_month(_entry_limits())
+    return f" and {n} VOD scans a month" if n else ""
+
+
 def _entry_key() -> str:
     """The smallest plan a new account can be on: "free", or "basic" once
     Free has closed."""
@@ -3556,7 +3574,7 @@ def _paywall_copy_closed(kind: str, user: dict | None) -> dict:
     from src.publish import release as _rel
     b, pro = PLAN_LIMITS[ENTRY_PLAN], PLAN_LIMITS["pro"]
     basic = (f"{b['label']} watches {b['max_streams']} channel with a queue of {b['max_pending']} "
-             f"clips for {price_text(ENTRY_PLAN, 'words')}")
+             f"clips{_entry_vod_words()} for {price_text(ENTRY_PLAN, 'words')}")
     more = (f"Pro watches {pro['max_streams']} and adds the VOD Scanner"
             + (", the Clip Editor and the Scheduler" if _rel.live_platforms() else ""))
     tail = f" {basic}. {more}. Cancel anytime."
@@ -8031,17 +8049,58 @@ def _free_vod_available(user: dict | None) -> bool:
     """One free VOD scan for an account whose plan has no VOD scanner
     (owner, 2026-12-16). It gets a new user clips from a past stream when
     nothing they watch is live, which is the first clip pushed harder."""
-    from src.billing.plans import limits_for
-    return bool(user) and not limits_for(user)["vod"] and not user.get("free_vod_used_at")
+    from src.billing.plans import limits_for, vod_scans_month
+    limits = limits_for(user)
+    # A plan with a monthly allowance (Basic) scans on that, not on this.
+    return (bool(user) and not limits["vod"] and not vod_scans_month(limits)
+            and not user.get("free_vod_used_at"))
+
+
+def _vod_month(user: dict | None, now: float | None = None) -> dict | None:
+    """Where an account stands with its monthly VOD scans (owner, 2026-12-26:
+    "people get 5 VOD scans a month on the basic membership"), or None on a
+    plan that has the scanner itself or no allowance at all.
+      limit    how many in any thirty days (plans.vod_scans_month)
+      used     how many of those are used
+      left     how many it may still start
+      next_at  when the oldest one comes back, once none are left (else 0)
+    Each scan comes back thirty days after it was used."""
+    from src.auth import users as user_store
+    from src.billing.plans import VOD_SCAN_WINDOW_S, limits_for, vod_scans_month
+    if not user:
+        return None
+    limits = limits_for(user)
+    n = vod_scans_month(limits)
+    if limits["vod"] or n <= 0:
+        return None
+    times = user_store.vod_scan_times(user, now)
+    left = max(0, n - len(times))
+    return {"limit": n, "used": min(n, len(times)), "left": left,
+            "next_at": (times[0] + VOD_SCAN_WINDOW_S) if left == 0 and times else 0}
+
+
+def _vod_month_used_up(month: dict) -> str:
+    """The refusal once the month's scans are used: how many, and the day the
+    next one comes back."""
+    back = (" The next one comes back on " + _day_words(month["next_at"]) + ".") if month.get("next_at") else ""
+    return (f"You have used your {month['limit']} VOD scans for this month.{back} "
+            "Pro scans every past broadcast, without a limit.")
 
 
 async def _give_back_free_vod(job: dict) -> None:
     """A free scan that found nothing because it failed or was cancelled was
-    not a scan anybody got: hand it back, and tell their open tabs."""
+    not a scan anybody got: hand it back, and tell their open tabs. The same
+    for a scan counted against a monthly allowance (`monthly_at`)."""
     from src.auth import users as user_store
-    if job.get("free") and not job.get("moments") and not job.get("free_returned"):
+    if job.get("moments") or job.get("free_returned"):
+        return
+    if job.get("free"):
         job["free_returned"] = True
         user_store.set_free_vod_used(job["user_id"], None)
+        await broadcast({"event": "free_vod_changed"}, user_id=job["user_id"])
+    elif job.get("monthly_at"):
+        job["free_returned"] = True
+        user_store.remove_vod_scan(job["user_id"], job["monthly_at"])
         await broadcast({"event": "free_vod_changed"}, user_id=job["user_id"])
 
 
@@ -8051,7 +8110,13 @@ async def start_vod_analysis(request: Request, req: _VodRequest):
     from src.billing.plans import limits_for
     from src.auth import users as user_store
     uid = _current_user_id(request)
-    free = not limits_for(user_store.get_by_id(uid))["vod"]
+    # Three ways to be allowed a scan: the plan has the scanner (Pro, Studio);
+    # the plan has scans a month and one is left (Basic); or neither, and the
+    # account's one free scan is unused.
+    month = _vod_month(user_store.get_by_id(uid))
+    free = month is None and not limits_for(user_store.get_by_id(uid))["vod"]
+    if month is not None and month["left"] <= 0:
+        raise HTTPException(status_code=403, detail=_vod_month_used_up(month))
     if free and not _free_vod_available(user_store.get_by_id(uid)):
         raise HTTPException(
             status_code=403,
@@ -8076,11 +8141,23 @@ async def start_vod_analysis(request: Request, req: _VodRequest):
         if not _free_vod_available(user_store.get_by_id(uid)):
             raise HTTPException(status_code=403, detail="You have used your free scan.")
         user_store.set_free_vod_used(uid, time.time())
+    monthly_at = 0.0
+    if month is not None:
+        # The same: counted again and claimed with no await in between, so
+        # two tabs cannot both take the month's last scan.
+        again = _vod_month(user_store.get_by_id(uid))
+        if again is None or again["left"] <= 0:
+            raise HTTPException(status_code=403, detail=_vod_month_used_up(again or month))
+        monthly_at = time.time()
+        user_store.add_vod_scan(uid, monthly_at)
 
     job_id = str(__import__("uuid").uuid4())
     job = {
         "id":          job_id,
         "free":        free,
+        # When this scan was counted against a monthly allowance (Basic), so a
+        # scan that fails or is cancelled with nothing found can be given back.
+        "monthly_at":  monthly_at,
         "vod_id":      vod_id,
         "platform":    platform,
         "vod_url":     req.vod_url,
@@ -8167,8 +8244,11 @@ async def start_vod_analysis(request: Request, req: _VodRequest):
         name=f"vod-{job_id[:8]}",
     )
     _vod_tasks[job_id] = task
-    log.info("vod_analysis_started", job_id=job_id, vod_id=vod_id, user_id=uid, free=free)
-    if free:
+    log.info("vod_analysis_started", job_id=job_id, vod_id=vod_id, user_id=uid, free=free,
+             monthly=bool(monthly_at))
+    if free or monthly_at:
+        # The allowance on this account's screens changed: its other tabs
+        # re-read /me (free_vod_scan and vod_scans).
         await broadcast({"event": "free_vod_changed"}, user_id=uid)
     return job
 
@@ -14506,7 +14586,7 @@ and editors who follow several channels at once and cannot watch them all.{camp_
 
 - {_llms_entry_head()}. {f['max_streams']} channel monitored,
   {f['max_pending']}-clip review queue, {f['max_suggested']} Highlight clips,
-  {keeps(f)}.
+  {keeps(f)}{_entry_vod_words()}.
 - Pro — ${pro['price']}/month, the most popular plan. {pro['max_streams']} channels at once,
   {pro['max_pending']}-clip queue, {_hl_count(pro)} Highlight clips,
   {_pro_extra}
@@ -14653,7 +14733,7 @@ async def llms_full_txt():
     w(f"| Highlight clips | {_hl_text(f)} | {_hl_text(pro)} | {_hl_text(sd)} |")
     w(f"| Clips kept per week | {week(f)} | {week(pro)} | {week(sd)} |")
     # As the pricing page says it: every free account gets one scan.
-    w(f"| VOD Scanner | {'Yes' if f.get('vod') else '1 free scan'} | {yn(pro, 'vod')} | {yn(sd, 'vod')} |")
+    w(f"| VOD Scanner | {_vod_cell(f)} | {yn(pro, 'vod')} | {yn(sd, 'vod')} |")
     w(f"| Clip Editor | {_released('uploads', f)} | {_released('uploads', pro)} | {_released('uploads', sd)} |")
     w(f"| Scheduler | {_released('uploads', f)} | {_released('uploads', pro)} | {_released('uploads', sd)} |")
     w(f"| Autopilot | {_released('uploads', f)} | {_released('uploads', pro)} | {_released('uploads', sd)} |")
@@ -18000,7 +18080,7 @@ def _pricing() -> str:
             ("Clips kept per week", week(limits)),
             # Free has no scanner, but every free account gets one scan
             # (_free_vod_available), so its cell says so rather than "No".
-            ("VOD Scanner", "Yes" if limits["vod"] else "1 free scan"),
+            ("VOD Scanner", _vod_cell(limits)),
             # SOON, NOT YES, while the release flag is down. A plan table is a
             # promise about what you get for the money today: printing "Yes"
             # for a tab that answers 503 is the one thing a pricing page must
@@ -18375,7 +18455,10 @@ def _tos_plans() -> str:
         + chans(f["max_streams"]) + " at a time, holds " + str(f["max_pending"])
         + " clips in your review queue, adds up to " + str(f["max_suggested"])
         + " suggested clips on top of those, and lets you keep "
-        + str(f["max_library_week"]) + " clips a week in your library. Pro is $"
+        + str(f["max_library_week"]) + " clips a week in your library."
+        + ((" It includes " + str(f["vod_scans_month"]) + " scans of past broadcasts in any "
+            "30-day period.") if f.get("vod_scans_month") else "")
+        + " Pro is $"
         + str(pro["price"]) + "/month for " + chans(pro["max_streams"]) + ", a "
         + str(pro["max_pending"]) + "-clip queue, no weekly limit on what you "
         "keep, the VOD Scanner, the Clip Editor and the Scheduler. Studio is $"
@@ -18574,7 +18657,9 @@ def _faq() -> str:
             "build-up, on Twitch and Kick alike. "
             if settings.clip_fetch_enabled else
             "Every hit links to its own timestamp in the VOD. ")
-         + ("Every account gets one scan to try it, before it picks a plan. " if closed else
+         + ((f"{fl} gets {free['vod_scans_month']} scans a month too, and an account with no plan "
+             "gets one scan to try it. " if free.get("vod_scans_month") else
+             "Every account gets one scan to try it, before it picks a plan. ") if closed else
             "A free account gets one scan to try it. ") + "The Clip Editor opens any clip you have caught with one "
          "press, reframes it for vertical with five templates, adds a title, transitions and a sound "
          "on the cut, and exports it frame by frame at up to 1080×1920, in your browser, "
@@ -19012,6 +19097,8 @@ def _paywall_plans() -> str:
     return ('<div class="plan-row' + (" three" if closed else "") + '">'
             + (card(PLAN_LIMITS[ENTRY_PLAN], ENTRY_PLAN, "basic", "ghost",
                     [_hl_text(PLAN_LIMITS[ENTRY_PLAN]) + " Highlight clips at a time",
+                     *([str(PLAN_LIMITS[ENTRY_PLAN]["vod_scans_month"]) + " VOD scans a month"]
+                       if PLAN_LIMITS[ENTRY_PLAN].get("vod_scans_month") else []),
                      "Watches while you are away",
                      "No weekly hour limit"], False) if closed else "")
             + card(pro, "pro", "pro", "",

@@ -116,6 +116,11 @@ def _entry_price(style: str = "words") -> str:
     return price_text(ENTRY_PLAN, style)
 
 
+def _vod_text(limits: dict) -> str:
+    from src.billing.plans import vod_text
+    return vod_text(limits)
+
+
 QUICKSTART_TITLE = "Get started in 4 steps"
 QUICKSTART_LEAD = (
     # Derived, not typed: this quoted 20 and 3 as literals and would have gone
@@ -405,9 +410,13 @@ FEATURES: tuple[Section, ...] = (
                "while it says **Cutting the clips**." if settings.clip_fetch_enabled else "")
         ),
         note=(
-            "The VOD Scanner is on **Pro** and **Studio**. "
-            + ("Every other account" if _closed() else "A free account") + " gets "
-            "**one free scan** to try it on any past stream."
+            ((f"The VOD Scanner is on **Pro** and **Studio** without a limit, and **{_ENTRY['label']}** "
+              f"gets **{_ENTRY['vod_scans_month']} scans a month**. An account with no plan gets "
+              "**one free scan** to try it on any past stream.")
+             if _closed() and _ENTRY.get("vod_scans_month") else
+             ("The VOD Scanner is on **Pro** and **Studio**. "
+              + ("Every other account" if _closed() else "A free account") + " gets "
+              "**one free scan** to try it on any past stream."))
         ),
     ),
     Section(
@@ -519,7 +528,7 @@ def _plan_rows() -> tuple[tuple[str, ...], ...]:
         ("Clips kept per week",    _week(free), _week(pro), _week(studio)),
         # Free has no scanner but every free account gets one scan
         # (_free_vod_available in api.py), so its cell says that, not "No".
-        ("VOD Scanner",            "Yes" if free.get("vod") else "1 free scan",
+        ("VOD Scanner",            _vod_text(free),
          yn(pro, "vod"), yn(studio, "vod")),
         (f"Ahead of {free['label']} when busy", yn(free, "ahead"), yn(pro, "ahead"),
          yn(studio, "ahead")),
@@ -574,9 +583,12 @@ FAQ: tuple[tuple[str, str], ...] = (
 
     ("Why does the VOD Scanner say it is a Pro feature?",
      "Because it is. The VOD Scanner is included on <b>Pro</b>. "
-     + ("Every other account" if _closed() else "A free account") + " gets "
-     "one scan to try it, and the tab offers the upgrade once that is used. Live "
-     "monitoring, review, Highlight clips and your library work on every plan"
+     + ((f"{_ENTRY['label']} gets {_ENTRY['vod_scans_month']} scans a month, an account with no plan gets "
+         "one scan to try it, and the tab offers the upgrade once those are used. Live ")
+        if _closed() and _ENTRY.get("vod_scans_month") else
+        (("Every other account" if _closed() else "A free account") + " gets "
+         "one scan to try it, and the tab offers the upgrade once that is used. Live "))
+     + "monitoring, review, Highlight clips and your library work on every plan"
      + ("." if _closed() else ", the free one included.")),
 
     ("A streamer shows no past streams.",

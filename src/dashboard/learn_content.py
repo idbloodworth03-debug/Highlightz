@@ -441,8 +441,10 @@ LESSONS = (
                   "that channel to your taste."),
             ("shot", "review"),
             ("p", "Missed a stream? The VOD Scanner runs the same scoring over a stream "
-                  "that has finished, on Twitch or Kick. It is on Pro and Studio, and "
-                  + ("every other account" if B._closed() else "a free account")
+                  "that has finished, on Twitch or Kick. It is on Pro and Studio, "
+                  + (B._entry_label() + " gets " + str(B._entry_vod_scans()) + " scans a month, and an "
+                     "account with no plan" if B._closed() and B._entry_vod_scans() else
+                     "and " + ("every other account" if B._closed() else "a free account"))
                   + " gets one free scan."),
         ),
         remember=(

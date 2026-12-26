@@ -14338,6 +14338,48 @@ the close, a Basic subscriber; landing, sign-in and the plans page at desktop
 and phone width; no page errors, no sideways scroll. **Not run against the
 live Stripe account**, and no real $5 checkout has been made.
 
+## Basic gets 5 VOD scans a month (2026-12-26)
+
+Owner: "lets make it so people get 5 VOD scans a month on the basic
+membership".
+
+- **The allowance** is a plan number, `vod_scans_month` (`plans._VOD_MONTH`):
+  5 on Basic, 0 everywhere else. Basic does NOT get the scanner itself
+  (`vod` stays False): Pro and Studio scan without a count, and an account
+  with no plan, or on Free, keeps its one free scan and nothing more.
+- **A month is any thirty days** (`VOD_SCAN_WINDOW_S`), rolling, for the
+  reason the library week rolls: a reset on the 1st would hand somebody who
+  joins on the 28th ten scans in a week. Each scan comes back thirty days
+  after it was used. The pages say "5 a month"; the scanner says the rest.
+- **Counted** in `vod_scans_at` on the account (`users.vod_scan_times`,
+  `add_vod_scan`, `remove_vod_scan`), pruned to the window as it is written.
+  `/vod/analyze` counts a scan when it starts and only after the link
+  parses, re-checking with no await in between so two tabs cannot both take
+  the last one. The sixth is refused (403) with the day the next one comes
+  back. A scan that fails or is cancelled before finding anything is given
+  back, once (`_give_back_free_vod`, which now covers both kinds).
+- **Live:** `/me.vod_scans` ({limit, used, left, next_at}; None on any other
+  plan) is in `refetchAll` with the rest of `/me`, and every change sends
+  the existing `free_vod_changed` event, whose handler re-reads `/me`. No
+  new event name.
+- **What people see:** the VOD Scanner reads "3 of 5 scans left this month.
+  Each one comes back 30 days after you use it"; with none left, "That was
+  your 5 scans for this month. The next one comes back on January 13" and an
+  upgrade to Pro. Settings lists "5 VOD scans a month". The first-clip panel
+  offers a Basic account its quick scan too, saying it uses one.
+- **The pages**, once Basic is sold: the plan columns and tables say "5 a
+  month" (`plans.vod_text`), the Basic card and the plans page's lead name
+  it, and the FAQ, tutorial, school, compare, llms files and the Terms ("5
+  scans of past broadcasts in any 30-day period") say it. With Free open
+  nothing changes: Basic is not shown and Free's cell is still "1 free scan".
+- To change the number: `PLAN_LIMITS["basic"]["vod_scans_month"]`. Every
+  page and the scanner read it.
+
+Tests: `tests/test_basic_vod_scans.py`. Seen in a browser against the running
+app: a Basic account with three left, one with none (card with the date, no
+picker), a new account (its one free scan), desktop and phone, no sideways
+scroll.
+
 ## One contact address: business@highlightz.app (2026-12-16)
 
 Owner (screenshot of ToS section 16): "change this and any other spot that
