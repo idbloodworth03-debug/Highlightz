@@ -653,6 +653,16 @@ _TAIL = """
 </html>"""
 
 
+# FREE HAS CLOSED (2026-12-26): the band under every blog post and lesson
+# stops offering a free start.
+def _tail() -> str:
+    from src.dashboard import blog_content as _B
+    if not _B._closed():
+        return _TAIL
+    return (_TAIL.replace("Free to start, no card needed.", "Plans from " + _B._entry_price() + ".")
+            .replace(">Start clipping free<", ">Start clipping<"))
+
+
 def _back() -> str:
     return ('<a class="back" href="/blog"><span class="ar" aria-hidden="true">&larr;</span>'
             "All guides</a>")
@@ -826,7 +836,7 @@ def render_index() -> str:
   </div>
 </section>
 </main>
-""" + _TAIL)
+""" + _tail())
 
 
 def render_article(slug: str) -> str | None:
@@ -879,4 +889,4 @@ def render_article(slug: str) -> str | None:
     """ + _post_rows(others) + """
   </div>
 </section>
-""" + _TAIL)
+""" + _tail())

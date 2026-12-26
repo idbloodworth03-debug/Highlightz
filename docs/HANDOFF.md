@@ -263,6 +263,12 @@ grep before relying on either. Every public page — /compare, /llms.txt,
 
 ## Billing (Stripe) — current design (TWO TIERS since 2026-07-11)
 
+> **2026-12-26: FREE IS CLOSING.** Once `scripts/free_to_basic.py` has run on
+> production the tiers are Basic ($5) / Pro / Studio, new accounts have no free
+> plan, and the accounts that had Free keep it for 14 days. Read "The price
+> switch, part 2" near the bottom of this file before trusting anything below
+> that says an account "lands on free".
+>
 > **2026-11-03: now Free / Pro / Studio ($250).** Starter is no longer sold but
 > existing Starter subscribers keep it. Read "Studio ($250/month); Starter no
 > longer sold" near the bottom of this file before trusting the tier list
@@ -14236,9 +14242,101 @@ important one.
 - Tests: `tests/test_prices_back_up.py`. Not run against the live Stripe
   account (no key here): the owner runs it.
 
-**Part 2, being built next:** a $5/month plan in Free's place (Free's limits,
-no weekly hours), Free closed to new accounts, and the accounts that exist at
-the switch keep Free for 14 days and then have to pay.
+## The price switch, part 2: Basic at $5 replaces Free; two weeks for the people on it (2026-12-26)
+
+Owner, 2026-12-21: "the free tier will be going away after christmas ... Free
+will now 5$ a month and the hours things will go away". Asked on 2026-12-26
+what happens to the people already on Free: **"give the people using it 2
+weeks to keep it free after that they have to pay"**. Decided with the owner;
+do not relitigate. Mine, said to the owner and easy to change: the plan is
+called **Basic**.
+
+**Nothing changes until the owner runs `scripts/free_to_basic.py` on the
+server.** The code is deployed dormant: with `FREE_CLOSED_AT` unset every page
+and every rule is what it was (the whole older suite holds that).
+
+**The switch** (`scripts/free_to_basic.py`, `--check` reports only). Finds or
+makes the Stripe product "Highlightz Basic" and its $5-a-month price, then ONE
+`.env` write with a backup: `STRIPE_PRICE_ID_BASIC`, `FREE_CLOSED_AT=<now>`,
+`FREE_WATCH_HOURS_WEEK=0`; then plan-switching portal configurations offer
+Basic, Pro and Studio. Refuses with NOTHING WAS CHANGED. **The date is written
+once**: a second run never moves `FREE_CLOSED_AT` (that would quietly give
+everybody a different two weeks). To undo the close: delete that line from
+`.env` and restart; Free is open again exactly as before.
+
+**The rules** (`src/billing/plans.py`: `free_closed`, `had_free`,
+`keeps_free`, `floor`, `sellable`, `free_state`):
+- **Basic** is Free's numbers, paid: 1 channel, 20 in the queue, 5 Highlight
+  clips, 30 kept a week, no VOD Scanner or Editor. Two differences, both
+  because it is paid: no weekly hours, and it keeps watching while you are
+  away (`pauses_when_idle` False, like every paid plan). In `PAID_PLANS`
+  always; in `sellable()` only once Free has closed (ask `sellable()`, never
+  `SELLABLE_PLANS`, which is the list while Free is open).
+- **`get_plan` has a floor.** Everything that used to "land on free" (never
+  subscribed, cancelled, lapsed, finished trial, failing card) lands on
+  `floor(user)`: Free while Free is open or the account is inside its two
+  weeks, `locked` (zero channels, zero queue) after. Anyone on a plan, staff
+  and trials are untouched. `had_free` compares `created_at` with the close;
+  a record with no date is an old account.
+- **A new account** (created after the close) is `locked` from the start: it
+  can sign in, look round, use its one free VOD scan (`_free_vod_available`
+  already covers a plan with no scanner) and pick a plan. Adding a channel
+  answers 402 with the plan to pick.
+- **The two weeks end by the clock**, no event. The reaper's pass (every 5
+  minutes) finds the account over its allowance and `_enforce_stream_limit`
+  **HOLDS its channels with `hold: "plan"`** (paused, kept, costing nothing)
+  instead of deleting them, then `_announce_free_ended` tells it once: a
+  toast and a bell note. `_BILLING_HOLDS = ("billing", "plan")`: neither
+  restarts on a visit; `_settle_billing_hold` releases both the moment the
+  plan allows it (webhook, sweep, reaper). A plan smaller than what was held
+  keeps the oldest channels and drops the rest. A subscription that ends with
+  no Free under it is held the same way. A deleted account still loses them.
+- **The hours are off for everyone** (`FREE_WATCH_HOURS_WEEK=0`, the meter's
+  own off switch). Balances and the purchase ledger stay on disk and the
+  admin Hours tab still shows them. **Owner's call, not made:** whether
+  anyone holding bought hours gets a refund; the Hours tab lists them.
+
+**What people see.** `/me.free` carries the state; `FreeEndBar` shows it under
+the header on every screen until the account picks a plan: "The Free plan
+ends on January 9, in 11 days" (the viewer's own date, days counted in the
+tab), "Your Free plan has ended", or "Pick a plan to start clipping". The tab
+re-reads everything a few seconds after the end itself (a timer on
+`ends_at`; `/me` is in `refetchAll`, so a reconnect is covered). A held
+channel's card reads "paused · pick a plan" with a button to the plans page.
+Settings says the same in the plan status row. The plans page
+(`/billing/paywall`) shows Basic, Pro, Studio and its headline speaks to
+whoever is reading (`_paywall_copy_closed`).
+
+**Every public page follows the switch** and none offers a free plan after it:
+landing (plan columns, FAQ, hero, strap lines, meta and share cards, JSON-LD
+`lowPrice`), sign-in, compare, tutorial, the three clipping-bot pages, blog,
+school, affiliates, llms.txt and llms-full.txt, and the Terms and Privacy
+Policy (which name both dates of the two weeks, and take the close as their
+effective date). Generated text reads `_free_closed()` itself; literal lines
+are swapped at import (`_free_closed_swaps`, `_legal_free_closed_swaps`, the
+same shape as `_SOCIAL_SWAPS`), which is right because the switch is written
+to `.env` and the app restarts. "Your first scan is free" stays: it is.
+/promote keeps "no card": asking for a campaign needs neither a plan nor one.
+
+**Admin:** chips for Basic and No plan; the row's note reads "Free until
+<day>" inside the two weeks and "Free ended <day>" after; Basic counts in the
+Paying tile and can be granted.
+
+**Not done, on purpose:**
+- No email to the people on Free. The bar is in the app; the owner can post
+  an announcement and has the copy-emails buttons in Admin.
+- The Dec 21 notice module (`price_news.rise`) is left as it is; with the
+  list prices back it shows nothing.
+- Starter subscribers, the $15 and $100 subscribers: untouched.
+
+Tests: `tests/test_free_closes.py` (the rules, the holds, the script) and
+`tests/test_free_closed_pages.py` (a fresh interpreter with the switch set:
+every sitemap page, sign-in, plans page and the two llms files; no claim that
+was true of Free, and Basic where it should be). Seen in a browser against the
+running app with Free closed: an account inside its two weeks, one made after
+the close, a Basic subscriber; landing, sign-in and the plans page at desktop
+and phone width; no page errors, no sideways scroll. **Not run against the
+live Stripe account**, and no real $5 checkout has been made.
 
 ## One contact address: business@highlightz.app (2026-12-16)
 

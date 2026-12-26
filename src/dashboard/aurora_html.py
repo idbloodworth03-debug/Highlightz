@@ -569,6 +569,13 @@ a.rd-btn{text-decoration:none}
 .rd-hours:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .rd-hours.out{color:var(--pending);border-color:var(--pending);background:rgba(255,184,77,.08)}
 .rd-hours-s{display:none}
+/* The end of Free (FreeEndBar): one line under the header on every screen. */
+.rd-freebar{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s-2);padding:var(--s-2) var(--s-5);
+  background:var(--pending-soft);border-bottom:1px solid var(--pending-soft);font-size:12px;font-weight:600;color:var(--pending)}
+.rd-freebar-rest{color:var(--fg-2);font-weight:500}
+.rd-freebar-go{margin-left:auto;color:#000;background:var(--pending);text-decoration:none;
+  padding:var(--s-1) var(--s-3);border-radius:var(--s-2);font-weight:700;white-space:nowrap}
+@media(max-width:700px){.rd-freebar{padding:var(--s-2) var(--s-4)}}
 @media(max-width:700px){
   .rd-hours{padding:var(--s-1) var(--s-2)}
   .rd-hours-l{display:none}
@@ -3306,7 +3313,7 @@ function RdStream({ s, scoreData, profile, onRemove, onForce, ahead }) {
   // Amber like reconnecting, because both are "not running yet, shortly" —
   // and labelled, because the bare word means nothing to a viewer.
   const statusColor = s.status==='live' ? 'var(--live)' : (s.status==='reconnecting'||s.status==='queued') ? 'var(--pending)' : 'var(--fg-2)';
-  const statusLabel = s.status==='queued' ? 'waiting for a slot' : s.status==='paused' ? (s.hold==='billing' ? 'paused · payment failed' : s.hold==='queue_full' ? 'paused · review queue full' : s.hold==='hours' ? 'paused · out of watching hours' : 'paused · 2 hours away') : s.status;
+  const statusLabel = s.status==='queued' ? 'waiting for a slot' : s.status==='paused' ? (s.hold==='billing' ? 'paused · payment failed' : s.hold==='plan' ? 'paused · pick a plan' : s.hold==='queue_full' ? 'paused · review queue full' : s.hold==='hours' ? 'paused · out of watching hours' : 'paused · 2 hours away') : s.status;
   const platColor = s.platform==='kick' ? '#53fc18' : s.platform==='youtube' ? '#ff5a52' : 'var(--acc)';
   // Paused for going quiet (no hold): the person may be right here, with the
   // tab open and untouched (Free pauses after 2 hours without a request), so
@@ -3345,6 +3352,12 @@ function RdStream({ s, scoreData, profile, onRemove, onForce, ahead }) {
         <button className="rd-btn grad sm" onClick={resume} disabled={resuming}
           title="Start watching this channel again" style={{width:'100%',marginTop:'var(--s-2)'}}>
           <Icon name="radio" size={12}/>{resuming ? 'Starting…' : 'Resume watching'}</button>}
+      {/* No plan (Free has closed, 2026-12-26): the channel is kept, and a
+          plan is the way back. */}
+      {s.status==='paused' && s.hold==='plan' &&
+        <a className="rd-btn grad sm" href="/billing/paywall" onClick={e=>e.stopPropagation()}
+          title="Pick a plan and this channel starts again" style={{width:'100%',marginTop:'var(--s-2)',textDecoration:'none',justifyContent:'center'}}>
+          <Icon name="radio" size={12}/>Pick a plan to keep watching</a>}
       {/* Out of this week's watching hours (Free): the way back is hours. */}
       {s.status==='paused' && s.hold==='hours' &&
         <button className="rd-btn grad sm" onClick={e=>{e.stopPropagation();openBuyHours();}}
@@ -4798,6 +4811,35 @@ function WatchHoursMeter({ wh }) {
 // watch_hours event (once a minute while one of their channels is live, and
 // on every pause, purchase and restart) and with /me in refetchAll, so it is
 // right after a reconnect too. A press opens Buy hours.
+// THE END OF FREE (owner, 2026-12-26: "give the people using it 2 weeks to keep
+// it free after that they have to pay"). /me.free says where this account
+// stands (plans.free_state): inside its two weeks, past them, or never had
+// Free. On every screen until it picks a plan. The date is in the viewer's own
+// clock and the days are counted here, so a tab left open for a week is right;
+// App re-reads /me at the moment the two weeks end.
+function FreeEndBar({ free, scan }) {
+  if (!free) return null;
+  const entry = free.entry || {};
+  const offer = (entry.label || 'Basic') + ' is ' + (entry.price_words || '$5 a month');
+  let lead, rest;
+  if (free.ends_at) {
+    const day = new Date(free.ends_at * 1000).toLocaleDateString(undefined, {month: 'long', day: 'numeric'});
+    const d = Math.max(0, Math.ceil((free.ends_at * 1000 - Date.now()) / 86400000));
+    lead = 'The Free plan ends on ' + day + (d <= 1 ? ', today or tomorrow.' : ', in ' + d + ' days.');
+    rest = 'After that you need a plan to keep clipping. ' + offer + '.';
+  } else if (free.ended_at) {
+    lead = 'Your Free plan has ended.';
+    rest = 'Your channels are paused, not removed, and your clips are still here. Pick a plan to carry on: ' + offer + '.';
+  } else {
+    lead = 'Pick a plan to start clipping.';
+    rest = offer + (scan ? ', and your first VOD scan is free.' : '.');
+  }
+  return (
+    <div className="rd-freebar">
+      <span>{lead} <span className="rd-freebar-rest">{rest}</span></span>
+      <a href="/billing/paywall" className="rd-freebar-go">See plans</a>
+    </div>);
+}
 function HoursPill({ wh }) {
   if (!wh) return null;
   const l = whLeft(wh, Date.now());
@@ -5731,7 +5773,7 @@ function StreamsScreen({ streams, scores, profiles, histories, clips, activePlat
   const WK=['CHAT_VELOCITY','KEYWORD','SENTIMENT','AUDIO_SPIKE','VIEWER_SPIKE','SILENCE_BURST'];
   const sw = p.signal_weights||{};
   const statusColor = active.status==='live'?'var(--live)':(active.status==='reconnecting'||active.status==='queued')?'var(--pending)':'var(--fg-2)';
-  const statusLabel = active.status==='queued' ? 'waiting for a slot' : active.status==='paused' ? (active.hold==='billing' ? 'paused · payment failed' : active.hold==='queue_full' ? 'paused · review queue full' : active.hold==='hours' ? 'paused · out of watching hours' : 'paused · 2 hours away') : active.status;
+  const statusLabel = active.status==='queued' ? 'waiting for a slot' : active.status==='paused' ? (active.hold==='billing' ? 'paused · payment failed' : active.hold==='plan' ? 'paused · pick a plan' : active.hold==='queue_full' ? 'paused · review queue full' : active.hold==='hours' ? 'paused · out of watching hours' : 'paused · 2 hours away') : active.status;
   return (
     <div className="rd-streams-layout">
       <AddStreamPanel {...{streams,scores,profiles,activePlatform,onAdd,onRemove,onForce,me,prefill,onPrefillUsed}}
@@ -6846,10 +6888,20 @@ function AccountScreen({ me, connections = [], accountsOn = false, embedded = fa
   // broken rather than as the tier working. The wording predates the free
   // tier, when no subscription really did mean no access. Lapsed states say
   // where the user landed for the same reason: they still have the product.
+  // FREE HAS CLOSED (2026-12-26): an account with no plan (me.plan 'locked')
+  // is told so, in the words of how it got there, and an account inside its
+  // two weeks is told the day they end. Before the close, and for everyone
+  // on a plan, the labels are what they were.
+  const noPlan = me.plan === 'locked';
+  const freeEnds = me.free && me.free.ends_at
+    ? new Date(me.free.ends_at * 1000).toLocaleDateString(undefined, {month: 'long', day: 'numeric'}) : '';
   const subLabel   = isTrial ? `Free trial — ${trialDays} day${trialDays===1?'':'s'} left`
+    : noPlan ? ({past_due:'Payment failed — plan paused', expired:'Trial ended — no plan',
+        canceled:'Canceled — no plan', inactive:'Canceled — no plan',
+        none: me.free && me.free.ended_at ? 'Free plan ended — no plan' : 'No plan yet'}[sub] || 'No plan')
     : ({active:'Active', past_due:'Payment failed — on Free', expired:'Trial ended — on Free',
         canceled:'Canceled — on Free', inactive:'Canceled — on Free',
-        none:'Free plan — active'}[sub] || sub);
+        none: freeEnds ? 'Free plan — ends ' + freeEnds : 'Free plan — active'}[sub] || sub);
   const subColor   = (sub==='active'||sub==='trialing') ? 'var(--live)'
     : sub==='past_due' ? 'var(--pending)'
     // Free and lapsed are working states, not warnings. Only a genuine billing
@@ -6899,7 +6951,7 @@ function AccountScreen({ me, connections = [], accountsOn = false, embedded = fa
             </div>
             <span style={{fontWeight:700,color:'var(--acc)'}}>{me.plan_label}</span>
           </div>}
-          {sub==='active' && me.plan==='starter' && <div className="rd-field">
+          {sub==='active' && (me.plan==='starter' || me.plan==='basic') && <div className="rd-field">
             <div><div className="fl">Upgrade to Pro</div><div className="fd">10 streams, 200 pending clips, and the VOD scanner — {(me.was_prices||{}).pro && <><s className="was-price">{me.was_prices.pro}</s>{' '}</>}{(me.prices||{}).pro || '$25/month'}</div></div>
             <a href="/billing/change?plan=pro" className="rd-btn grad" style={{textDecoration:'none',display:'inline-flex',gap:8,alignItems:'center'}}>
               <Icon name="zap" size={14}/>Upgrade
@@ -6938,12 +6990,13 @@ function AccountScreen({ me, connections = [], accountsOn = false, embedded = fa
               the answer is the portal, never a second checkout: the plan and
               the channels held meanwhile come back when the charge goes through. */}
           {sub==='past_due' && <div className="rd-field">
-            <div><div className="fl">Payment failed</div><div className="fd">Your last payment did not go through, so you are on the Free plan for now. Update your card and your plan and paused channels come straight back.</div></div>
+            <div><div className="fl">Payment failed</div><div className="fd">{noPlan ? 'Your last payment did not go through, so your plan is paused for now.' : 'Your last payment did not go through, so you are on the Free plan for now.'} Update your card and your plan and paused channels come straight back.</div></div>
             <a href="/billing/portal" className="rd-btn grad" style={{textDecoration:'none',display:'inline-flex',alignItems:'center',whiteSpace:'nowrap',flexShrink:0}}>Update card</a>
           </div>}
           {!isSubscribed && sub!=='trialing' && sub!=='past_due' && <div className="rd-field">
-            <div><div className="fl">Want more?</div>
+            <div><div className="fl">{noPlan ? 'Pick a plan' : 'Want more?'}</div>
               <div className="fd">
+                {me.free && me.free.entry ? me.free.entry.label + ' is ' + me.free.entry.price + ' for 1 stream and 20 pending clips. ' : ''}
                 Pro is {(me.was_prices||{}).pro && <><s className="was-price">{me.was_prices.pro}</s>{' '}</>}{(me.prices||{}).pro || '$25/month'} for 10 streams, 200 pending clips and the VOD scanner.
                 Studio is {(me.was_prices||{}).studio && <><s className="was-price">{me.was_prices.studio}</s>{' '}</>}{(me.prices||{}).studio || '$250'} for 30 streams and the front of the line.
                 <SaleLine me={me}/>
@@ -15042,6 +15095,18 @@ function RdApp() {
     // so they self-heal on reconnect/deploy instead of going stale.
     window.dispatchEvent(new CustomEvent('hz_refetch'));
   },[]);
+  // THE TWO WEEKS OF FREE END BY THE CLOCK (2026-12-26), not by an event: the
+  // server's answer to "what plan is this" changes at /me.free.ends_at with
+  // nothing to broadcast for an account that is watching no channel. So the
+  // tab re-reads everything a few seconds after that moment itself.
+  const freeEndsAt = (me.free && me.free.ends_at) || 0;
+  useEffect(()=>{
+    if(!freeEndsAt) return;
+    const ms = freeEndsAt * 1000 - Date.now() + 5000;
+    if(ms > 2147000000) return;                    // further off than a timer can hold
+    const t = setTimeout(refetchAll, Math.max(1000, ms));
+    return ()=>clearTimeout(t);
+  }, [freeEndsAt, refetchAll]);
   const wsBootstrapped = useRef(false);
 
   useEffect(()=>{
@@ -15997,8 +16062,9 @@ function RdApp() {
         </div>}
         {/* A failing card (2026-11-16): on every screen until it is fixed.
             The palette's own warning colour, by token. */}
+        {me.subscription_status!=='past_due' && me.subscription_status!=='trialing' && <FreeEndBar free={me.free} scan={me.free_vod_scan}/>}
         {me.subscription_status==='past_due' && <div style={{display:'flex',alignItems:'center',flexWrap:'wrap',gap:8,padding:'8px 24px',background:'var(--pending-soft)',borderBottom:'1px solid var(--pending-soft)',fontSize:12,color:'var(--pending)',fontWeight:600}}>
-          <span>Your payment did not go through. <span style={{color:'var(--fg-2)',fontWeight:500}}>You are on the Free plan, and your extra channels are paused, until it does.</span></span>
+          <span>Your payment did not go through. <span style={{color:'var(--fg-2)',fontWeight:500}}>{me.plan==='locked' ? 'Your plan and your channels are paused until it does.' : 'You are on the Free plan, and your extra channels are paused, until it does.'}</span></span>
           <a href="/billing/portal" style={{marginLeft:'auto',color:'#000',background:'var(--pending)',textDecoration:'none',padding:'4px 12px',borderRadius:8,fontWeight:700,whiteSpace:'nowrap'}}>Update card</a>
         </div>}
         {/* YouTube Shorts posting opened to accounts (2026-11-18): said on

@@ -14,6 +14,17 @@ backslashes in embedded JS.
 
 from __future__ import annotations
 
+
+def _free_closed() -> bool:
+    """Free has closed (2026-12-26, plans.free_closed)."""
+    from src.billing.plans import free_closed
+    return free_closed()
+
+
+def _entry_price() -> str:
+    from src.billing.plans import ENTRY_PLAN, price_text
+    return price_text(ENTRY_PLAN, "words")
+
 from html import escape
 
 from src.auth import affiliates as A
@@ -130,7 +141,9 @@ def render(signed_in: bool = False) -> str:
     pitch = [
         ("01", "It watches live", "Twitch and Kick channels, live, scored by a transparent formula: chat, audio and viewers against each channel's own normal."),
         ("02", "One tap to post", "The moment lands in a review queue. Approve it, and it posts to YouTube Shorts by itself."),
-        ("03", "Free to start", "A free plan with no card, so saying yes costs your audience nothing. Pro is " + money(pro) + " a month when they want more."),
+        (("03", "Easy to say yes to", "Plans start at " + _entry_price() + ", and the first VOD scan is free, so your audience can see it work before paying. Pro is " + money(pro) + " a month when they want more.")
+         if _free_closed() else
+         ("03", "Free to start", "A free plan with no card, so saying yes costs your audience nothing. Pro is " + money(pro) + " a month when they want more.")),
         ("04", "Your live numbers", "A dashboard that shows your signups, who is paying and what you have earned, the moment it happens."),
     ]
     rules = [
@@ -142,11 +155,11 @@ def render(signed_in: bool = False) -> str:
         "We may change these terms; changes apply to new payments from the date they are posted here.",
     ]
     faq = [
-        ("Who can join?", "Anyone with a Highlightz account, including the free plan. Sign in, pick a code, and your link works straight away."),
+        ("Who can join?", "Anyone with a Highlightz account, " + ("with or without a plan" if _free_closed() else "including the free plan") + ". Sign in, pick a code, and your link works straight away."),
         ("How much can I earn?", "%d%% of what each person you bring in pays, every month for their first %d months. Ten people on Pro is %s a month, %s over their first year." % (pct, months, money(per_month), money(per_year))),
         ("When and how do I get paid?", "Monthly, by %s, once you are owed %s or more. Add your %s email in your affiliate dashboard." % (method, money(pmin), method)),
         ("How is a referral counted?", "When someone opens your link (or types your code) before they sign up. The first link they used is the one that counts, permanently."),
-        ("Do I need to be a paying customer?", "No. Free accounts can be affiliates. It helps to have used the product, so you can show it honestly."),
+        ("Do I need to be a paying customer?", ("No. An account with no plan can be an affiliate. " if _free_closed() else "No. Free accounts can be affiliates. ") + "It helps to have used the product, so you can show it honestly."),
         ("Where do I see my numbers?", "In your affiliate dashboard: signups, how many connected a channel, how many are paying, and your estimated earnings."),
     ]
     return (

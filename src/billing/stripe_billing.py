@@ -783,8 +783,8 @@ def _ensure_portal_configuration(client: stripe.StripeClient) -> str:
     # opens. NOTE: this only builds a configuration when none exists; one made
     # before Studio still lists Starter until it is edited in the Stripe
     # dashboard (Settings -> Billing -> Customer portal).
-    from src.billing.plans import SELLABLE_PLANS
-    price_ids = [p for p in (price_id_for(x) for x in SELLABLE_PLANS) if p]
+    from src.billing.plans import sellable
+    price_ids = [p for p in (price_id_for(x) for x in sellable()) if p]
     if len(price_ids) >= 2:
         try:
             products = []
@@ -962,7 +962,8 @@ def price_id_for(plan: str) -> str:
     """The configured Stripe price id for a tier, or "" when it is not set
     (or the tier has none). One place, so checkout, the in-place switch and
     the portal can never disagree about which price a tier is."""
-    return {"starter": settings.stripe_price_id_starter,
+    return {"basic": settings.stripe_price_id_basic,
+            "starter": settings.stripe_price_id_starter,
             "pro": settings.stripe_price_id_pro,
             "studio": settings.stripe_price_id_studio}.get(plan, "") or ""
 
@@ -1017,6 +1018,9 @@ def plan_for_price(price_id: str | None) -> str | None:
         return None
     if price_id == settings.stripe_price_id_starter:
         return "starter"
+    # Basic, $5 a month, sold in Free's place (2026-12-26).
+    if price_id == settings.stripe_price_id_basic:
+        return "basic"
     if price_id == settings.stripe_price_id_pro:
         return "pro"
     # Pro's $25 price after $15 replaced it (2026-12-08): anyone not yet moved

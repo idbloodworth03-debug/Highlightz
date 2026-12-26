@@ -70,12 +70,12 @@ def rise(news: dict | None, now: datetime | None = None) -> dict | None:
 
 def current() -> dict | None:
     """The plans that now sell for less, in the pricing's order, or None."""
-    from src.billing.plans import PLAN_LIMITS, SELLABLE_PLANS, price_text, was_price, was_text
+    from src.billing.plans import PLAN_LIMITS, sellable, price_text, was_price, was_text
     plans = [{"key": k, "label": PLAN_LIMITS[k]["label"],
               "now": price_text(k), "was": was_text(k),
               "now_short": price_text(k, "short"), "was_short": was_text(k, "short"),
               "now_words": price_text(k, "words"), "was_words": was_text(k, "words")}
-             for k in SELLABLE_PLANS if was_price(k) is not None]
+             for k in sellable() if was_price(k) is not None]
     return {"plans": plans} if plans else None
 
 

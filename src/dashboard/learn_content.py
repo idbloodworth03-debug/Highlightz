@@ -166,8 +166,10 @@ LESSONS = (
             "Per-view campaigns ask the least of a new account: no followers needed.",
             "TikTok and YouTube pay you directly only once you have a big audience and original work.",
         ),
-        do=("Start a free account. You need it for every lesson after this one.",
-            "Start free", "/login"),
+        do=(("Make an account. You need it for every lesson after this one.", "Sign in", "/login")
+            if B._closed() else
+            ("Start a free account. You need it for every lesson after this one.",
+             "Start free", "/login")),
         sources=B.PAY_SOURCES + (
             Source("TikTok — Creator Rewards Program", "https://www.tiktok.com/creator-academy/article/creator-rewards-program"),
             Source("TikTok — Creator Rewards eligibility", "https://www.tiktok.com/creator-academy/article/eligibility"),
@@ -227,8 +229,11 @@ LESSONS = (
             "Use the account type that shows your numbers.",
             "Link the accounts you post from to the campaign before you post.",
         ),
-        do=("Start a free account, so the moments for your new clip accounts start arriving.",
-            "Start free", "/login"),
+        do=(("Make an account and pick a plan, so the moments for your new clip accounts "
+             "start arriving.", "Start clipping", "/login")
+            if B._closed() else
+            ("Start a free account, so the moments for your new clip accounts start arriving.",
+             "Start free", "/login")),
         sources=(
             Source("YouTube Help — Impersonation policy", "https://support.google.com/youtube/answer/2801947"),
             Source("TikTok Creator Academy — Analytics", "https://www.tiktok.com/creator-academy/en/article/tool-analytics-intro"),
@@ -382,7 +387,7 @@ LESSONS = (
             ("p", "Open Live Streams, search for the streamer on Twitch or Kick, pick "
                   "the preset closest to what they stream (FPS, MOBA, Just Chatting and "
                   "so on) and press Monitor stream. Highlightz watches the channel while "
-                  "it is live: " + str(_limit("free")) + " channel on Free, "
+                  "it is live: " + str(_limit("free")) + " channel on " + B._entry_label() + ", "
                   + str(_limit("pro")) + " on Pro, " + str(_limit("studio")) + " on Studio."),
             ("shot", "live"),
         ),
@@ -436,8 +441,9 @@ LESSONS = (
                   "that channel to your taste."),
             ("shot", "review"),
             ("p", "Missed a stream? The VOD Scanner runs the same scoring over a stream "
-                  "that has finished, on Twitch or Kick. It is on Pro and Studio, and a "
-                  "free account gets one free scan."),
+                  "that has finished, on Twitch or Kick. It is on Pro and Studio, and "
+                  + ("every other account" if B._closed() else "a free account")
+                  + " gets one free scan."),
         ),
         remember=(
             "Post the big moments while the stream is live, or the same evening.",

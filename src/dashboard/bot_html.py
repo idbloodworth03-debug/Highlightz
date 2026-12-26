@@ -100,7 +100,9 @@ def _schema(slug: str) -> str:
         "applicationCategory": "MultimediaApplication", "operatingSystem": "Web",
         "description": p.desc, "keywords": p.keywords,
         "featureList": [t + ". " + d for t, d in B.steps(slug)],
-        "offers": {"@type": "Offer", "name": "Free", "price": "0", "priceCurrency": "USD",
+        "offers": {"@type": "Offer", "name": B.entry_label(),
+                   "price": (B.entry_price("slash").lstrip("$").split("/")[0] if B.closed() else "0"),
+                   "priceCurrency": "USD",
                    "description": B.closer_note()},
     }
     faq = {"@context": "https://schema.org", "@type": "FAQPage",
@@ -178,7 +180,7 @@ def render(slug: str) -> str | None:
     <h1 class="disp">""" + escape(p.h1) + """</h1>
     <p class="lead">""" + escape(p.lead) + """</p>
     <div class="act">
-      <a href="/login" class="btn btn-go btn-lg">""" + escape(B.CLOSER["cta"]) + """</a>
+      <a href="/login" class="btn btn-go btn-lg">""" + escape(B.closer_cta()) + """</a>
       <a href="/tutorial" class="btn btn-ghost btn-lg">See how it works</a>
     </div>
     <div class="note">""" + escape(B.closer_note()) + """</div>
@@ -214,7 +216,7 @@ def render(slug: str) -> str | None:
     <h2 class="disp">""" + escape(B.CLOSER["title"]) + """</h2>
     <p>""" + escape(B.plans_sentence()) + """</p>
     <div class="act">
-      <a href="/login" class="btn btn-go btn-lg">""" + escape(B.CLOSER["cta"]) + """</a>
+      <a href="/login" class="btn btn-go btn-lg">""" + escape(B.closer_cta()) + """</a>
       <a href="/compare" class="btn btn-ghost btn-lg">Compare the options</a>
     </div>
     <div class="note">""" + escape(B.closer_note()) + """</div>

@@ -323,7 +323,12 @@ def test_a_waiting_free_channel_is_told_who_goes_first():
 def test_the_plan_tables_read_across():
     from src.dashboard import tutorial_content
     src = pathlib.Path("src/dashboard/api.py").read_text()
-    assert "Ahead of Free accounts when the server is busy | {yn(f, 'ahead')} | {yn(pro, 'ahead')} | {yn(sd, 'ahead')} |" in src
-    assert '("Ahead of Free when busy", "Yes" if limits.get("ahead") else "No"),' in src
+    # The row names the smallest plan there is: Free, and Basic once Free has
+    # closed (2026-12-26), so the three columns still read No, Yes, Yes.
+    assert "Ahead of {_floor_label()} accounts when the server is busy | {yn(f, 'ahead')} | {yn(pro, 'ahead')} | {yn(sd, 'ahead')} |" in src
+    assert '("Ahead of " + _floor_label() + " when busy", "Yes" if limits.get("ahead") else "No"),' in src
     tsrc = pathlib.Path(tutorial_content.__file__).read_text()
-    assert '("Ahead of Free when busy", yn(free, "ahead"), yn(pro, "ahead"),' in tsrc
+    assert """(f"Ahead of {free['label']} when busy", yn(free, "ahead"), yn(pro, "ahead"),""" in tsrc
+    from src.dashboard import api
+    assert api._floor_label() == "Free" and "Ahead of Free when busy" in api._pricing()
+    assert any(row[0] == "Ahead of Free when busy" for row in tutorial_content._plan_rows())

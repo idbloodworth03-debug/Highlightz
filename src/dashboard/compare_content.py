@@ -32,6 +32,25 @@ from dataclasses import dataclass
 from src.billing.plans import price_text as _price_text
 from src.billing import watch_hours as _wh
 
+
+# FREE HAS CLOSED (2026-12-26, plans.free_closed): our smallest plan is then
+# Basic, with Free's numbers, and nothing here may offer a free plan. This
+# module is built at import, which is right: the switch is written to .env
+# and the app restarts.
+def _closed() -> bool:
+    from src.billing.plans import free_closed
+    return free_closed()
+
+
+def _entry_key() -> str:
+    from src.billing.plans import ENTRY_PLAN
+    return ENTRY_PLAN if _closed() else "free"
+
+
+def _entry_limits() -> dict:
+    from src.billing.plans import PLAN_LIMITS
+    return PLAN_LIMITS[_entry_key()]
+
 # Flip to True once the numbers below have been checked against each
 # competitor's own pricing page. Rendered on the page as a visible caveat while
 # False, so the page can ship and be reviewed without quietly asserting figures
@@ -87,7 +106,7 @@ def _our_plans() -> tuple[Plan, ...]:
     than they are.
     """
     from src.billing.plans import PLAN_LIMITS, UNLIMITED_PENDING
-    free, pro, sd = (PLAN_LIMITS["free"], PLAN_LIMITS["pro"],
+    free, pro, sd = (_entry_limits(), PLAN_LIMITS["pro"],
                      PLAN_LIMITS["studio"])
 
     def chans(p: dict) -> str:
@@ -100,10 +119,10 @@ def _our_plans() -> tuple[Plan, ...]:
                 else f"{n} clips kept a week")
 
     return (
-        Plan("Free", f"${free['price']}",
+        Plan(free["label"], (_price_text(_entry_key(), "short") if _closed() else f"${free['price']}"),
              f"{chans(free)}, {free['max_pending']}-clip queue, "
              f"{free['max_suggested']} Highlight clips, {keeps(free)}. "
-             "No card, " + _wh.public_words("long") + "."),
+             + ("No time limit." if _closed() else "No card, " + _wh.public_words("long") + ".")),
         Plan("Pro", _price_text("pro", "short"),
              _down_from("pro") +
              f"{chans(pro)}, {pro['max_pending']}-clip queue, {keeps(pro)}, "
@@ -161,8 +180,7 @@ PRODUCTS = (HIGHLIGHTZ, OPUS, EKLIPSE)
 
 
 def _free_limit(key: str) -> int:
-    from src.billing.plans import PLAN_LIMITS
-    return PLAN_LIMITS["free"][key]
+    return _entry_limits()[key]
 
 
 _FREE_STREAMS = "One" if _free_limit("max_streams") == 1 else str(_free_limit("max_streams"))
@@ -411,7 +429,7 @@ FEATURES = (
      "video tool — feed us a podcast export to find clips in and we are the "
      "wrong product."),
 
-    ("Unwatermarked on the free plan",
+    (("Unwatermarked on every plan" if _closed() else "Unwatermarked on the free plan"),
      True, False, False,
      "Not generosity on our part. The clip is a Twitch clip made through "
      "Twitch's own API and the file we keep is the broadcast as sent, so there "
@@ -435,7 +453,7 @@ CREDITS_CHECKED_ON = "2 September 2026"
 
 def _credit_rows() -> tuple[tuple[str, str, str, str], ...]:
     from src.billing.plans import PLAN_LIMITS
-    f, p, s = (PLAN_LIMITS[k]["max_streams"] for k in ("free", "pro", "studio"))
+    f, p, s = (PLAN_LIMITS[k]["max_streams"] for k in (_entry_key(), "pro", "studio"))
     return (
         ("What is metered",
          (f"On Pro and Studio, nothing: you pay for channels, not minutes. Free "
@@ -448,7 +466,8 @@ def _credit_rows() -> tuple[tuple[str, str, str, str], ...]:
          (f"Every second of every channel you watch: {p} on Pro, {s} on Studio. "
           f"Free watches {f} {'channel' if f == 1 else 'channels'} for "
           f"{_wh.public_words('short')}." if _wh.allowance_s() else
-          f"Every second of every channel you watch: {f} on Free, {p} on Pro, {s} on Studio."),
+          f"Every second of every channel you watch: {f} on {_entry_limits()['label']}, "
+          f"{p} on Pro, {s} on Studio."),
          "60 credits a month on Free, 150 on Starter, 300 on Pro.",
          "Free previews and cannot export (since June 2026, checked "
          + RECHECKED_ON + "); 600 minutes a month on Premium (7,200 a year on "
@@ -516,7 +535,7 @@ def _campaigns_on() -> bool:
 
 def _why_points() -> tuple:
     from src.billing.plans import PLAN_LIMITS, highlights_text
-    free, pro, sd = (PLAN_LIMITS[k] for k in ("free", "pro", "studio"))
+    free, pro, sd = (PLAN_LIMITS[k] for k in (_entry_key(), "pro", "studio"))
     pts = [
         ("It catches the moment while the stream is live",
          "Opus Clip and Eklipse work on video that has already finished. Highlightz "
@@ -556,9 +575,14 @@ def _why_points() -> tuple:
                     "Highlightz runs clipping campaigns with prize pools, put up by a "
                     "streamer or by Highlightz itself. Joining is free on any plan."))
     n = free["max_streams"]
-    pts.append(("Free to start, and no watermark",
-                f"The Free plan watches {_words_for(n)} " + ("channel" if n == 1 else "channels")
-                + " with no card needed, and no plan puts a logo on your clips."))
+    if _closed():
+        pts.append(("From " + _price_text(_entry_key(), "words") + ", and no watermark",
+                    f"{free['label']} watches {_words_for(n)} " + ("channel" if n == 1 else "channels")
+                    + " with no time limit, and no plan puts a logo on your clips."))
+    else:
+        pts.append(("Free to start, and no watermark",
+                    f"The Free plan watches {_words_for(n)} " + ("channel" if n == 1 else "channels")
+                    + " with no card needed, and no plan puts a logo on your clips."))
     return tuple(pts)
 
 
@@ -624,10 +648,13 @@ CLOSER = {
         "channel or ten — that is the entire thing this was built to do, and "
         + ("nothing on Pro or Studio is metered." if _wh.allowance_s()
            else "nothing above is metered.")),
-    "cta": "Start clipping free",
+    "cta": "Start clipping" if _closed() else "Start clipping free",
     # Derived: this said "20-clip queue" as a literal.
-    "cta_note": (f"{_FREE_STREAMS} channel and a {_FREE_QUEUE}-clip queue, "
-                 "free with no card and " + _wh.public_words("long") + "."),
+    "cta_note": ((f"{_FREE_STREAMS} channel and a {_FREE_QUEUE}-clip queue from "
+                  + _price_text(_entry_key(), "words") + ", with no time limit.")
+                 if _closed() else
+                 (f"{_FREE_STREAMS} channel and a {_FREE_QUEUE}-clip queue, "
+                  "free with no card and " + _wh.public_words("long") + ".")),
 }
 
 def _cheaper_answer() -> str:
@@ -635,7 +662,16 @@ def _cheaper_answer() -> str:
     at $25" as a literal and went on saying it at $15."""
     p = _pro_price()
     vs_opus = ("the same as" if p == 15 else "less than" if p < 15 else "more than")
-    if p < 24.99:
+    if _closed():
+        # Basic is the first paid plan once Free has closed (2026-12-26).
+        b = _entry_limits()
+        vs_ek = "less than" if p < 24.99 else "about the same as" if p <= 25 else "more than"
+        vs_op = "less than" if p < 29 else "the same as" if p == 29 else "more than"
+        head = (f"At the bottom, yes: {b['label']} is {_price_text(_entry_key(), 'words')}, against "
+                "$15 for Opus Clip's cheapest paid tier and $24.99 for Eklipse Premium. "
+                f"Pro is {_price_text('pro', 'words')}: {vs_ek} Eklipse Premium at $24.99 and "
+                f"{vs_op} Opus Clip Pro at $29. ")
+    elif p < 24.99:
         lead = ("Level at the bottom and cheaper above it" if p == 15 else
                 "Yes, from the first paid plan up" if p < 15 else "Cheaper than most of it")
         head = (f"{lead}: Pro is {_price_text('pro', 'words')}, {vs_opus} Opus Clip's "

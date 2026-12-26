@@ -127,11 +127,11 @@ def products(client) -> tuple[dict[str, str], dict[str, str]]:
     """(the sale's plans, the plans on sale it leaves out), each label ->
     Stripe product id, from the configured prices."""
     from config.settings import settings
-    from src.billing.plans import PLAN_LIMITS, SELLABLE_PLANS
+    from src.billing.plans import PLAN_LIMITS, sellable
     from src.dashboard.holiday_sale import sale_plans
     wanted = sale_plans()
     sale, rest = {}, {}
-    for key in SELLABLE_PLANS:
+    for key in sellable():
         price_id = getattr(settings, f"stripe_price_id_{key}", "")
         if not price_id:
             continue

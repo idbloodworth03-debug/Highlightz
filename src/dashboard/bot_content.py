@@ -46,8 +46,37 @@ def _limits():
     return PLAN_LIMITS
 
 
+def closed() -> bool:
+    """Free has closed (2026-12-26, plans.free_closed): the smallest plan is
+    then Basic and none of these pages may offer a free plan."""
+    from src.billing.plans import free_closed
+    return free_closed()
+
+
+def entry() -> str:
+    """The smallest plan's key: "free", or "basic" once Free has closed."""
+    from src.billing.plans import ENTRY_PLAN
+    return ENTRY_PLAN if closed() else "free"
+
+
+def entry_label() -> str:
+    return str(_limits()[entry()]["label"])
+
+
+def entry_price(style: str = "words") -> str:
+    from src.billing.plans import ENTRY_PLAN, price_text
+    return price_text(ENTRY_PLAN, style)
+
+
 def channels(plan: str) -> int:
+    if plan == "free":
+        plan = entry()                  # the smallest plan there is now
     return int(_limits()[plan]["max_streams"])
+
+
+def start_words() -> str:
+    """How a page's description ends: the way in, as it is today."""
+    return f"From {entry_price()}." if closed() else "Free to start, no card."
 
 
 def free_time() -> str:
@@ -110,8 +139,10 @@ def editing_sentence() -> str:
 
 
 def plans_sentence() -> str:
-    return (f"Free watches {channels('free')} channel with no card ({free_time()}). "
-            f"Pro is {price('pro')} for {channels('pro')} channels at once, and Studio "
+    return ((f"{entry_label()} is {entry_price()} for {channels('free')} channel, with no time limit. "
+             if closed() else
+             f"Free watches {channels('free')} channel with no card ({free_time()}). ")
+            + f"Pro is {price('pro')} for {channels('pro')} channels at once, and Studio "
             f"is {price('studio')} for {channels('studio')}.")
 
 
@@ -194,12 +225,18 @@ def paths() -> tuple:
 
 
 def page(slug: str) -> Page | None:
-    return PAGES.get(slug)
+    """The page, with its description's last words as they are today: "Free
+    to start, no card." until Free closes, the starting price after."""
+    p = PAGES.get(slug)
+    if p is None or not closed():
+        return p
+    from dataclasses import replace
+    return replace(p, desc=p.desc.replace("Free to start, no card.", start_words()))
 
 
 def steps(slug: str) -> tuple:
     """(title, body) for "How it works", worded for the page's platform."""
-    add = (f"Any live channel, yours or anybody's: {channels('free')} on Free, "
+    add = (f"Any live channel, yours or anybody's: {channels('free')} on {entry_label()}, "
            f"{channels('pro')} on Pro, {channels('studio')} on Studio, all watched at the "
            "same time. Nothing runs on your PC, so you can close the tab.")
     if slug == "twitch-clipping-bot":
@@ -289,7 +326,7 @@ def faq(slug: str) -> tuple:
          "No. It runs on a transparent formula you can read, and every clip shows which "
          "signals fired and how strongly."),
         ("How many channels can it watch at once?",
-         f"{channels('free')} on Free, {channels('pro')} on Pro, {channels('studio')} on "
+         f"{channels('free')} on {entry_label()}, {channels('pro')} on Pro, {channels('studio')} on "
          "Studio, at the same time, each scored against its own normal."),
         ("What does it cost?",
          plans_sentence() + " Cancel any time and every clip you approved stays yours."),
@@ -342,4 +379,10 @@ CLOSER = {
 
 
 def closer_note() -> str:
+    if closed():
+        return f"{entry_label()} · {channels('free')} channel · {entry_price('slash')} · no time limit"
     return f"Free plan · {channels('free')} channel · no card · {free_time()}"
+
+
+def closer_cta() -> str:
+    return "Start clipping" if closed() else CLOSER["cta"]

@@ -721,6 +721,22 @@ class Settings(BaseSettings):
     # The monthly Studio price, once the yearly one replaced it: no longer
     # sold, but subscribers already on it are still Studio (plan_for_price).
     stripe_price_id_studio_monthly: str = ""
+    # BASIC, AND THE END OF FREE (owner, 2026-12-21: "the free tier will be
+    # going away after christmas ... Free will now 5$ a month and the hours
+    # things will go away"; 2026-12-26, about the accounts already on Free:
+    # "give the people using it 2 weeks to keep it free after that they have
+    # to pay"). All three are written by scripts/free_to_basic.py in ONE .env
+    # write, never by hand, and until it runs nothing changes:
+    #   STRIPE_PRICE_ID_BASIC  the $5-a-month price a Basic checkout sells;
+    #   FREE_CLOSED_AT         the moment (unix seconds) Free closed. From then
+    #                          no account starts on Free, and an account that
+    #                          already existed keeps Free for FREE_GRACE_DAYS
+    #                          more, then has to pick a plan
+    #                          (src/billing/plans.py: free_closed, keeps_free).
+    #                          0 = Free is open, as it always was.
+    stripe_price_id_basic: str = ""
+    free_closed_at: float = 0.0
+    free_grace_days: int = 14
     # Free's watching hours, $1 each, one-off (src/billing/watch_hours.py).
     # The owner's product in Stripe ("1 Hour of Highlightz"), so Checkout shows
     # its name, description and image. Optional: unset, or not a live $1.00 USD

@@ -285,7 +285,7 @@ def render_index() -> str:
   </div>
 </section>
 </main>
-""" + BH._TAIL)
+""" + BH._tail())
 
 
 def render_lesson(slug: str) -> str | None:
@@ -360,7 +360,7 @@ def render_lesson(slug: str) -> str | None:
     """ + _rows(x.slug) + """
   </div>
 </section>
-""" + BH._TAIL)
+""" + BH._tail())
 
 
 # ── the course as markdown, for /llms-full.txt ───────────────────────────────

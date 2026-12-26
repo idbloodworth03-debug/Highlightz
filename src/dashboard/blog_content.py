@@ -444,8 +444,29 @@ def _shipped() -> bool:
     return shipped()
 
 
+def _closed() -> bool:
+    """Free has closed (2026-12-26, plans.free_closed): the smallest plan is
+    then Basic and nothing here may offer a free plan. Read when a page is
+    built; the switch is written to .env and the app restarts."""
+    from src.billing.plans import free_closed
+    return free_closed()
+
+
+def _entry_label() -> str:
+    """"Free", or "Basic" once Free has closed."""
+    from src.billing.plans import ENTRY_PLAN, PLAN_LIMITS
+    return PLAN_LIMITS[ENTRY_PLAN if _closed() else "free"]["label"]
+
+
+def _entry_price(style: str = "words") -> str:
+    from src.billing.plans import ENTRY_PLAN, price_text
+    return price_text(ENTRY_PLAN, style)
+
+
 def _limit(plan: str) -> int:
-    from src.billing.plans import PLAN_LIMITS
+    from src.billing.plans import ENTRY_PLAN, PLAN_LIMITS
+    if plan == "free" and _closed():
+        plan = ENTRY_PLAN               # the smallest plan there is now
     return PLAN_LIMITS[plan]["max_streams"]
 
 
@@ -456,7 +477,7 @@ def highlightz_points() -> tuple:
     pts = [
         ("It watches live channels for you",
          f"Add Twitch or Kick channels and Highlightz watches them while they "
-         f"are live — {_limit('free')} on Free, {_limit('pro')} on Pro, "
+         f"are live — {_limit('free')} on {_entry_label()}, {_limit('pro')} on Pro, "
          f"{_limit('studio')} on Studio — so you are not sitting on six streams at once."),
         ("It catches the moment while it is happening",
          "Clips are made during the stream and land in a review queue. In a "
@@ -794,8 +815,8 @@ def campaigns_article() -> Article | None:
               "hashtags every post must carry and how the winners are picked. Clippers "
               "join the campaign, which opens its full rules, the tags their posts need "
               "and its leaderboard, then clip those streams and post their entries, from "
-              "Highlightz or anywhere else, adding the link. Joining is free, on any plan, "
-              "the Free plan included. When it ends, the whole pool goes to the winners."),
+              "Highlightz or anywhere else, adding the link. Joining is free, on any plan"
+              + (" or none. " if _closed() else ", the Free plan included. ") + "When it ends, the whole pool goes to the winners."),
         ("h", "What counts as an entry"),
         ("req", (("Posted from", _entry_posting()),
                  ("When", "While the campaign is live, between its start and its end"),
@@ -884,7 +905,8 @@ def campaigns_platform() -> Platform | None:
         pay=("A fixed prize pool split into places, not a rate per view. The whole "
              "pool goes to the winners, picked by the rule the campaign names."),
         reqs=(
-            ("Audience needed", "None. Joining is free on any plan, the Free plan included."),
+            ("Audience needed", "None. Joining is free, with any plan or none."
+             if _closed() else "None. Joining is free on any plan, the Free plan included."),
             ("Accounts and verification",
              "A Highlightz account. Each entry is your own post, added by its link "
              "on the campaign page and counted from the post itself."),

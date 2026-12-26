@@ -2,7 +2,12 @@
 Membership tiers.
 
   free    — $0, no card, 5 live hours a week (FREE_WATCH_HOURS_WEEK) then $1/h: 1 monitored stream, 20 pending clips,
-            5 suggested clips. No VOD scanner, no Clip Editor.
+            5 suggested clips. No VOD scanner, no Clip Editor. CLOSED once
+            FREE_CLOSED_AT is set (2026-12-26): see "FREE IS CLOSING" below.
+  basic   — $5/month (owner, 2026-12-21: "Free will now 5$ a month and the
+            hours things will go away"): what Free was, paid for, with no
+            weekly hour limit and no pause when you are away. Sold from the
+            moment Free closes.
   starter — $10/month: 3 monitored streams, 50 pending clips. NO LONGER SOLD
             (owner, 2026-11-03: "remove the $10 tier from the site"). Existing
             Starter subscribers keep it, at their price, until they change it.
@@ -42,6 +47,21 @@ audio meter on a single shared vCPU — that is the scarce resource in this whol
 product, not disk or bandwidth. One stream per free user is what makes a large
 free population survivable at all. Raising it is not a config tweak; read the
 capacity note in HANDOFF first.
+
+FREE IS CLOSING (owner, 2026-12-21 and 2026-12-26). Once FREE_CLOSED_AT is set
+(scripts/free_to_basic.py), the paragraphs above describe the past:
+
+  - an account created after that moment has no free plan. Without a
+    subscription it resolves to `locked` (it can sign in, look round, use its
+    one free VOD scan and pick a plan; it cannot watch a channel);
+  - an account that already existed keeps Free, exactly as it was, for
+    FREE_GRACE_DAYS (14) more: "give the people using it 2 weeks to keep it
+    free after that they have to pay". Then it resolves to `locked` too. Its
+    channels are HELD, not deleted, and its clips stay (api._enforce_stream_limit);
+  - everywhere below that says "lands on free", read "lands on the floor":
+    Free while this account still has it, `locked` once it does not (floor()).
+
+Before FREE_CLOSED_AT is set none of this applies and Free is the front door.
 
 PLAN RESOLUTION (get_plan) — the ordering matters and each rule is load-bearing:
   1. Admins and labelers get 'pro'. The training team needs the full product
@@ -201,7 +221,7 @@ PLAN_LIMITS: dict[str, dict] = {
     # "Trial ended" was accurate while every account began with a free week.
     # It is not any more, and with free reopened nothing lands here at all —
     # the label survives for the one caller that can still reach it.
-    "locked":  {"label": "Not subscribed", "price": 0, "max_streams": 0,
+    "locked":  {"label": "No plan", "price": 0, "max_streams": 0,
                 "max_pending": 0, _SUGGESTED: 0, _LIB_WEEK: 0,
                 "vod": False, "uploads": False, _HL_PRIORITY: False, _IDLE_PAUSE: True,
                 **_STANDARD},
@@ -212,6 +232,16 @@ PLAN_LIMITS: dict[str, dict] = {
                 "max_pending": 20, _SUGGESTED: 5, _LIB_WEEK: 30,
                 "vod": False, "uploads": False, _HL_PRIORITY: True, _IDLE_PAUSE: True,
                 **{**_STANDARD, _METERED: True}},
+    # WHAT FREE WAS, PAID FOR (owner, 2026-12-21: "Free will now 5$ a month
+    # and the hours things will go away"). Free's numbers on purpose, so the
+    # people moving from Free find what they had. Two differences, both
+    # because it is paid: no weekly hour meter, and it keeps watching while
+    # you are away like every paid plan (see _IDLE_PAUSE). The queue is as
+    # tight as Free's, so a Highlight may still take the weakest clip's slot.
+    "basic":   {"label": "Basic", "price": 5, "max_streams": 1,
+                "max_pending": 20, _SUGGESTED: 5, _LIB_WEEK: 30,
+                "vod": False, "uploads": False, _HL_PRIORITY: True, _IDLE_PAUSE: False,
+                **_STANDARD},
     # Not sold any more (SELLABLE_PLANS); kept whole for the subscribers on it.
     "starter": {"label": "Starter", "price": 10, "max_streams": 3,
                 "max_pending": 50, _SUGGESTED: 25, _LIB_WEEK: 100,
@@ -278,11 +308,108 @@ def was_price(plan: str) -> int | None:
 
 # Every tier somebody may be PAYING for, sold or not: what entitlement, MRR and
 # the webhook recognise.
-PAID_PLANS = ("starter", "pro", "studio")
-# What can be BOUGHT or switched to today, in the order the pricing shows them.
-# Starter is out (owner, 2026-11-03); its subscribers keep it, but no checkout,
-# plan switch or offer can put anyone new on it.
+PAID_PLANS = ("basic", "starter", "pro", "studio")
+# What can be BOUGHT or switched to while Free is open, in the order the
+# pricing shows them. Starter is out (owner, 2026-11-03); its subscribers keep
+# it, but no checkout, plan switch or offer can put anyone new on it.
+# ASK sellable(), NOT THIS: once Free has closed, Basic is sold too.
 SELLABLE_PLANS = ("pro", "studio")
+# The plan sold in Free's place from the moment Free closes.
+ENTRY_PLAN = "basic"
+
+
+# ── Free is closing ──────────────────────────────────────────────────────────
+# One setting decides all of it (FREE_CLOSED_AT, written by
+# scripts/free_to_basic.py with Basic's price id; see the note at the top).
+# Read on every call, not at import, so the grace period ends by the clock
+# with no restart.
+
+def free_closed_at() -> float:
+    """When Free closed, in unix seconds; 0 while it is open."""
+    try:
+        from config.settings import settings
+        at = float(settings.free_closed_at or 0)
+    except Exception:
+        return 0.0
+    return at if at > 0 else 0.0
+
+
+def free_closed() -> bool:
+    """Has Free closed to new accounts? From this moment Basic is sold in its
+    place and every page says so."""
+    return free_closed_at() > 0
+
+
+def free_ends_at() -> float:
+    """When the accounts that had Free lose it: FREE_GRACE_DAYS after it
+    closed. 0 while Free is open."""
+    at = free_closed_at()
+    if not at:
+        return 0.0
+    try:
+        from config.settings import settings
+        days = max(0, int(settings.free_grace_days))
+    except Exception:
+        days = 14
+    return at + days * 86400
+
+
+def had_free(user: dict | None) -> bool:
+    """Did this account exist when Free closed? Those are the accounts the
+    two weeks are for. Compared on created_at, which every way of signing up
+    records; a record without one is an old account (the same reading as
+    watch_hours.grandfathered)."""
+    at = free_closed_at()
+    if not at or not user:
+        return False
+    created = user.get("created_at")
+    if not isinstance(created, (int, float)) or isinstance(created, bool) or created <= 0:
+        return True
+    return float(created) < at
+
+
+def keeps_free(user: dict | None, now: float | None = None) -> bool:
+    """Is this account inside its two weeks of Free after the close?"""
+    if not had_free(user):
+        return False
+    return (time.time() if now is None else now) < free_ends_at()
+
+
+def floor(user: dict | None, now: float | None = None) -> str:
+    """The plan of an account that is not paying: Free while Free is open or
+    this account still has it, `locked` once it does not."""
+    if not free_closed() or keeps_free(user, now):
+        return FREE_PLAN
+    return LOCKED_PLAN
+
+
+def sellable() -> tuple:
+    """What can be bought or switched to NOW, in the order the pricing shows
+    it: Basic, Pro and Studio once Free has closed; Pro and Studio before."""
+    return (ENTRY_PLAN,) + SELLABLE_PLANS if free_closed() else SELLABLE_PLANS
+
+
+def free_state(user: dict | None, now: float | None = None) -> dict | None:
+    """What the dashboard tells this account about the end of Free, or None
+    when there is nothing to tell (Free is open, or the account is on a plan):
+      {"ends_at", "days_left"}   on Free, inside the two weeks;
+      {"ended_at"}               had Free, the two weeks are over;
+      {"never": True}            signed up after Free closed.
+    Each carries `entry`, the plan sold in Free's place, with its price."""
+    if not user or not free_closed():
+        return None
+    plan = get_plan(user)
+    if plan not in (FREE_PLAN, LOCKED_PLAN):
+        return None
+    now = time.time() if now is None else now
+    entry = {"plan": ENTRY_PLAN, "label": PLAN_LIMITS[ENTRY_PLAN]["label"],
+             "price": price_text(ENTRY_PLAN), "price_words": price_text(ENTRY_PLAN, "words")}
+    if plan == FREE_PLAN:
+        left = max(0.0, free_ends_at() - now)
+        return {"ends_at": free_ends_at(), "days_left": int(-(-left // 86400)), "entry": entry}
+    if had_free(user):
+        return {"ended_at": free_ends_at(), "entry": entry}
+    return {"never": True, "entry": entry}
 # The column marked "Most popular" on the pricing (owner, 2026-11-03).
 POPULAR_PLAN = "pro"
 
@@ -319,9 +446,13 @@ def uid_priority_level(uid: str) -> int:
 
 def next_plan(plan: str) -> str | None:
     """The tier an upgrade prompt offers from this one: always one that is on
-    sale (so never Starter), None from the top. Free and Starter move to Pro,
-    Pro to Studio. "locked" maps like free so no account loses its prompt."""
-    return {"locked": "pro", "free": "pro", "starter": "pro", "pro": "studio"}.get(plan)
+    sale (so never Starter), None from the top. Free, Basic and Starter move
+    to Pro, Pro to Studio. "locked" maps like free so no account loses its
+    prompt, until Free has closed: then an account with no plan is offered
+    Basic, the way in."""
+    if plan == LOCKED_PLAN and free_closed():
+        return ENTRY_PLAN
+    return {"locked": "pro", "free": "pro", "basic": "pro", "starter": "pro", "pro": "studio"}.get(plan)
 # What a legacy ($15-era, single-price) subscriber actually pays. Their price
 # id predates the tiers and is not stored on the record, so the admin MRR
 # used to leave them out and call itself a floor. Owner (2026-09-16): count
@@ -609,7 +740,7 @@ def get_plan(user: dict | None) -> str:
         # The card is failing: Free until the charge goes through (owner,
         # 2026-11-16; see CARD_FAILING). The stored tier is untouched, so
         # `active` brings it straight back.
-        return FREE_PLAN
+        return floor(user)
     if status in GRACE_STATUSES:
         # `incomplete`: the FIRST payment has not confirmed. Somebody who
         # already holds a tier keeps it for the seconds a 3DS confirmation
@@ -620,7 +751,7 @@ def get_plan(user: dict | None) -> str:
         plan = user.get("plan")
         if plan in PAID_PLANS:
             return plan
-        return FREE_PLAN
+        return floor(user)
     if status != "active":
         # Never subscribed, cancelled, lapsed, or a finished trial — all four
         # land on free now, which is the whole point of reopening it.
@@ -632,7 +763,12 @@ def get_plan(user: dict | None) -> str:
         # may do. The flag is left on the accounts that carry it — funnel_stage
         # still reads it to avoid chasing legacy users as "lapsed" — but no
         # access decision depends on it any more.
-        return FREE_PLAN
+        #
+        # FREE HAS A FLOOR UNDER IT NOW (2026-12-26). While Free is open, or
+        # this account is inside its two weeks, that is still Free. After
+        # that, and for every account created after the close, it is
+        # `locked`: see floor().
+        return floor(user)
 
     plan = user.get("plan")
     if plan in PAID_PLANS:

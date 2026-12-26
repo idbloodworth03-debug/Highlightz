@@ -602,7 +602,8 @@ _DESC = ("Step-by-step guide to Highlightz: connect Twitch, monitor a live chann
          # cutover in the same spot, for the same reason. A meta description is
          # exactly where a stale promise hides: invisible on the page, and the
          # first thing a search result quotes.
-         "Free to start — no card, " + _wh.public_words("short") + ".")
+         + ("Plans from " + C._entry_price() + "." if C._closed() else
+            "Free to start — no card, " + _wh.public_words("short") + "."))
 
 
 def _howto_schema() -> str:

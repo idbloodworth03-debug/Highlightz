@@ -2231,6 +2231,11 @@ async def me(request: Request):
         # left, when it resets, the packs. None on a plan with no meter. Kept
         # current by the `watch_hours` event; this is the reload/reconnect.
         "watch_hours":         _watch_hours_for_me(uid, user),
+        # The end of Free (plans.free_state): the date this account's two
+        # weeks run out, or that they have, or that it never had Free. None
+        # while Free is open or the account is on a plan. On /me so a
+        # reconnect brings it; the tab re-reads /me at `ends_at` itself.
+        "free":                _free_state_for_me(user),
         # Clips deleted by the pending cap in the last 24h. On /me rather
         # than only on the event so the notice survives a reload and a
         # reconnect — the event is the live nudge, this is the state.
@@ -3471,9 +3476,66 @@ def _checkout_trial_days(db_user: dict | None) -> int:
 
 
 def _from_price() -> str:
-    """The cheapest plan on sale, the way the paywall's "from $X" says it."""
-    from src.billing.plans import price_text
-    return price_text("pro")
+    """The cheapest plan on sale, the way the paywall's "from $X" says it:
+    Pro while Free is open, Basic once it has closed (2026-12-26)."""
+    from src.billing.plans import PLAN_LIMITS, price_text, sellable
+    return price_text(min(sellable(), key=lambda p: PLAN_LIMITS[p]["price"]))
+
+
+def _free_closed() -> bool:
+    from src.billing.plans import free_closed
+    return free_closed()
+
+
+def _floor_label() -> str:
+    """The plan Pro is compared against on the pages: Free, or Basic once
+    Free has closed and Basic is the smallest plan there is."""
+    from src.billing.plans import ENTRY_PLAN, PLAN_LIMITS
+    return PLAN_LIMITS[ENTRY_PLAN if _free_closed() else "free"]["label"]
+
+
+def _llms_away() -> str:
+    if _free_closed():
+        return ("Every plan keeps watching while you are away, with the\n"
+                "  dashboard open or closed, for as long as the channel is listed.")
+    return ("Paid plans keep watching while you are away;\n"
+            "  on Free, monitoring continues, with the dashboard open or closed, until the\n"
+            "  review queue is full (it resumes once a clip is accepted or rejected), and\n"
+            "  pauses after 2 hours without the dashboard being used and resumes on the\n"
+            "  next visit.")
+
+
+def _llms_entry_head() -> str:
+    if _free_closed():
+        return f"{_entry_limits()['label']} — {_plan_price_text(_entry_key())}, no time limit"
+    return f"Free — $0, no card, {_free_time('long')}"
+
+
+def _llms_cancel() -> str:
+    if _free_closed():
+        return ("Cancelling keeps the plan until the end of the\n"
+                "paid period; after that the account's channels are paused, not removed, and\n"
+                "every approved clip is kept.")
+    return "Cancelling returns the account to Free\nand keeps every approved clip."
+
+
+def _entry_key() -> str:
+    """The smallest plan a new account can be on: "free", or "basic" once
+    Free has closed."""
+    from src.billing.plans import ENTRY_PLAN
+    return ENTRY_PLAN if _free_closed() else "free"
+
+
+def _entry_limits() -> dict:
+    from src.billing.plans import PLAN_LIMITS
+    return PLAN_LIMITS[_entry_key()]
+
+
+def _day_words(ts: float) -> str:
+    """"January 9": a day as the pages write it (UTC)."""
+    from datetime import datetime, timezone
+    d = datetime.fromtimestamp(ts, tz=timezone.utc)
+    return f"{d:%B} {d.day}"
 
 
 def _paywall_note() -> str:
@@ -3485,7 +3547,43 @@ def _paywall_note() -> str:
     return price_news.note(price_news.current()) or "Cancel any time from the Settings tab."
 
 
-def _paywall_copy(kind: str) -> dict:
+def _paywall_copy_closed(kind: str, user: dict | None) -> dict:
+    """The plans page once Free has closed (2026-12-26). Three readers: an
+    account inside its two weeks of Free, one whose two weeks are over (or
+    whose subscription ended), and one that never had Free. Nobody here is
+    told they are "on the free plan" unless they are."""
+    from src.billing.plans import ENTRY_PLAN, PLAN_LIMITS, free_state, price_text
+    from src.publish import release as _rel
+    b, pro = PLAN_LIMITS[ENTRY_PLAN], PLAN_LIMITS["pro"]
+    basic = (f"{b['label']} watches {b['max_streams']} channel with a queue of {b['max_pending']} "
+             f"clips for {price_text(ENTRY_PLAN, 'words')}")
+    more = (f"Pro watches {pro['max_streams']} and adds the VOD Scanner"
+            + (", the Clip Editor and the Scheduler" if _rel.live_platforms() else ""))
+    tail = f" {basic}. {more}. Cancel anytime."
+    state = free_state(user) or {}
+    if state.get("ends_at"):
+        return {"headline": "Free ends on " + _day_words(state["ends_at"]),
+                "subline": ("after that you need a plan to keep clipping. Your channel and your "
+                            "clips stay as they are when you pick one." + tail),
+                "note": _paywall_note()}
+    if kind == "returning":
+        return {"headline": "Restart your subscription",
+                "subline": ("welcome back. Your clips are still here, and your channels start "
+                            "again the moment you pick a plan." + tail),
+                "note": _paywall_note()}
+    if state.get("ended_at") or kind == "trial_ended":
+        return {"headline": "Pick a plan to carry on",
+                "subline": (("your two weeks on Free are over. " if state.get("ended_at") else
+                             "your trial has ended. ")
+                            + "Your channels are paused, not removed, and your clips are still here." + tail),
+                "note": _paywall_note()}
+    return {"headline": "Pick a plan to start clipping",
+            "subline": ("every plan watches your channels live and hands you the moments as clips."
+                        + tail),
+            "note": _paywall_note()}
+
+
+def _paywall_copy(kind: str, user: dict | None = None) -> dict:
     """Paywall copy.
 
     THIS PAGE IS NOT A WALL and has not been one since the free tier came back.
@@ -3497,7 +3595,12 @@ def _paywall_copy(kind: str) -> dict:
 
     Variants: 'trial_ended' for the last cohort whose Stripe trial ran out,
     'returning' for past subscribers, 'new' for everyone else.
+
+    ONCE FREE HAS CLOSED the page is the way in again, and none of the three
+    below is true any more: see _paywall_copy_closed.
     """
+    if _free_closed():
+        return _paywall_copy_closed(kind, user)
     if kind == "trial_ended":
         return {
             "headline": "Your trial has ended",
@@ -3537,7 +3640,7 @@ def _paywall_copy(kind: str) -> dict:
 @app.get("/billing/paywall", response_class=HTMLResponse)
 async def paywall_page(request: Request, unavailable: str = ""):
     from src.auth import users as user_store
-    from src.billing.plans import PLAN_LIMITS, SELLABLE_PLANS
+    from src.billing.plans import PLAN_LIMITS, sellable
     uid      = request.session.get("user_id", "")
     username = request.session.get("username", "")
     db_user  = user_store.get_by_id(uid) if uid else None
@@ -3547,14 +3650,15 @@ async def paywall_page(request: Request, unavailable: str = ""):
         kind = "returning"
     else:
         kind = "new"
-    copy = _paywall_copy(kind)
-    if unavailable in SELLABLE_PLANS:
+    copy = _paywall_copy(kind, db_user)
+    if unavailable in sellable():
         # Checkout bounced here because this tier's Stripe price is not set yet.
         copy["note"] = (PLAN_LIMITS[unavailable]["label"] + " is not open for checkout "
                         "yet. Email business@highlightz.app and we will set you up.")
     import html as _html
     from src.dashboard import holiday_sale
-    page = PAYWALL_HTML
+    # The plan cards per request: Basic joins them the moment Free closes.
+    page = _PAYWALL_TEMPLATE.replace("<!--PAYWALLPLANS-->", _paywall_plans(), 1)
     for k, v in holiday_sale.paywall_pieces(db_user).items():
         page = page.replace(k, v)
     page = (page
@@ -3576,11 +3680,11 @@ async def billing_checkout(request: Request, plan: str = "pro", offer: int = 0):
     says what the switch costs and makes it only when they confirm.
     """
     from src.billing.stripe_billing import create_checkout_url, price_id_for
-    from src.billing.plans import SELLABLE_PLANS, PAID_PLANS, get_plan
+    from src.billing.plans import sellable, PAID_PLANS, get_plan
     from src.auth import users as user_store
     if not settings.stripe_secret_key:
         raise HTTPException(status_code=503, detail="Stripe not configured")
-    if plan not in SELLABLE_PLANS:
+    if plan not in sellable():
         # A tier we no longer sell (Starter, since 2026-11-03), from an old
         # link or bookmark: show what is on sale rather than an error.
         if plan in PAID_PLANS:
@@ -3748,9 +3852,9 @@ def _plan_change_html(current: str, plan: str, token: str, user: dict | None = N
 @app.get("/billing/change", response_class=HTMLResponse)
 async def billing_change_page(request: Request, plan: str = ""):
     """What switching tier costs, and the button that does it."""
-    from src.billing.plans import SELLABLE_PLANS, PAID_PLANS, get_plan
+    from src.billing.plans import sellable, PAID_PLANS, get_plan
     from src.auth import users as user_store
-    if plan not in SELLABLE_PLANS:
+    if plan not in sellable():
         # Nobody may switch onto a tier that is no longer sold (Starter).
         if plan in PAID_PLANS:
             return RedirectResponse("/billing/paywall")
@@ -3776,7 +3880,7 @@ async def billing_change_page(request: Request, plan: str = ""):
 async def billing_change_confirm(request: Request, plan: str = Form(""), token: str = Form("")):
     """Make the switch the person just confirmed. 303s throughout, so the
     browser follows each redirect with a GET instead of re-sending the form."""
-    from src.billing.plans import SELLABLE_PLANS, get_plan
+    from src.billing.plans import sellable, get_plan
     from src.billing.stripe_billing import change_subscription_price, price_id_for
     from src.auth import users as user_store
     uid = request.session.get("user_id", "")
@@ -3784,7 +3888,7 @@ async def billing_change_confirm(request: Request, plan: str = Form(""), token: 
     if not db_user:
         return RedirectResponse("/login", status_code=303)
     pending = request.session.pop("plan_change", None) or {}
-    known = plan in SELLABLE_PLANS
+    known = plan in sellable()
     fresh = time.time() - float(pending.get("at") or 0) <= _PLAN_CHANGE_TTL_S
     if not (known and fresh and pending.get("plan") == plan
             and hmac.compare_digest(str(pending.get("token") or "").encode(), token.encode())):
@@ -3988,6 +4092,11 @@ def _lapse_message(plan: str, status: str = "") -> str:
     if status == "past_due":
         # Not an ending: the card is failing and Stripe is still retrying. Say
         # what happened, what they have meanwhile, and the one thing to do.
+        if plan == "locked":
+            # Free has closed (2026-12-26): there is no Free plan to be on.
+            return ("Your payment did not go through, so your plan and channels are "
+                    "paused for now. Update your card under Settings and they come "
+                    "straight back.")
         return ("Your payment did not go through, so your account is on the Free "
                 "plan for now. Update your card under Settings and your plan and "
                 "channels come straight back.")
@@ -4000,6 +4109,38 @@ def _lapse_message(plan: str, status: str = "") -> str:
     return ("Your subscription has ended and monitoring has stopped. Your "
             "clips are still in your library — resubscribe any time to start "
             "watching again.")
+
+
+def _entry_offer() -> str:
+    """"Basic is $5 a month": the plan sold in Free's place, as a sentence."""
+    from src.billing.plans import ENTRY_PLAN, PLAN_LIMITS, price_text
+    return f"{PLAN_LIMITS[ENTRY_PLAN]['label']} is {price_text(ENTRY_PLAN, 'words')}"
+
+
+def _free_ended_message() -> str:
+    """What an account is told when its two weeks of Free run out (owner,
+    2026-12-26: "give the people using it 2 weeks to keep it free after that
+    they have to pay"). It never had a subscription, so "your subscription
+    has ended" would be wrong; what is true is that nothing was deleted."""
+    return ("Your two weeks on the Free plan are over. Your channels are paused, not "
+            f"removed, and your clips are still here. Pick a plan to carry on: {_entry_offer()}.")
+
+
+async def _announce_free_ended(uid: str) -> None:
+    """The two weeks are over for this account: a toast in any open tab and
+    a note in the bell for when nobody is looking. Called once, by the path
+    that held its channels (the reaper)."""
+    from src.auth import users as _end_store
+    try:
+        _end_store.add_notices({uid: {
+            "title": "Your Free plan has ended",
+            "body": ("Your channels are paused, not removed, and your clips are still here. "
+                     f"Pick a plan under Settings to carry on: {_entry_offer()}.")}})
+    except Exception as exc:
+        log.warning("free_ended_notice_failed", user_id=uid, error=str(exc))
+    log.info("free_plan_ended", user_id=uid)
+    await broadcast({"event": "subscription_expired", "message": _free_ended_message()}, user_id=uid)
+    await broadcast({"event": "inbox_changed"}, user_id=uid)
 
 
 def apply_subscription_event(user_id: str | None, cust_id: str, status: str,
@@ -5396,6 +5537,12 @@ async def approve_clip(request: Request, clip_id: str):
         # library as full.
         if clip.get("status") != "approved":
             used, cap = library_room(uid)
+            if cap <= 0:
+                # No plan (2026-12-26): nothing rolls over, so do not say so.
+                raise HTTPException(
+                    status_code=403,
+                    detail=(f"Pick a plan to keep clips: {_entry_offer()}. This clip stays "
+                            "in review until then."))
             if used >= cap:
                 raise HTTPException(
                     status_code=403,
@@ -6371,6 +6518,15 @@ async def add_stream(request: Request, req: StreamRequest):
             # just refusing.
             from src.billing.plans import PLAN_LIMITS, next_plan, price_text
             nxt = next_plan(plan)
+            if limits["max_streams"] <= 0 and nxt:
+                # No plan (Free has closed, 2026-12-26): there is nothing to
+                # remove and no limit to name, only a plan to pick.
+                n = PLAN_LIMITS[nxt]["max_streams"]
+                raise HTTPException(
+                    status_code=402,
+                    detail=f"Pick a plan to watch a channel. {PLAN_LIMITS[nxt]['label']} "
+                           f"({price_text(nxt, 'short')}) watches {n} channel{'' if n == 1 else 's'}. "
+                           "See plans under Settings.")
             upgrade = (f" {PLAN_LIMITS[nxt]['label']} ({price_text(nxt, 'short')}) gives you"
                        f" {PLAN_LIMITS[nxt]['max_streams']}." if nxt else "")
             raise HTTPException(
@@ -6781,7 +6937,7 @@ async def _enforce_stream_limit(uid: str) -> int:
     Newest-first is deliberate: the channel they added first is the one they
     care most about, and it is the one still running afterwards.
     """
-    from src.billing.plans import CARD_FAILING, limits_for
+    from src.billing.plans import CARD_FAILING, LOCKED_PLAN, get_plan, limits_for
     from src.auth import users as _limit_store
     user = _limit_store.get_by_id(uid)
     allowed = limits_for(user)["max_streams"]
@@ -6791,6 +6947,14 @@ async def _enforce_stream_limit(uid: str) -> int:
         return 0
     mine.sort(key=lambda kv: kv[1].get("added_at") or 0)
     excess = mine[allowed:]
+    if user and (user or {}).get("subscription_status") != CARD_FAILING and get_plan(user) == LOCKED_PLAN:
+        # NO PLAN (2026-12-26): Free has closed and this account's two weeks
+        # are over, or its subscription ended with no Free to fall back to.
+        # Its channels are HELD, not deleted, for the reason below: picking a
+        # plan the next day must bring them back, not make somebody add each
+        # one again. Held channels run nothing and cost the server nothing.
+        # A deleted account (no user record) still loses them, as before.
+        return await _hold_streams_for_billing(uid, [k for k, _ in excess], hold="plan")
     if (user or {}).get("subscription_status") == CARD_FAILING:
         # A FAILING CARD HOLDS THE CHANNELS, IT DOES NOT DELETE THEM. Most
         # failed charges are an expired card that gets fixed. Removing nine of
@@ -6823,9 +6987,17 @@ async def _enforce_stream_limit(uid: str) -> int:
     return len(removed)
 
 
-async def _hold_streams_for_billing(uid: str, keys: list[str]) -> int:
-    """Stop these channels and mark them held for a failing card. Returns how
-    many were NEWLY held, so a caller that announces it does so once.
+# Why a channel is held until the account's billing changes: "billing", a
+# failing card (2026-11-16); "plan", no plan at all (2026-12-26: Free closed
+# and the two weeks are over, or a subscription ended with no Free under it).
+# Neither restarts on a visit; _settle_billing_hold releases both.
+_BILLING_HOLDS = ("billing", "plan")
+
+
+async def _hold_streams_for_billing(uid: str, keys: list[str], hold: str = "billing") -> int:
+    """Stop these channels and mark them held for a failing card (or, with
+    hold="plan", for an account with no plan). Returns how many were NEWLY
+    held, so a caller that announces it does so once.
 
     A held channel is a paused one (no worker, no poll, no live slot, not
     counted against the server) with `hold: "billing"` on its record. The mark
@@ -6836,20 +7008,21 @@ async def _hold_streams_for_billing(uid: str, keys: list[str]) -> int:
     async with _data_lock:
         for key in keys:
             rec = _streams.get(key)
-            if not rec or rec.get("hold") == "billing":
+            if not rec or rec.get("hold") in _BILLING_HOLDS:
                 continue
             if rec.get("status") != "paused":
                 stop.append(rec)
                 rec["paused_at"] = time.time()
             rec["status"] = "paused"
-            rec["hold"] = "billing"
+            rec["hold"] = hold
             release_live_slot(key)
             held.append(rec)
         if held:
             _save_streams()
     if not held:
         return 0
-    log.info("streams_held_card_failing", user=uid, count=len(held))
+    log.info("streams_held_no_plan" if hold == "plan" else "streams_held_card_failing",
+             user=uid, count=len(held))
     for rec in stop:
         if _publish_remove_stream:
             try:
@@ -6869,7 +7042,7 @@ async def _release_billing_hold(uid: str, limit: int | None = None) -> int:
     resuming = []
     async with _data_lock:
         mine = sorted(((k, r) for k, r in _streams.items()
-                       if k.startswith(f"{uid}:") and r.get("hold") == "billing"),
+                       if k.startswith(f"{uid}:") and r.get("hold") in _BILLING_HOLDS),
                       key=lambda kv: kv[1].get("added_at") or 0)
         for _, rec in (mine if limit is None else mine[:max(0, limit)]):
             rec.pop("hold", None)
@@ -6908,13 +7081,17 @@ async def _settle_billing_hold(uid: str) -> int:
     a status has to remember to."""
     from src.billing.plans import CARD_FAILING, limits_for
     from src.auth import users as _hold_store
-    if not any(k.startswith(f"{uid}:") and r.get("hold") == "billing" for k, r in _streams.items()):
+    if not any(k.startswith(f"{uid}:") and r.get("hold") in _BILLING_HOLDS for k, r in _streams.items()):
         return 0
     user = _hold_store.get_by_id(uid)
-    if (user or {}).get("subscription_status") == CARD_FAILING:
+    allowed = limits_for(user)["max_streams"]
+    if (user or {}).get("subscription_status") == CARD_FAILING or (user and allowed == 0):
+        # Still failing, or still no plan (held with "plan"): nothing comes
+        # back except into room the account's allowance is not using, and an
+        # account with no plan has none.
         running = sum(1 for k, r in _streams.items()
-                      if k.startswith(f"{uid}:") and r.get("hold") != "billing")
-        room = limits_for(user)["max_streams"] - running
+                      if k.startswith(f"{uid}:") and r.get("hold") not in _BILLING_HOLDS)
+        room = allowed - running
         return await _release_billing_hold(uid, room) if room > 0 else 0
     await _enforce_stream_limit(uid)
     return await _release_billing_hold(uid)
@@ -6941,8 +7118,11 @@ async def _announce_card_failed(uid: str) -> None:
     try:
         _fail_store.add_notices({uid: {
             "title": "Your payment did not go through",
-            "body": ("Your account is on the Free plan until it does, and your extra "
-                     "channels are paused, not removed. Update your card under Settings, "
+            "body": (("Your plan is paused until it does, and your channels are paused, "
+                      "not removed. " if plan == "locked" else
+                      "Your account is on the Free plan until it does, and your extra "
+                      "channels are paused, not removed. ")
+                     + "Update your card under Settings, "
                      "Manage billing, and your plan and channels come straight back.")}})
     except Exception as exc:
         log.warning("card_failed_notice_failed", user_id=uid, error=str(exc))
@@ -7026,8 +7206,8 @@ async def _resume_user_streams(uid: str) -> int:
         for key, rec in _streams.items():
             if not key.startswith(f"{uid}:") or rec.get("status") != "paused":
                 continue
-            if rec.get("hold") == "billing":
-                continue            # held for a failing card: only payment releases it
+            if rec.get("hold") in _BILLING_HOLDS:
+                continue            # held for a failing card or no plan: only payment releases it
             if rec.get("hold") == "queue_full":
                 # Held for a full queue: it waits for ROOM, not for a visit
                 # (the note beside _QUEUE_FULL_UNREVIEWED). Every other pause
@@ -7741,6 +7921,11 @@ async def idle_stream_reaper() -> None:
                                 # (2026-11-16): told the same way as one whose
                                 # card fails tomorrow, toast and bell note.
                                 await _announce_card_failed(uid)
+                            elif _plans.get_plan(db_user) == _plans.LOCKED_PLAN and _plans.had_free(db_user):
+                                # Its two weeks of Free ran out (2026-12-26):
+                                # this pass is what held its channels, so
+                                # this is the one time it is told.
+                                await _announce_free_ended(uid)
                             else:
                                 await broadcast({"event": "subscription_expired"}, user_id=uid)
                     # Channels held for a failing card, settled against where
@@ -8400,9 +8585,14 @@ def _holiday_for(user: dict | None) -> dict | None:
     return holiday_sale.for_app(user)
 
 
+def _free_state_for_me(user: dict | None) -> dict | None:
+    from src.billing.plans import free_state
+    return free_state(user or None)
+
+
 def _sellable() -> tuple:
-    from src.billing.plans import SELLABLE_PLANS
-    return SELLABLE_PLANS
+    from src.billing.plans import sellable
+    return sellable()
 
 
 def _plan_price_text(plan: str, style: str = "slash") -> str:
@@ -8510,7 +8700,7 @@ def _library_upgrade_hint(uid: str) -> str:
     def keeps(p: str) -> str:
         n = PLAN_LIMITS[p]["max_library_week"]
         return "as many as you like" if n >= UNLIMITED_PENDING else f"{n} a week"
-    if plan in ("free", "starter"):
+    if plan in ("free", "basic", "starter"):
         return f" Upgrade to keep more: Pro (${PLAN_LIMITS['pro']['price']}/mo) keeps {keeps('pro')}."
     return ""
 
@@ -10425,6 +10615,12 @@ async def admin_list_users(request: Request):
         limits = plans.PLAN_LIMITS.get(plan, {})
         u["plan_label"] = limits.get("label", plan.title())
         u["plan_price"] = limits.get("price", 0)
+        # The end of Free (plans.free_state): the day this account's two weeks
+        # run out, or that they have. The row's note says it, so the owner can
+        # see who is about to need a plan.
+        _fs = plans.free_state(u) or {}
+        u["free_ends_at"] = _fs.get("ends_at") or 0
+        u["free_ended_at"] = _fs.get("ended_at") or 0
         # How they came to be on it — "granted" means an admin comped them.
         u["plan_source"] = u.get("plan_source") or ("stripe" if u.get("stripe_customer_id") else "")
         # Paying = money actually arrives. A granted trial and a comped admin
@@ -14160,7 +14356,7 @@ async def llms_txt():
     words — no internals, no counts of real users, no channel names.
     """
     from src.billing.plans import PLAN_LIMITS, UNLIMITED_PENDING
-    f, pro, sd = PLAN_LIMITS["free"], PLAN_LIMITS["pro"], PLAN_LIMITS["studio"]
+    f, pro, sd = _entry_limits(), PLAN_LIMITS["pro"], PLAN_LIMITS["studio"]
 
     def keeps(p: dict) -> str:
         n = p["max_library_week"]
@@ -14272,11 +14468,7 @@ comparison — is at https://highlightz.app/llms-full.txt.
 
 - Monitors live Twitch and Kick channels continuously and clips automatically,
   with no one watching the stream. Add a channel before it goes live and it is
-  rechecked every 30 seconds. Paid plans keep watching while you are away;
-  on Free, monitoring continues, with the dashboard open or closed, until the
-  review queue is full (it resumes once a clip is accepted or rejected), and
-  pauses after 2 hours without the dashboard being used and resumes on the
-  next visit.
+  rechecked every 30 seconds. {_llms_away()}
 - Scores each second from seven live signals against that channel's own
   threshold, so a small channel and a huge one are judged the same way:
 {signals}
@@ -14312,7 +14504,7 @@ and editors who follow several channels at once and cannot watch them all.{camp_
 
 ## Plans
 
-- Free — $0, no card, {_free_time('long')}. {f['max_streams']} channel monitored,
+- {_llms_entry_head()}. {f['max_streams']} channel monitored,
   {f['max_pending']}-clip review queue, {f['max_suggested']} Highlight clips,
   {keeps(f)}.
 - Pro — ${pro['price']}/month, the most popular plan. {pro['max_streams']} channels at once,
@@ -14325,8 +14517,7 @@ and editors who follow several channels at once and cannot watch them all.{camp_
   campaigns it runs, and direct support.
 
 Nothing is metered by the minute: a plan buys channels, and a channel is
-watched for every second it is live. Cancelling returns the account to Free
-and keeps every approved clip.
+watched for every second it is live. {_llms_cancel()}
 {_llms_campaigns()}
 ## How it differs from upload-based clippers
 
@@ -14403,7 +14594,7 @@ async def llms_full_txt():
     non-public: it is the same copy, minus the HTML."""
     from src.billing.plans import PLAN_LIMITS, UNLIMITED_PENDING
     from src.dashboard import compare_content as CC, tutorial_content as TC
-    f, pro, sd = PLAN_LIMITS["free"], PLAN_LIMITS["pro"], PLAN_LIMITS["studio"]
+    f, pro, sd = _entry_limits(), PLAN_LIMITS["pro"], PLAN_LIMITS["studio"]
 
     def week(p: dict) -> str:
         n = p["max_library_week"]
@@ -14440,8 +14631,8 @@ async def llms_full_txt():
       + released
       + "Kick channels are monitored the same way; there the file is the clip. "
       + ("It also runs Highlightz Campaigns: prize pools for clips of a streamer's streams, "
-         "put up by the streamer or by Highlightz itself, that clippers on any plan, Free "
-         "included, join and compete to win (below). "
+         "put up by the streamer or by Highlightz itself, that clippers on any plan"
+         + ("" if _free_closed() else ", Free included,") + " join and compete to win (below). "
          if settings.campaigns_enabled else "")
       + "Operated by ANTI Technology LLC. Short brief: https://highlightz.app/llms.txt\n")
 
@@ -14452,9 +14643,11 @@ async def llms_full_txt():
 
     w("## Plans (from the pricing page)\n")
     yn = lambda p, k: "Yes" if p.get(k) else "No"      # noqa: E731
-    w("| | Free | Pro (most popular) | Studio |")
+    w(f"| | {f['label']} | Pro (most popular) | Studio |")
     w("|---|---|---|---|")
-    w(f"| Price | $0, no card, {_free_time('long')} | {_plan_price_text('pro')} | {_plan_price_text('studio')} |")
+    w("| Price | " + (f"{_plan_price_text(_entry_key())}, no time limit" if _free_closed() else
+                     f"$0, no card, {_free_time('long')}")
+      + f" | {_plan_price_text('pro')} | {_plan_price_text('studio')} |")
     w(f"| Channels at once | {f['max_streams']} | {pro['max_streams']} | {sd['max_streams']} |")
     w(f"| Clips held for review | {f['max_pending']} | {pro['max_pending']} | {sd['max_pending']} |")
     w(f"| Highlight clips | {_hl_text(f)} | {_hl_text(pro)} | {_hl_text(sd)} |")
@@ -14466,13 +14659,17 @@ async def llms_full_txt():
     w(f"| Autopilot | {_released('uploads', f)} | {_released('uploads', pro)} | {_released('uploads', sd)} |")
     if _posts_to_shorts():
         w(f"| Posts to {_rel_products()} for you | {yn(f, 'uploads')} | {yn(pro, 'uploads')} | {yn(sd, 'uploads')} |")
-    w(f"| Ahead of Free accounts when the server is busy | {yn(f, 'ahead')} | {yn(pro, 'ahead')} | {yn(sd, 'ahead')} |")
+    w(f"| Ahead of {_floor_label()} accounts when the server is busy | {yn(f, 'ahead')} | {yn(pro, 'ahead')} | {yn(sd, 'ahead')} |")
     w(f"| Front of the line when the server is busy | {yn(f, 'priority')} | {yn(pro, 'priority')} | {yn(sd, 'priority')} |")
     w(f"| Clip videos kept {settings.clip_file_max_age_days} days | {yn(f, 'keep_files')} | {yn(pro, 'keep_files')} | {yn(sd, 'keep_files')} |")
     w(f"| No fee on campaigns you run | {yn(f, 'no_campaign_fee')} | {yn(pro, 'no_campaign_fee')} | {yn(sd, 'no_campaign_fee')} |")
     w(f"| Direct support | {yn(f, 'direct_support')} | {yn(pro, 'direct_support')} | {yn(sd, 'direct_support')} |")
-    w("\nMove between plans whenever you like; cancel from the Settings tab. Cancelling "
-      "returns the account to Free and keeps every approved clip. Streamers can opt out "
+    w("\nMove between plans whenever you like; cancel from the Settings tab. "
+      + ("Cancelling keeps the plan until the end of the paid period; after that the account's "
+         "channels are paused, not removed, and every approved clip is kept. "
+         if _free_closed() else
+         "Cancelling returns the account to Free and keeps every approved clip. ")
+      + "Streamers can opt out "
       "at any time and it applies everywhere at once.\n")
 
     # Highlightz Campaigns, the blog guide's own words (it is None while the
@@ -17824,7 +18021,7 @@ def _pricing() -> str:
             # is read across, not described.
             # Pro's since 2026-11-18. Above Studio's row, so the three
             # columns read No, Yes, Yes and then No, No, Yes.
-            ("Ahead of Free when busy", "Yes" if limits.get("ahead") else "No"),
+            ("Ahead of " + _floor_label() + " when busy", "Yes" if limits.get("ahead") else "No"),
             ("Front of the line", "Yes" if limits.get("priority") else "No"),
             (f"Clip videos kept {settings.clip_file_max_age_days} days", "Yes" if limits.get("keep_files") else "No"),
             ("Fee on your campaigns", fee(limits)),
@@ -17845,6 +18042,19 @@ def _pricing() -> str:
                 + '<a href="/login" class="btn ' + ("btn-go" if popular else "btn-dark")
                 + ' btn-lg">' + cta + "</a></div>")
 
+    # ONCE FREE HAS CLOSED (2026-12-26): Basic, Pro, Studio. The same three
+    # columns and the same rows, with the plan sold in Free's place first.
+    if _free_closed():
+        from src.billing.plans import ENTRY_PLAN
+        basic = PLAN_LIMITS[ENTRY_PLAN]
+        return (
+            '<p class="price-lead"><b>Plans start at ' + _plan_price_text(ENTRY_PLAN, "words")
+            + ".</b> Every plan watches your channels live for as long as they are on, with no "
+            "time limit. Move up when you want. The plans differ on the rows below and nowhere else.</p>"
+            '<div class="plans">' + plan(ENTRY_PLAN, basic, "Get " + basic["label"]) + plan("pro", pro, "Get Pro")
+            + plan("studio", studio, "Get Studio") + "</div>"
+            '<p class="price-tiny">Move between them whenever you like. Cancel from the Settings tab. '
+            "No contracts. Streamers can opt out at any time, and it applies everywhere at once.</p>")
     # THREE COLUMNS, Free first (owner's call: the free tier is displayed, not
     # described). Same construction for all three; the plans differ on the
     # rows and nowhere else, and Free's price says why it is zero. Free, Pro,
@@ -17991,7 +18201,8 @@ def _editor_section() -> str:
                 "Connect your YouTube and Instagram accounts once and the Scheduler "
                 "posts your clips to them for you, at the time you set. TikTok is one "
                 "press from the clip." + (" " + _rel_youtube_sentence()).rstrip())
-    cta = ('<p class="edit-cta"><a href="/login" class="btn btn-dark btn-lg">Start free</a>'
+    cta = ('<p class="edit-cta"><a href="/login" class="btn btn-dark btn-lg">'
+           + ("Start clipping" if _free_closed() else "Start free") + '</a>'
            "<span>Both arrive with Pro, alongside the VOD Scanner. Clipping works "
            "today on every plan.</span></p>"
            if soon else
@@ -18150,14 +18361,17 @@ def _tos_plans() -> str:
     describe a product we do not sell.
     """
     from src.billing.plans import PLAN_LIMITS, period
-    f, pro, sd = PLAN_LIMITS["free"], PLAN_LIMITS["pro"], PLAN_LIMITS["studio"]
+    f, pro, sd = _entry_limits(), PLAN_LIMITS["pro"], PLAN_LIMITS["studio"]
 
     def chans(n: int) -> str:
         return str(n) + (" channel" if n == 1 else " channels")
 
     return (
-        '<p>The Service offers a free plan and two paid plans. The free plan does '
-        "not expire and never requires a payment method: it monitors "
+        (('<p>The Service is offered on three paid plans. ' + f["label"] + " is $"
+          + str(f["price"]) + "/" + period(_entry_key()) + ": it monitors ")
+         if _free_closed() else
+         ('<p>The Service offers a free plan and two paid plans. The free plan does '
+          "not expire and never requires a payment method: it monitors "))
         + chans(f["max_streams"]) + " at a time, holds " + str(f["max_pending"])
         + " clips in your review queue, adds up to " + str(f["max_suggested"])
         + " suggested clips on top of those, and lets you keep "
@@ -18187,8 +18401,16 @@ def _faq() -> str:
     drift from the plans. Highlight clips get their own group: they are the
     one thing on the page a visitor has no way of knowing about, and the
     pricing column names them without saying what they are."""
-    from src.billing.plans import PLAN_LIMITS, UNLIMITED_PENDING, period
+    from src.billing.plans import ENTRY_PLAN, PLAN_LIMITS, UNLIMITED_PENDING, period
+    # FREE HAS CLOSED (2026-12-26): the smallest plan is Basic, with Free's
+    # numbers. `free` below is then Basic's row and `fl` its name, so every
+    # "N on Free" reads "N on Basic"; the sentences that were about Free's
+    # own rules (no card, pausing) have a closed wording beside them.
+    closed = _free_closed()
+    fl = _floor_label()
     free, pro, sd = PLAN_LIMITS["free"], PLAN_LIMITS["pro"], PLAN_LIMITS["studio"]
+    if closed:
+        free = PLAN_LIMITS[ENTRY_PLAN]
 
     def week(limits: dict) -> str:
         w = limits.get("max_library_week", 0)
@@ -18239,18 +18461,22 @@ def _faq() -> str:
         ("Do I have to leave anything running?",
          "No. The watching happens on our servers, not in your browser. Add a channel, close the "
          "tab, shut the laptop. If the channel is not live yet it is rechecked every 30 seconds "
-         "until it is. On Pro and Studio it keeps watching for as long as the channel is in "
-         "your list. On Free it keeps watching, with the tab open or closed, until your review "
-         + ("queue is full, 2 hours have passed without you using the dashboard, or the week's "
+         "until it is. "
+         + ("On every plan it keeps watching, with the tab open or closed, for as long as the "
+            "channel is in your list."
+            if closed else
+            "On Pro and Studio it keeps watching for as long as the channel is in "
+            "your list. On Free it keeps watching, with the tab open or closed, until your review "
+            + ("queue is full, 2 hours have passed without you using the dashboard, or the week's "
             "watching hours are used, whichever comes first. A full queue pauses the channel until "
             "you accept or reject a clip; the 2 hours end on your next visit, or press Resume "
             "watching on the channel; the hours come back on Monday, or you can buy more."
             if _free_metered() else
             "queue is full or 2 hours have passed without you using the dashboard, whichever "
             "comes first. A full queue pauses the channel until you accept or reject a clip; the "
-            "2 hours end on your next visit, or press Resume watching on the channel.")),
+            "2 hours end on your next visit, or press Resume watching on the channel."))),
         ("How many channels can it watch at once?",
-         f"<b>{free['max_streams']}</b> on Free, <b>{pro['max_streams']}</b> on Pro, "
+         f"<b>{free['max_streams']}</b> on {fl}, <b>{pro['max_streams']}</b> on Pro, "
          f"<b>{sd['max_streams']}</b> on Studio. At the same time, not in rotation, and each one "
          "carries its own profile so a busy channel and a quiet one do not interfere with each other."),
         ("Does it work for small channels?",
@@ -18289,15 +18515,19 @@ def _faq() -> str:
          "Just Chatting, IRL, Chess and more) that decides where it starts, and a sensitivity dial "
          "for a stream running hotter or quieter than usual."),
         ("What happens when my review queue fills up?",
-         f"<b>{free['max_pending']}</b> clips can sit waiting on Free, <b>{pro['max_pending']}</b> on "
+         f"<b>{free['max_pending']}</b> clips can sit waiting on {fl}, <b>{pro['max_pending']}</b> on "
          f"Pro, <b>{sd['max_pending']}</b> on Studio. When the queue is full the newest arrival is "
          "dropped, and nothing you have already caught is ever deleted to make room for it. The "
          "dashboard tells you how many moments were missed that way, so a full queue is something "
-         "you find out about rather than something that happens silently. On Free, a full queue "
-         "pauses the channel, since there would be nowhere to put the next clip: within minutes "
-         "if the dashboard is closed, and after 15 minutes without a clip accepted or rejected "
-         "if it is open. It starts again as soon as you accept or reject one, and you are told "
-         "it happened. Pro and Studio keep watching either way."),
+         "you find out about rather than something that happens silently."
+         + (" The channel keeps being watched either way, and clips land again as soon as you "
+            "accept or reject one."
+            if closed else
+            " On Free, a full queue "
+            "pauses the channel, since there would be nowhere to put the next clip: within minutes "
+            "if the dashboard is closed, and after 15 minutes without a clip accepted or rejected "
+            "if it is open. It starts again as soon as you accept or reject one, and you are told "
+            "it happened. Pro and Studio keep watching either way.")),
     ]
     highlights = [
         # HOW they are found is deliberately not said anywhere on the public
@@ -18320,13 +18550,13 @@ def _faq() -> str:
          "the reason a clip the formula caught did not land."),
         ("How many Highlight clips do I get?",
          f"They have their own budget on top of the review queue: <b>{_hl_text(free)}</b> on "
-         f"Free, <b>{_hl_text(pro).lower()}</b> on Pro, <b>{_hl_text(sd).lower()}</b> on Studio. "
+         f"{fl}, <b>{_hl_text(pro).lower()}</b> on Pro, <b>{_hl_text(sd).lower()}</b> on Studio. "
          "Approve one and it is kept like any other clip; the Clip Library files them under their "
          "own Highlights row."),
     ]
     fine = [
         ("What does “clips kept per week” mean?",
-         f"How many clips you can approve into your library in a week: <b>{week(free)}</b> on Free, "
+         f"How many clips you can approve into your library in a week: <b>{week(free)}</b> on {fl}, "
          f"<b>{week(pro)}</b> on Pro, <b>{week(sd)}</b> on Studio. Reaching the number pauses new "
          "approvals until the week rolls over. Nothing already in your library is ever removed "
          "because of it."),
@@ -18344,7 +18574,8 @@ def _faq() -> str:
             "build-up, on Twitch and Kick alike. "
             if settings.clip_fetch_enabled else
             "Every hit links to its own timestamp in the VOD. ")
-         + "A free account gets one scan to try it. The Clip Editor opens any clip you have caught with one "
+         + ("Every account gets one scan to try it, before it picks a plan. " if closed else
+            "A free account gets one scan to try it. ") + "The Clip Editor opens any clip you have caught with one "
          "press, reframes it for vertical with five templates, adds a title, transitions and a sound "
          "on the cut, and exports it frame by frame at up to 1080×1920, in your browser, "
          "with nothing waiting on a render queue. "
@@ -18410,13 +18641,20 @@ def _faq() -> str:
         ("How does billing work?",
          # "and it never expires" until 2026-12-21: the owner is ending the
          # free plan (PRICE_RISE_DAY, src/dashboard/price_news.py).
-         f"Free is free: it asks for no card. "
-         + (f"New accounts watch for {_free_hours()} hours a week on it, and more is "
-            f"{_free_price()} an hour. " if _free_metered() else "")
-         + f"Pro is <b>${pro['price']}</b> a {period('pro')} and Studio is "
-         f"<b>${sd['price']}</b> a {period('studio')}. Move between them whenever you like and cancel from the "
-         "Settings tab. Cancelling puts you back on Free, and every clip you approved stays in your "
-         "library."),
+         (f"{fl} is <b>${free['price']}</b> a {period(ENTRY_PLAN)}, Pro is <b>${pro['price']}</b> "
+          f"a {period('pro')} and Studio is <b>${sd['price']}</b> a {period('studio')}, each paid by card "
+          "through Stripe. There is no time limit on any of them. Move between them whenever you like "
+          "and cancel from the Settings tab. Cancelling keeps your plan until the end of what you paid "
+          "for; after that your channels are paused, not removed, and every clip you approved stays in "
+          "your library."
+          if closed else
+          f"Free is free: it asks for no card. "
+          + (f"New accounts watch for {_free_hours()} hours a week on it, and more is "
+             f"{_free_price()} an hour. " if _free_metered() else "")
+          + f"Pro is <b>${pro['price']}</b> a {period('pro')} and Studio is "
+          f"<b>${sd['price']}</b> a {period('studio')}. Move between them whenever you like and cancel from the "
+          "Settings tab. Cancelling puts you back on Free, and every clip you approved stays in your "
+          "library.")),
         ("What does Studio add?",
          f"Everything in Pro, with more of it: <b>{sd['max_streams']}</b> channels at once and a "
          f"<b>{sd['max_pending']}</b>-clip queue. Then four things Pro does not have. Front of the "
@@ -18487,6 +18725,41 @@ if _SOCIAL_SWAPS:
 # FAQPage whose "How does billing work?" answer was the empty string. Nothing
 # in a browser shows that. Any future placeholder that lands inside a .faq-a
 # has to be filled before this line for the same reason.
+# FREE HAS CLOSED (2026-12-26: scripts/free_to_basic.py wrote FREE_CLOSED_AT
+# and the app restarted). The literal lines of the page that offered a free
+# plan, the same shape as _SOCIAL_SWAPS and for the same reason: the head and
+# the hero are what most people read, often all they read. Everything built
+# by a function (the plan columns, the FAQ) reads the same switch itself.
+# Before the FREETIME lines below, so each swap matches the page's own text.
+def _free_closed_swaps() -> tuple:
+    from src.billing.plans import ENTRY_PLAN, PLAN_LIMITS
+    b = PLAN_LIMITS[ENTRY_PLAN]["label"]
+    frm = "From " + _plan_price_text(ENTRY_PLAN, "words")
+    return (
+        ('. Free, no card.">', '. ' + frm + '.">'),
+        ("Free to start — no card, <!--FREETIME_SHORT-->.", "Plans " + frm.lower() + ", cancel any time."),
+        ('"lowPrice": "0.00"', '"lowPrice": "%.2f"' % float(PLAN_LIMITS[ENTRY_PLAN]["price"])),
+        ("Free plan with no card required, then Pro ", b + " " + _plan_price_text(ENTRY_PLAN) + ", Pro "),
+        ('class="btn btn-go btn-lg">Start clipping free</a>', 'class="btn btn-go btn-lg">Start clipping</a>'),
+        ("Free plan &middot; one channel, Twitch or Kick &middot; no card &middot; <!--FREETIME_SHORT-->",
+         frm + " &middot; Twitch and Kick &middot; cancel any time"),
+        ("Pro ten, and the free plan one, with no card and <!--FREETIME_LONG-->.",
+         "Pro ten and " + b + " one, with no time limit on any of them."),
+        (" On Free, monitoring pauses after 2 hours without you using the dashboard, and starts "
+         "again when you are back.</p>",
+         " It keeps watching with the tab closed, for as long as the channel is in your list.</p>"),
+    )
+
+
+# The page as the swaps find it, kept so a test can hold every swap to the
+# text it rewrites (a swap that has drifted silently stops applying).
+_LANDING_PRE_FREE = LANDING_HTML
+if _free_closed():
+    for _was, _now in _free_closed_swaps():
+        if _was not in LANDING_HTML:            # copy moved; say so rather than
+            log.warning("landing_free_copy_missed", phrase=_was[:40])   # offer a free plan
+        LANDING_HTML = LANDING_HTML.replace(_was, _now)
+
 # Free's weekly hours in the two strap lines (proof-note and the watch
 # section's sub-head). Placeholders so the wording is the one helper's.
 LANDING_HTML = (LANDING_HTML.replace("<!--FREETIME_SHORT-->", _free_time("short"))
@@ -18582,6 +18855,18 @@ LOGIN_HTML = """<!DOCTYPE html>
 </html>"""
 # The sign-in page's note under the Twitch button, from the same helper as
 # the landing page's strap lines.
+# FREE HAS CLOSED (2026-12-26): signing in still costs nothing and the first
+# VOD scan is still free, but there is no free plan to promise. Before the
+# two lines below, so the swaps match the page's own text.
+if _free_closed():
+    for _was, _now in (
+            ("Free to start &mdash; no card needed", "Sign in free &mdash; plans from " + _from_price()),
+            ("<!--FREETIME_NOTE--> Want more channels? Plans start at $25/month, cancel any time from your account.",
+             "Signing in costs nothing, and your first VOD scan is free. Watching a channel live needs a plan: "
+             "they start at " + _from_price() + ", cancel any time from your account.")):
+        if _was not in LOGIN_HTML:
+            log.warning("login_free_copy_missed", phrase=_was[:40])
+        LOGIN_HTML = LOGIN_HTML.replace(_was, _now)
 # The sign-in page's "Plans start at" reads the plan table (Pro $15 once lowered, 2026-12-08).
 LOGIN_HTML = LOGIN_HTML.replace("Plans start at $25/month,", "Plans start at " + _from_price() + ",", 1)
 LOGIN_HTML = LOGIN_HTML.replace(
@@ -18630,7 +18915,10 @@ PAYWALL_HTML = """<!DOCTYPE html>
   .plan .cta{margin-bottom:0;padding:12px;font-size:14px}
   .cta.ghost{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);box-shadow:none}
   .cta.ghost:hover{background:rgba(255,255,255,.12);filter:none}
+  .plan-row.three{grid-template-columns:repeat(3,1fr)}
+  .card:has(.plan-row.three){max-width:800px}
   @media(max-width:520px){.plan-row{grid-template-columns:1fr}}
+  @media(max-width:720px){.plan-row.three{grid-template-columns:1fr}}
   .logo-wrap{display:flex;justify-content:center;margin-bottom:16px}
   .logo-wrap img{height:46px;filter:drop-shadow(0 0 14px rgba(196,137,228,.4))}
   .badge{display:inline-flex;align-items:center;gap:4px;background:rgba(196,137,228,.12);border:1px solid rgba(196,137,228,.25);color:#c489e4;font-size:12px;font-weight:700;padding:4px 12px;border-radius:99px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:24px}
@@ -18691,8 +18979,9 @@ def _paywall_plans() -> str:
     weekly keep limit is now one of the main reasons to upgrade and the page
     did not mention it at all.
     """
-    from src.billing.plans import PLAN_LIMITS, UNLIMITED_PENDING, POPULAR_PLAN, period
+    from src.billing.plans import ENTRY_PLAN, PLAN_LIMITS, UNLIMITED_PENDING, POPULAR_PLAN, period
     pro, studio = PLAN_LIMITS["pro"], PLAN_LIMITS["studio"]
+    closed = _free_closed()
 
     def keeps(p: dict) -> str:
         n = p["max_library_week"]
@@ -18701,7 +18990,7 @@ def _paywall_plans() -> str:
 
     def card(p: dict, key: str, cls: str, cta_cls: str, extra: list[str],
              popular: bool) -> str:
-        feats = ([str(p["max_streams"]) + " monitored streams",
+        feats = ([str(p["max_streams"]) + (" monitored stream" if p["max_streams"] == 1 else " monitored streams"),
                   str(p["max_pending"]) + "-clip review queue",
                   keeps(p)] + extra)
         return ('<div class="plan ' + cls + '">'
@@ -18718,14 +19007,20 @@ def _paywall_plans() -> str:
 
     # Pro and Studio since 2026-11-03 (Starter is no longer sold). Pro carries
     # the "Most popular" badge; Studio leads with what Pro does not have.
-    return ('<div class="plan-row">'
+    # Basic leads once Free has closed (2026-12-26): the plan sold in its
+    # place, so the page a new account lands on shows the way in first.
+    return ('<div class="plan-row' + (" three" if closed else "") + '">'
+            + (card(PLAN_LIMITS[ENTRY_PLAN], ENTRY_PLAN, "basic", "ghost",
+                    [_hl_text(PLAN_LIMITS[ENTRY_PLAN]) + " Highlight clips at a time",
+                     "Watches while you are away",
+                     "No weekly hour limit"], False) if closed else "")
             + card(pro, "pro", "pro", "",
                    [*(["Unlimited live watching (Free has " + _free_time("short") + ")"]
                       if _free_metered() else []),
                     "VOD Scanner included", "Clip Editor included",
                     "Scheduler included",
                     # Pro's since 2026-11-18 (plans `ahead`).
-                    "Ahead of Free accounts when the server is busy"],
+                    "Ahead of " + _floor_label() + " accounts when the server is busy"],
                    POPULAR_PLAN == "pro")
             + card(studio, "studio", "studio", "ghost",
                    ["Everything in Pro",
@@ -18736,6 +19031,10 @@ def _paywall_plans() -> str:
             + "</div>")
 
 
+# The page with its cards still to come (paywall_page fills them per request,
+# so Basic appears the moment Free closes), and the page as it is while Free
+# is open, which is what everything that reads PAYWALL_HTML expects.
+_PAYWALL_TEMPLATE = PAYWALL_HTML
 PAYWALL_HTML = PAYWALL_HTML.replace("<!--PAYWALLPLANS-->", _paywall_plans(), 1)
 
 
@@ -19221,6 +19520,51 @@ COOKIES_HTML = """<!DOCTYPE html>
 """ + _LEGAL_FOOT + """
 </body>
 </html>"""
+
+# FREE HAS CLOSED (2026-12-26, plans.free_closed): the lines of the Terms and
+# the Privacy Policy that described a free plan, and their effective date,
+# which becomes the day it closed. Section 4's plan paragraph is generated
+# (_tos_plans) and reads the same switch. The two weeks are in the Terms in
+# so many words, with both dates, because that is the promise the owner made
+# (2026-12-26: "give the people using it 2 weeks to keep it free").
+def _legal_free_closed_swaps() -> tuple[tuple, tuple]:
+    from datetime import datetime, timezone
+    from src.billing.plans import free_closed_at, free_ends_at
+
+    def day(ts: float) -> str:
+        d = datetime.fromtimestamp(ts, tz=timezone.utc)
+        return f"{d:%B} {d.day}, {d.year}"
+    closed, ends = day(free_closed_at()), day(free_ends_at())
+    was = "Effective date: December 18, 2026"
+    now = "Effective date: " + closed
+    tos = (
+        (was, now),
+        ("<p>The Service offers a free plan that does not expire and does not require a payment "
+         "method, alongside paid plans. See Section 4.</p>",
+         "<p>The Service is offered on paid plans. See Section 4.</p>"),
+        ("<p>We may change what the free plan includes, or withdraw it, at any time. We may also,",
+         "<p>The free plan closed to new accounts on " + closed + ". An account that existed on that "
+         "date keeps the free plan, with no weekly limit on live monitoring, until " + ends + ". After "
+         "that date live monitoring on that account is paused until it subscribes to a plan; its "
+         "channels are kept, not removed, and its clips remain in its library. We may also,"),
+    )
+    privacy = (
+        (was, now),
+        ("on the free plan we count how long your channels are live and being monitored each week, "
+         "and keep your balance of hours you have bought. If you buy hours we keep",
+         "until " + closed + " the free plan counted how long your channels were live and being "
+         "monitored each week, and held a balance of hours you had bought. That count has ended. "
+         "If you bought hours we keep"),
+    )
+    return tos, privacy
+
+
+if _free_closed():
+    for _name, _swaps in zip(("TOS_HTML", "PRIVACY_HTML"), _legal_free_closed_swaps()):
+        for _was, _now in _swaps:
+            if _was not in globals()[_name]:
+                log.warning("legal_free_copy_missed", page=_name, phrase=_was[:40])
+            globals()[_name] = globals()[_name].replace(_was, _now, 1)
 
 # Filled after the literals close, not beside _social_head() — the same
 # ordering rule the plan placeholders in this file follow. A NameError here is
@@ -19863,7 +20207,9 @@ ADMIN_HTML = """<!DOCTYPE html>
         <button class="chip" data-f="studio">Studio</button>
         <button class="chip" data-f="pro">Pro</button>
         <button class="chip" data-f="starter" title="No longer sold; subscribers who were already on it">Starter</button>
-        <button class="chip" data-f="free">Free</button>
+        <button class="chip" data-f="basic" title="$5 a month, sold in Free's place once Free has closed">Basic</button>
+        <button class="chip" data-f="free" title="On Free. Once Free has closed these are the accounts inside their two weeks">Free</button>
+        <button class="chip" data-f="locked" title="No plan: their two weeks of Free are over, their subscription ended, or they signed up after Free closed">No plan</button>
         <button class="chip" data-f="trialing">Trial</button>
         <button class="chip" data-f="lapsed">Lapsed</button>
         <button class="chip" data-f="affiliate" title="Accounts with an affiliate code attached">Affiliates</button>
@@ -21561,7 +21907,7 @@ setInterval(function(){
 // and their entries. Admins are listed and marked; they are not counted.
 // Re-read with the list while open (this page polls; it has no socket).
 let CM_ID = '';
-const CM_PLAN = {free: 'Free', starter: 'Starter', pro: 'Pro'};
+const CM_PLAN = {free: 'Free', starter: 'Starter', pro: 'Pro', basic: 'Basic', studio: 'Studio', locked: 'No plan'};
 
 async function cpMembers(id, quiet){
   const box = document.getElementById('cp-members');
@@ -22284,6 +22630,7 @@ async function loadOverview(){
   if(tier.studio)  pt.push(n0(tier.studio) + ' Studio');
   if(tier.pro)     pt.push(n0(tier.pro) + ' Pro');
   if(tier.starter) pt.push(n0(tier.starter) + ' Starter');
+  if(tier.basic)   pt.push(n0(tier.basic) + ' Basic');
   if(tier.legacy)  pt.push(n0(tier.legacy) + ' legacy');
   set('ov-paying-s', pt.length ? pt.join(' · ') : 'no paid subscriptions yet');
   // Legacy ($15-era) subscribers are counted at their real price, so this
@@ -22593,11 +22940,11 @@ const U_SORTS = {
 // never offer different memberships; the server validates against PAID_PLANS
 // regardless, so an edit here cannot invent a plan. Starter is no longer sold
 // (2026-11-03), so it is not granted either.
-const PLAN_OPTIONS = [['pro', 'Pro'], ['studio', 'Studio']];
+const PLAN_OPTIONS = [['pro', 'Pro'], ['studio', 'Studio'], ['basic', 'Basic']];
 const DURATIONS = [['0','Forever'],['3','3 days'],['7','1 week'],
                    ['14','2 weeks'],['30','1 month'],['90','3 months']];
 
-function planClass(p){ return p === 'studio' ? 'plan-studio' : p === 'pro' ? 'plan-pro' : p === 'starter' ? 'plan-starter' : 'plan-free'; }
+function planClass(p){ return p === 'studio' ? 'plan-studio' : p === 'pro' ? 'plan-pro' : (p === 'starter' || p === 'basic') ? 'plan-starter' : 'plan-free'; }
 
 // One line under the plan saying WHY they are on it. Without this a row reading
 // "Pro" is ambiguous between a paying customer, a comped admin, a granted trial
@@ -22625,6 +22972,12 @@ function planNote(u){
   if(st === 'active') return u.plan_source === 'granted'
     ? ['Granted — comped', '']
     : [u.plan_price ? '$' + u.plan_price + '/mo' : 'Granted', u.plan_price ? 'pay' : ''];
+  // The end of Free (2026-12-26): inside the two weeks the row says the day
+  // they run out; after it, that they have. Before the close neither is set
+  // and the two lines below are what they always were.
+  if(u.free_ends_at) return [(st === 'inactive' || st === 'canceled' ? 'Lapsed, free until ' : 'Free until ') + fmt(u.free_ends_at), 'trial'];
+  if(u.free_ended_at) return ['Free ended ' + fmt(u.free_ended_at), 'lapsed'];
+  if(u.plan === 'locked') return [st === 'inactive' || st === 'canceled' ? 'Lapsed, no plan' : 'Never subscribed, no plan', st === 'inactive' || st === 'canceled' ? 'lapsed' : ''];
   if(st === 'inactive' || st === 'canceled') return ['Lapsed — on free', 'lapsed'];
   return ['Never subscribed', ''];
 }

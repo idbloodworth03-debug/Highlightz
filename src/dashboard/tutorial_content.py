@@ -99,14 +99,33 @@ HERO_MEDIA = Media(
 
 # ── Get started in 4 steps ───────────────────────────────────────────────────
 
+# FREE HAS CLOSED (2026-12-26, plans.free_closed): the smallest plan is then
+# Basic, with Free's numbers, and nothing here may offer a free plan. Built
+# at import, which is right: the switch is written to .env and the app
+# restarts.
+def _closed() -> bool:
+    from src.billing.plans import free_closed
+    return free_closed()
+
+
+_ENTRY = PLAN_LIMITS["basic" if _closed() else "free"]
+
+
+def _entry_price(style: str = "words") -> str:
+    from src.billing.plans import ENTRY_PLAN, price_text
+    return price_text(ENTRY_PLAN, style)
+
+
 QUICKSTART_TITLE = "Get started in 4 steps"
 QUICKSTART_LEAD = (
     # Derived, not typed: this quoted 20 and 3 as literals and would have gone
     # on stating them after the plan moved.
-    "The free plan needs no card and does not expire — one channel watched, a "
-    f"queue of {PLAN_LIMITS['free']['max_pending']} clips, up to "
-    f"{PLAN_LIMITS['free']['max_suggested']} highlight clips on top of that, "
-    f"and {PLAN_LIMITS['free']['max_library_week']} "
+    (f"{_ENTRY['label']} is {_entry_price()} with no time limit — one channel watched, a "
+     if _closed() else
+     "The free plan needs no card and does not expire — one channel watched, a ")
+    + f"queue of {_ENTRY['max_pending']} clips, up to "
+    f"{_ENTRY['max_suggested']} highlight clips on top of that, "
+    f"and {_ENTRY['max_library_week']} "
     "clips a week you can keep. You can be monitoring a live channel before "
     "you finish reading this page."
 )
@@ -128,8 +147,7 @@ QUICKSTART: tuple[Section, ...] = (
         ),
         media=Media(
             src="01-signin.webp",
-            alt="The Highlightz sign-in card with a Continue with Twitch button and a "
-                "badge reading free to start, no card required.",
+            alt="The Highlightz sign-in card with a Continue with Twitch button.",
         ),
         tip=(
             "Sign in with the account you want the clips on. Whichever Twitch "
@@ -387,7 +405,8 @@ FEATURES: tuple[Section, ...] = (
                "while it says **Cutting the clips**." if settings.clip_fetch_enabled else "")
         ),
         note=(
-            "The VOD Scanner is on **Pro** and **Studio**. A free account gets "
+            "The VOD Scanner is on **Pro** and **Studio**. "
+            + ("Every other account" if _closed() else "A free account") + " gets "
             "**one free scan** to try it on any past stream."
         ),
     ),
@@ -422,10 +441,15 @@ FEATURES: tuple[Section, ...] = (
         body=(
             # Derived, not typed: the queue size and the channel counts read the
             # plan so this cannot advertise a cap the product does not enforce.
-            "Your plan, your billing and your connected accounts. Every account "
-            f"starts on the free plan — {PLAN_LIMITS['free']['max_streams']} channel, "
-            f"a {PLAN_LIMITS['free']['max_pending']}-clip queue, no card and "
-            + _wh.public_words("long") + ". When one channel stops being enough, Pro watches "
+            "Your plan, your billing and your connected accounts. "
+            + ((f"{_ENTRY['label']} is {_entry_price()} — {_ENTRY['max_streams']} channel, "
+                f"a {_ENTRY['max_pending']}-clip queue and no time limit")
+               if _closed() else
+               ("Every account "
+                f"starts on the free plan — {PLAN_LIMITS['free']['max_streams']} channel, "
+                f"a {PLAN_LIMITS['free']['max_pending']}-clip queue, no card and "
+                + _wh.public_words("long")))
+            + ". When one channel stops being enough, Pro watches "
             f"{PLAN_LIMITS['pro']['max_streams']} and adds the VOD Scanner, and Studio "
             f"watches {PLAN_LIMITS['studio']['max_streams']} with the front of the line."
         ),
@@ -478,12 +502,12 @@ def _week(limits: dict) -> str:
 
 def _plan_rows() -> tuple[tuple[str, ...], ...]:
     from src.billing.plans import PLAN_LIMITS, highlights_text, price_text
-    free = PLAN_LIMITS["free"]
+    free = _ENTRY
     pro, studio = PLAN_LIMITS["pro"], PLAN_LIMITS["studio"]
     yn = lambda p, k: "Yes" if p.get(k) else "No"      # noqa: E731
     return (
-        ("",                       "Free", "Pro", "Studio"),
-        ("Price",                  "$0, no card",
+        ("",                       free["label"], "Pro", "Studio"),
+        ("Price",                  _entry_price("short") if _closed() else "$0, no card",
          price_text("pro", "short"), price_text("studio", "short")),
         ("Channels at once",       str(free["max_streams"]),
          str(pro["max_streams"]), str(studio["max_streams"])),
@@ -497,7 +521,7 @@ def _plan_rows() -> tuple[tuple[str, ...], ...]:
         # (_free_vod_available in api.py), so its cell says that, not "No".
         ("VOD Scanner",            "Yes" if free.get("vod") else "1 free scan",
          yn(pro, "vod"), yn(studio, "vod")),
-        ("Ahead of Free when busy", yn(free, "ahead"), yn(pro, "ahead"),
+        (f"Ahead of {free['label']} when busy", yn(free, "ahead"), yn(pro, "ahead"),
          yn(studio, "ahead")),
         ("Front of the line",      yn(free, "priority"), yn(pro, "priority"),
          yn(studio, "priority")),
@@ -524,7 +548,7 @@ FAQ: tuple[tuple[str, str], ...] = (
 
     ("It says the stream limit is reached.",
      "You are monitoring as many channels as your plan allows — "
-     f"<b>{PLAN_LIMITS['free']['max_streams']}</b> on the free plan, "
+     f"<b>{_ENTRY['max_streams']}</b> on " + ("Basic" if _closed() else "the free plan") + ", "
      f"<b>{PLAN_LIMITS['pro']['max_streams']}</b> on Pro, "
      f"<b>{PLAN_LIMITS['studio']['max_streams']}</b> on Studio. Remove a channel to "
      "free a slot, or upgrade from the Settings tab."),
@@ -549,10 +573,11 @@ FAQ: tuple[tuple[str, str], ...] = (
      "Live Streams tab — you do not need to add it twice."),
 
     ("Why does the VOD Scanner say it is a Pro feature?",
-     "Because it is. The VOD Scanner is included on <b>Pro</b>. A free account gets "
+     "Because it is. The VOD Scanner is included on <b>Pro</b>. "
+     + ("Every other account" if _closed() else "A free account") + " gets "
      "one scan to try it, and the tab offers the upgrade once that is used. Live "
-     "monitoring, review, Highlight clips and your library work on every plan, the "
-     "free one included."),
+     "monitoring, review, Highlight clips and your library work on every plan"
+     + ("." if _closed() else ", the free one included.")),
 
     ("A streamer shows no past streams.",
      "Twitch and Kick only keep past broadcasts for a while, and some streamers turn "
@@ -595,8 +620,11 @@ FAQ: tuple[tuple[str, str], ...] = (
      "on channels they clip for rather than their own."),
 
     ("Does cancelling delete my clips?",
-     "No. Cancelling puts you back on the free plan. Monitoring drops to one "
-     "channel and every clip you already approved stays in your library."),
+     ("No. When the time you paid for runs out your channels are paused, not removed, "
+      "and every clip you already approved stays in your library."
+      if _closed() else
+      "No. Cancelling puts you back on the free plan. Monitoring drops to one "
+      "channel and every clip you already approved stays in your library.")),
 )
 
 
@@ -604,11 +632,13 @@ FAQ: tuple[tuple[str, str], ...] = (
 
 CTA_TITLE = "Start clipping"
 CTA_BODY = (
-    "Free to start — no card, " + _wh.public_words("short") + ". Add a channel and let it watch a "
+    (f"Plans start at {_entry_price()}, and your first VOD scan is free. " if _closed() else
+     "Free to start — no card, " + _wh.public_words("short") + ". ")
+    + "Add a channel and let it watch a "
     "stream; that is the fastest way to see whether the detector works on your "
     "content."
 )
-CTA_BUTTON = "Start clipping free"
+CTA_BUTTON = "Start clipping" if _closed() else "Start clipping free"
 
 SUPPORT_TITLE = "Still stuck?"
 SUPPORT_BODY = (

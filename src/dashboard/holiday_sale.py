@@ -71,13 +71,13 @@ def current(now: datetime | None = None) -> dict | None:
     now = now or datetime.now(timezone.utc)
     if now >= end:
         return None
-    from src.billing.plans import PLAN_LIMITS, SELLABLE_PLANS, period
+    from src.billing.plans import PLAN_LIMITS, sellable, period
     # Which plans the code works on (owner, 2026-11-24: "make CLIPPER work
     # on Pro only"). The page names only these; scripts/promo_restrict.py
     # makes the Stripe coupon match.
     wanted = sale_plans()
     plans, left_out = [], []
-    for key in SELLABLE_PLANS:
+    for key in sellable():
         lim = PLAN_LIMITS.get(key)
         if key not in wanted:
             if lim:
@@ -100,9 +100,9 @@ def current(now: datetime | None = None) -> dict | None:
 
 def sale_plans() -> tuple[str, ...]:
     """The plans HOLIDAY_SALE_PLANS names, in the pricing's order."""
-    from src.billing.plans import SELLABLE_PLANS
+    from src.billing.plans import sellable
     asked = {p.strip().lower() for p in str(settings.holiday_sale_plans or "").split(",")}
-    return tuple(p for p in SELLABLE_PLANS if p in asked)
+    return tuple(p for p in sellable() if p in asked)
 
 
 def _off(sale: dict) -> str:
