@@ -14380,6 +14380,50 @@ app: a Basic account with three left, one with none (card with the date, no
 picker), a new account (its one free scan), desktop and phone, no sideways
 scroll.
 
+## Reviews on the site: a clear choice, and "Ask to publish" (2026-12-26)
+
+Owner: "why cant we use peoples reviews on my site I have like great reviews
+I want to use and showcase to people", then "why do they have to tick the box
+no one has ticked it yet".
+
+- **A yes is still needed, and that is not changing.** The words are the
+  person's, the page is public, and the form told them the review was private
+  unless they agreed. The landing block (`_reviews_block`) shows a review only
+  when it has consent, the owner pressed Publish, and it has a comment. The
+  admin page cannot publish without consent; there is no override.
+- **Why nobody had said yes:** the ask was a small unticked box worded like a
+  warning, so sending the review meant "private" by default. It was the
+  wording, not the reviewers.
+- **The form now asks as a choice.** No checkbox. The name field is always
+  there, one line says what each button does, and the two send buttons are
+  "Send and show it on the site" (the gradient one) and "Send privately".
+  "Not now" and "Don't ask again" are unchanged. Same endpoint, same fields
+  (`publish_consent`, `display_name`).
+- **The owner can ask somebody who already left one, once.** Admin, Reviews:
+  a review with a comment and no consent has "Ask to publish"
+  (`POST /admin/reviews/{id}/ask`, `reviews.ask`). The reviewer gets a bell
+  notice and, the next time the app is open (or at once, if it is), a card
+  with their stars and words: "Yes, show it" / "No, keep it private", and a
+  name to show (`ReviewPublishAsk`, `POST /reviews/consent`,
+  `reviews.answer`). Yes sets consent and the Publish button appears in
+  admin; nothing goes on the site until the owner presses it. No is final:
+  the row reads "asked, said no" and there is no second ask. A review with no
+  comment cannot be asked about, since the site only shows reviews with words.
+- **Live:** `/me.review_publish_ask` (in `refetchAll` with the rest of `/me`)
+  and the event `review_publish_ask`, sent to the reviewer only, whose
+  handler re-reads `/me`. The admin page has no socket; its row changes on
+  its own re-read.
+- Clicking outside the card only hides it for that visit. It comes back the
+  next time the app is opened, until they answer.
+
+Tests: `tests/test_review_ask.py`. Seen in a browser against the running app:
+owner asks, the reviewer's open tab shows the card with no reload, they say
+yes with a name, Publish appears, the review shows on the landing page; the
+form with its two send buttons; phone width, no sideways scroll.
+
+**Not built:** reviews that came from outside the app (Discord, DMs, X).
+Those need the person's yes in writing and a way to enter them by hand.
+
 ## One contact address: business@highlightz.app (2026-12-16)
 
 Owner (screenshot of ToS section 16): "change this and any other spot that

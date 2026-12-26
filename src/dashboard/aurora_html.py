@@ -2269,9 +2269,8 @@ a.sc-acct:hover{border-color:var(--hair-2);background:rgba(255,255,255,.06);colo
 .rv-star{background:none;border:0;cursor:pointer;font-size:30px;line-height:1;
   padding:0 4px;color:rgba(255,255,255,.2);transition:color var(--dur-fast)}
 .rv-star.on{color:#ffc25c}
-.rv-check{display:flex;align-items:flex-start;gap:8px;font-size:12px;
-  color:var(--fg-2);cursor:pointer;line-height:1.4}
-.rv-check input{margin-top:4px;flex-shrink:0}
+.rv-quote{margin:0;padding:var(--s-3);border-radius:var(--s-3);border:1px solid var(--hair);
+  background:rgba(255,255,255,.03);font-size:14px;line-height:1.5;color:var(--fg);white-space:pre-wrap}
 .rv-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px}
 .rv-actions .rd-btn.grad{flex:1 1 120px;justify-content:center}
 .rv-done{display:flex;flex-direction:column;align-items:center;gap:8px;
@@ -10697,15 +10696,60 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
    1. "Not now" and "don't ask again" are REAL. A prompt that comes back after
       someone declined is the fastest way to make people resent the product.
    2. Publishing is opt-in and separate from rating. Someone giving 5 stars has
-      not agreed to appear on a marketing page under their own name.
+      not agreed to appear on a marketing page under their own name. It is
+      asked as a CHOICE of two send buttons (owner, 2026-12-26: "why do they
+      have to tick the box no one has ticked it yet"): the box was small,
+      unticked and worded like a warning, so nobody ever ticked it. Either
+      button is an answer; neither is chosen for them.
    3. It never asks for sentiment first. Showing this only to happy users is
       review gating — prohibited by Google and Trustpilot, and Trustpilot pulls
       profiles over it. Everyone at 25 clips gets the same prompt. */
+// ASKED AFTERWARDS (owner, 2026-12-26). Somebody sent a review privately and
+// the owner would like to show it: /admin asks, and this is the question, with
+// their own stars and words in front of them. Yes is their consent (and the
+// name on it is theirs to choose); no keeps it private for good and it is
+// never asked again. Closing the card is not an answer: it is there the next
+// time. /me.review_publish_ask is the state; the event of the same name and
+// refetchAll keep every tab in step.
+function ReviewPublishAsk({ ask, onDone, onClose }) {
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr]   = useState('');
+  const send = async (yes) => {
+    setBusy(true); setErr('');
+    try {
+      const r = await fetch('/reviews/consent', {method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({id: ask.id, yes, display_name: yes ? name : ''})});
+      if(!r.ok){ let d='Could not send that'; try{ d=(await r.json()).detail||d; }catch{}
+        setErr(d); setBusy(false); return; }
+    } catch { setErr('Could not reach the server'); setBusy(false); return; }
+    setBusy(false); onDone(yes);
+  };
+  return (
+    <div className="ed-bg" onMouseDown={e=>{ if(e.target===e.currentTarget) onClose(); }}>
+      <div className="rv glass">
+        <h3>Can we show your review on our site?</h3>
+        <p className="rv-sub">You sent us this a while ago. We would like to put it on the Highlightz site. It is only shown if you say yes.</p>
+        <div className="rv-stars" aria-label={ask.stars + ' out of 5 stars'}>
+          {[1,2,3,4,5].map(n=><span key={n} className={'rv-star'+(ask.stars>=n?' on':'')} style={{cursor:'default'}}>★</span>)}
+        </div>
+        <blockquote className="rv-quote">{ask.comment}</blockquote>
+        <input className="ed-in" value={name} maxLength={60}
+          placeholder="Name to show (leave blank to stay anonymous)"
+          onChange={e=>setName(e.target.value)}/>
+        {err && <div className="ed-warn">{err}</div>}
+        <div className="rv-actions">
+          <button className="rd-btn grad" onClick={()=>send(true)} disabled={busy}>Yes, show it</button>
+          <button className="rd-btn" onClick={()=>send(false)} disabled={busy}>No, keep it private</button>
+        </div>
+      </div>
+    </div>
+  );
+}
 function ReviewPrompt({ clips, onClose }) {
   const [stars, setStars]   = useState(0);
   const [hover, setHover]   = useState(0);
   const [comment, setCom]   = useState('');
-  const [consent, setCon]   = useState(false);
   const [name, setName]     = useState('');
   const [busy, setBusy]     = useState(false);
   const [err, setErr]       = useState('');
@@ -10722,9 +10766,9 @@ function ReviewPrompt({ clips, onClose }) {
     setBusy(false); return true;
   };
 
-  const submit = async () => {
+  const submit = async (consent) => {
     if(!stars) { setErr('Pick a rating first.'); return; }
-    if(await post({stars, comment, publish_consent: consent, display_name: name})) {
+    if(await post({stars, comment, publish_consent: !!consent, display_name: consent ? name : ''})) {
       setSent(true);
       setTimeout(onClose, 1800);
     }
@@ -10759,26 +10803,26 @@ function ReviewPrompt({ clips, onClose }) {
               placeholder="What is working, and what is not? (optional)"
               onChange={e=>setCom(e.target.value)}/>
 
-            <label className="rv-check">
-              <input type="checkbox" checked={consent}
-                onChange={e=>setCon(e.target.checked)}/>
-              <span>You can show this on the Highlightz site.</span>
-            </label>
-            {consent &&
-              <input className="ed-in" value={name} maxLength={60}
-                placeholder="Name to show (leave blank to stay anonymous)"
-                onChange={e=>setName(e.target.value)}/>}
+            <input className="ed-in" value={name} maxLength={60}
+              placeholder="Name to show on the site (leave blank to stay anonymous)"
+              onChange={e=>setName(e.target.value)}/>
             <div className="ed-note">
-              Ticking that box is the only thing that makes this public, and we
-              still read it first. Leave it unticked and it only ever reaches us.
+              Can we show this on the Highlightz site? It only goes there if you
+              press the first button, and we read it first. Send it privately
+              and it only ever reaches us.
             </div>
 
             {err && <div className="ed-warn">{err}</div>}
 
             <div className="rv-actions">
-              <button className="rd-btn grad" onClick={submit} disabled={busy||!stars}>
-                Send
+              <button className="rd-btn grad" onClick={()=>submit(true)} disabled={busy||!stars}>
+                Send and show it on the site
               </button>
+              <button className="rd-btn" onClick={()=>submit(false)} disabled={busy||!stars}>
+                Send privately
+              </button>
+            </div>
+            <div className="rv-actions">
               <button className="rd-btn sm" onClick={later} disabled={busy}>Not now</button>
               <button className="rd-btn sm" onClick={never} disabled={busy}>
                 Don't ask again
@@ -14934,6 +14978,8 @@ function RdApp() {
   useEffect(()=>{ if(canPublish && !publishLoaded.current) refetchPublishing(); },[canPublish]);
   // {clips} while the review prompt is open, null otherwise.
   const [reviewAsk, setReviewAsk] = useState(null);
+  // "Can we show your review?": closed for this visit without an answer.
+  const [publishAskClosed, setPublishAskClosed] = useState(false);
   // Clips DELETED by the pending cap. Not 'missed' — the new clip is kept
   // and the oldest unreviewed one is dropped, which is what the notice says.
   const [lostClips, setLostClips] = useState(null);
@@ -15433,6 +15479,12 @@ function RdApp() {
           }
         }
         else if(msg.event==='review_prompt'){ setReviewAsk({clips: msg.clips||0}); }
+        else if(msg.event==='review_publish_ask'){
+          // The owner asked whether a review may be shown, or it was answered
+          // in another tab: /me says which, so the card appears or goes.
+          setPublishAskClosed(false);
+          fetch('/me').then(r=>r.json()).then(setMe).catch(()=>{});
+        }
         else if(msg.event==='reviews_updated'){ /* landing page only; nothing to do here */ }
         else if(msg.event==='schedule_added'||msg.event==='schedule_updated'){
           setQueue(q=>{
@@ -16122,6 +16174,10 @@ function RdApp() {
       </div>
       {reviewAsk && <ReviewPrompt clips={reviewAsk.clips}
         onClose={()=>setReviewAsk(null)}/>}
+      {!reviewAsk && me.review_publish_ask && !publishAskClosed &&
+        <ReviewPublishAsk ask={me.review_publish_ask} onClose={()=>setPublishAskClosed(true)}
+          onDone={yes=>{ setMe(m=>({...m, review_publish_ask: null}));
+            flash(yes ? 'Thank you. It will be on the site once we have read it.' : 'Kept private. We will not ask again.'); }}/>}
       <UndoToast entry={undoable} onUndo={doUndo} onDismiss={()=>setUndoable(null)}/>
       <RdToast msg={toast}/>
       {/* The found-us question first; everything else that pops up waits

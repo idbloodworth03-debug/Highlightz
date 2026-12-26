@@ -2221,6 +2221,10 @@ async def me(request: Request):
         # live case; this handles a tab opened after the milestone was crossed,
         # and a reconnect (refetchAll pulls /me).
         "review_prompt":       _review_prompt_due(uid),
+        # The owner asked whether a review this account sent privately may be
+        # shown on the site (2026-12-26): the card with yes and no. Kept
+        # current by the `review_publish_ask` event; this is the reload.
+        "review_publish_ask":  _review_publish_ask_for(uid),
         # The one free VOD scan (Free plan, unused). Kept current by the
         # `free_vod_changed` event; this is the reload/reconnect.
         "free_vod_scan":       _free_vod_available(user),
@@ -8941,6 +8945,58 @@ async def submit_review(request: Request):
         raise HTTPException(status_code=400, detail=str(exc))
     user_store.set_review_prompt_state(uid, reviews.mark_submitted(user))
     return {"ok": True, "id": r.id}
+
+
+def _review_publish_ask_for(uid: str) -> dict | None:
+    """The review this account has been asked to let us show, for the card in
+    the dashboard: its own stars and words, nothing else."""
+    from src.feedback import reviews
+    r = reviews.pending_ask(uid) if uid else None
+    return {"id": r.id, "stars": r.stars, "comment": r.comment} if r else None
+
+
+@app.post("/reviews/consent")
+async def answer_review_ask(request: Request):
+    """The author's yes or no to "can we show your review?" (asked from
+    /admin, Reviews). Yes is their consent; the owner still presses Publish."""
+    from src.feedback import reviews
+    uid = _current_user_id(request)
+    body = await request.json()
+    try:
+        reviews.answer(str(body.get("id") or ""), uid, bool(body.get("yes")),
+                       str(body.get("display_name") or ""))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    # Their other tabs put the card away too (they re-read /me).
+    await broadcast({"event": "review_publish_ask"}, user_id=uid)
+    return {"ok": True}
+
+
+@app.post("/admin/reviews/{review_id}/ask")
+async def admin_review_ask(request: Request, review_id: str):
+    """Ask a review's author whether it may be shown on the site (owner,
+    2026-12-26). Consent stays theirs: this only puts the question in front
+    of them, in the bell and as a card the next time they are in the app."""
+    _require_admin(request)
+    from src.auth import users as user_store
+    from src.feedback import reviews
+    try:
+        r = reviews.ask(review_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    if not r:
+        raise HTTPException(status_code=404, detail="Not found")
+    try:
+        user_store.add_notices({r.user_id: {
+            "title": "Can we show your review on our site?",
+            "body": ("Thank you for the review you left. We would like to show it on the "
+                     "Highlightz site. Open Highlightz and say yes or no: nothing is shown "
+                     "unless you say yes, and you choose the name on it.")}})
+    except Exception as exc:
+        log.warning("review_ask_notice_failed", user_id=r.user_id, error=str(exc))
+    await broadcast({"event": "review_publish_ask"}, user_id=r.user_id)
+    await broadcast({"event": "inbox_changed"}, user_id=r.user_id)
+    return r.admin()
 
 
 @app.get("/admin/reviews")
@@ -24260,9 +24316,14 @@ function rvRow(r){
   // Consent is the user's decision and is NOT overridable here. The publish
   // button only exists for reviews they agreed to publish; offering it
   // otherwise invites putting someone's words on the public site by accident.
+  // Without consent the most this page can do is ASK (2026-12-26), once: the
+  // author sees the question in the app and answers it themselves.
   const act = r.publish_consent
     ? '<button class="btn rv-act" data-id="' + rvEsc(r.id) + '" data-on="' + (!r.approved) + '">'
       + (r.approved ? 'Unpublish' : 'Publish') + '</button>'
+    : r.ask_answer === 'no' ? '<span class="dim mono">asked, said no</span>'
+    : r.asked_at ? '<span class="dim mono">asked ' + fmt(r.asked_at) + ', waiting</span>'
+    : r.comment ? '<button class="btn rv-ask" data-id="' + rvEsc(r.id) + '" title="Asks them in the app whether this may be shown. Nothing is published unless they say yes.">Ask to publish</button>'
     : '<span class="dim mono">no consent</span>';
   return '<tr><td>' + rvStars(r.stars) + '</td>'
     + '<td style="max-width:340px;white-space:pre-wrap">' + rvEsc(r.comment || '—') + '</td>'
@@ -24294,7 +24355,17 @@ async function loadReviews(){
 
 document.getElementById('rv-wrap').addEventListener('click', async e => {
   const act = e.target.closest('.rv-act'), del = e.target.closest('.rv-del');
-  if(act){
+  const ask = e.target.closest('.rv-ask');
+  if(ask){
+    ask.disabled = true;
+    const r = await fetch('/admin/reviews/' + ask.dataset.id + '/ask', {method:'POST'});
+    if(!r.ok){
+      let why = 'Could not ask.';
+      try { why = (await r.json()).detail || why; } catch(err){}
+      alert(why);
+    }
+    loadReviews();
+  } else if(act){
     await fetch('/admin/reviews/' + act.dataset.id + '/approve', {method:'POST',
       headers:{'Content-Type':'application/json'},
       body: JSON.stringify({approved: act.dataset.on === 'true'})});

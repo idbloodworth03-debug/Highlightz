@@ -61,6 +61,14 @@ class Review:
     display_name: str = ""   # what they want shown, if anything
     approved: bool = False   # an admin still has to say yes
     created_at: float = field(default_factory=time.time)
+    # ASKED AFTERWARDS (owner, 2026-12-26: "why do they have to tick the box no
+    # one has ticked it yet"). A review sent privately can be published only
+    # if its author says yes, so the owner may ask them, once: `asked_at` is
+    # when, `ask_answer` is "yes" or "no" once they have answered. A "yes"
+    # sets publish_consent exactly as choosing it at the start would have.
+    asked_at: float = 0.0
+    ask_answer: str = ""
+    answered_at: float = 0.0
 
     def public(self) -> dict:
         """Only what a visitor may see. Never the user id or username — the
@@ -138,6 +146,58 @@ def all_reviews() -> list[Review]:
 def published() -> list[Review]:
     """What may appear on the marketing page: consented AND admin-approved."""
     return [r for r in all_reviews() if r.publish_consent and r.approved]
+
+
+def ask(review_id: str, now: float | None = None) -> Review | None:
+    """The owner asks this review's author whether it may be shown. Once per
+    review: a second ask after silence or a "no" is nagging, the thing the
+    prompt's own rules exist to prevent. ValueError says why it cannot be
+    asked; None when there is no such review."""
+    _load()
+    r = _reviews.get(review_id)
+    if not r:
+        return None
+    if r.publish_consent:
+        raise ValueError("They already agreed to this one being shown. Press Publish.")
+    if not r.comment.strip():
+        raise ValueError("This review has no comment, and the site only shows reviews with words.")
+    if r.ask_answer == "no":
+        raise ValueError("They were asked and said no.")
+    if r.asked_at:
+        raise ValueError("They have already been asked. It shows the next time they open Highlightz.")
+    r.asked_at = time.time() if now is None else now
+    _save()
+    log.info("review_publish_asked", review=r.id, user_id=r.user_id)
+    return r
+
+
+def pending_ask(user_id: str) -> Review | None:
+    """The review this account has been asked about and not answered yet
+    (the newest, if somehow more than one)."""
+    _load()
+    waiting = [r for r in _reviews.values()
+               if r.user_id == user_id and r.asked_at and not r.ask_answer and not r.publish_consent]
+    return max(waiting, key=lambda r: r.asked_at) if waiting else None
+
+
+def answer(review_id: str, user_id: str, yes: bool, display_name: str = "",
+           now: float | None = None) -> Review:
+    """The author's answer, and only the author's. "Yes" is their consent,
+    with the name they want shown; "no" keeps it private for good."""
+    _load()
+    r = _reviews.get(review_id)
+    if not r or r.user_id != user_id:
+        raise ValueError("That is not one of your reviews.")
+    if not r.asked_at or r.ask_answer:
+        raise ValueError("There is nothing to answer for this review.")
+    r.ask_answer = "yes" if yes else "no"
+    r.answered_at = time.time() if now is None else now
+    if yes:
+        r.publish_consent = True
+        r.display_name = (display_name or "").strip()[:NAME_MAX]
+    _save()
+    log.info("review_publish_answered", review=r.id, user_id=user_id, yes=bool(yes))
+    return r
 
 
 def set_approved(review_id: str, approved: bool) -> Review | None:
