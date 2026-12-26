@@ -14197,6 +14197,49 @@ Tests: `tests/test_reach_launch_dates.py`. Seen in a browser against the
 real app with that day's real list: 31 cards, 28 dated, newest first, the
 read line for the admin only, nothing overflowing on a phone.
 
+## The price switch, part 1: Pro $25 and Studio $250 for new subscribers (2026-12-26)
+
+Owner, 2026-12-26: "when do the new prices start". Read that morning on the
+live site: the "Prices go up Dec 26" notice had come down on schedule
+(midnight Pacific) and NOTHING had switched, because only the notice was ever
+built. The page was back to advertising "Holiday price drop: Pro was $25, now
+$15" on the day it had said the prices would rise. Asked what happens to
+people already on Free, the owner said: "give the people using it 2 weeks to
+keep it free after that they have to pay". That is the go-ahead for the whole
+switch; this section is its first part, the one the owner called the
+important one.
+
+- **`scripts/prices_back_up.py`** (on the server; `--check` reports only).
+  For Pro and for Studio: the price now sold must be the lowered one ($15 a
+  month, $100 a year) or already the old one; the old price ($25 a month,
+  $250 billed as often as Studio is now) is the one `.env` remembers
+  (`STRIPE_PRICE_ID_PRO_OLD` / `_STUDIO_OLD`), else the product's one active
+  price of that amount, else it is made; an archived one is switched back on.
+  Both plans are read and checked BEFORE anything is made or written. Then
+  one `.env` write with a backup: the two ids swapped and `PRO_PRICE=25`,
+  `STUDIO_PRICE=250`. Portal configurations that switch plans offer the two
+  list prices. Refuses with NOTHING WAS CHANGED; a second run changes nothing.
+- **No subscription is touched.** The promise on the page ("a plan bought
+  before then keeps its price", owner 2026-12-21: "Yes, they keep it") is
+  kept by leaving every $15 and $100 subscription exactly where it is. After
+  the swap `_OLD` holds the LOWERED price: read it as "a price no longer sold
+  whose subscribers keep their plan" (`plan_for_price` maps it whatever its
+  amount). The MRR is Stripe's own figure per subscriber (`monthly_price`),
+  so it does not jump.
+- **The pages follow by themselves** once the app restarts with the new
+  numbers: $25/month and $250/year everywhere, nothing struck, and
+  `price_news.current()` is None so no "new lower prices" or holiday price
+  pieces. Rendered locally with those settings: landing, plans page, compare,
+  llms, Terms, tutorial, sign-in.
+- **Never move those subscribers to the new price**, by script or by hand in
+  Stripe, unless the owner says the promise has ended.
+- Tests: `tests/test_prices_back_up.py`. Not run against the live Stripe
+  account (no key here): the owner runs it.
+
+**Part 2, being built next:** a $5/month plan in Free's place (Free's limits,
+no weekly hours), Free closed to new accounts, and the accounts that exist at
+the switch keep Free for 14 days and then have to pay.
+
 ## One contact address: business@highlightz.app (2026-12-16)
 
 Owner (screenshot of ToS section 16): "change this and any other spot that
