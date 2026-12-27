@@ -410,12 +410,13 @@ FEATURES: tuple[Section, ...] = (
                "while it says **Cutting the clips**." if settings.clip_fetch_enabled else "")
         ),
         note=(
+            # No plan, no scan (owner, 2026-12-27: "dont let them get a free
+            # scan"): the one free scan belonged to the Free plan.
             ((f"The VOD Scanner is on **Pro** and **Studio** without a limit, and **{_ENTRY['label']}** "
-              f"gets **{_ENTRY['vod_scans_month']} scans a month**. An account with no plan gets "
-              "**one free scan** to try it on any past stream.")
+              f"gets **{_ENTRY['vod_scans_month']} scans a month**.")
              if _closed() and _ENTRY.get("vod_scans_month") else
-             ("The VOD Scanner is on **Pro** and **Studio**. "
-              + ("Every other account" if _closed() else "A free account") + " gets "
+             "The VOD Scanner is on **Pro** and **Studio**." if _closed() else
+             ("The VOD Scanner is on **Pro** and **Studio**. A free account gets "
               "**one free scan** to try it on any past stream."))
         ),
     ),
@@ -583,10 +584,11 @@ FAQ: tuple[tuple[str, str], ...] = (
 
     ("Why does the VOD Scanner say it is a Pro feature?",
      "Because it is. The VOD Scanner is included on <b>Pro</b>. "
-     + ((f"{_ENTRY['label']} gets {_ENTRY['vod_scans_month']} scans a month, an account with no plan gets "
-         "one scan to try it, and the tab offers the upgrade once those are used. Live ")
+     + ((f"{_ENTRY['label']} gets {_ENTRY['vod_scans_month']} scans a month, "
+         "and the tab offers the upgrade once those are used. Live ")
         if _closed() and _ENTRY.get("vod_scans_month") else
-        (("Every other account" if _closed() else "A free account") + " gets "
+        "Live " if _closed() else
+        ("A free account gets "
          "one scan to try it, and the tab offers the upgrade once that is used. Live "))
      + "monitoring, review, Highlight clips and your library work on every plan"
      + ("." if _closed() else ", the free one included.")),
@@ -644,7 +646,7 @@ FAQ: tuple[tuple[str, str], ...] = (
 
 CTA_TITLE = "Start clipping"
 CTA_BODY = (
-    (f"Plans start at {_entry_price()}, and your first VOD scan is free. " if _closed() else
+    (f"Plans start at {_entry_price()}, and you can cancel any time. " if _closed() else
      "Free to start — no card, " + _wh.public_words("short") + ". ")
     + "Add a channel and let it watch a "
     "stream; that is the fastest way to see whether the detector works on your "

@@ -105,7 +105,9 @@ def test_the_landing_page_sells_basic_pro_and_studio(pages):
     assert "1 on Basic, 10 on Pro, 30 on Studio" in home
     assert "Basic is $5 a month, Pro is $25 a month and Studio is $250 a year" in home
     assert "On every plan it keeps watching, with the tab open or closed" in home
-    assert "Your first scan is free." in home, "the one free scan is still how a new account tries it"
+    # No plan, no scan (owner, 2026-12-27: "dont let them get a free scan").
+    assert "Your first scan is free." not in home
+    assert "On every plan: 5 a month on Basic, no limit on Pro and Studio." in home
     pricing = pages["_pricing"]["text"]
     assert pricing.index(">Basic<") < pricing.index(">Pro<") < pricing.index(">Studio<")
     assert "Plans start at $5 a month." in pricing and ">Free<" not in pricing
@@ -117,7 +119,9 @@ def test_the_plans_page_and_sign_in(pages):
     assert "Pick a plan to start clipping" in pages["/billing/paywall"]["text"]
     login = pages["/login"]["text"]
     assert "Sign in free — plans from $5/month" in login.replace("&mdash;", "—")
-    assert "Watching a channel live needs a plan: they start at $5/month" in login
+    assert ("Watching a channel or scanning a past stream needs a plan: they start at $5/month"
+            in login)
+    assert "scan is free" not in login
 
 
 def test_the_terms_say_what_happens_and_when(pages):

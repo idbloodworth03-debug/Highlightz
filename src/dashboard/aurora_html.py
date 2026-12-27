@@ -4816,7 +4816,7 @@ function WatchHoursMeter({ wh }) {
 // Free. On every screen until it picks a plan. The date is in the viewer's own
 // clock and the days are counted here, so a tab left open for a week is right;
 // App re-reads /me at the moment the two weeks end.
-function FreeEndBar({ free, scan }) {
+function FreeEndBar({ free }) {
   if (!free) return null;
   const entry = free.entry || {};
   const offer = (entry.label || 'Basic') + ' is ' + (entry.price_words || '$5 a month');
@@ -4831,7 +4831,7 @@ function FreeEndBar({ free, scan }) {
     rest = 'Your channels are paused, not removed, and your clips are still here. Pick a plan to carry on: ' + offer + '.';
   } else {
     lead = 'Pick a plan to start clipping.';
-    rest = offer + (scan ? ', and your first VOD scan is free.' : '.');
+    rest = offer + '.';
   }
   return (
     <div className="rd-freebar">
@@ -12875,13 +12875,39 @@ function VodScreen({ clips = {}, me, streams = {}, onOpen }) {
   const monthLeft = vodMonth ? vodMonth.left : 0;
   const monthBack = vodMonth && vodMonth.next_at
     ? new Date(vodMonth.next_at * 1000).toLocaleDateString(undefined, {month: 'long', day: 'numeric'}) : '';
+  // NO PLAN, NO SCAN (owner, 2026-12-27: "dont let them get a free scan").
+  // An account with no plan is told which plans scan, Basic's count
+  // included, and sent to the plans page rather than to "Upgrade to Pro".
+  const noPlan = !!(me && me.plan === 'locked');
+  const entry = (me && me.free && me.free.entry) || {};
+  const planScans = (entry.vod_scans ? (entry.label || 'Basic') + ' has ' + entry.vod_scans + ' scans a month for ' + (entry.price_words || '$5 a month') + '. ' : '') + 'Pro and Studio scan without a limit.';
+  if (noPlan && !freeScan && !vodMonth && jobs.length === 0) {
+    return (
+      <div className="rd-scroll">
+        <div className="rd-settings">
+          <div className="rd-section-title"><h2>Past Streams</h2></div>
+          <div className="rd-card glass" style={{textAlign:'center',padding:'48px 24px'}}>
+            <div style={{marginBottom:12,color:'var(--acc)',display:'flex',justifyContent:'center'}}><Icon name="film" size={40}/></div>
+            <h3 style={{fontSize:17,marginBottom:8,justifyContent:'center'}}>Pick a plan to scan a past stream</h3>
+            <div className="desc" style={{maxWidth:440,margin:'0 auto 20px'}}>
+              The scanner runs the same formula over a stream that has finished and
+              hands you its best moments as clips. {planScans}
+            </div>
+            <a href="/billing/paywall" className="rd-btn grad" style={{textDecoration:'none',display:'inline-flex',gap:8,alignItems:'center'}}>
+              <Icon name="zap" size={14}/>See plans
+            </a>
+          </div>
+        </div>
+      </div>
+    );
+  }
   if (vodLocked && !freeScan && !vodMonth && jobs.length === 0) {
     return (
       <div className="rd-scroll">
         <div className="rd-settings">
           <div className="rd-section-title"><h2>Past Streams</h2></div>
           <div className="rd-card glass" style={{textAlign:'center',padding:'48px 24px'}}>
-            <div style={{marginBottom:12,color:'var(--acc)'}}><Icon name="film" size={40}/></div>
+            <div style={{marginBottom:12,color:'var(--acc)',display:'flex',justifyContent:'center'}}><Icon name="film" size={40}/></div>
             <h3 style={{fontSize:17,marginBottom:8,justifyContent:'center'}}>VOD scanning is a Pro feature</h3>
             <div className="desc" style={{maxWidth:440,margin:'0 auto 20px'}}>
               Scan past broadcasts for highlights you missed — the formula replays the
@@ -12907,11 +12933,14 @@ function VodScreen({ clips = {}, me, streams = {}, onOpen }) {
 
         {vodLocked && !freeScan && monthLeft <= 0
           ? <div className="rd-card glass" style={{textAlign:'center'}}>
-              <h3 style={{justifyContent:'center'}}>{vodMonth ? 'That was your ' + vodMonth.limit + ' scans for this month' : 'That was your free scan'}</h3>
-              <div className="desc" style={{maxWidth:440,margin:'0 auto 16px'}}>{vodMonth ? (monthBack ? 'The next one comes back on ' + monthBack + '. ' : '') + 'Pro scans every past stream without a limit, with 10 monitored streams and a 200-clip review queue.' : 'Pro scans every past stream, with 10 monitored streams and a 200-clip review queue.'}</div>
-              <a href={vodMonth ? '/billing/change?plan=pro' : '/billing/portal'} className="rd-btn grad" style={{textDecoration:'none',display:'inline-flex',gap:8,alignItems:'center'}}>
-                <Icon name="zap" size={14}/>Upgrade to Pro — {((me||{}).prices||{}).pro || '$25/month'}</a>
-              <SaleLine me={me}/>
+              <h3 style={{justifyContent:'center'}}>{vodMonth ? 'That was your ' + vodMonth.limit + ' scans for this month' : noPlan ? 'Pick a plan to scan another stream' : 'That was your free scan'}</h3>
+              <div className="desc" style={{maxWidth:440,margin:'0 auto 16px'}}>{vodMonth ? (monthBack ? 'The next one comes back on ' + monthBack + '. ' : '') + 'Pro scans every past stream without a limit, with 10 monitored streams and a 200-clip review queue.' : noPlan ? planScans : 'Pro scans every past stream, with 10 monitored streams and a 200-clip review queue.'}</div>
+              {noPlan && !vodMonth
+                ? <a href="/billing/paywall" className="rd-btn grad" style={{textDecoration:'none',display:'inline-flex',gap:8,alignItems:'center'}}>
+                    <Icon name="zap" size={14}/>See plans</a>
+                : <a href={vodMonth ? '/billing/change?plan=pro' : '/billing/portal'} className="rd-btn grad" style={{textDecoration:'none',display:'inline-flex',gap:8,alignItems:'center'}}>
+                    <Icon name="zap" size={14}/>Upgrade to Pro — {((me||{}).prices||{}).pro || '$25/month'}</a>}
+              {!(noPlan && !vodMonth) && <SaleLine me={me}/>}
             </div>
           : <>
           {/* vod-findcard: above the card after it, so the name suggestions
@@ -16125,7 +16154,7 @@ function RdApp() {
         </div>}
         {/* A failing card (2026-11-16): on every screen until it is fixed.
             The palette's own warning colour, by token. */}
-        {me.subscription_status!=='past_due' && me.subscription_status!=='trialing' && <FreeEndBar free={me.free} scan={me.free_vod_scan}/>}
+        {me.subscription_status!=='past_due' && me.subscription_status!=='trialing' && <FreeEndBar free={me.free}/>}
         {me.subscription_status==='past_due' && <div style={{display:'flex',alignItems:'center',flexWrap:'wrap',gap:8,padding:'8px 24px',background:'var(--pending-soft)',borderBottom:'1px solid var(--pending-soft)',fontSize:12,color:'var(--pending)',fontWeight:600}}>
           <span>Your payment did not go through. <span style={{color:'var(--fg-2)',fontWeight:500}}>{me.plan==='locked' ? 'Your plan and your channels are paused until it does.' : 'You are on the Free plan, and your extra channels are paused, until it does.'}</span></span>
           <a href="/billing/portal" style={{marginLeft:'auto',color:'#000',background:'var(--pending)',textDecoration:'none',padding:'4px 12px',borderRadius:8,fontWeight:700,whiteSpace:'nowrap'}}>Update card</a>

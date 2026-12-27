@@ -3,8 +3,9 @@ get 5 VOD scans a month on the basic membership").
 
 What these hold:
   * the allowance is Basic's and nobody else's: Pro and Studio have the
-    scanner with no count, and an account with no plan (or on Free) still has
-    its one free scan and nothing more;
+    scanner with no count, an account on Free still has its one free scan
+    and nothing more, and an account with no plan has none (2026-12-27,
+    tests/test_no_plan_no_scan.py);
   * five in any thirty days, each one coming back thirty days after it was
     used (a rolling window, like the library week, so joining late in a month
     does not hand out ten);
@@ -47,7 +48,14 @@ def test_the_plan_tables_cell():
     assert plans.vod_text(plans.PLAN_LIMITS["basic"]) == "5 a month"
     assert plans.vod_text(plans.PLAN_LIMITS["pro"]) == "Yes"
     assert plans.vod_text(plans.PLAN_LIMITS["free"]) == "1 free scan"
-    assert plans.vod_text(plans.PLAN_LIMITS["locked"]) == "1 free scan"
+
+
+def test_the_cell_stops_promising_a_free_scan_once_free_has_closed(monkeypatch):
+    from config.settings import settings
+    monkeypatch.setattr(settings, "free_closed_at", 1_798_300_000)
+    assert plans.vod_text(plans.PLAN_LIMITS["locked"]) == "No"
+    assert plans.vod_text(plans.PLAN_LIMITS["basic"]) == "5 a month"
+    assert plans.vod_text(plans.PLAN_LIMITS["pro"]) == "Yes"
 
 
 # ── the account store ────────────────────────────────────────────────────────
@@ -262,7 +270,8 @@ def pages(tmp_path_factory):
 def test_the_pages_say_five_a_month_once_basic_is_sold(pages):
     home = pages["/"]
     assert "VOD Scanner 5 a month" in home, "the Basic column still says 1 free scan"
-    assert "Basic gets 5 scans a month too, and an account with no plan gets one scan to try it." in home
+    assert "Basic gets 5 scans a month too." in home
+    assert "gets one scan to try it" not in home      # no plan, no scan (2026-12-27)
     assert "5 VOD scans a month" in pages["_cards"]
     assert "Basic watches 1 channel with a queue of 20 clips and 5 VOD scans a month for $5 a month" in pages["_copy"]
     assert "Basic gets 5 scans a month" in pages["/tutorial"]
@@ -270,7 +279,7 @@ def test_the_pages_say_five_a_month_once_basic_is_sold(pages):
     assert "It includes 5 scans of past broadcasts in any 30-day period." in pages["/tos"]
     assert "30 clips kept a week and 5 VOD scans a month." in pages["/llms.txt"]
     assert "| VOD Scanner | 5 a month | Yes | Yes |" in pages["/llms-full.txt"]
-    assert "Basic gets 5 scans a month, and an account with no plan gets one free scan." in pages["/learn/catch-the-moment"]
+    assert "It is on Pro and Studio, and Basic gets 5 scans a month." in pages["/learn/catch-the-moment"]
 
 
 def test_with_free_open_the_tables_still_say_one_free_scan():

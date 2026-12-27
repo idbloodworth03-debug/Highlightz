@@ -52,8 +52,9 @@ FREE IS CLOSING (owner, 2026-12-21 and 2026-12-26). Once FREE_CLOSED_AT is set
 (scripts/free_to_basic.py), the paragraphs above describe the past:
 
   - an account created after that moment has no free plan. Without a
-    subscription it resolves to `locked` (it can sign in, look round, use its
-    one free VOD scan and pick a plan; it cannot watch a channel);
+    subscription it resolves to `locked` (it can sign in, look round and pick
+    a plan; it cannot watch a channel or scan a past stream: owner,
+    2026-12-27, "dont let them get a free scan");
   - an account that already existed keeps Free, exactly as it was, for
     FREE_GRACE_DAYS (14) more: "give the people using it 2 weeks to keep it
     free after that they have to pay". Then it resolves to `locked` too. Its
@@ -136,11 +137,16 @@ def vod_scans_month(limits: dict) -> int:
 
 def vod_text(limits: dict) -> str:
     """A plan's VOD Scanner cell, as every plan table prints it: "Yes" with
-    the scanner, "5 a month" with an allowance, "1 free scan" with neither."""
+    the scanner, "5 a month" with an allowance, "1 free scan" with neither.
+    The free scan belonged to the Free plan (owner, 2026-12-27: "dont let
+    them get a free scan"), so once Free has closed a plan with neither
+    says "No"."""
     if limits.get("vod"):
         return "Yes"
     n = vod_scans_month(limits)
-    return f"{n} a month" if n else "1 free scan"
+    if n:
+        return f"{n} a month"
+    return "No" if free_closed() else "1 free scan"
 
 
 def highlights_text(limits: dict) -> str:
@@ -233,7 +239,8 @@ _METERED = "meters_watching"
 # people get 5 VOD scans a month on the basic membership"). How many past
 # streams the plan may scan in any VOD_SCAN_WINDOW_S; 0 on a plan without the
 # allowance. Pro and Studio have the scanner itself (`vod`) and no count; an
-# account with neither still has the one free scan (api._free_vod_available).
+# account on Free still has its one free scan, and one with no plan has none
+# (api._free_vod_available).
 # ROLLING THIRTY DAYS, not a calendar month, for the reason the library week
 # rolls: a reset on the 1st hands somebody who joins on the 28th ten scans in
 # a week. Each scan comes back thirty days after it was used.
@@ -429,7 +436,9 @@ def free_state(user: dict | None, now: float | None = None) -> dict | None:
         return None
     now = time.time() if now is None else now
     entry = {"plan": ENTRY_PLAN, "label": PLAN_LIMITS[ENTRY_PLAN]["label"],
-             "price": price_text(ENTRY_PLAN), "price_words": price_text(ENTRY_PLAN, "words")}
+             "price": price_text(ENTRY_PLAN), "price_words": price_text(ENTRY_PLAN, "words"),
+             # What the VOD screen tells an account with no plan it would get.
+             "vod_scans": vod_scans_month(PLAN_LIMITS[ENTRY_PLAN])}
     if plan == FREE_PLAN:
         left = max(0.0, free_ends_at() - now)
         return {"ends_at": free_ends_at(), "days_left": int(-(-left // 86400)), "entry": entry}

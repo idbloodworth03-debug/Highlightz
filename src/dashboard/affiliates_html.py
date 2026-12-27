@@ -141,7 +141,7 @@ def render(signed_in: bool = False) -> str:
     pitch = [
         ("01", "It watches live", "Twitch and Kick channels, live, scored by a transparent formula: chat, audio and viewers against each channel's own normal."),
         ("02", "One tap to post", "The moment lands in a review queue. Approve it, and it posts to YouTube Shorts by itself."),
-        (("03", "Easy to say yes to", "Plans start at " + _entry_price() + ", and the first VOD scan is free, so your audience can see it work before paying. Pro is " + money(pro) + " a month when they want more.")
+        (("03", "Easy to say yes to", "Plans start at " + _entry_price() + " and cancel any time, so trying it costs your audience very little. Pro is " + money(pro) + " a month when they want more.")
          if _free_closed() else
          ("03", "Free to start", "A free plan with no card, so saying yes costs your audience nothing. Pro is " + money(pro) + " a month when they want more.")),
         ("04", "Your live numbers", "A dashboard that shows your signups, who is paying and what you have earned, the moment it happens."),

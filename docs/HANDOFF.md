@@ -14279,9 +14279,9 @@ everybody a different two weeks). To undo the close: delete that line from
   and trials are untouched. `had_free` compares `created_at` with the close;
   a record with no date is an old account.
 - **A new account** (created after the close) is `locked` from the start: it
-  can sign in, look round, use its one free VOD scan (`_free_vod_available`
-  already covers a plan with no scanner) and pick a plan. Adding a channel
-  answers 402 with the plan to pick.
+  can sign in, look round and pick a plan. Adding a channel answers 402 with
+  the plan to pick. **It has no free VOD scan** (changed 2026-12-27; see "No
+  plan, no free scan" below).
 - **The two weeks end by the clock**, no event. The reaper's pass (every 5
   minutes) finds the account over its allowance and `_enforce_stream_limit`
   **HOLDS its channels with `hold: "plan"`** (paused, kept, costing nothing)
@@ -14345,8 +14345,9 @@ membership".
 
 - **The allowance** is a plan number, `vod_scans_month` (`plans._VOD_MONTH`):
   5 on Basic, 0 everywhere else. Basic does NOT get the scanner itself
-  (`vod` stays False): Pro and Studio scan without a count, and an account
-  with no plan, or on Free, keeps its one free scan and nothing more.
+  (`vod` stays False): Pro and Studio scan without a count, an account on
+  Free keeps its one free scan and nothing more, and an account with no plan
+  has none (2026-12-27, "No plan, no free scan" below).
 - **A month is any thirty days** (`VOD_SCAN_WINDOW_S`), rolling, for the
   reason the library week rolls: a reset on the 1st would hand somebody who
   joins on the 28th ten scans in a week. Each scan comes back thirty days
@@ -14379,6 +14380,44 @@ Tests: `tests/test_basic_vod_scans.py`. Seen in a browser against the running
 app: a Basic account with three left, one with none (card with the date, no
 picker), a new account (its one free scan), desktop and phone, no sideways
 scroll.
+
+## No plan, no free scan (2026-12-27)
+
+Owner, told what a sign-up with no plan could still do: "dont let them get a
+free scan".
+
+- **The rule** (`api._free_vod_available`): the one free scan belongs to the
+  Free plan. An account whose plan is `locked` (made after Free closed, or
+  past its two weeks) scans nothing until it picks a plan. An account still
+  inside its two weeks of Free keeps the scan Free came with; if it has not
+  used it when the two weeks end, it is gone. With Free open nothing changes.
+  Basic, Pro and Studio are untouched.
+- **What a no-plan account can still do:** sign in, open every screen, read
+  the marketplace and the school, and play or download any clip it already
+  has. It cannot watch a channel, keep a clip, scan a past stream, or use
+  the editor or scheduler.
+- **The scanner** (`/vod/analyze`) refuses it with the plans that do scan
+  ("Pick a plan to scan a past stream. On every plan: 5 a month on Basic, no
+  limit on Pro and Studio."), not with "you have used your free scan".
+- **The app:** `/me.free_vod_scan` is False for these accounts, so the bar
+  across the top, the first-clip panel and the VOD screen stop offering it.
+  The VOD screen shows "Pick a plan to scan a past stream" with Basic's
+  count (`/me.free.entry.vod_scans`) and a "See plans" button to the plans
+  page. `/me` is in `refetchAll`; no new event.
+- **The pages**, once Free has closed, no longer promise a free scan: the
+  landing page's VOD block ("On every plan: 5 a month on Basic, no limit on
+  Pro and Studio.", `_vod_scan_plans`), the FAQ, the sign-in note, the
+  tutorial, the school lesson, the affiliates page and both llms files. A
+  plan with neither the scanner nor an allowance now reads "No" in a plan
+  table once Free has closed (`plans.vod_text`). With Free open every page
+  reads as it did.
+
+Tests: `tests/test_no_plan_no_scan.py` (the rule, the refusal, `/me`, the
+screen, and every public page rendered with Free closed and with it open).
+Seen in a browser against the running app with Free closed: a new account
+(no offer anywhere, the plans card, the scan refused), an account inside its
+two weeks (still has its one scan), a Basic account (3 of 5 left), desktop
+and phone, no sideways scroll.
 
 ## Reviews on the site: a clear choice, and "Ask to publish" (2026-12-26)
 

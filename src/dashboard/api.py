@@ -2225,7 +2225,8 @@ async def me(request: Request):
         # shown on the site (2026-12-26): the card with yes and no. Kept
         # current by the `review_publish_ask` event; this is the reload.
         "review_publish_ask":  _review_publish_ask_for(uid),
-        # The one free VOD scan (Free plan, unused). Kept current by the
+        # The one free VOD scan (Free plan, unused; never an account with no
+        # plan). Kept current by the
         # `free_vod_changed` event; this is the reload/reconnect.
         "free_vod_scan":       _free_vod_available(user),
         # Basic's VOD scans a month (2026-12-26): how many are left and when
@@ -3531,6 +3532,16 @@ def _vod_cell(limits: dict) -> str:
     """A plan's VOD Scanner cell: "Yes", "5 a month" (Basic) or "1 free scan"."""
     from src.billing.plans import vod_text
     return vod_text(limits)
+
+
+def _vod_scan_plans() -> str:
+    """Who can scan a past stream once Free has closed, as one short line:
+    "On every plan: 5 a month on Basic, no limit on Pro and Studio."."""
+    from src.billing.plans import vod_scans_month
+    n = vod_scans_month(_entry_limits())
+    if not n:
+        return "On Pro and Studio."
+    return f"On every plan: {n} a month on {_entry_limits()['label']}, no limit on Pro and Studio."
 
 
 def _entry_vod_words() -> str:
@@ -8053,10 +8064,16 @@ def _free_vod_available(user: dict | None) -> bool:
     """One free VOD scan for an account whose plan has no VOD scanner
     (owner, 2026-12-16). It gets a new user clips from a past stream when
     nothing they watch is live, which is the first clip pushed harder."""
-    from src.billing.plans import limits_for, vod_scans_month
+    from src.billing.plans import LOCKED_PLAN, get_plan, limits_for, vod_scans_month
     limits = limits_for(user)
+    # NO PLAN, NO SCAN (owner, 2026-12-27: "dont let them get a free scan").
+    # The scan belonged to the Free plan. An account with no plan (made after
+    # Free closed, or past its two weeks) scans nothing until it picks one;
+    # one still on Free keeps the scan Free came with.
+    if not user or get_plan(user) == LOCKED_PLAN:
+        return False
     # A plan with a monthly allowance (Basic) scans on that, not on this.
-    return (bool(user) and not limits["vod"] and not vod_scans_month(limits)
+    return (not limits["vod"] and not vod_scans_month(limits)
             and not user.get("free_vod_used_at"))
 
 
@@ -8122,6 +8139,12 @@ async def start_vod_analysis(request: Request, req: _VodRequest):
     if month is not None and month["left"] <= 0:
         raise HTTPException(status_code=403, detail=_vod_month_used_up(month))
     if free and not _free_vod_available(user_store.get_by_id(uid)):
+        from src.billing.plans import LOCKED_PLAN, get_plan
+        if get_plan(user_store.get_by_id(uid)) == LOCKED_PLAN:
+            # No plan: it never had a scan to use up, so do not say it did.
+            raise HTTPException(
+                status_code=403,
+                detail=f"Pick a plan to scan a past stream. {_vod_scan_plans()} See plans under Settings.")
         raise HTTPException(
             status_code=403,
             detail="You have used your free scan. The VOD scanner is a Pro feature — upgrade to scan every past broadcast.",
@@ -18713,9 +18736,8 @@ def _faq() -> str:
             "build-up, on Twitch and Kick alike. "
             if settings.clip_fetch_enabled else
             "Every hit links to its own timestamp in the VOD. ")
-         + ((f"{fl} gets {free['vod_scans_month']} scans a month too, and an account with no plan "
-             "gets one scan to try it. " if free.get("vod_scans_month") else
-             "Every account gets one scan to try it, before it picks a plan. ") if closed else
+         + ((f"{fl} gets {free['vod_scans_month']} scans a month too. "
+             if free.get("vod_scans_month") else "") if closed else
             "A free account gets one scan to try it. ") + "The Clip Editor opens any clip you have caught with one "
          "press, reframes it for vertical with five templates, adds a title, transitions and a sound "
          "on the cut, and exports it frame by frame at up to 1080×1920, in your browser, "
@@ -18889,6 +18911,10 @@ def _free_closed_swaps() -> tuple:
         (" On Free, monitoring pauses after 2 hours without you using the dashboard, and starts "
          "again when you are back.</p>",
          " It keeps watching with the tab closed, for as long as the channel is in your list.</p>"),
+        # The free scan went with the Free plan (owner, 2026-12-27: "dont let
+        # them get a free scan"): an account with no plan scans nothing.
+        ("<span>Your first scan is free.</span>",
+         "<span>" + _vod_scan_plans() + "</span>"),
     )
 
 
@@ -18996,14 +19022,14 @@ LOGIN_HTML = """<!DOCTYPE html>
 </html>"""
 # The sign-in page's note under the Twitch button, from the same helper as
 # the landing page's strap lines.
-# FREE HAS CLOSED (2026-12-26): signing in still costs nothing and the first
-# VOD scan is still free, but there is no free plan to promise. Before the
+# FREE HAS CLOSED (2026-12-26): signing in still costs nothing, but there is
+# no free plan to promise, and no free scan either (2026-12-27). Before the
 # two lines below, so the swaps match the page's own text.
 if _free_closed():
     for _was, _now in (
             ("Free to start &mdash; no card needed", "Sign in free &mdash; plans from " + _from_price()),
             ("<!--FREETIME_NOTE--> Want more channels? Plans start at $25/month, cancel any time from your account.",
-             "Signing in costs nothing, and your first VOD scan is free. Watching a channel live needs a plan: "
+             "Signing in costs nothing. Watching a channel or scanning a past stream needs a plan: "
              "they start at " + _from_price() + ", cancel any time from your account.")):
         if _was not in LOGIN_HTML:
             log.warning("login_free_copy_missed", phrase=_was[:40])

@@ -126,7 +126,8 @@ def test_everything_that_used_to_land_on_free_lands_on_the_floor(closed):
 def test_what_the_dashboard_is_told(closed):
     s = plans.free_state(OLD)
     assert s["ends_at"] == CLOSED + 14 * DAY and s["days_left"] == 11
-    assert s["entry"] == {"plan": "basic", "label": "Basic", "price": "$5/month", "price_words": "$5 a month"}
+    assert s["entry"] == {"plan": "basic", "label": "Basic", "price": "$5/month",
+                          "price_words": "$5 a month", "vod_scans": 5}
     assert plans.free_state(NEW) == {"never": True, "entry": s["entry"]}
     closed["now"] = CLOSED + 14 * DAY + 5
     assert plans.free_state(OLD) == {"ended_at": CLOSED + 14 * DAY, "entry": s["entry"]}
@@ -381,7 +382,7 @@ def test_the_account_endpoint_carries_the_state(closed, monkeypatch):
 
 def test_the_dashboard_says_so_on_every_screen_and_rereads_at_the_end():
     from src.dashboard.aurora_html import DASHBOARD_HTML as js
-    assert "<FreeEndBar free={me.free} scan={me.free_vod_scan}/>" in js
+    assert "<FreeEndBar free={me.free}/>" in js
     assert "'The Free plan ends on ' + day" in js and "'Your Free plan has ended.'" in js
     assert "'Pick a plan to start clipping.'" in js
     assert "setTimeout(refetchAll, Math.max(1000, ms))" in js, "the tab would not notice the two weeks ending"
