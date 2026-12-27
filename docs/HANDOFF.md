@@ -14389,8 +14389,9 @@ free scan".
 - **The rule** (`api._free_vod_available`): the one free scan belongs to the
   Free plan. An account whose plan is `locked` (made after Free closed, or
   past its two weeks) scans nothing until it picks a plan. An account still
-  inside its two weeks of Free keeps the scan Free came with; if it has not
-  used it when the two weeks end, it is gone. With Free open nothing changes.
+  inside its two weeks of Free keeps the scan Free came with (owner, asked
+  the same day: "no they can keep their one scan"); if it has not used it
+  when the two weeks end, it is gone. With Free open nothing changes.
   Basic, Pro and Studio are untouched.
 - **What a no-plan account can still do:** sign in, open every screen, read
   the marketplace and the school, and play or download any clip it already
