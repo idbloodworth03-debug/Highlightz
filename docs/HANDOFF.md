@@ -14123,7 +14123,9 @@ waiting to be posted that nobody had asked for.
   export").
 - **Not changed:** Autopilot, which is the feature whose job is to queue
   clips by itself when switched on, and the Scheduler's own Add a clip and
-  Post a clip now.
+  Post a clip now. **(Changed 2026-12-28: Autopilot queues, and an export is
+  added by itself, only with the Scheduler's own switch on. See "The
+  Scheduler's own switch" below.)**
 
 Tests: `tests/test_export_is_not_a_post.py`. Driven in a browser against the
 real app: an export made one POST (the save), the queue stayed empty, and
@@ -14380,6 +14382,85 @@ Tests: `tests/test_basic_vod_scans.py`. Seen in a browser against the running
 app: a Basic account with three left, one with none (card with the date, no
 picker), a new account (its one free scan), desktop and phone, no sideways
 scroll.
+
+## The Scheduler's own switch, and deleting an edit from the Clip Library (2026-12-28)
+
+Owner, with a screenshot of the Clip Library's Edited shelf, every card
+reading "In the Scheduler": "I have no way to delete these clips", then
+"these are clips in my library that went straight to the scheduler. Make it
+so that you only get clips in the scheduler if you turn it on in the
+scheduler otherwise dont put them there. Also make it so you can delete them
+in the clip library".
+
+**What those cards were.** Editor exports from before 2026-12-24, when an
+export still added itself to the Scheduler (their `due_at` is 0 and the names
+carry the browser editor's "9×16"; Autopilot always sets a time and writes
+"9x16"). After that change the one thing still queueing by itself was
+Autopilot.
+
+**The switch.** The account preference `scheduler_auto` (`users.PREF_DEFAULTS`),
+**off for every account** until it is turned on from the Scheduler screen
+("Add edited clips automatically", `SchedulerAutoSwitch`, above Add a clip).
+
+- **Off:** nothing reaches the Scheduler by itself.
+  - Autopilot still edits every accepted clip. The render is saved to the
+    library (the Clip Library's Edited shelf and the Editor's list) and the
+    clip's record is `{"status": "edited", "upload_id"}`. No Scheduler item.
+    An edited clip is finished: no pass takes it again (`eligible`,
+    `_collect`), "Clear queue" leaves it, and the X in the activity list is
+    hidden (the endpoint answers 409 with where to delete it instead).
+  - An Editor export waits for its Add to Scheduler button, as since 12-24.
+- **On:** Autopilot queues each edit exactly as before (`"scheduled"`, with
+  Post to / When / Caption), and the Editor adds an export when its save
+  finishes (`schedAutoRef` in `runExport`; the row then reads "In your
+  Scheduler").
+- Turning it on queues only what is edited from then on. Edits made while it
+  was off stay where they are.
+- **Add a clip, Add to Scheduler and Post now are untouched:** they are
+  somebody pressing a button.
+- `runner.queues_edits(uid)` is the one place the server reads it.
+
+**Accounts that had Autopilot posting for them** stop getting new posts until
+they turn the switch on (the owner's instruction: off unless turned on in the
+Scheduler). Posts already queued still go out. They are told twice: the
+Autopilot section says "Edited clips are not put in your Scheduler ..." with a
+button to the Scheduler, and the first time Autopilot edits a clip for an
+account that has a post it queued, the bell gets one notice
+(`runner._tell_not_queued`, once per account: `scheduler_switch_told_at`).
+
+**Live:** the switch saves through `PUT /prefs`; the response is applied at
+once (`onPrefs`), other tabs follow the existing `prefs_changed`, and `/me`
+(in `refetchAll`) carries it after a reconnect. No new event. The Autopilot
+section, the Scheduler line and the Editor all read `me.prefs.scheduler_auto`.
+
+**Deleting an edit.** Each card on the Clip Library's Edited shelf has a
+trash button (`EditedCard`). It asks first, in words that say what else goes
+(`editDeleteAsk`: "It comes out of your Scheduler too", or "What is already
+posted stays up"), then calls the `DELETE /uploads/{id}` the Editor's list
+already used: the file goes, its Scheduler card goes, and every tab hears
+`upload_removed` and `schedule_removed`. The card goes at once in the tab
+that pressed it (`forget` from `useEdits`). **Not while that clip is
+posting:** the button is disabled, and `DELETE /uploads/{id}` itself answers
+409 while the poster has the clip in hand (`poster._inflight`), for the
+Editor's list too. The original approved clip is not touched.
+
+**Wording that changed with it:** the Autopilot section's lines, third step
+("Edited" with the switch off) and settings hint; Clip Review's Autopilot
+chip; the clip card's badge ("Autopilot · edited"); the FAQ's two Autopilot
+sentences and the clipping-bot page's one.
+
+**Not done:** an "Add to Scheduler" button on an edited card in the Clip
+Library (today: open it in the Editor, or use the Scheduler's Add a clip for
+the original).
+
+Tests: `tests/test_scheduler_switch.py`; `tests/test_export_is_not_a_post.py`
+updated (the export's one call is behind the switch). The older Autopilot
+tests turn the switch on for themselves, since queueing is what they test.
+Seen in a browser against the running app, two tabs: delete asked and done,
+the other tab's Scheduler lost the card with no reload; the switch on and off
+with the Editor's Autopilot section following in the other tab; phone width,
+no sideways scroll. **Not run against a real Autopilot render** (the dev box
+has no clip files): that path is covered by the tests with a stand-in render.
 
 ## No plan, no free scan (2026-12-27)
 

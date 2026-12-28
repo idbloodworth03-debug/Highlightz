@@ -33,6 +33,16 @@ from src.autopilot import render as ap_render, runner
 from src.publish import schedule as sched
 from src.uploads import library as lib
 
+
+@pytest.fixture(autouse=True)
+def _scheduler_switch_on(monkeypatch):
+    """These tests are about Autopilot QUEUEING its edits, which it does only
+    for an account that turned on the Scheduler's own switch (owner,
+    2026-12-28). On for every test here; the switch itself, and what
+    Autopilot does with it off, is tests/test_scheduler_switch.py."""
+    from src.autopilot import runner as _runner
+    monkeypatch.setattr(_runner, "queues_edits", lambda uid: True)
+
 MP4 = b"\x00\x00\x00\x20ftypisom" + b"\x00" * 64
 
 

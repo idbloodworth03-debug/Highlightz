@@ -112,7 +112,7 @@ def test_the_upload_screen_does_not_ask_for_uploads_on_a_plan_without_them():
 
 def test_clip_library_reads_edits_only_where_the_editor_is_on():
     jsx = _jsx()
-    assert "const edits = useEdits(uploadsOn && editorOn);" in jsx
+    assert "const [edits, forgetEdit] = useEdits(uploadsOn && editorOn);" in jsx
     assert re.search(r"<LibraryScreen[^>]*editorOn=\{editorOn\}", jsx) or \
         re.search(r"uploadsOn,editorOn,queue", jsx), "the library is not told whether the editor is on"
 

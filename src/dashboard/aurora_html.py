@@ -1220,7 +1220,7 @@ a.cmp-chip:hover{border-color:var(--hair-2)}
 .apt-row em{flex-basis:100%;font-style:normal;font-size:12px;color:var(--danger)}
 .apt-pill{font-size:12px;font-weight:700;padding:4px 12px;border-radius:99px;background:rgba(255,255,255,.08);color:var(--fg-2);flex-shrink:0}
 .apt-pill.rendering{background:var(--grad-soft);color:var(--fg)}
-.apt-pill.scheduled{background:rgba(74,222,128,.14);color:var(--live)}
+.apt-pill.scheduled,.apt-pill.edited{background:rgba(74,222,128,.14);color:var(--live)}
 .apt-pill.failed{background:var(--danger-soft);color:var(--danger)}
 .apt-pill.skipped{background:rgba(255,255,255,.06);color:var(--fg-3)}
 .apt-act{display:flex;align-items:center;gap:8px;flex-shrink:0;margin-left:auto}
@@ -1540,6 +1540,7 @@ a.cmp-chip:hover{border-color:var(--hair-2)}
 .rd-edits-h .rd-btn{margin-left:auto}
 .rd-edit .um{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
 .rd-edit .um .edp-tag{margin-left:0}
+.rd-edit-err{padding:0 12px 12px;font-size:12px;color:var(--danger)}
 .was-price{color:var(--fg-3);text-decoration:line-through;text-decoration-color:var(--danger)}
 /* The VOD scan's moment rows. A Highlight clip is lit: the Highlight purple
    (--sug), a static glow on the row, and the shimmer and twinkle on the
@@ -2205,6 +2206,19 @@ a.sc-acct:hover{border-color:var(--hair-2);background:rgba(255,255,255,.06);colo
    queue is exactly when this button is needed. */
 .sc-addrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}
 .sc-addrow .sc-sub{font-size:13px;color:var(--fg-3)}
+/* The Scheduler's own switch (owner, 2026-12-28): whether edited clips arrive
+   here by themselves. One row: what it is and what it is doing, then the
+   switch, which keeps its size on a phone while the words wrap. */
+.sc-auto{display:flex;align-items:center;gap:16px;margin-top:12px;padding:12px 16px;border-radius:12px;
+  border:1px solid var(--hair);background:rgba(255,255,255,.02)}
+.sc-auto.on{border-color:rgba(196,137,228,.35);background:var(--grad-soft)}
+.sc-auto-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.sc-auto-tx b{font-size:14px;color:var(--fg)}
+.sc-auto-tx span{font-size:13px;color:var(--fg-2);line-height:1.5}
+.sc-auto .ap-switch{flex:0 0 auto}
+.apx-note{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:14px;color:var(--fg-2);
+  background:rgba(255,255,255,.04);border:1px solid var(--hair);border-radius:12px;padding:12px 16px}
+.apx-note > span{flex:1;min-width:200px}
 .sc-state{font-size:12px;font-weight:800;color:var(--acc);flex-shrink:0}
 .sc-state.failed,.sc-state.missed{color:#f7a745}
 .sc-state.posted{color:#5ce0a8}
@@ -3605,8 +3619,10 @@ function RdClip({ clip, onApprove, onReject, onDelete, onOpen, onEdit, onPost, l
         {clip.autopilot && clip.autopilot.status && <span className={'rd-apbadge ' + clip.autopilot.status}
           title={clip.autopilot.status === 'failed' ? ('Autopilot: ' + (clip.autopilot.error || 'failed'))
                : clip.autopilot.status === 'scheduled' ? 'Autopilot: on the calendar' + (clip.autopilot.due_at ? ' for ' + qWhen(clip.autopilot.due_at) : '')
+               : clip.autopilot.status === 'edited' ? 'Autopilot: edited. The edit is in your Clip Library, under Edited'
+               : clip.autopilot.status === 'skipped' ? 'Autopilot: removed'
                : clip.autopilot.status === 'rendering' ? 'Autopilot: rendering now' : 'Autopilot: waiting for the video file'}>
-          <Icon name="zap" size={11}/>{{scheduled:'Autopilot', rendering:'Rendering…', failed:'Autopilot failed', waiting_file:'Autopilot · waiting'}[clip.autopilot.status] || 'Autopilot'}
+          <Icon name="zap" size={11}/>{{scheduled:'Autopilot', edited:'Autopilot · edited', rendering:'Rendering…', failed:'Autopilot failed', waiting_file:'Autopilot · waiting'}[clip.autopilot.status] || 'Autopilot'}
         </span>}
         {clip.age_restricted && <span className="rd-agebadge"
           title={clip.platform === 'kick'
@@ -5376,11 +5392,11 @@ function autopilotState(me, ap, uploadsOn) {
 }
 const AP_LABEL = {
   on:  {chip: 'Autopilot on', act: 'Open Autopilot',
-        tip: 'Autopilot is on: every clip you approve is edited for vertical and added to the Scheduler by itself.'},
+        tip: 'Autopilot is on: every clip you approve is edited for vertical by itself. Edited clips go into the Scheduler too when its own switch is on.'},
   off: {chip: 'Autopilot off · turn on', act: 'Turn on Autopilot',
-        tip: 'Autopilot is off. Turn it on and every clip you approve is edited for vertical and added to the Scheduler for you.'},
+        tip: 'Autopilot is off. Turn it on and every clip you approve is edited for vertical for you.'},
   pro: {chip: 'Autopilot · Pro', act: 'See Autopilot',
-        tip: 'Autopilot edits every clip you approve and adds it to the Scheduler for you. It is included with Pro.'},
+        tip: 'Autopilot edits every clip you approve for you, and the Scheduler can queue and post each one. It is included with Pro.'},
 };
 // Clip Review: a pill in the title line.
 function AutopilotChip({ me, ap, uploadsOn, onOpen }) {
@@ -5898,7 +5914,10 @@ function useEdits(on) {
     window.addEventListener('hz_ws', onWs);
     return ()=>window.removeEventListener('hz_ws', onWs);
   },[]);
-  return [...edits].sort((a,b)=>(b.created_at||0)-(a.created_at||0));
+  // forget(id): what a delete here calls once the server has agreed, so the
+  // card goes at once even if the socket's upload_removed is late or missed.
+  const forget = useCallback(id=>setEdits(p=>p.filter(u=>u.id!==id)),[]);
+  return [[...edits].sort((a,b)=>(b.created_at||0)-(a.created_at||0)), forget];
 }
 
 // Where an edit went, from its Scheduler item (the queue is App state, kept
@@ -5920,8 +5939,37 @@ function editStatus(item) {
   return tags;
 }
 
-function EditedCard({ up, item, onEdit }) {
+// DELETE AN EDIT FROM THE CLIP LIBRARY (owner, 2026-12-28: "I have no way to
+// delete these clips ... make it so you can delete them in the clip
+// library"). The same DELETE /uploads/{id} the Editor's list uses: the file
+// goes, and so does its card in the Scheduler (the server sends
+// schedule_removed and upload_removed, which every open tab follows). Asked
+// first, in words that say what else goes. Not while it is being posted.
+function editDeleteAsk(item) {
+  const posted = !!item && Object.values(item.results || {}).some(r => r && r.status === 'posted');
+  if (posted) return 'Delete this edited clip? What is already posted stays up; only the copy here goes. This cannot be undone.';
+  if (item) return 'Delete this edited clip? It comes out of your Scheduler too. This cannot be undone.';
+  return 'Delete this edited clip? This cannot be undone.';
+}
+function EditedCard({ up, item, onEdit, onDeleted }) {
   const tags = editStatus(item);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const posting = !!item && item.status === 'posting';
+  const del = async () => {
+    if (busy || posting) return;
+    if (!confirm(editDeleteAsk(item))) return;
+    setBusy(true); setErr('');
+    try {
+      const r = await fetch('/uploads/' + up.id, {method: 'DELETE'});
+      // 404: already gone (deleted in another tab), which is what was asked.
+      if (r.ok || r.status === 404) { edCacheForget(up.id); if (onDeleted) onDeleted(up.id); return; }
+      let d = 'Could not delete it.';
+      try { d = (await r.json()).detail || d; } catch (e) {}
+      setErr(d);
+    } catch (e) { setErr('Could not reach the server.'); }
+    setBusy(false);
+  };
   const made = up.created_at ? new Date(up.created_at*1000).toLocaleDateString([], {month:'short', day:'numeric'}) : '';
   return (
     <div className="rd-up rd-edit">
@@ -5941,13 +5989,19 @@ function EditedCard({ up, item, onEdit }) {
         <a className="rd-btn sm" href={up.url + '?download=1'} title="Download the edited video" aria-label="Download the edited video">
           <Icon name="download" size={13}/>
         </a>
+        <button className="rd-btn danger sm rd-edit-del" onClick={del} disabled={busy || posting}
+          title={posting ? 'This clip is being posted right now. Delete it when that has finished.' : 'Delete this edited clip'}
+          aria-label="Delete this edited clip">
+          <Icon name="trash" size={13}/>
+        </button>
       </div>
+      {err && <div className="rd-edit-err" role="alert">{err}</div>}
     </div>
   );
 }
 
 const EDITS_SHOWN = 6;
-function EditedShelf({ edits, queue = [], onEdit }) {
+function EditedShelf({ edits, queue = [], onEdit, onDeleted = null }) {
   const [all, setAll] = useState(false);
   if(!edits.length) return null;
   const byUpload = {};
@@ -5961,7 +6015,7 @@ function EditedShelf({ edits, queue = [], onEdit }) {
           <button className="rd-btn sm" onClick={()=>setAll(v=>!v)}>{all ? 'Show fewer' : 'Show all ' + edits.length}</button>}
       </div>
       <div className="rd-lib-grid" style={{marginTop:12}}>
-        {shown.map(u=><EditedCard key={u.id} up={u} item={byUpload[u.id]} onEdit={onEdit}/>)}
+        {shown.map(u=><EditedCard key={u.id} up={u} item={byUpload[u.id]} onEdit={onEdit} onDeleted={onDeleted}/>)}
       </div>
     </section>
   );
@@ -5971,7 +6025,7 @@ function LibraryScreen({ clips, onOpen, onDelete, onEdit, onPost, onGoReview, ba
                          uploadsOn = false, editorOn = uploadsOn, queue = [], onEditUpload = null }) {
   // Only an account that can open the editor has edits to show: /uploads
   // refuses everyone else (audit, 2026-11-24).
-  const edits = useEdits(uploadsOn && editorOn);
+  const [edits, forgetEdit] = useEdits(uploadsOn && editorOn);
   const [chanFilter, setChanFilter] = useState('all');
   // Defaults to newest APPROVAL, not newest capture. The library is the record
   // of what you decided to keep, so approving a clip puts it at the top even if
@@ -6026,7 +6080,7 @@ function LibraryScreen({ clips, onOpen, onDelete, onEdit, onPost, onGoReview, ba
   return (
     <div className="rd-scroll">
       {banner}
-      <EditedShelf edits={edits} queue={queue} onEdit={onEditUpload}/>
+      <EditedShelf edits={edits} queue={queue} onEdit={onEditUpload} onDeleted={forgetEdit}/>
       {/* Same two rows as Clip Review, in the same order and out of the same
           components: what you can DO on the title line, what you are LOOKING at
           below it. The screen name is not repeated here — the page header two
@@ -9111,6 +9165,15 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
   // item waiting there that nobody had asked for. Now it is a button, pressed
   // or not: '' not asked, 'adding', 'added'.
   const [sched, setSched] = useState('');
+  // ...unless the account turned on the Scheduler's own switch (owner,
+  // 2026-12-28: "you only get clips in the scheduler if you turn it on in
+  // the scheduler"). Then the export is added when its save finishes, and
+  // the row below reads "In your Scheduler" instead of offering the button.
+  // A ref, so the export that is running reads the switch as it is when the
+  // save lands, not as it was when Export was pressed.
+  const schedAuto = !!(schedulerOn && me && me.prefs && me.prefs.scheduler_auto);
+  const schedAutoRef = useRef(schedAuto);
+  schedAutoRef.current = schedAuto;
 
   // Auto Edit: the server's job for this upload. FULLY AUTOMATIC (owner,
   // 2026-09-28) — there is no hook to choose; the template comes from
@@ -9943,20 +10006,25 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
   // already on the server (outFile.id), so this sends its id and what it is.
   // The server announces schedule_added, which is what puts it in the queue
   // of every open tab; nothing is added to local state here.
-  const addToScheduler = async () => {
-    if (!outFile || !outFile.id || sched) return;
+  const sendToScheduler = async (f) => {
     setSched('adding'); setErr('');
     try {
       const r = await fetch('/publish/schedule', { method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ upload_id: outFile.id, caption: '', platforms: [], due_at: 0,
-                               duration_s: outFile.secs, ratio: outFile.ratio, fmt: outFile.ext }) });
+        body: JSON.stringify({ upload_id: f.id, caption: '', platforms: [], due_at: 0,
+                               duration_s: f.secs, ratio: f.ratio, fmt: f.ext }) });
       if (!r.ok) throw new Error((await r.json().catch(()=>({}))).detail || 'the server refused it');
       setSched('added');
+      return true;
     } catch (e) {
       setSched('');
       setErr('Could not add it to your Scheduler' + (e && e.message ? ' (' + e.message + ')' : '') + '.');
+      return false;
     }
+  };
+  const addToScheduler = () => {
+    if (!outFile || !outFile.id || sched) return;
+    sendToScheduler(outFile);
   };
 
   // Every wait in the export is time-boxed. The first version awaited a
@@ -10162,6 +10230,11 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
         setOutFile(f => (f && f.blob === blob) ? { ...f, id: saved.id } : f);
         setDone('Exported and saved to your Editor library.'
                 + (IS_IOS ? ' Tap Save video to keep it on this phone.' : ''));
+        // The Scheduler's switch is on: this export goes there by itself.
+        if (schedAutoRef.current && !cancelRef.current
+            && await sendToScheduler({ id: saved.id, secs: editSecs, ratio, ext }))
+          setDone('Exported, saved to your Editor library and added to your Scheduler.'
+                  + (IS_IOS ? ' Tap Save video to keep it on this phone.' : ''));
       } catch (e) {
         // The user still HAS the file: in their downloads, or on an iPhone
         // behind Save video. Say what did and did not happen rather than
@@ -11686,8 +11759,8 @@ function ScheduleDrawer({ item, platforms, connections = [], onClose, onDrop, on
    Editor with this section open and scrolled into view (openAutopilot).
 
    FULLY AUTOMATIC: nothing here asks for anything per clip. */
-const APT_LABEL = {rendering:'Editing…', scheduled:'Added to the Scheduler', failed:'Needs attention',
-                   waiting_file:'Waiting for its video', skipped:'Removed'};
+const APT_LABEL = {rendering:'Editing…', scheduled:'Added to the Scheduler', edited:'Edited, in your Clip Library',
+                   failed:'Needs attention', waiting_file:'Waiting for its video', skipped:'Removed'};
 // A slow step is SEEN: the server marks each stage, so a clip on captions says
 // "Writing captions…" instead of sitting on a bare "Editing…".
 const aptLabel = c => {
@@ -11815,6 +11888,10 @@ function AutopilotSection({ me, ap, onSaved, clips = {}, connections = [], capti
     </section>);
 
   const on = !!cfg.enabled;
+  // The Scheduler's own switch (2026-12-28). Off, which is how it starts,
+  // Autopilot edits and stops there: the edit is in the Clip Library and
+  // nothing is queued. This section says which of the two it is doing.
+  const queues = !!(me && me.prefs && me.prefs.scheduler_auto);
   // TikTok is not offered: its rules need the person to choose who can view,
   // the interactions and the disclosure, and agree, for EACH post, so it is
   // always posted by hand from the clip's Post button.
@@ -11865,6 +11942,9 @@ function AutopilotSection({ me, ap, onSaved, clips = {}, connections = [], capti
   const accepted = Object.values(clips || {}).filter(c => c.status === 'approved');
   const editing   = accepted.filter(c => st(c) === 'rendering');
   const scheduled = accepted.filter(c => st(c) === 'scheduled');
+  // Edited with the Scheduler's switch off: finished, in the Clip Library.
+  const edited    = accepted.filter(c => st(c) === 'edited');
+  const finished  = scheduled.length + edited.length;
   const failed    = accepted.filter(c => st(c) === 'failed');
   const waiting   = accepted.filter(c => (!st(c) || st(c) === 'waiting_file') && c.has_file);
   // What it has touched (newest first), then what is still WAITING its turn
@@ -11879,15 +11959,20 @@ function AutopilotSection({ me, ap, onSaved, clips = {}, connections = [], capti
   const sentOut = c => { const i = itemOf(c); return !!i && (i.status === 'posted' || i.status === 'posting'); };
   const clearable = waiting.length + editing.length + failed.length
     + scheduled.filter(c => !sentOut(c)).length;
-  const total = editing.length + scheduled.length + failed.length + waiting.length;
-  const pct = total ? Math.round(100 * (scheduled.length + failed.length) / total) : 0;
+  const total = editing.length + finished + failed.length + waiting.length;
+  const pct = total ? Math.round(100 * (finished + failed.length) / total) : 0;
   const working = editing.length > 0;
   const n = waiting.length;
 
-  const heroLine = working ? 'Editing your accepted clips now. Each finished one lands in the Scheduler on its own.'
-    : on ? (n ? 'Picking up your accepted clips…' : 'Every clip you accept is edited and added to the Scheduler automatically.')
-    : n ? 'Turn it on and Highlightz will edit your ' + n + ' accepted clip' + (n === 1 ? '' : 's') + ' and add ' + (n === 1 ? 'it' : 'them') + ' to the Scheduler.'
-    : 'Turn it on and every clip you accept is edited and added to the Scheduler automatically.';
+  const heroLine = queues
+    ? (working ? 'Editing your accepted clips now. Each finished one lands in the Scheduler on its own.'
+      : on ? (n ? 'Picking up your accepted clips…' : 'Every clip you accept is edited and added to the Scheduler automatically.')
+      : n ? 'Turn it on and Highlightz will edit your ' + n + ' accepted clip' + (n === 1 ? '' : 's') + ' and add ' + (n === 1 ? 'it' : 'them') + ' to the Scheduler.'
+      : 'Turn it on and every clip you accept is edited and added to the Scheduler automatically.')
+    : (working ? 'Editing your accepted clips now. Each finished one is saved to your Clip Library.'
+      : on ? (n ? 'Picking up your accepted clips…' : 'Every clip you accept is edited automatically and saved to your Clip Library.')
+      : n ? 'Turn it on and Highlightz will edit your ' + n + ' accepted clip' + (n === 1 ? '' : 's') + ' and save ' + (n === 1 ? 'it' : 'them') + ' to your Clip Library.'
+      : 'Turn it on and every clip you accept is edited automatically and saved to your Clip Library.');
 
   // The caption as it will read, from the newest accepted clip (or an example).
   // Braces are matched with [{] / [}] classes: this page is a Python string, so
@@ -11926,8 +12011,12 @@ function AutopilotSection({ me, ap, onSaved, clips = {}, connections = [], capti
               <span className="apx-arrow"><Icon name="chevron" size={16}/></span>
               <div className="apx-step work"><b>{editing.length}</b><span>Being edited</span></div>
               <span className="apx-arrow"><Icon name="chevron" size={16}/></span>
-              <div className="apx-step done"><b>{scheduled.length}</b><span>In the Scheduler</span></div>
+              <div className="apx-step done"><b>{finished}</b><span>{queues ? (edited.length ? 'Edited or in the Scheduler' : 'In the Scheduler') : 'Edited'}</span></div>
             </div>
+            {!queues && <div className="apx-note">
+              <span>Edited clips are not put in your Scheduler. You find them in the Clip Library, under Edited. To have each one queued and posted, turn on <b>Add edited clips automatically</b> in the Scheduler.</span>
+              {onOpenScheduler && <button className="rd-btn sm" onClick={onOpenScheduler}>Open the Scheduler</button>}
+            </div>}
             {on && total > 0 && <div className="apt-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow={pct}><i style={{transform: 'scaleX(' + (pct / 100) + ')'}}/></div>}
             {failed.length > 0 && <div className="apx-fail">
               <span>{failed.length} clip{failed.length === 1 ? '' : 's'} could not be edited. The reason is in the activity list.</span>
@@ -11938,7 +12027,7 @@ function AutopilotSection({ me, ap, onSaved, clips = {}, connections = [], capti
                 aria-expanded={open} aria-controls="editor-autopilot-more">
                 <Icon name="cog" size={13}/>&nbsp;{open ? 'Hide settings' : 'Settings'}</button>
               <button className="rd-btn sm" onClick={runNow} disabled={busy}
-                title="Every clip accepted in the last 30 days that has a video and is not in the Scheduler yet">
+                title="Every clip accepted in the last 30 days that has a video and has not been edited yet">
                 Go through my accepted clips now
               </button>
               {ran && <span className="sc-sub">{ran}</span>}
@@ -11965,6 +12054,7 @@ function AutopilotSection({ me, ap, onSaved, clips = {}, connections = [], capti
           <div className="apx-cols">
             <div className="apx-card">
               <h3>Setup</h3>
+              {!queues && <div className="hint" style={{marginBottom:12}}>These three are used once <b>Add edited clips automatically</b> is on in the Scheduler. Until then Autopilot edits your clips and posts nothing.</div>}
               <section className="apx-sec">
                 <span className="apx-n">1</span>
                 <div className="apx-sb">
@@ -11973,8 +12063,8 @@ function AutopilotSection({ me, ap, onSaved, clips = {}, connections = [], capti
                     ? (autoHeld
                       // YouTube/Instagram not open to this account yet
                       // (PUBLIC_PLATFORMS): do not send them to a "soon" chip.
-                      ? <div className="hint">Automatic posting to YouTube and Instagram is coming soon. Until then Autopilot edits each clip and puts it in the Scheduler, ready for you to post to TikTok with one press.</div>
-                      : <div className="hint">No account connected yet. Connect {autoPosting(connections).or} in Settings. Until then Autopilot still edits each clip and puts it in the Scheduler as a reminder.{autoPosting(connections).soonLine}</div>)
+                      ? <div className="hint">Automatic posting to YouTube and Instagram is coming soon. Until then Autopilot edits each clip{queues ? ' and puts it in the Scheduler, ready for you to post to TikTok with one press' : ''}.</div>
+                      : <div className="hint">No account connected yet. Connect {autoPosting(connections).or} in Settings. Until then Autopilot still edits each clip{queues ? ' and puts it in the Scheduler as a reminder' : ''}.{autoPosting(connections).soonLine}</div>)
                     : <div className="sc-pchips">
                         {connected.map(c=>{ const picked = cfg.platforms.includes(c.id); return (
                           <button key={c.id} className={'sc-pchip'+(picked?' on':'')} disabled={busy}
@@ -12044,11 +12134,11 @@ function AutopilotSection({ me, ap, onSaved, clips = {}, connections = [], capti
                             <button className="rd-btn sm" disabled={rowBusy === c.id} onClick={()=>retryClip(c)}>Retry</button>}
                           {st(c) === 'skipped'
                             ? <button className="rd-btn sm" disabled={rowBusy === c.id} onClick={()=>restoreClip(c)}>Add back</button>
-                            : !sentOut(c) && <button className="apt-x" disabled={rowBusy === c.id} onClick={()=>removeClip(c)}
+                            : !sentOut(c) && st(c) !== 'edited' && <button className="apt-x" disabled={rowBusy === c.id} onClick={()=>removeClip(c)}
                                 aria-label="Remove this clip from Autopilot" title="Remove from Autopilot"><Icon name="x" size={14}/></button>}
                         </span>
                         {st(c) === 'failed' && c.autopilot.error && <em>{c.autopilot.error}</em>}
-                        {st(c) === 'scheduled' && c.autopilot.note && <em className="note">{c.autopilot.note}</em>}
+                        {(st(c) === 'scheduled' || st(c) === 'edited') && c.autopilot.note && <em className="note">{c.autopilot.note}</em>}
                       </div>))}
                     {touchedAll.length > 8 && <button className="rd-btn sm" style={{marginTop:12}} onClick={()=>setShowAll(v=>!v)}>
                       {showAll ? 'Show fewer' : 'Show all ' + touchedAll.length}</button>}
@@ -12147,7 +12237,45 @@ function schedulerPitch(open) {
   return s + ' Included with Pro, with the Editor and the VOD scanner.';
 }
 
-function ScheduleScreen({ me, queue = [], clips = {}, platforms = [], connections = [], uploadsOn = true, autopilot = null, onAutopilot = null, captionsOn = false, onPostNow = null, onOpenAutopilot = null }) {
+// THE SCHEDULER'S OWN SWITCH (owner, 2026-12-28: "Make it so that you only get
+// clips in the scheduler if you turn it on in the scheduler otherwise dont
+// put them there"). The account's `scheduler_auto` preference, off unless it
+// is turned on HERE. Off: nothing arrives by itself; Autopilot's edits stop
+// at the Clip Library and an export waits for its Add to Scheduler button.
+// On: both arrive as they are made. Saved through /prefs: the answer is
+// applied at once (onPrefs) and every other tab follows prefs_changed;
+// /me, which refetchAll re-reads, carries it after a reconnect.
+function SchedulerAutoSwitch({ me, autopilotOn = false, onPrefs = null }) {
+  const on = !!(me && me.prefs && me.prefs.scheduler_auto);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const flip = async () => {
+    if (busy) return;
+    setBusy(true); setErr('');
+    try {
+      const r = await fetch('/prefs', {method: 'PUT', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({scheduler_auto: !on})});
+      if (r.ok) { const prefs = await r.json(); if (onPrefs) onPrefs(prefs); }
+      else setErr('Could not save that. Try again.');
+    } catch (e) { setErr('Could not reach the server.'); }
+    setBusy(false);
+  };
+  const says = on
+    ? 'On. Every clip you export from the Editor' + (autopilotOn ? ', and every clip Autopilot edits,' : '') + ' is added here by itself.'
+    : 'Off. Nothing is added here by itself' + (autopilotOn ? ': Autopilot still edits your clips, and they stay in your Clip Library' : '') + '. Use Add a clip, or Add to Scheduler after an export.';
+  return (
+    <div className={'sc-auto' + (on ? ' on' : '')}>
+      <div className="sc-auto-tx">
+        <b>Add edited clips automatically</b>
+        <span>{says}</span>
+        {err && <span style={{color:'var(--danger)'}} role="alert">{err}</span>}
+      </div>
+      <button className={'ap-switch' + (on ? ' on' : '')} role="switch" aria-checked={on} disabled={busy}
+        onClick={flip} aria-label="Add edited clips to the Scheduler automatically"><i/></button>
+    </div>);
+}
+
+function ScheduleScreen({ me, queue = [], clips = {}, platforms = [], connections = [], uploadsOn = true, autopilot = null, onAutopilot = null, captionsOn = false, onPostNow = null, onOpenAutopilot = null, onPrefs = null }) {
   const [weekStart, setWeekStart] = useState(()=>weekStartOf(new Date()));
   const [openId, setOpenId] = useState(null);
   const [slotAt, setSlotAt] = useState(null);      // {day, slot} being filled
@@ -12234,7 +12362,7 @@ function ScheduleScreen({ me, queue = [], clips = {}, platforms = [], connection
       {/* First run only: the three steps say where clips come from and what
           to do with them. Once there is a clip the calendar says it. */}
       {items.length === 0 && <div className="rd-how">
-        {[['plus','1','Add a clip','Press Add a clip here, or Add to Scheduler after exporting in the Editor.'],
+        {[['plus','1','Add a clip','Press Add a clip here, or Add to Scheduler after exporting in the Editor. Nothing arrives by itself unless you turn that on below.'],
           ['chat','2','Write it once','One caption, reused for every platform. We check it fits before it goes out.'],
           ['clock','3','Post it','Click a half hour in the week, or drag a clip onto one. Connected ' + autoPosting(connections).and + ' accounts are posted to for you; TikTok and the rest get a reminder and one-tap share.']
         ].map(([icon,n,title,body])=>(
@@ -12249,6 +12377,8 @@ function ScheduleScreen({ me, queue = [], clips = {}, platforms = [], connection
       </div>}
 
       <AccountChips me={me} connections={connections}/>
+      <SchedulerAutoSwitch me={me} onPrefs={onPrefs}
+        autopilotOn={!!(autopilot && autopilot.config && autopilot.config.enabled)}/>
       {autopilot && autopilot.config && <div className="sc-addrow">
         <span className="sc-sub">Autopilot is <b>{autopilot.config.enabled ? 'on' : 'off'}</b>.</span>
         {onOpenAutopilot && <button className="rd-btn sm" onClick={onOpenAutopilot}>
@@ -16033,7 +16163,8 @@ function RdApp() {
   else if(view==='tutorial') screen=<TutorialScreen doc={tutorial} onGo={setRoute}/>;
   else if(view==='schedule') screen=<ScheduleScreen me={me} queue={queue} clips={clips} platforms={platforms} connections={connections} uploadsOn={uploadsOn}
       autopilot={autopilot} onAutopilot={cfg=>setAutopilot(a=>({...(a||{}), config:cfg}))} captionsOn={captionsOn}
-      onPostNow={onPostClip} onOpenAutopilot={openAutopilot}/>;
+      onPostNow={onPostClip} onOpenAutopilot={openAutopilot}
+      onPrefs={prefs=>setMe(m=>({...(m||{}), prefs: prefs||{}}))}/>;
   else if(view==='uploads') screen=<UploadScreen me={me} uploadsOn={uploadsOn} importOn={importOn} captionsOn={captionsOn} platforms={platforms}
       openUpload={editorTarget} onOpened={()=>setEditorTarget(null)} onOpenScheduler={()=>setRoute('schedule')}
       autopilotSection={<AutopilotSection me={me} ap={autopilot} clips={clips} connections={connections}

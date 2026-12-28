@@ -133,7 +133,8 @@ def editing_sentence() -> str:
          "Scheduler holds it for the accounts you connect.")
     auto = posts_by_itself()
     if auto:
-        s += (" Switch on Autopilot and every clip you approve is reframed and posted "
+        s += (" Switch on Autopilot, and automatic adding in the Scheduler, and every clip "
+              "you approve is reframed and posted "
               "to " + _join(_PRODUCTS[p] for p in auto) + " by itself.")
     return s
 

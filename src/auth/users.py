@@ -645,6 +645,14 @@ PREF_DEFAULTS = {
     "notify_clips":   False,       # browser notification when a clip lands
     "reduce_motion":  False,       # skip the sweep and the wake animation
     "language":       "en",        # captions and hook titles; see src/language.py
+    # THE SCHEDULER'S OWN SWITCH (owner, 2026-12-28: "Make it so that you only
+    # get clips in the scheduler if you turn it on in the scheduler otherwise
+    # dont put them there"). OFF: nothing reaches the Scheduler by itself;
+    # Autopilot edits a clip and leaves it in the Clip Library, and an export
+    # waits for its Add to Scheduler button. ON: Autopilot queues each edit
+    # as it always did, and the Editor adds an export when it is saved.
+    # Flipped on the Scheduler screen and nowhere else.
+    "scheduler_auto": False,
     # ── onboarding (asked once, after Twitch is attached) ────────────────
     # What they are here for. Sets the Autopilot mode. Both modes post one
     # clip per video since 2026-09-23, so it does not change the cut today
@@ -678,7 +686,7 @@ def normalize_prefs(raw: dict | None) -> dict:
     out = dict(PREF_DEFAULTS)
     dp = str(raw.get("default_preset", out["default_preset"]) or "").lower()
     out["default_preset"] = dp if dp in PRESET_NAMES else "default"
-    for k in ("auto_editor", "notify_clips", "reduce_motion"):
+    for k in ("auto_editor", "notify_clips", "reduce_motion", "scheduler_auto"):
         if k in raw:
             out[k] = bool(raw[k])
     from src import language
@@ -720,6 +728,21 @@ def set_prefs(user_id: str, patch: dict) -> dict:
             _save(users)
             break
     return clean if clean is not None else normalize_prefs(patch)
+
+
+def told_scheduler_switch_once(user_id: str) -> bool:
+    """True the first time it is asked for this account, False ever after.
+    Autopilot uses it to say ONCE, in the bell, that its edits no longer go
+    into the Scheduler by themselves (runner._tell_not_queued)."""
+    users = _load()
+    for u in users:
+        if u["id"] == user_id:
+            if u.get("scheduler_switch_told_at"):
+                return False
+            u["scheduler_switch_told_at"] = time.time()
+            _save(users)
+            return True
+    return False
 
 
 def refusal_dismissed_at(user: dict, channel: str, scope: str = "user") -> float:

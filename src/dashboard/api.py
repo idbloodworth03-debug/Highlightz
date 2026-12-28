@@ -8634,10 +8634,19 @@ async def remove_upload(request: Request, upload_id: str):
     from src.uploads import library as upload_lib
     uid = _current_user_id(request)
     _require_upload_access(uid)
+    from src.publish import poster as _poster
+    from src.publish import schedule as sched
+    # NOT WHILE IT IS GOING OUT (2026-12-28, when the Clip Library's Edited
+    # shelf got a delete beside cards that read "Posting…"). Deleting the
+    # file and the card under a post in flight leaves a post with no record
+    # of it. `_inflight` is the poster's own list, so a card merely left on
+    # "posting" by a restart does not lock the clip.
+    if any(i.upload_id == upload_id and i.id in _poster._inflight for i in sched.for_user(uid)):
+        raise HTTPException(status_code=409,
+                            detail="This clip is being posted right now. Delete it when that has finished.")
     if not upload_lib.delete(upload_id, uid):
         raise HTTPException(status_code=404, detail="Upload not found")
     # A queued post whose clip is gone is a reminder to do something impossible.
-    from src.publish import schedule as sched
     for dropped in sched.drop_upload(upload_id, uid):
         await broadcast({"event": "schedule_removed", "item_id": dropped}, user_id=uid)
     await broadcast({"event": "upload_removed", "upload_id": upload_id,
@@ -9602,6 +9611,10 @@ async def autopilot_remove_clip(request: Request, clip_id: str):
         raise HTTPException(status_code=409,
                             detail="That clip has already been posted (or is posting now), "
                                    "so it was left as it is.")
+    if result == "edited":
+        raise HTTPException(status_code=409,
+                            detail="That clip is already edited and in your Clip Library. "
+                                   "Delete the edit there if you do not want it.")
     return {"status": "removed"}
 
 
@@ -18745,8 +18758,9 @@ def _faq() -> str:
          + ("The Scheduler holds the clips you send it, each with one caption checked against "
             "the platform's limits first, and you post each one to TikTok with one press, on "
             "TikTok's own posting screen. Autopilot, also Pro, does the editing for you: "
-            "switch it on and every clip you approve is reframed for vertical and queued "
-            "in the Scheduler by itself. " + _rel_held_sentence()
+            "switch it on and every clip you approve is reframed for vertical by itself, "
+            "and queued in the Scheduler too once you turn that on there. "
+            + _rel_held_sentence()
             if settings.uploads_enabled and not _rel_auto() else
             "The Scheduler takes any clip you send it and posts it to the "
             + _rel_accounts() + " you connect" + (" as a Short" if _rel_only_youtube() else "")
@@ -18755,7 +18769,8 @@ def _faq() -> str:
             + ("; TikTok you post with one press, on TikTok's own posting screen"
                if _rel_tiktok_live() else "")
             + ". Autopilot, also Pro, does it all for you: "
-            "switch it on and every clip you approve is reframed for vertical and posted "
+            "switch it on, and turn on automatic adding in the Scheduler, and every clip "
+            "you approve is reframed for vertical and posted "
             "to " + _rel_auto_names() + " by itself. "
             + _rel_held_sentence() + _rel_youtube_sentence()
             if _rel_mixed() else

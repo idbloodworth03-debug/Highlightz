@@ -1,4 +1,5 @@
-"""Autopilot's worker: approved clip in, scheduled post out.
+"""Autopilot's worker: approved clip in, edited clip out, and a scheduled
+post too when the account has switched that on in the Scheduler.
 
 Two ways in, both from api.py: `maybe_run(clip)` right after an approval,
 and `maybe_run_by_id(clip_id)` when a clip's file lands (the file can arrive
@@ -13,6 +14,18 @@ step and never double-posts:
     ffmpeg render → uploads library (source="render") → the file exists
     schedule item (source="autopilot")                → the calendar shows it
     clip["autopilot"] = {status: "scheduled", item_id, due_at}
+
+THE SCHEDULER'S OWN SWITCH (owner, 2026-12-28: "you only get clips in the
+scheduler if you turn it on in the scheduler otherwise dont put them there").
+With the account's `scheduler_auto` preference off, which is the default, the
+last two lines are not written: the render is saved to the library and the
+record is
+
+    clip["autopilot"] = {status: "edited", upload_id}
+
+A finished edit either way: no pass takes the clip again, "Clear queue"
+leaves it alone, and switching the preference on later queues only the clips
+edited from then on.
 
 A failure at any step lands as {status: "failed", error} on the clip, with
 the reason, and the card says so. Retries are the user's: "Run Autopilot
@@ -68,6 +81,36 @@ def eligible(clip: dict, cfg: dict) -> bool:
         return False
     st = (clip.get("autopilot") or {}).get("status")
     return st in (None, "", "waiting_file")
+
+
+def queues_edits(uid: str) -> bool:
+    """Does this account want its edited clips put in the Scheduler by
+    themselves? The Scheduler screen's switch (prefs `scheduler_auto`), off
+    unless they turned it on there."""
+    from src.auth import users as user_store
+    return bool(user_store.prefs_for(uid).get("scheduler_auto"))
+
+
+async def _tell_not_queued(uid: str, notify) -> None:
+    """Said ONCE, in the bell, to an account Autopilot used to queue posts
+    for: its edits now stop at the Clip Library until the Scheduler's switch
+    is on. Somebody who never had a post queued by Autopilot has nothing to be
+    surprised by, and the Autopilot section says the same to everyone."""
+    from src.auth import users as user_store
+    from src.publish import schedule as sched
+    try:
+        if not any(i.source == "autopilot" for i in sched.for_user(uid)):
+            return
+        if not user_store.told_scheduler_switch_once(uid):
+            return
+        user_store.add_notices({uid: {
+            "title": "Autopilot no longer fills your Scheduler by itself",
+            "body": ("Autopilot still edits every clip you accept and saves it to your Clip "
+                     "Library. To have edited clips queued and posted again, turn on "
+                     "\"Add edited clips automatically\" at the top of the Scheduler.")}})
+        await notify({"event": "inbox_changed"}, uid)
+    except Exception as exc:
+        log.warning("autopilot_switch_notice_failed", user_id=uid, error=str(exc))
 
 
 def _safe_name(raw: str) -> str:
@@ -193,6 +236,19 @@ async def process_clip(clip: dict, cfg: dict, notify, *, connected: set[str]) ->
             return clip.get("autopilot") or {}
         up = await save_render(uid, clip, dst)
 
+        if not queues_edits(uid):
+            # The Scheduler's switch is off: the edit is theirs, in the Clip
+            # Library and the Editor, and nothing is queued.
+            await notify({"event": "upload_added", "upload": up.public(),
+                          "quota": upload_lib.quota(uid)}, uid)
+            rec = {"status": "edited", "at": time.time(), "upload_id": up.id}
+            if caption_note:
+                rec["note"] = caption_note
+            await mark(rec)
+            log.info("autopilot_edited", clip_id=cid, user_id=uid, upload=up.id)
+            await _tell_not_queued(uid, notify)
+            return clip["autopilot"]
+
         platforms = [p for p in cfg["platforms"] if p in connected]
         due = next_due(cfg, time.time(), sched.last_due_from(uid, "autopilot"))
         item = sched.add(uid, up.id, up.filename, caption_for(cfg, clip, lang), platforms, due,
@@ -278,7 +334,7 @@ def _collect(uid: str, now: float, *, retry_failed: bool, skip: set[str]) -> lis
             continue
         rec = c.get("autopilot") or {}
         st = rec.get("status")
-        if st in ("scheduled", "skipped"):
+        if st in ("scheduled", "edited", "skipped"):
             continue
         if st == "failed" and not retry_failed:
             continue
@@ -348,7 +404,11 @@ async def remove_clip(uid: str, clip: dict, notify) -> str:
 
       "removed"  it will not be edited, or its edit and queued post are gone;
       "posted"   it has already gone out, or is going out right now, so it is
-                 left exactly as it is.
+                 left exactly as it is;
+      "edited"   it is a finished edit in the Clip Library with nothing
+                 queued (the Scheduler's switch was off), so there is nothing
+                 of Autopilot's left to take back: the edit is deleted from
+                 the Clip Library like any other.
 
     Whatever stage it was at: a waiting clip is marked `skipped` so no pass
     takes it; one being edited has its result thrown away when the render
@@ -360,6 +420,8 @@ async def remove_clip(uid: str, clip: dict, notify) -> str:
     from src.publish import schedule as sched
     from src.uploads import library as upload_lib
     rec = clip.get("autopilot") or {}
+    if rec.get("status") == "edited":
+        return "edited"
     if rec.get("status") == "scheduled":
         item = sched.get(rec.get("item_id") or "", uid)
         if item is not None:
@@ -445,8 +507,8 @@ async def clear_queue(uid: str, notify) -> dict:
         if c.get("user_id") != uid or c.get("status") != "approved":
             continue
         st = (c.get("autopilot") or {}).get("status") or ""
-        if st == "skipped":
-            continue
+        if st in ("skipped", "edited"):
+            continue                    # removed already, or a finished edit
         if not st or st == "waiting_file":
             # Only clips a pass WOULD have taken; an old or file-less one was
             # never in the queue.
