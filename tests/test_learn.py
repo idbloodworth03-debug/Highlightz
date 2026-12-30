@@ -43,11 +43,12 @@ def test_an_unknown_lesson_is_not_found_not_sign_in():
     assert r.status_code == 404
 
 
-def test_thirteen_lessons_in_order_each_complete():
+def test_fifteen_lessons_in_order_each_complete():
     # Nine since 2026-12-21 (the blog's TikTok and YouTube guides), thirteen the
-    # same day: accounts, numbers, copyright and clip channels.
-    assert len(L.lessons()) == 13
-    assert len({x.slug for x in L.lessons()}) == 13
+    # same day: accounts, numbers, copyright and clip channels. Fifteen since
+    # 2026-12-30: warming up an account, and how the algorithms pick clips.
+    assert len(L.lessons()) == 15
+    assert len({x.slug for x in L.lessons()}) == 15
     for x in L.lessons():
         assert len(x.sources) >= 3, x.slug
         assert len(x.remember) == 3, x.slug
@@ -210,7 +211,7 @@ def test_the_course_and_its_lessons_carry_their_schema():
         return [json.loads(b) for b in re.findall(r'<script type="application/ld\+json">(.*?)</script>', page, re.S)]
     course = blobs(client.get("/learn").text)[0]
     assert course["@type"] == "Course" and course["isAccessibleForFree"] is True
-    assert len(course["hasPart"]) == 13
+    assert len(course["hasPart"]) == 15
     assert course["offers"]["price"] == 0
     for x in L.lessons():
         d = blobs(client.get("/learn/" + x.slug).text)[0]
@@ -222,7 +223,7 @@ def test_each_lesson_leads_to_the_next():
     lessons = L.lessons()
     for i, x in enumerate(lessons):
         page = LH.render_lesson(x.slug)
-        assert "Lesson " + str(i + 1) + " of 13" in page
+        assert "Lesson " + str(i + 1) + " of 15" in page
         if i + 1 < len(lessons):
             assert 'class="nx" href="/learn/' + lessons[i + 1].slug + '"' in page
         else:

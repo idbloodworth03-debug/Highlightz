@@ -56,17 +56,24 @@ from src.dashboard.blog_content import Source
 
 CHECKED_ON = "18 December 2026"
 PUBLISHED = "2026-12-18"          # ISO, for the structured data
+# The accounts, warm-up and algorithm lessons (owner, 2026-12-30: "talk about
+# setting up accounts more ... do real research about warming up accounts, if
+# you have to or not and talk about the algorithms"). The apps' own pages were
+# read that day; the notes in those lessons say so.
+ACCOUNTS_CHECKED_ON = "30 December 2026"
+ACCOUNTS_UPDATED = "2026-12-30"
 
 COURSE_NAME = "Clipping School"
 COURSE_TITLE = "Clipping School: a free course on making money clipping streams"
 COURSE_SEO_TITLE = "Clipping School: Free Course on Making Money Clipping"
 COURSE_LEAD = ("A free course on getting paid to clip streams: where the money is, "
                "how to pick campaigns and streamers, and how to make clips people "
-               "watch. Thirteen short lessons, every figure dated and linked to its source.")
+               "watch. Fifteen short lessons, every figure dated and linked to its source.")
 COURSE_DESC = ("A free course on making money clipping Twitch and Kick streams: how "
-               "clippers get paid, setting up accounts, campaigns and streamers, editing, "
-               "posting, reading your numbers, getting paid, copyright, running a clip "
-               "channel, and the apps' own pay rules.")
+               "clippers get paid, setting up and warming up accounts, campaigns and "
+               "streamers, editing, how the algorithms work, posting, reading your "
+               "numbers, getting paid, copyright, running a clip channel, and the apps' "
+               "own pay rules.")
 # The brand line (owner, 2026-12-18): the course and the tool, together.
 BRAND_LINE = ("Everyone else sells you a course or a tool. Highlightz is both, "
               "and the course is free.")
@@ -86,6 +93,7 @@ class Lesson:
     # Said instead of `do` while Highlightz Campaigns are open, for lessons
     # whose best next step is a campaign.
     do_campaigns: tuple = ()
+    updated:     str = ""          # ISO, when a lesson was last rewritten
 
 
 def _limit(plan: str) -> int:
@@ -185,18 +193,24 @@ LESSONS = (
     # channels, and the glossary on the course page.
     Lesson(
         slug="set-up-your-accounts",
+        updated=ACCOUNTS_UPDATED,
         title="Set up your clip accounts",
-        description=("How to set up the accounts you post clips from: one lane per account, "
-                     "a name that says what it is, the account type that shows your numbers, "
-                     "linking them to campaigns, and keeping them safe."),
+        description=("Set up your clip accounts on TikTok, YouTube and Instagram: how many to run, "
+                     "the settings that matter on each app, and linking them so views count."),
         lead=("Every view you are paid for lands on an account you own. Set those up "
               "properly once, and every campaign after that is easier to join and to "
               "get paid from."),
         blocks=(
+            ("h", "Start with one account on each app"),
+            ("p", "Open one on TikTok, one on YouTube for Shorts and one on Instagram for "
+                  "Reels. The same clip can go on all three, each with its own caption, so one "
+                  "edit gets three chances. Get those three running before you add more."),
+            ("p", "You do not need followers to start. Reach, Vues and Ssemble all say they "
+                  "have no follower minimum, though a single campaign can set its own."),
             ("h", "One lane per account"),
             ("list", (
                 "Pick a lane for each account: one streamer, one game or one kind of "
-                "moment. The apps show a clip to people who liked the last one, so an "
+                "moment. The apps show a clip to people who liked something similar, so an "
                 "account that is about one thing finds its audience faster.",
                 "Say what it is. The name and the bio tell a stranger whose clips these "
                 "are, for example the streamer's name and the word clips.",
@@ -204,29 +218,66 @@ LESSONS = (
                 "the person in it breaks every app's rules on impersonation, and gets "
                 "removed rather than paid.",
             )),
-            ("h", "Use the account type that shows your numbers"),
-            ("p", "You cannot fix what you cannot see. TikTok shows its analytics on Creator "
-                  "and Business accounts, and switching is free in Settings. YouTube shows "
-                  "every Short's numbers in YouTube Studio, including how many people "
-                  "watched it rather than swiping away. [Read your numbers](/learn/read-your-numbers) is about reading them."),
+            ("h", "Set up each app"),
+            ("req", (
+                ("TikTok",
+                 "Use an email or phone number that is not on another TikTok account: each "
+                 "one can only be linked to one. Enter your real date of birth, because "
+                 "videos from accounts under 16 are kept out of the For You feed. Then "
+                 "switch to a Creator account in Settings, which is free and shows your "
+                 "analytics."),
+                ("YouTube",
+                 "Make the channel, then verify your phone in YouTube Studio: Settings, "
+                 "Channel, Feature eligibility. That unlocks videos longer than 15 minutes, "
+                 "custom thumbnails and live streaming. One phone number can verify two "
+                 "channels a year. Pinned comments and a higher daily upload limit come "
+                 "later, once the channel has some history or you verify your ID."),
+                ("Instagram",
+                 "Switch to a creator or business account in Settings, which is free. It "
+                 "gives you your numbers, and Account Status, the page that says whether "
+                 "your posts can be recommended to people who do not follow you. The app "
+                 "lets you switch between at least five accounts."),
+            )),
+            ("h", "Before the first post"),
+            ("list", (
+                "Add a picture, a name and a one-line bio that says what people will get.",
+                "Use the same name on every app, so somebody who finds you on one can find "
+                "you on the others.",
+                "Turn on two-step verification on every account. A clip account with "
+                "followers is worth stealing.",
+            )),
+            ("p", "Then post. You do not have to wait: "
+                  "[Do you need to warm up a new account?](/learn/warm-up-a-new-account) "
+                  "has what the apps say about that."),
+            ("h", "When to open a second account"),
+            ("p", "Open another when you have a second lane, not to post the same clips "
+                  "twice. The rule of thumb from YouTube's head of growth, Todd Beaupré: the "
+                  "same audience belongs on the same channel, a different one on its own."),
+            ("list", (
+                "TikTok allows more than one account, as long as they are not used to deceive "
+                "people. Using automation to run many accounts or to send out repetitive "
+                "content is on its list of spam.",
+                "Never open a new account to get around a ban or a restriction. That is a "
+                "violation by itself, and TikTok can act on your other accounts too.",
+                "Do not buy an account sold as aged or warmed up. TikTok says an account's "
+                "past hits are not a direct factor in who sees a video, so there is nothing "
+                "in it worth paying for, and whoever sold it may still have the login.",
+                "Never buy followers or views. Bought views are flagged, and flagged "
+                "clips are paid nothing.",
+            )),
             ("h", "Link them to the campaigns"),
             ("p", "Most marketplaces read your views straight from the app, so they ask you "
                   "to link the accounts you post from, and some ask you to prove you own "
                   "them first. Link the exact accounts you post on, before you post: a "
                   "clip on an account the campaign does not know about is usually not counted."),
-            ("h", "Keep them safe"),
-            ("list", (
-                "Turn on two-step verification on every account. A clip account with "
-                "followers is worth stealing.",
-                "Never give your password to a campaign or a tool. Marketplaces and "
-                "schedulers connect through the app's own sign-in.",
-                "Never buy followers or views. Bought views are flagged, and flagged "
-                "clips are paid nothing.",
-            )),
+            ("p", "Never give your password to a campaign or a tool. Marketplaces and "
+                  "schedulers connect through the app's own sign-in."),
+            ("note", "Checked on " + ACCOUNTS_CHECKED_ON + ". The apps change these settings "
+                     "often; their help pages, linked below, are the authority."),
         ),
         remember=(
-            "One lane per account, and a name that says whose clips they are.",
-            "Use the account type that shows your numbers.",
+            "One account per app to start, each about one thing.",
+            "Verify your phone on YouTube, and use a creator account on TikTok and Instagram.",
             "Link the accounts you post from to the campaign before you post.",
         ),
         do=(("Make an account and pick a plan, so the moments for your new clip accounts "
@@ -235,15 +286,138 @@ LESSONS = (
             ("Start a free account, so the moments for your new clip accounts start arriving.",
              "Start free", "/login")),
         sources=(
-            Source("YouTube Help — Impersonation policy", "https://support.google.com/youtube/answer/2801947"),
+            Source("TikTok Support — Adding and switching accounts", "https://www.tiktok.com/support/faq_detail?id=7581821549574052364"),
+            Source("TikTok Community Guidelines — Integrity and authenticity", "https://www.tiktok.com/community-guidelines/en/integrity-authenticity"),
+            Source("TikTok Creator Academy — The recommendation system", "https://www.tiktok.com/creator-academy/article/guidelines-recommendation-system-intro"),
+            Source("TikTok Newsroom — How TikTok recommends videos #ForYou", "https://newsroom.tiktok.com/en-us/how-tiktok-recommends-videos-for-you"),
             Source("TikTok Creator Academy — Analytics", "https://www.tiktok.com/creator-academy/en/article/tool-analytics-intro"),
-            Source("Buffer — TikTok analytics for creators", "https://buffer.com/library/tiktok-analytics/"),
-            Source("YouTube Help — Shorts analytics: viewed vs swiped away", "https://support.google.com/youtube/answer/12942217"),
+            Source("YouTube Help — Verify your YouTube account", "https://support.google.com/youtube/answer/171664?hl=en"),
+            Source("YouTube Help — Intermediate and advanced features", "https://support.google.com/youtube/answer/9891124?hl=en&co=GENIE.Platform%3DDesktop"),
+            Source("YouTube Help — Impersonation policy", "https://support.google.com/youtube/answer/2801947"),
+            Source("OutlierKit — Second channel or same channel: what YouTube says", "https://outlierkit.com/resources/youtube-second-channel-or-same-channel/"),
+            Source("Instagram Help — Add and switch between accounts", "https://help.instagram.com/1682672155283228"),
+            Source("Instagram for Creators — Recommendations: what creators need to know", "https://creators.instagram.com/blog/instagram-recommendations-eligibility-tips-creators"),
             Source("Content Rewards — Creator Terms", "https://contentrewards.com/terms"),
         ),
     ),
 
     # ── 3 ──────────────────────────────────────────────────────────────────
+    # Owner, 2026-12-30: "Do real reasearch about warming up accounts, if you
+    # have to or not". The honest answer is no: no app asks for it and nobody
+    # has published a test showing it helps. Most guides that say otherwise
+    # sell warm-up tools, phones or ready-made accounts, and the lesson says so.
+    Lesson(
+        slug="warm-up-a-new-account",
+        updated=ACCOUNTS_UPDATED,
+        title="Do you need to warm up a new account?",
+        description=("Do you have to warm up a new TikTok, YouTube or Instagram account? What the "
+                     "apps say, what really holds a new account back, and a first week to follow."),
+        seo_title="Do You Need to Warm Up a TikTok Account?",
+        lead=("No. None of the apps asks for it, and we could not find a published test "
+              "showing it gets your clips more views. A normal first week still helps, for "
+              "other reasons. Here is what is known and what is not."),
+        blocks=(
+            ("h", "What people mean by it"),
+            ("p", "Warming up means using a new account like a viewer, scrolling, liking and "
+                  "following for days before the first post, so the app trusts it. The guides "
+                  "that teach it cannot agree on how long: we found everything from two days to "
+                  "four weeks, none of it from a study. Many are written by companies that "
+                  "sell warm-up tools, phones or ready-made accounts."),
+            ("h", "What the apps say"),
+            ("req", (
+                ("TikTok",
+                 "“Neither follower count nor whether the account has had previous "
+                 "high-performing videos are direct factors in the recommendation system.” "
+                 "We found nothing about warming up in its help pages or its guidelines."),
+                ("YouTube",
+                 "A new channel has no viewers with it in their history, so YouTube goes by "
+                 "what the video is about and who likes that topic, as Todd Beaupré, who runs "
+                 "growth and discovery there, has explained. YouTube Help says each "
+                 "video is judged on its own."),
+                ("Instagram",
+                 "Every reel is first shown to a small group of people likely to enjoy it, "
+                 "and the best ones go wider, whatever the size of the account. In October "
+                 "2026 its head, Adam Mosseri, said a brand-new account can reach a million "
+                 "views. Can, not will."),
+            )),
+            ("h", "What scrolling does, and does not do"),
+            ("p", "Watching, liking and following train your own feed. TikTok builds what you "
+                  "see from what you watch, like, share and skip. Nothing any app has "
+                  "published says it also decides who sees what you post."),
+            ("p", "It is still worth an hour. A feed full of your lane shows you which hooks, "
+                  "lengths and captions are working this week, and who else is clipping the "
+                  "same streamer."),
+            ("h", "What can really hold a new account back"),
+            ("list", (
+                "Behaving like a bot. Mass following, follow-for-follow and like-for-like "
+                "schemes and automation tools are on TikTok's list of spam and fake "
+                "engagement. A rushed warm-up can look exactly like that.",
+                "Posting clips other people already posted. All three apps hold back "
+                "copies: [How the algorithms pick clips](/learn/how-the-algorithms-work) "
+                "has the rules that came in during 2026.",
+                "Putting the same file on several accounts on one app. TikTok says it does "
+                "not usually recommend duplicated content.",
+                "A date of birth under 16, which keeps TikTok videos out of the For You feed.",
+            )),
+            ("h", "A first week that makes sense"),
+            ("p", "This is our advice, not a rule from any app:"),
+            ("req", (
+                ("Day 1", "Fill in the profile, turn on two-step verification and link the "
+                          "account to your campaigns. Follow a handful of accounts in your "
+                          "lane and watch for an hour, taking notes on the first second of "
+                          "each clip."),
+                ("Day 1 or 2", "Post your first clip. Pick your best moment, not a test."),
+                ("Days 2 to 7", "Post about a clip a day, a few hours clear of anything else you "
+                                "post. Answer every comment yourself."),
+                ("Day 8", "Read the numbers of all of them together. "
+                          "[Read your numbers](/learn/read-your-numbers) says what each one "
+                          "tells you to change."),
+            )),
+            ("h", "If your first clips get a few hundred views"),
+            ("p", "That is normal, and it is not a punishment. Across 11.4 million TikTok "
+                  "posts, Buffer found the typical one gets about 500 views, however often the "
+                  "account posts. What posting more did was raise the best posts, not "
+                  "the typical one."),
+            ("p", "Clippers call it 200-view jail. TikTok has never described a fixed limit "
+                  "like that. A clip that stops early usually lost its first viewers, so work "
+                  "on the opening second before you blame the account."),
+            ("h", "Do not start over"),
+            ("list", (
+                "A weak clip does not poison the account. YouTube says it uses fresh data for "
+                "every video, and TikTok says past results are not a direct factor.",
+                "A break does not either. YouTube looked at thousands of channels that stopped "
+                "for a while and found no link between the length of the break and the change "
+                "in views.",
+                "Check before you guess. Instagram's Account Status says whether your posts "
+                "can be recommended, and TikTok shows the reason when it holds a video back "
+                "and lets you appeal.",
+            )),
+            ("note", "Checked on " + ACCOUNTS_CHECKED_ON + ". If one of the apps ever publishes a "
+                     "warm-up rule, this lesson will change."),
+        ),
+        remember=(
+            "You do not have to warm up an account. Set it up and post.",
+            "Scrolling trains your own feed, not who sees your clips.",
+            "A few hundred views is normal at first. Fix the clip, not the account.",
+        ),
+        do=("Add the streamer your new account is about, so there is a clip ready for day one.",
+            "Add a channel", "/login?next=streams"),
+        sources=(
+            Source("TikTok Newsroom — How TikTok recommends videos #ForYou", "https://newsroom.tiktok.com/en-us/how-tiktok-recommends-videos-for-you"),
+            Source("TikTok Support — How TikTok recommends content", "https://support.tiktok.com/en/using-tiktok/exploring-videos/how-tiktok-recommends-content"),
+            Source("TikTok Community Guidelines — Integrity and authenticity", "https://www.tiktok.com/community-guidelines/en/integrity-authenticity"),
+            Source("TikTok Creator Academy — The recommendation system", "https://www.tiktok.com/creator-academy/article/guidelines-recommendation-system-intro"),
+            Source("YouTube Help — Performance FAQ and troubleshooting", "https://support.google.com/youtube/answer/141805?hl=en"),
+            Source("OutlierKit — How YouTube recommends a new channel", "https://outlierkit.com/resources/how-youtube-recommends-new-channels/"),
+            Source("Instagram for Creators — Helping creators of all sizes break through", "https://creators.instagram.com/blog/helping-creators-of-all-sizes-break-through"),
+            Source("YouTube — Mosseri on new accounts, from The Colin and Samir Show", "https://www.youtube.com/watch?v=-_iiHLXGtM4"),
+            Source("Buffer — How often to post on TikTok, 11 million posts", "https://buffer.com/resources/how-often-should-you-post-on-tiktok/"),
+            Source("ReelTok — Warming up a TikTok account: the case against", "https://getreeltok.com/answers/how-to-warm-up-a-new-tiktok-account"),
+            Source("MonetizedNow — Warming up a TikTok account: the case for", "https://monetizednow.com/warm-up-tiktok-account"),
+        ),
+    ),
+
+    # ── 4 ──────────────────────────────────────────────────────────────────
     Lesson(
         slug="pick-a-campaign",
         title="Pick a campaign worth your time",
@@ -350,7 +524,7 @@ LESSONS = (
         ),
     ),
 
-    # ── 3 ──────────────────────────────────────────────────────────────────
+    # ── 5 ──────────────────────────────────────────────────────────────────
     Lesson(
         slug="choose-your-streamers",
         title="Choose the streamers you clip",
@@ -406,7 +580,7 @@ LESSONS = (
         ),
     ),
 
-    # ── 4 ──────────────────────────────────────────────────────────────────
+    # ── 6 ──────────────────────────────────────────────────────────────────
     Lesson(
         slug="catch-the-moment",
         title="Catch the moment while it is live",
@@ -463,7 +637,7 @@ LESSONS = (
         ),
     ),
 
-    # ── 5 ──────────────────────────────────────────────────────────────────
+    # ── 7 ──────────────────────────────────────────────────────────────────
     Lesson(
         slug="edit-for-the-phone",
         title="Edit for the phone",
@@ -572,7 +746,157 @@ LESSONS = (
         ),
     ),
 
-    # ── 6 ──────────────────────────────────────────────────────────────────
+    # ── 8 ──────────────────────────────────────────────────────────────────
+    # Owner, 2026-12-30: "talk about the algorithms". The per-app block moved
+    # here from "Post it right" and was brought up to date: Instagram (30
+    # April) and YouTube (1 October) both changed how they treat reposted
+    # clips in 2026, which is the news that matters most to a clipper.
+    Lesson(
+        slug="how-the-algorithms-work",
+        updated=ACCOUNTS_UPDATED,
+        title="How the algorithms pick clips",
+        description=("How TikTok, YouTube Shorts and Instagram Reels decide who sees a clip, what "
+                     "changed for reposted clips in 2026, the myths, and what you can control."),
+        seo_title="How the TikTok, Shorts and Reels Algorithms Work",
+        lead=("None of the apps is asking whether your account is good. Each one is asking "
+              "whether this person will watch this clip. Once you see it that way, most of "
+              "the advice sorts itself into useful and not."),
+        blocks=(
+            ("h", "The same idea on every app"),
+            ("p", "None of the apps publish their formulas, and anyone quoting exact weights "
+                  "is guessing. What they do say is consistent:"),
+            ("list", (
+                "First a check. Every TikTok upload goes through moderation, and only the "
+                "ones that pass can be recommended.",
+                "Then a small group. The clip is shown to a few people likely to enjoy it. "
+                "Instagram says this outright, and the people who study TikTok and Shorts "
+                "see the same thing.",
+                "Then a decision. If they watch, share and comment, it goes to a wider "
+                "group, and again after that. If they swipe, it stops.",
+            )),
+            ("h", "How each app decides who sees a clip"),
+            ("req", (
+                ("TikTok",
+                 "Ranks on what people do with a video (whether they watch it through, "
+                 "rewatch, share, comment and like) and on what it is about: its caption, "
+                 "sound and hashtags. TikTok says a strong signal such as watching to the "
+                 "end weighs more than a weak one, and that neither follower count nor an "
+                 "account's past hits are direct factors, which is why a new clip account "
+                 "can reach the For You feed."),
+                ("YouTube Shorts",
+                 "Shows a Short to people and widens its reach when they choose to watch "
+                 "rather than swipe away. YouTube Studio reports exactly that for every "
+                 "Short, as viewed versus swiped away. Each video is judged on its own, but "
+                 "viewers who keep skipping your clips can bring the channel down over time."),
+                ("Instagram Reels",
+                 "Instagram's head, Adam Mosseri, names three signals above the rest: "
+                 "watch time, likes per reach and sends per reach, with sends (people "
+                 "sharing a Reel by message) mattering most for reaching people who do "
+                 "not follow you. Reels up to three minutes can be recommended."),
+            )),
+            ("h", "What changed for clips in 2026"),
+            ("p", "Instagram and YouTube both started holding back accounts that mostly repost "
+                  "other people's videos. If you clip streams, this is the part to read twice."),
+            ("req", (
+                ("Instagram, 30 April",
+                 "An account that mostly posts other people's content is no longer "
+                 "recommended to people who do not follow it. Adding a border, a watermark, "
+                 "subtitles or a credit does not make a clip yours. The account can be "
+                 "recommended again once most of what it posted in the last 30 days is "
+                 "original. Account Status shows where you stand."),
+                ("YouTube, 1 October",
+                 "Shorts re-uploaded from other creators with nothing added get less reach, "
+                 "and so do channels that mostly do that. A voice-over that only describes "
+                 "the screen, small technical edits and the same template on everything do "
+                 "not count as adding something. Reach is looked at again if the channel "
+                 "changes."),
+                ("TikTok, already",
+                 "Its guidelines keep videos taken from somewhere else with nothing new added "
+                 "out of the For You feed. A visible watermark or logo is one of the signs."),
+                ("TikTok, January",
+                 "The US app moved to a new company, which says it will retrain the "
+                 "recommendations on US viewers. It has not said when, or what will change. "
+                 "Ignore anyone selling the new rules: nobody outside has them."),
+            )),
+            ("h", "How to stay on the right side of it"),
+            ("list", (
+                "Cut from the stream, never from somebody else's clip. When Instagram finds "
+                "two copies it recommends the original, and TikTok does not usually "
+                "recommend duplicates.",
+                "Add something only you can: what it means, what happened before it, why it "
+                "matters. Instagram's own example is text that gives more context than "
+                "describing what is on screen.",
+                "Build a story. Three moments from one stream with a point to them is your "
+                "edit. One moment with a border is not.",
+                "Ask the streamer or the campaign for an Instagram Collab. The post is then "
+                "on both accounts, and Instagram names it as a proper way to share "
+                "somebody else's work.",
+                "Use the paid partnership label on paid clips. You have to disclose them "
+                "anyway, and it is another way Instagram suggests.",
+            )),
+            ("p", "Cropping and captions still matter: they are why people keep watching. "
+                  "They are just not what makes a clip original. Neither app has said how it "
+                  "treats a clip posted on your own account with the streamer's permission, so "
+                  "do not assume permission alone keeps your reach."),
+            ("h", "Myths you can stop worrying about"),
+            ("req", (
+                ("“There is one best time to post”",
+                 "YouTube says publish time is not known to affect how a video does in the "
+                 "long run, and the big studies of TikTok and Instagram disagree with each "
+                 "other."),
+                ("“One bad clip ruins the account”",
+                 "YouTube judges each video on its own, and TikTok says past results are not a "
+                 "direct factor."),
+                ("“Take a week off and you are finished”",
+                 "YouTube studied thousands of channels that took a break and found no link "
+                 "between the length of the break and the change in views."),
+                ("“You must post five times a day”",
+                 "YouTube found no link between growth and the time between uploads. On "
+                 "TikTok, Buffer found that posting more lifts your best clips, while the "
+                 "typical one stays around 500 views."),
+                ("“Big accounts get pushed”",
+                 "They get more views because more people follow them. Follower count is not a "
+                 "direct factor on TikTok, and Instagram tests every reel on people who do "
+                 "not follow you."),
+            )),
+            ("h", "What you can control"),
+            ("list", (
+                "The first second, which decides whether the test group stays.",
+                "The length. Cut everything that is not the moment or the build-up to it.",
+                "What the clip is about, said in plain words in the caption, so the app knows "
+                "who to try it on.",
+                "Whether it is worth sending to a friend.",
+            )),
+            ("note", "Checked on " + ACCOUNTS_CHECKED_ON + ", from the apps' own pages wherever "
+                     "they have one."),
+        ),
+        remember=(
+            "The app asks whether this person will watch this clip, not who posted it.",
+            "Instagram and YouTube now hold back accounts that mostly repost.",
+            "Captions and a crop make a clip watchable. Your own point makes it yours.",
+        ),
+        do=("Open Clip Review and pick the clip you have something to say about.",
+            "Open Clip Review", "/login?next=review"),
+        sources=(
+            Source("TikTok Newsroom — How TikTok recommends videos #ForYou", "https://newsroom.tiktok.com/en-us/how-tiktok-recommends-videos-for-you"),
+            Source("TikTok Creator Academy — The recommendation system", "https://www.tiktok.com/creator-academy/article/guidelines-recommendation-system-intro"),
+            Source("TikTok Community Guidelines — Integrity and authenticity", "https://www.tiktok.com/community-guidelines/en/integrity-authenticity"),
+            Source("TikTok Newsroom — The TikTok USDS Joint Venture", "https://newsroom.tiktok.com/announcement-from-the-new-tiktok-usds-joint-venture-llc?lang=en"),
+            Source("YouTube — Prioritizing original content on Shorts", "https://support.google.com/youtube/blog/470890423/prioritizing-original-content-on-shorts?hl=en"),
+            Source("Search Engine Journal — YouTube to cut reach of barely changed clips", "https://www.searchenginejournal.com/youtube-original-shorts-reposted-clips-reach/591774/"),
+            Source("YouTube Help — Performance FAQ and troubleshooting", "https://support.google.com/youtube/answer/141805?hl=en"),
+            Source("YouTube Help — Shorts analytics: viewed vs swiped away", "https://support.google.com/youtube/answer/12942217"),
+            Source("Instagram for Creators — Original content guidelines", "https://creators.instagram.com/original-content-guidelines"),
+            Source("Instagram for Creators — Rewarding original creators", "https://creators.instagram.com/blog/rewarding-original-creators-on-instagram"),
+            Source("Instagram for Creators — Helping creators of all sizes break through", "https://creators.instagram.com/blog/helping-creators-of-all-sizes-break-through"),
+            Source("Instagram for Creators — Finding success on reels", "https://creators.instagram.com/blog/the-latest-with-instagram"),
+            Source("TechCrunch — Instagram restricts content aggregators (April 2026)", "https://techcrunch.com/2026/04/30/instagram-restricts-reach-of-content-aggregators-in-new-crackdown/"),
+            Source("ZoomSphere — Instagram's ranking signals, from Adam Mosseri", "https://www.zoomsphere.com/blog/instagram-algorithm-2026-what-actually-gets-reach"),
+            Source("Buffer — How often to post on TikTok, 11 million posts", "https://buffer.com/resources/how-often-should-you-post-on-tiktok/"),
+        ),
+    ),
+
+    # ── 9 ──────────────────────────────────────────────────────────────────
     Lesson(
         slug="post-it-right",
         title="Post it right",
@@ -600,33 +924,8 @@ LESSONS = (
                 "Trends, carefully. A trending sound or format can lift a clip, but a "
                 "song under a stream clip can bring a copyright claim.",
             )),
-            ("h", "How each app decides who sees a clip"),
-            ("p", "None of the apps publish their formulas, and anyone quoting exact "
-                  "weights is guessing. What they say, and what the people who study them "
-                  "agree on, is consistent: a new post is shown to a small group first, "
-                  "how that group reacts decides whether it goes further, and followers "
-                  "matter less than you would think."),
-            ("req", (
-                ("TikTok",
-                 "Ranks on what people do with a video (whether they watch it through, "
-                 "rewatch, share, comment and like) and on what it is about: its caption, "
-                 "sound and hashtags. TikTok says a strong signal such as watching to the "
-                 "end weighs more than a weak one, and that neither follower count nor an "
-                 "account's past hits are direct factors, which is why a new clip account "
-                 "can reach the For You feed."),
-                ("YouTube Shorts",
-                 "Shows a Short to people and widens its reach when they choose to watch "
-                 "rather than swipe away. YouTube Studio reports exactly that for every "
-                 "Short, as viewed versus swiped away, and pays on engaged views rather "
-                 "than the public count. Swipes in the first second are the number to "
-                 "fix, and the hook is how."),
-                ("Instagram Reels",
-                 "Instagram's head, Adam Mosseri, names three signals above the rest: "
-                 "watch time, likes per reach and sends per reach, with sends (people "
-                 "sharing a Reel by message) mattering most for reaching people who do "
-                 "not follow you. Instagram also favours originals: since 2022 it "
-                 "recommends fewer reposts and aggregator accounts."),
-            )),
+            ("p", "Who each app then shows it to is a lesson of its own: "
+                  "[How the algorithms pick clips](/learn/how-the-algorithms-work)."),
             ("h", "When to post"),
             ("p", "The big studies disagree, because each measures different accounts. "
                   "Here is what they found, in the viewer's local time:"),
@@ -688,16 +987,12 @@ LESSONS = (
             Source("PostEverywhere — How often to post, by platform", "https://posteverywhere.ai/blog/how-often-to-post-on-social-media"),
             Source("Creatipi — How the Shorts Creator Pool works", "https://www.creatipi.com/blog/youtube-shorts-revenue-sharing-explained/"),
             Source("Posthype — Clipping and FTC disclosure", "https://www.posthype.news/article/clipping-ftc-disclosure"),
-            Source("TikTok Newsroom — How TikTok recommends videos #ForYou", "https://newsroom.tiktok.com/en-us/how-tiktok-recommends-videos-for-you"),
-            Source("YouTube Help — Shorts analytics: viewed vs swiped away", "https://support.google.com/youtube/answer/12942217"),
-            Source("ZoomSphere — Instagram's ranking signals, from Adam Mosseri", "https://www.zoomsphere.com/blog/instagram-algorithm-2026-what-actually-gets-reach"),
-            Source("TechCrunch — Instagram's ranking favours original content (2022)", "https://techcrunch.com/2022/04/20/instagram-ranking-system-recommend-original-content/"),
             Source("Dailies Studio — How often to post Shorts", "https://www.dailies-studio.com/en/insights/how-often-to-post-shorts/"),
         ),
     ),
 
 
-    # ── 8 ──────────────────────────────────────────────────────────────────
+    # ── 10 ─────────────────────────────────────────────────────────────────
     Lesson(
         slug="read-your-numbers",
         title="Read your numbers and fix your clips",
@@ -757,7 +1052,7 @@ LESSONS = (
         ),
     ),
 
-    # ── 9 ──────────────────────────────────────────────────────────────────
+    # ── 11 ─────────────────────────────────────────────────────────────────
     Lesson(
         slug="submit-and-get-paid",
         title="Submit, track and get paid",
@@ -821,9 +1116,10 @@ LESSONS = (
         ),
     ),
 
-    # ── 8 ──────────────────────────────────────────────────────────────────
+    # ── 12 ─────────────────────────────────────────────────────────────────
     Lesson(
         slug="grow-without-getting-banned",
+        updated=ACCOUNTS_UPDATED,
         title="Grow without getting banned",
         description=("How to post more clips on more accounts without losing them: the "
                      "originality rules on TikTok, YouTube and Instagram, copyright, and "
@@ -840,11 +1136,16 @@ LESSONS = (
                  "disqualify the whole account."),
                 ("YouTube",
                  "Reused content must add significant commentary or value. A violation "
-                 "switches off money for the whole channel, with a 30-day wait to reapply."),
+                 "switches off money for the whole channel, with a 30-day wait to reapply. "
+                 "Since October 2026, Shorts re-uploaded with nothing added also get less reach."),
                 ("Instagram",
-                 "Recommends fewer reposts from aggregator accounts, and shows the "
-                 "original when it finds two copies."),
+                 "Since April 2026, an account that mostly posts other people's content is "
+                 "not recommended to anyone who does not follow it. Borders, watermarks, "
+                 "subtitles and credits do not count as making it yours. When it finds two "
+                 "copies it shows the original."),
             )),
+            ("p", "What counts as adding something, and how to do it, is in "
+                  "[How the algorithms pick clips](/learn/how-the-algorithms-work)."),
             ("h", "Copyright"),
             ("list", (
                 "Only clip footage a campaign gives you, or a channel whose program you have joined.",
@@ -885,14 +1186,16 @@ LESSONS = (
             Source("MonetizedNow — Appealing an unoriginal-content flag", "https://monetizednow.com/creator-rewards-unoriginal-content-appeal"),
             Source("YouTube Help — Channel monetization policies", "https://support.google.com/youtube/answer/1311392?hl=en"),
             Source("Social Media Today — Inauthentic content clarified", "https://www.socialmediatoday.com/news/youtube-clarifies-monetization-update-inauthentic-repeated-content/752892/"),
-            Source("TechCrunch — Instagram's ranking favours original content (2022)", "https://techcrunch.com/2022/04/20/instagram-ranking-system-recommend-original-content/"),
+            Source("YouTube — Prioritizing original content on Shorts", "https://support.google.com/youtube/blog/470890423/prioritizing-original-content-on-shorts?hl=en"),
+            Source("Instagram for Creators — Original content guidelines", "https://creators.instagram.com/original-content-guidelines"),
+            Source("TechCrunch — Instagram restricts content aggregators (April 2026)", "https://techcrunch.com/2026/04/30/instagram-restricts-reach-of-content-aggregators-in-new-crackdown/"),
             Source("Engadget — Instagram rewards originals and penalizes aggregators", "https://www.engadget.com/instagrams-algorithm-overhaul-will-reward-original-content-and-penalize-aggregators-130018977.html"),
             Source("Lumina — Is clipping legal?", "https://luminaclippers.com/blog/is-clipping-legal"),
         ),
     ),
 
 
-    # ── 11 ─────────────────────────────────────────────────────────────────
+    # ── 13 ─────────────────────────────────────────────────────────────────
     Lesson(
         slug="copyright-claims-and-strikes",
         title="Copyright: claims, strikes and fair use",
@@ -965,7 +1268,7 @@ LESSONS = (
         ),
     ),
 
-    # ── 12 ─────────────────────────────────────────────────────────────────
+    # ── 14 ─────────────────────────────────────────────────────────────────
     Lesson(
         slug="run-a-clip-channel",
         title="Run a streamer's clip channel",
@@ -1029,7 +1332,7 @@ LESSONS = (
         ),
     ),
 
-    # ── 13 ─────────────────────────────────────────────────────────────────
+    # ── 15 ─────────────────────────────────────────────────────────────────
     # The blog's TikTok Creator Rewards and YouTube guides (owner, 2026-12-21:
     # "put all clipping advice in the school"), facts and sources unchanged.
     Lesson(
@@ -1173,6 +1476,11 @@ GLOSSARY = (
     ("Swiped away", "Someone who scrolled past a Short instead of watching it. YouTube Studio "
                     "shows the share.", "read-your-numbers"),
     ("Retention", "How many people are still watching, second by second.", "read-your-numbers"),
+    ("Warming up", "Using a new account like a viewer for days before posting. No app asks "
+                   "for it.", "warm-up-a-new-account"),
+    ("Original content", "What the apps want to recommend: something you made, or changed enough "
+                         "to be yours. A border and captions are not enough.",
+     "how-the-algorithms-work"),
     ("VOD", "A stream's recording, kept after it ends, that can still be clipped.",
      "catch-the-moment"),
     ("Content ID claim", "An automatic match on copyrighted material. It affects one video, "
@@ -1202,7 +1510,12 @@ KEYWORDS = {
     "paid-by-the-apps": ("TikTok Creator Rewards, TikTok monetization, YouTube Partner Program, "
                          "YouTube Shorts monetization, reused content, Content ID, clip channel, "
                          "Facebook Content Monetization, Snapchat Monetization Program"),
-    "set-up-your-accounts": "clip account, clipping account setup, TikTok creator account, link accounts campaign",
+    "set-up-your-accounts": ("clip account, clipping account setup, how to set up a clipping account, "
+                             "how many TikTok accounts, TikTok creator account, link accounts campaign"),
+    "warm-up-a-new-account": ("warm up TikTok account, do you need to warm up a TikTok account, new account "
+                              "warm up, 200 view jail, new TikTok account low views"),
+    "how-the-algorithms-work": ("TikTok algorithm, YouTube Shorts algorithm, Instagram Reels algorithm, "
+                                "original content rules 2026, reposted clips reach"),
     "read-your-numbers": "TikTok analytics, YouTube Shorts analytics, swiped away, average watch time, retention",
     "copyright-claims-and-strikes": ("copyright claim vs strike, YouTube copyright strike, fair use clips, "
                                      "Content ID clips, DMCA clips"),

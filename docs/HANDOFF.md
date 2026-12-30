@@ -14383,6 +14383,43 @@ app: a Basic account with three left, one with none (card with the date, no
 picker), a new account (its one free scan), desktop and phone, no sideways
 scroll.
 
+## The school: accounts, warming up, and the algorithms (2026-12-30)
+
+Owner: "can you talk about setting up accounts more in the clipping school it
+is a question a lot of people ask about. Do real research about warming up
+accounts, if you have to or not and talk about the algorithms".
+
+Fifteen lessons now (`learn_content.py`). Order: 2 set up your clip accounts
+(rewritten), **3 `warm-up-a-new-account`** (new), ..., 7 edit, **8
+`how-the-algorithms-work`** (new), 9 post it right, ...
+
+- **The answer on warming up is no**, and the lesson says it in its first
+  word. No app's help pages ask for it, no published test shows it helps, and
+  most guides that teach it sell warm-up tools, phones or accounts. Sources
+  for and against are both cited. What does hold a new account back: bot-like
+  behaviour, reposts, duplicate files, an under-16 birth date on TikTok.
+- **The accounts lesson** covers each app's settings (TikTok: one email or
+  phone per account; YouTube: phone verification, two channels per number a
+  year; Instagram: professional account and Account Status), how many
+  accounts, when to add one, and not buying aged ones.
+- **2026's rules on reposted clips**, which the school did not have and which
+  matter most to clippers: Instagram (30 April) stopped recommending accounts
+  that mostly post other people's content, and borders, watermarks, subtitles
+  and credits do not count as changes; YouTube (1 October) cut the reach of
+  Shorts re-uploaded with nothing added, templates included. "Grow without
+  getting banned" quoted Instagram's 2022 version and was corrected. The
+  lesson says plainly that captions and a crop do not make a clip original,
+  ours included: do not write copy that claims otherwise.
+- **Unknown, and said so:** how either app treats a clip posted on the
+  clipper's own account with the streamer's permission; when TikTok's US
+  algorithm will be retrained.
+- The per-app ranking block moved out of "Post it right" (one place, so it
+  cannot drift). `Lesson.updated` feeds `dateModified`.
+- The apps' help pages are not reachable from the dev box: they were read
+  through search results on 2026-12-30. Re-check them when editing.
+
+Tests: `tests/test_school_accounts.py`. Seen at desktop and phone width.
+
 ## The Scheduler's own switch, and deleting an edit from the Clip Library (2026-12-28)
 
 Owner, with a screenshot of the Clip Library's Edited shelf, every card

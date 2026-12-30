@@ -35,7 +35,8 @@ from src.dashboard import learn_html as LH
 client = TestClient(api.app)
 
 # Where each part of the old money guide is taught now.
-TIP_LESSONS = ("how-clippers-get-paid", "pick-a-campaign", "edit-for-the-phone", "post-it-right")
+TIP_LESSONS = ("how-clippers-get-paid", "pick-a-campaign", "edit-for-the-phone",
+               "how-the-algorithms-work", "post-it-right")
 
 
 @pytest.fixture

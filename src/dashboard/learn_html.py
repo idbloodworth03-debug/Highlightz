@@ -5,7 +5,7 @@ every word, this file only lays it out, and the CSS, the head, the blocks and
 the close are the blog's own (blog_html), so the course reads as part of the
 same site. What is particular to the course:
 
-  * Lessons, in order, each "Lesson N of 8", with the previous and the next
+  * Lessons, in order, each "Lesson N of 15", with the previous and the next
     one at the end, so the course reads front to back.
   * Every lesson ends with "Remember" (the lesson in three lines) and "Do it
     in Highlightz" (the one step that puts it to work, signing in on the way
@@ -209,7 +209,7 @@ def _course_ref() -> dict:
 def _lesson_schema(x: "L.Lesson") -> dict:
     return {"@type": ["Article", "LearningResource"], "headline": x.title, "name": x.title,
             "description": x.description, "url": _SITE + "/learn/" + x.slug,
-            "datePublished": L.PUBLISHED, "dateModified": L.PUBLISHED,
+            "datePublished": L.PUBLISHED, "dateModified": x.updated or L.PUBLISHED,
             "author": _org(), "publisher": _org(), "inLanguage": "en",
             "isAccessibleForFree": True, "educationalLevel": "Beginner",
             "learningResourceType": "Lesson", "position": _number(x),
