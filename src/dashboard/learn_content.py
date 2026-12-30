@@ -68,11 +68,11 @@ COURSE_TITLE = "Clipping School: a free course on making money clipping streams"
 COURSE_SEO_TITLE = "Clipping School: Free Course on Making Money Clipping"
 COURSE_LEAD = ("A free course on getting paid to clip streams: where the money is, "
                "how to pick campaigns and streamers, and how to make clips people "
-               "watch. Fifteen short lessons, every figure dated and linked to its source.")
+               "watch. Sixteen short lessons, every figure dated and linked to its source.")
 COURSE_DESC = ("A free course on making money clipping Twitch and Kick streams: how "
                "clippers get paid, setting up and warming up accounts, campaigns and "
                "streamers, editing, how the algorithms work, posting, reading your "
-               "numbers, getting paid, copyright, running a clip channel, and the apps' "
+               "numbers, view jail, getting paid, copyright, running a clip channel, and the apps' "
                "own pay rules.")
 # The brand line (owner, 2026-12-18): the course and the tool, together.
 BRAND_LINE = ("Everyone else sells you a course or a tool. Highlightz is both, "
@@ -379,8 +379,9 @@ LESSONS = (
                   "account posts. What posting more did was raise the best posts, not "
                   "the typical one."),
             ("p", "Clippers call it 200-view jail. TikTok has never described a fixed limit "
-                  "like that. A clip that stops early usually lost its first viewers, so work "
-                  "on the opening second before you blame the account."),
+                  "like that. If it keeps happening, "
+                  "[View jail: stuck at 300 or 1,000 views](/learn/view-jail) has what stops a "
+                  "clip on each app and how to get the next one further."),
             ("h", "Do not start over"),
             ("list", (
                 "A weak clip does not poison the account. YouTube says it uses fresh data for "
@@ -690,9 +691,11 @@ LESSONS = (
             ("h", "4. Make it yours"),
             ("p", "Every app pushes down barely-changed uploads of someone else's video. "
                   "TikTok's rewards are for videos that add new ideas, and YouTube asks "
-                  "reused content to add significant commentary or value. Your hook, "
-                  "your captions, your title and your take are what make a clip yours. "
-                  "Your voice or your face reacting adds the most."),
+                  "reused content to add significant commentary or value. Your take is "
+                  "what makes a clip yours: your voice or your face reacting, a line of text "
+                  "that adds something the stream did not say, or several moments cut into "
+                  "one story. The hook, the crop and the captions keep people watching, but "
+                  "Instagram and YouTube do not count them as making it original."),
             ("h", "Before you export"),
             ("list", (
                 "1080 × 1920, vertical.",
@@ -1025,6 +1028,8 @@ LESSONS = (
                 "and ask something easy to answer.",
                 "Good numbers, few views: the timing or the account's lane. Post the next "
                 "one sooner after the stream, on the account it fits.",
+                "Every clip stops at the same few hundred or thousand views: "
+                "[view jail](/learn/view-jail) is a lesson of its own.",
             )),
             ("h", "Change one thing at a time"),
             ("p", "If you change the hook, the length and the caption at once, you will never "
@@ -1053,6 +1058,170 @@ LESSONS = (
     ),
 
     # ── 11 ─────────────────────────────────────────────────────────────────
+    # Owner, 2026-12-30: "mention things about different platforms like tiktoks
+    # 300 view jail or youtubes 1000 view jail and how to break out of both of
+    # them. do good research on these". Two large 2026 counts looked for the
+    # wall and did not find one; what they did find (how often accounts get
+    # stuck, how long getting out takes, what reposting does) is the lesson.
+    Lesson(
+        slug="view-jail",
+        updated=ACCOUNTS_UPDATED,
+        title="View jail: stuck at 300 or 1,000 views",
+        description=("Why TikToks stop at 200 to 300 views and YouTube Shorts at about 1,000, "
+                     "whether view jail is real, and how to break out on each app."),
+        seo_title="TikTok 300 and YouTube 1,000 View Jail",
+        lead=("Your clips stop at the same number every time, and it feels like a limit on "
+              "your account. Getting stuck is real. The locked door is not. Here is what "
+              "stops a clip on each app, and what gets the next one further."),
+        blocks=(
+            ("h", "Is view jail real?"),
+            ("p", "Neither TikTok nor YouTube has ever described a fixed limit at 200, 300 or "
+                  "1,000 views. What YouTube and Instagram do describe is a first audience: "
+                  "some people are shown the clip, and how they react decides whether more "
+                  "are. The people who study TikTok see the same thing there."),
+            ("p", "Somebody did go looking for the wall. A November 2026 study counted 512,411 "
+                  "TikToks from 6,955 ordinary accounts. If small accounts were being stopped "
+                  "at 200, videos would pile up just under it. They did not: views thin out "
+                  "gradually."),
+            ("p", "Being stuck is common, though. Of the accounts with at least 20 videos, 62% "
+                  "had at some point posted ten in a row that each got under 500 views. If "
+                  "that is you, you are in the majority."),
+            ("h", "TikTok: stuck at 200 to 300 views"),
+            ("p", "In that study the typical ordinary account got about 330 views a video. So "
+                  "300 is not a wall, it is the middle. To get past it, the first few hundred "
+                  "people have to do more than the usual few hundred do."),
+            ("p", "Check in this order:"),
+            ("list", (
+                "Is it allowed in the feed? Open the video's analytics. TikTok shows there "
+                "when a video cannot be recommended, and you can appeal.",
+                "Did the feed show it at all? Traffic source in the same place says how many "
+                "views came from For You, and how many from search or your profile.",
+                "Where did people leave? The retention chart shows the second they went. A "
+                "cliff in the first two seconds is the opening. A slope in the middle is the "
+                "length.",
+            )),
+            ("h", "How to break out on TikTok"),
+            ("list", (
+                "Start on the moment. In a study of 10,799 advice videos on TikTok, the ones "
+                "that opened with a greeting got 24% fewer views than the same creator's "
+                "others, and the ones that set the scene first got 9% fewer. So no hello, no "
+                "logo, no wait for it.",
+                "Cut it until people finish. TikTok says watching to the end is a strong "
+                "signal. If the moment is nine seconds, post twelve, not forty.",
+                "Stay in one lane, and say in the caption what the clip is: the streamer, the "
+                "game, what happened. That is how the app knows who to try it on.",
+                "Use your own cut from the stream. Clips copied from somewhere else, or "
+                "carrying another app's watermark, can be kept out of For You.",
+                "Keep going. After ten in a row under 500 views, 15% of accounts got a "
+                "1,000-view video within their next ten, and 39% within their next thirty. "
+                "The researchers looked for a trick that did better and found none.",
+            )),
+            ("h", "YouTube Shorts: stuck at about 1,000 views"),
+            ("p", "Todd Sherman, YouTube's product lead for Shorts, explained the pattern in "
+                  "2023: the system finds what he called a seed audience, and depending on how "
+                  "they react the Short gets a lot more traffic or tapers off. YouTube has "
+                  "never said how big that first audience is. The 1,000 is clippers noticing "
+                  "where it often runs out."),
+            ("p", "It is also a better result than it feels. In a 2026 count of 27,710 Shorts "
+                  "from channels under 10,000 subscribers, the typical one got 463 views and "
+                  "only about a third reached 1,000."),
+            ("h", "How to break out on YouTube"),
+            ("list", (
+                "Read two numbers in YouTube Studio, on the Short's analytics. Shown in feed "
+                "is how often it was put in front of someone. Stayed to watch, which used to "
+                "be called viewed versus swiped away, is how many did not swipe.",
+                "Shown a lot, swiped a lot: fix the first second. In a 2023 study of Shorts "
+                "with 3.3 billion views between them, the best were watched by 70 to 90% of "
+                "the people shown them, and those under 60% rarely did well. YouTube has no "
+                "official target, so compare with your own clips too.",
+                "People stay, then leave halfway: cut the middle.",
+                "Go shorter. In the 2026 count, half of the Shorts of 15 seconds or less "
+                "reached 1,000 views, against a fifth of those between one and three minutes. "
+                "That is a pattern, not proof, but it is cheap to test.",
+                "Do not wait for subscribers. Channels with 1,000 to 1,300 of them still had "
+                "half their Shorts finish under 500 views.",
+                "Add something of your own. Since October 2026 re-uploaded clips with nothing "
+                "added get less reach: "
+                "[How the algorithms pick clips](/learn/how-the-algorithms-work) says what "
+                "counts.",
+            )),
+            ("p", "And rule out YouTube itself. In December 2026 a fault made new Shorts show no "
+                  "views, or drop suddenly, for many channels; YouTube marked it fixed on the "
+                  "21st. If everything falls on the same day, look at YouTube's help community "
+                  "before you change anything."),
+            ("h", "Instagram: stuck at about 200 views"),
+            ("list", (
+                "Look at Account Status first. If your account cannot be recommended, only "
+                "your followers see your reels, and no edit fixes that until it is cleared.",
+                "Then use trial reels: Instagram shows the reel only to people who do not "
+                "follow you, so you can test two openings without filling your page. "
+                "Creator and business accounts need 200 followers for it.",
+                "Make it worth sending. Shares by message are the signal Instagram's head "
+                "names most for reaching new people.",
+            )),
+            ("h", "What does not get you out"),
+            ("req", (
+                ("Posting the same video again",
+                 "In a study of 1,102 pairs, the second posting got 15% fewer views than the "
+                 "first. When the first had flopped the repeat usually beat it, but still did "
+                 "56% worse than the creator's normal video. Make a new cut with a new opening."),
+                ("Starting a new account",
+                 "You lose what you built and keep the same clips. Accounts that had reached "
+                 "1,000 views before were twice as likely to get back there as ones that never "
+                 "had: 61% against 30%."),
+                ("Buying views or swapping likes",
+                 "TikTok lists follow-for-follow and like-for-like as fake engagement, which "
+                 "takes a video out of For You. Campaigns pay nothing for it either."),
+                ("View jail checkers",
+                 "No tool outside the app can see why a video stopped. The app's own analytics "
+                 "can, and they are free."),
+            )),
+            ("h", "A 20-clip plan"),
+            ("p", "This is our advice, not a rule from any app. Accounts that got out took a "
+                  "median of 20 more videos, so plan for twenty and learn from each five:"),
+            ("req", (
+                ("Clips 1 to 5", "Same lane, same length. Change only the first second: open on "
+                                 "the reaction, the result, or a line of text."),
+                ("Clips 6 to 10", "Keep the opening that held people best. Cut every clip by a "
+                                  "third."),
+                ("Clips 11 to 15", "Keep both. Change the kind of moment: a play, an argument, a "
+                                   "joke, a fail."),
+                ("Clips 16 to 20", "Make more of whatever did best."),
+            )),
+            ("p", "Compare groups of five, never single clips. One clip is luck. "
+                  "[Read your numbers](/learn/read-your-numbers) has what each number means."),
+            ("note", "Checked on " + ACCOUNTS_CHECKED_ON + ". The studies are the largest we could "
+                     "find, but they are by companies that sell creator tools, not by the apps, "
+                     "and they show what goes together, not what causes what."),
+        ),
+        remember=(
+            "There is no locked door at 300 or 1,000. There is a first audience to win.",
+            "Fix the first second, then the length, then the kind of moment.",
+            "Make a new cut. Do not repost the old one, and do not start over.",
+        ),
+        do=("Get more moments to test: scan a stream you missed and pick five.",
+            "Open the VOD Scanner", "/login?next=vod"),
+        sources=(
+            Source("Yap & Done — Is the TikTok 200-view jail real? 6,955 accounts", "https://www.yapanddone.com/studies/200-view-jail/"),
+            Source("Yap & Done — Does reposting a TikTok help? 1,102 pairs", "https://www.yapanddone.com/studies/does-reposting-on-tiktok-help/"),
+            Source("Yap & Done — What to say at the start of a TikTok, 10,799 videos", "https://www.yapanddone.com/studies/what-to-say-at-the-start-of-a-tiktok/"),
+            Source("TikTok Creator Academy — When a video is not recommended", "https://www.tiktok.com/creator-academy/article/video-not-recommended"),
+            Source("TikTok — For You feed eligibility standards", "https://www.tiktok.com/community-guidelines/en/fyf-standards"),
+            Source("TikTok Newsroom — How TikTok recommends videos #ForYou", "https://newsroom.tiktok.com/en-us/how-tiktok-recommends-videos-for-you"),
+            Source("TikTok Community Guidelines — Integrity and authenticity", "https://www.tiktok.com/community-guidelines/en/integrity-authenticity"),
+            Source("Yahoo — YouTube demystifies the Shorts algorithm (2023)", "https://sports.yahoo.com/youtube-demystifies-shorts-algorithm-views-161321949.html"),
+            Source("Creator Handbook — YouTube explains how the Shorts algorithm works", "https://www.creatorhandbook.net/youtube-explains-how-the-youtube-shorts-algorithm-works/"),
+            Source("YouMind — Why Shorts get stuck at 0 to 500 views, 27,710 Shorts", "https://youmind.com/blog/why-youtube-shorts-get-stuck-at-0-to-500-views-study"),
+            Source("Paddy Galloway — What 3.3 billion Shorts views show (2023)", "https://threadreaderapp.com/thread/1646898356419981315.html"),
+            Source("YouTube Help — Shorts analytics", "https://support.google.com/youtube/answer/12942217"),
+            Source("YouTube Community — Shorts showing 0 views, fixed December 2026", "https://support.google.com/youtube/thread/482113939?hl=en"),
+            Source("Instagram Help — About trial reels", "https://help.instagram.com/1013292530224018"),
+            Source("Instagram for Creators — Recommendations: what creators need to know", "https://creators.instagram.com/blog/instagram-recommendations-eligibility-tips-creators"),
+            Source("ZoomSphere — Instagram's ranking signals, from Adam Mosseri", "https://www.zoomsphere.com/blog/instagram-algorithm-2026-what-actually-gets-reach"),
+        ),
+    ),
+
+    # ── 12 ─────────────────────────────────────────────────────────────────
     Lesson(
         slug="submit-and-get-paid",
         title="Submit, track and get paid",
@@ -1116,7 +1285,7 @@ LESSONS = (
         ),
     ),
 
-    # ── 12 ─────────────────────────────────────────────────────────────────
+    # ── 13 ─────────────────────────────────────────────────────────────────
     Lesson(
         slug="grow-without-getting-banned",
         updated=ACCOUNTS_UPDATED,
@@ -1195,7 +1364,7 @@ LESSONS = (
     ),
 
 
-    # ── 13 ─────────────────────────────────────────────────────────────────
+    # ── 14 ─────────────────────────────────────────────────────────────────
     Lesson(
         slug="copyright-claims-and-strikes",
         title="Copyright: claims, strikes and fair use",
@@ -1268,7 +1437,7 @@ LESSONS = (
         ),
     ),
 
-    # ── 14 ─────────────────────────────────────────────────────────────────
+    # ── 15 ─────────────────────────────────────────────────────────────────
     Lesson(
         slug="run-a-clip-channel",
         title="Run a streamer's clip channel",
@@ -1332,7 +1501,7 @@ LESSONS = (
         ),
     ),
 
-    # ── 15 ─────────────────────────────────────────────────────────────────
+    # ── 16 ─────────────────────────────────────────────────────────────────
     # The blog's TikTok Creator Rewards and YouTube guides (owner, 2026-12-21:
     # "put all clipping advice in the school"), facts and sources unchanged.
     Lesson(
@@ -1481,6 +1650,8 @@ GLOSSARY = (
     ("Original content", "What the apps want to recommend: something you made, or changed enough "
                          "to be yours. A border and captions are not enough.",
      "how-the-algorithms-work"),
+    ("View jail", "Clippers' name for clips that keep stopping at the same number of views. "
+                  "The apps describe no such limit.", "view-jail"),
     ("VOD", "A stream's recording, kept after it ends, that can still be clipped.",
      "catch-the-moment"),
     ("Content ID claim", "An automatic match on copyrighted material. It affects one video, "
@@ -1513,7 +1684,9 @@ KEYWORDS = {
     "set-up-your-accounts": ("clip account, clipping account setup, how to set up a clipping account, "
                              "how many TikTok accounts, TikTok creator account, link accounts campaign"),
     "warm-up-a-new-account": ("warm up TikTok account, do you need to warm up a TikTok account, new account "
-                              "warm up, 200 view jail, new TikTok account low views"),
+                              "warm up, new TikTok account low views"),
+    "view-jail": ("TikTok 300 view jail, TikTok 200 view jail, YouTube Shorts 1000 view jail, "
+                  "stuck at 300 views, Shorts stuck at 1000 views, how to get out of view jail"),
     "how-the-algorithms-work": ("TikTok algorithm, YouTube Shorts algorithm, Instagram Reels algorithm, "
                                 "original content rules 2026, reposted clips reach"),
     "read-your-numbers": "TikTok analytics, YouTube Shorts analytics, swiped away, average watch time, retention",

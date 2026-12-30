@@ -71,6 +71,32 @@ def test_the_algorithms_lesson_has_this_years_rules():
     assert "They are just not what makes a clip original" in t
 
 
+def test_view_jail_covers_each_app_and_how_to_get_out():
+    """Owner, 2026-12-30: "mention things about different platforms like tiktoks
+    300 view jail or youtubes 1000 view jail and how to break out of both"."""
+    t = _text("view-jail")
+    for ph in ("Is view jail real?", "TikTok: stuck at 200 to 300 views", "How to break out on TikTok",
+               "YouTube Shorts: stuck at about 1,000 views", "How to break out on YouTube",
+               "Instagram: stuck at about 200 views", "What does not get you out", "A 20-clip plan"):
+        assert ph in t, ph
+    # The figures, as the studies give them.
+    for ph in ("512,411", "6,955", "about 330 views", "62%", "15% of accounts", "39% within",
+               "27,710", "463 views", "70 to 90%", "1,102 pairs", "61% against 30%"):
+        assert ph in t, ph
+    # Whose studies they are, and what they cannot show.
+    assert "companies that sell creator tools, not by the apps" in t
+    assert "not what causes what" in t
+    assert "YouTube has never said how big that first audience is" in t
+    for slug in ("warm-up-a-new-account", "read-your-numbers"):
+        assert 'href="/learn/view-jail"' in LH.render_lesson(slug), slug
+
+
+def test_captions_are_never_taught_as_what_makes_a_clip_yours():
+    t = _text("edit-for-the-phone")
+    assert "your captions, your title and your take are what make a clip yours" not in t
+    assert "do not count them as making it original" in t
+
+
 def test_no_lesson_still_teaches_the_2022_version():
     for x in L.lessons():
         t = _text(x.slug)
@@ -90,7 +116,7 @@ def test_what_the_apps_say_is_sourced_to_the_apps():
 
 
 def test_the_new_lessons_are_dated_when_they_were_written():
-    for slug in ("set-up-your-accounts", "warm-up-a-new-account", "how-the-algorithms-work"):
+    for slug in ("set-up-your-accounts", "warm-up-a-new-account", "how-the-algorithms-work", "view-jail"):
         page = LH.render_lesson(slug)
         d = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', page, re.S).group(1))
         assert d["dateModified"] == "2026-12-30", slug
@@ -100,5 +126,5 @@ def test_the_new_lessons_are_dated_when_they_were_written():
 
 
 def test_the_count_on_the_course_page_is_the_count():
-    words = {15: "Fifteen"}
+    words = {16: "Sixteen"}
     assert words[len(L.lessons())] + " short lessons" in L.COURSE_LEAD

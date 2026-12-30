@@ -14420,6 +14420,34 @@ Fifteen lessons now (`learn_content.py`). Order: 2 set up your clip accounts
 
 Tests: `tests/test_school_accounts.py`. Seen at desktop and phone width.
 
+## The school: view jail (2026-12-30)
+
+Owner: "mention things about different platforms like tiktoks 300 view jail or
+youtubes 1000 view jail and how to break out of both of them. do good research
+on these again as well".
+
+- **New lesson 11, `view-jail`** ("View jail: stuck at 300 or 1,000 views"),
+  after "Read your numbers". Sixteen lessons now. Linked from the warm-up and
+  numbers lessons and the glossary.
+- **What the research found:** getting stuck is real, a fixed limit is not.
+  No app describes one. A 2026 count of 512,411 TikToks (6,955 accounts) saw
+  no pile-up at 200; the typical account gets about 330 views. YouTube's Shorts
+  lead described a "seed audience" in 2023 and never gave its size. On 27,710
+  Shorts from small channels the typical one got 463 views and a third
+  reached 1,000.
+- **How to break out**, per app: check the clip is allowed in the feed, find
+  where people leave, then fix the first second, the length and the kind of
+  moment, over twenty clips compared in fives (marked as our advice).
+  Reposting the same file and starting a new account are covered with figures
+  against both.
+- The studies come from companies that sell creator tools and are
+  correlations. The lesson says both; keep that note if the figures change.
+- **Corrected in "Edit for the phone":** it said the hook, captions and title
+  make a clip yours. Under 2026's rules they do not count as original, so it
+  now says your own take does.
+
+Tests: in `tests/test_school_accounts.py`. Seen at desktop and phone width.
+
 ## The Scheduler's own switch, and deleting an edit from the Clip Library (2026-12-28)
 
 Owner, with a screenshot of the Clip Library's Edited shelf, every card

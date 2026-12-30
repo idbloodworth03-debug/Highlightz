@@ -24,7 +24,7 @@ def test_the_course_runs_in_this_order():
     assert [x.slug for x in L.lessons()] == [
         "how-clippers-get-paid", "set-up-your-accounts", "warm-up-a-new-account", "pick-a-campaign",
         "choose-your-streamers", "catch-the-moment", "edit-for-the-phone",
-        "how-the-algorithms-work", "post-it-right", "read-your-numbers",
+        "how-the-algorithms-work", "post-it-right", "read-your-numbers", "view-jail",
         "submit-and-get-paid", "grow-without-getting-banned", "copyright-claims-and-strikes",
         "run-a-clip-channel", "paid-by-the-apps"]
 
