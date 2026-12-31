@@ -24,22 +24,27 @@ DASHBOARD_HTML = """<!DOCTYPE html>
 @font-face{font-family:'Plex';font-style:normal;font-weight:400;font-display:swap;src:url(/static/fonts/plexmono-400.woff2) format('woff2')}
 @font-face{font-family:'Plex';font-style:normal;font-weight:600;font-display:swap;src:url(/static/fonts/plexmono-600.woff2) format('woff2')}
 :root {
-  /* FLAT, AND THE SITE'S OWN COLOURS (owner, 2026-12-31: "a huge ui facelife
-     ... super polished and clean", with the landing page left as it is). The
-     inside now follows the landing page it comes after: its near-black ground,
-     its hairline, its amber for the ONE thing to press on a screen, its Sora
-     for titles and Plex Mono for small print. Three quiet steps of the same
-     ink make every surface; there is no glass, no glow and no gradient. The
-     purple is for what is selected or live, and follows the platform. */
-  --rd-bg: #0a0a0c; --rd-bg-2: #141217;
-  --panel: rgba(242,234,247,.032); --panel-2: rgba(242,234,247,.06); --panel-hi: rgba(242,234,247,.1);
+  /* COLOURFUL AND CLEAN (owner, 2026-12-31: "I like the look but I still want
+     the colors like I had on the other screen I need it colorful and I dont
+     want it too different so people dont understand it anymore"). The layout,
+     spacing and type are the facelift's; the colour is the one people know:
+     the pink-to-purple button, green Approve, red Reject, tinted panels on a
+     purple ground. Everything purple goes through these names, so Kick turns
+     it green and YouTube red. */
+  --rd-bg: #0e0b11; --rd-bg-2: #19141f;
+  --panel: rgba(236,214,250,.045); --panel-2: rgba(236,214,250,.075); --panel-hi: rgba(236,214,250,.13);
+  /* What a panel is made of: lit from its top left corner in the accent. */
+  --lit: linear-gradient(160deg,color-mix(in srgb,var(--acc-2) 24%,transparent),color-mix(in srgb,var(--acc-2) 7%,transparent) 42%,color-mix(in srgb,var(--acc-2) 11%,transparent));
   --well: rgba(0,0,0,.28);
-  --hair: rgba(242,234,247,.085); --hair-2: rgba(242,234,247,.17); --line: var(--hair);
+  --hair: rgba(236,214,250,.11); --hair-2: rgba(236,214,250,.22); --line: var(--hair);
   --fg: #f2eaf7; --fg-1: #f2eaf7; --fg-2: #b9aec4; --fg-3: #9c90a6;
-  --acc: #c489e4; --acc-2: #b86adc; --acc-soft: rgba(196,137,228,.13); --acc-line: rgba(196,137,228,.45);
-  --cta: #f7a745; --cta-hi: #ffb964; --cta-ink: #0a0a0c;
-  /* Kept by name: a progress fill, and the soft ground of a selected thing. */
-  --grad: var(--acc); --grad-soft: var(--acc-soft);
+  --acc: #c489e4; --acc-2: #b86adc; --acc-3: #f943ff; --acc-soft: rgba(196,137,228,.13); --acc-line: rgba(196,137,228,.45);
+  /* The button, its ink, and the soft ground of a selected thing. */
+  --grad: linear-gradient(135deg,#f943ff 0%,#b86adc 52%,#7c6bff 100%); --grad-ink: #fff;
+  --grad-soft: linear-gradient(135deg,rgba(249,67,255,.18),rgba(124,107,255,.18));
+  --glow: 0 6px 18px -6px rgba(184,106,220,.6);
+  /* Warm: a hot score, a very viral clip, Force clip. */
+  --warm: #f7a745;
   --live: #2ee08a; --live-soft: rgba(46,224,138,.14);
   --pending: #ffc25c; --pending-soft: rgba(255,194,92,.14);
   /* The highlight identity — the crowd-suggested cards. Purple by the
@@ -48,10 +53,10 @@ DASHBOARD_HTML = """<!DOCTYPE html>
      must be visibly unlike the viral badge (orange-to-pink) and the crowd
      -clipped badge (green-to-teal) sitting next to it. */
   --sug: #c489e4; --sug-deep: #b86adc;
-  --danger: #ff5a78; --danger-soft: rgba(255,90,120,.12); --bad: var(--danger); --ok: var(--live);
+  --danger: #ff5a78; --danger-soft: rgba(255,90,120,.14); --bad: var(--danger); --ok: var(--live);
   /* FOUR CORNERS: a tag, a control, a card, something that floats. There were
      over thirty different ones. */
-  --r-sm:4px; --r-md:6px; --r-lg:8px; --r-xl:12px; --r-pill:999px;
+  --r-sm:6px; --r-md:10px; --r-lg:14px; --r-xl:18px; --r-pill:999px;
   --font:'Inter',system-ui,-apple-system,sans-serif;
   --head:'Sora','Sora Fallback',system-ui,sans-serif;
   --mono:'Plex',ui-monospace,SFMono-Regular,Menlo,monospace;
@@ -296,9 +301,15 @@ button{font-family:inherit;cursor:pointer}
    height now — otherwise it collapses to its content. */
 .rd-header{height:56px}
 .rd-screen{min-height:0;overflow:hidden;display:flex;flex-direction:column}
-.glass{background:var(--panel);border:1px solid var(--hair)}
+/* The purple room, lit from two corners and still. One painted ground behind
+   everything, so no panel needs a blur to look like it is in it. */
+.rd-app,.fr{background:
+  radial-gradient(1050px 560px at 15% -10%,color-mix(in srgb,var(--acc-2) 26%,transparent),transparent 62%),
+  radial-gradient(860px 500px at 96% 0%,color-mix(in srgb,var(--acc-3) 15%,transparent),transparent 58%),
+  var(--rd-bg)}
+.glass{background:var(--lit);border:1px solid var(--hair)}
 .rd-header{display:flex;align-items:center;gap:12px;padding:0 24px;border-bottom:1px solid var(--hair);
-  background:var(--rd-bg);z-index:5}
+  background:rgba(14,11,17,.5);z-index:5}
 .rd-search{flex:1;max-width:420px;position:relative}
 .rd-search input{width:100%;background:var(--panel);border:1px solid var(--hair);border-radius:var(--r-pill);
   color:var(--fg);font-size:12px;padding:8px 12px 8px 32px;outline:none;transition:var(--dur-fast)}
@@ -309,21 +320,19 @@ button{font-family:inherit;cursor:pointer}
 .rd-iconbtn{width:32px;height:32px;border-radius:var(--r-md);display:grid;place-items:center;
   background:transparent;border:1px solid transparent;color:var(--fg-2);transition:background var(--dur-fast),color var(--dur-fast)}
 .rd-iconbtn:hover{color:var(--fg);background:var(--panel-2)}
-.rd-user-chip{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:8px;min-height:40px;padding:4px 8px;border-radius:var(--r-md);transition:background var(--dur-fast)}
+.rd-user-chip{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:8px;min-height:36px;padding:4px 12px 4px 4px;border-radius:99px;border:1px solid var(--hair);background:var(--panel);transition:background var(--dur-fast)}
 .rd-user-chip:hover{background:var(--panel-2)}
 .rd-user-chip img{width:28px;height:28px;border-radius:50%;object-fit:cover;flex-shrink:0}
-.rd-user-chip .uc-init{width:28px;height:28px;border-radius:50%;background:var(--panel-hi);display:grid;flex-shrink:0;
-  place-items:center;font-weight:600;font-size:12px;color:var(--fg)}
-.rd-user-chip .uc-name{min-width:0;display:flex;flex-direction:column;font-size:13px;font-weight:600;line-height:1.3;color:var(--fg)}
-.rd-user-chip .uc-name b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.rd-user-chip .uc-name small{font-size:12px;font-weight:400;color:var(--fg-3)}
+.rd-user-chip .uc-init{width:28px;height:28px;border-radius:50%;background:var(--grad);display:grid;flex-shrink:0;
+  place-items:center;font-weight:700;font-size:12px;color:var(--grad-ink)}
+.rd-user-chip .uc-name{font-size:13px;font-weight:600;color:var(--fg);max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rd-body{display:grid;grid-template-columns:322px 1fr;gap:16px;padding:24px;overflow:hidden;min-height:0}
 .rd-col{min-height:0;display:flex;flex-direction:column;gap:16px}
 /* Clip Review has no side rail any more — adding streams moved to Live
    Streams — so the grid takes the full width instead of leaving a gap. */
 .rd-body-full{grid-template-columns:1fr}
 .rd-streampick{cursor:pointer;border-radius:var(--r-md);transition:background var(--dur-fast)}
-.rd-streampick.on{background:var(--panel-2)}
+.rd-streampick.on{background:var(--grad-soft);box-shadow:inset 0 0 0 1px var(--acc-line)}
 .rd-rail{border-radius:var(--r-lg);padding:16px;display:flex;flex-direction:column;gap:12px;overflow:hidden}
 .rd-rail-head{display:flex;align-items:center;justify-content:space-between}
 .rd-eyebrow{font-size:14px;font-weight:600;color:var(--fg)}
@@ -396,23 +405,23 @@ button{font-family:inherit;cursor:pointer}
    a disabled .rd-btn kept its full colour and its pointer, so it read as a
    live button that did nothing when pressed (owner, 2026-11-19: "the post
    button is literally doing nothing when I press it"). */
-.rd-btn:disabled{opacity:.5;cursor:default}
+.rd-btn:disabled{opacity:.5;cursor:default;box-shadow:none}
 a.rd-btn{text-decoration:none}
 /* A button that is only an icon is a square. */
 .rd-btn.ico{padding:0;width:32px;min-width:32px;flex:0 0 auto}
 .rd-btn svg{flex-shrink:0}
-.kick-theme{--acc:#53fc18;--acc-2:#39b515;--acc-soft:rgba(83,252,24,.12);--acc-line:rgba(83,252,24,.42)}
+.kick-theme{--acc:#53fc18;--acc-2:#39b515;--acc-3:#39b515;--acc-soft:rgba(83,252,24,.12);--acc-line:rgba(83,252,24,.42);--grad:linear-gradient(135deg,#53fc18 0%,#39b515 100%);--grad-ink:#06210a;--grad-soft:linear-gradient(135deg,rgba(83,252,24,.16),rgba(57,181,21,.12));--glow:0 6px 18px -6px rgba(83,252,24,.5)}
 /* The YouTube side (2026-12-23), offered only while the admin's switch says
    so. Same five rules as Kick's, in YouTube's red. */
-.yt-theme{--acc:#ff5a52;--acc-2:#e0352b;--acc-soft:rgba(255,90,82,.13);--acc-line:rgba(255,90,82,.45)}
-.rd-btn.grad{background:var(--cta);border-color:transparent;color:var(--cta-ink)}
-.rd-btn.grad:hover{background:var(--cta-hi)}
-.rd-btn.live{background:var(--live-soft);color:var(--live);border-color:transparent}
-.rd-btn.live:hover{background:var(--live);color:#052012}
-.rd-btn.danger{background:transparent;color:var(--fg-2);border-color:var(--hair)}
-.rd-btn.danger:hover{background:var(--danger-soft);color:var(--danger);border-color:transparent}
-.rd-btn.ghost-force{background:var(--panel-2);color:var(--fg)}
-.rd-btn.ghost-force svg{color:var(--cta)}
+.yt-theme{--acc:#ff5a52;--acc-2:#e0352b;--acc-3:#e0352b;--acc-soft:rgba(255,90,82,.13);--acc-line:rgba(255,90,82,.45);--grad:linear-gradient(135deg,#ff5a52 0%,#e0352b 100%);--grad-soft:linear-gradient(135deg,rgba(255,90,82,.16),rgba(224,53,43,.12));--glow:0 6px 18px -6px rgba(255,90,82,.5)}
+.rd-btn.grad{background:var(--grad);background-origin:border-box;border-color:transparent;color:var(--grad-ink);box-shadow:var(--glow)}
+.rd-btn.grad:hover{background:var(--grad);background-origin:border-box;filter:brightness(1.1)}
+.rd-btn.live{background:var(--live);color:#052012;border-color:transparent}
+.rd-btn.live:hover{background:var(--live);filter:brightness(1.1)}
+.rd-btn.danger{background:var(--danger-soft);color:var(--danger);border-color:rgba(255,90,120,.3)}
+.rd-btn.danger:hover{background:rgba(255,90,120,.24);color:var(--danger);border-color:rgba(255,90,120,.45)}
+.rd-btn.ghost-force{background:rgba(247,167,69,.14);color:var(--warm);border-color:rgba(247,167,69,.32)}
+.rd-btn.ghost-force:hover{background:rgba(247,167,69,.24)}
 .rd-btn.sm{min-height:32px;padding:4px 12px;font-size:13px}
 /* The holiday sale (SaleStrip, SaleLine), only while it runs. */
 .hz-salestrip{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin:0 0 16px;padding:12px 16px;
@@ -427,28 +436,22 @@ a.rd-btn{text-decoration:none}
 .pn-line{margin-top:8px;font-size:12px;line-height:1.5;color:var(--fg-2)}
 .pn-line b{color:var(--fg)}
 .rd-streams{display:flex;flex-direction:column;gap:4px;overflow-y:auto;margin:0 -8px;min-height:0}
-.rd-stream{border-radius:var(--r-md);padding:12px 8px;transition:background var(--dur-fast)}
+.rd-stream{border-radius:var(--r-md);padding:12px 8px;border:1px solid transparent;transition:background var(--dur-fast)}
 .rd-stream:hover{background:var(--panel)}
 .rd-stream-top{display:flex;align-items:center;justify-content:space-between;gap:8px;position:relative}
 .rd-stream-top>div:first-child{min-width:0;flex:1;overflow:hidden}
 .rd-stream .nm{font-size:14px;font-weight:600;display:flex;align-items:center;gap:8px;overflow:hidden}
 .rd-stream .nm .plat{width:8px;height:8px;border-radius:50%;flex-shrink:0;background:var(--fg-3)}
 .rd-stream .mt{font-size:13px;color:var(--fg-3);margin:0 0 0 16px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.rd-stream .mt > span:nth-child(2){flex:1 1 0;min-width:48px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rd-chip{font-size:12px;font-weight:500;line-height:20px;padding:0 8px;border-radius:var(--r-sm);background:var(--panel-2);color:var(--fg-2);text-transform:capitalize}
-.rd-stream-val{font-family:var(--head);font-size:18px;font-weight:600;letter-spacing:-.03em}
-/* What you can do to a channel appears when you point at it, where its score
-   was; on a phone, where nothing points, both are there. */
-@media(hover:hover){
-  .rd-stream .rd-stream-actions{position:absolute;right:0;top:0;bottom:0;opacity:0;pointer-events:none}
-  .rd-stream:hover .rd-stream-actions,.rd-stream:focus-within .rd-stream-actions{opacity:1;pointer-events:auto}
-  .rd-stream:hover .rd-stream-val,.rd-stream:focus-within .rd-stream-val{opacity:0}
-}
+.rd-stream-val{font-family:var(--head);font-size:18px;font-weight:600;letter-spacing:-.03em;min-width:28px;text-align:right}
 .rd-stream-note{margin-top:8px;font-size:12px;color:var(--danger)}
 .rd-stream-actions{display:flex;gap:4px;align-items:center;flex-shrink:0}
 .rd-x{width:32px;height:32px;border-radius:var(--r-md);display:grid;place-items:center;background:transparent;border:none;color:var(--fg-3);transition:background var(--dur-fast),color var(--dur-fast)}
 .rd-x:hover{color:var(--danger);background:var(--danger-soft)}
 .rd-score{margin-top:8px}
-.rd-track{height:4px;border-radius:var(--r-pill);background:var(--panel-hi);position:relative}
+.rd-track{height:6px;border-radius:var(--r-pill);background:var(--panel-hi);position:relative}
 .rd-fill{height:100%;border-radius:var(--r-pill);transition:background .6s;position:relative}
 .rd-thr{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--fg-2);border-radius:1px;pointer-events:none}
 /* A sweep across the whole track, not a fill animation, because the percentage
@@ -603,7 +606,7 @@ a.rd-btn{text-decoration:none}
 .rd-apchip:hover{border-color:var(--hair-2);color:var(--fg)}
 .rd-apchip.on{border-color:transparent;background:var(--live-soft);color:var(--live)}
 .rd-apchip.on svg{color:var(--live)}
-.rd-apchip.off{color:var(--fg-2)}
+.rd-apchip.off{color:var(--fg);background:var(--grad-soft);border-color:var(--acc-line)}
 .rd-apstrip{margin:var(--s-3) 0 0;padding:var(--s-3) var(--s-4);border-radius:var(--r-md);
   border:1px solid rgba(255,255,255,.12);background:var(--grad-soft)}
 .rd-apstrip .sc-sub{flex:1;min-width:220px;color:var(--fg-2)}
@@ -691,7 +694,7 @@ a.rd-btn{text-decoration:none}
 .rd-filters{display:inline-flex;gap:4px;padding:4px;border-radius:var(--r-md);background:var(--panel);border:1px solid var(--hair)}
 .rd-filter{border:none;background:transparent;font:inherit;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;gap:8px;min-height:32px;padding:4px 12px;border-radius:var(--r-sm);font-size:13px;font-weight:600;color:var(--fg-2);transition:background var(--dur-fast),color var(--dur-fast)}
 .rd-filter:hover{color:var(--fg)}
-.rd-filter.active{color:var(--fg);background:var(--panel-hi)}
+.rd-filter.active{background:var(--grad-soft);color:var(--fg);box-shadow:inset 0 0 0 1px var(--acc-line)}
 /* .rd-filter-n (the count badge on a chip) was removed with Clip Review's
    status chips — Review is pending-only now, so All/Pending/Approved was one
    live chip and two that selected nothing. The chip styles above stay: the
@@ -721,8 +724,8 @@ a.rd-btn{text-decoration:none}
    310px grid minimum and clips the action row (the "Open on Twitch" button) once
    columns get wider. The grid still stretches every card in a row to the tallest,
    so rows stay level. */
-.rd-clip{position:relative;border-radius:var(--r-lg);overflow:hidden;background:var(--panel);border:1px solid var(--hair);transition:border-color var(--dur-fast),background var(--dur-fast);display:flex;flex-direction:column}
-.rd-clip:hover{border-color:var(--hair-2);background:var(--panel-2)}
+.rd-clip{position:relative;border-radius:var(--r-lg);overflow:hidden;background:var(--lit);border:1px solid var(--hair);transition:border-color var(--dur-fast);display:flex;flex-direction:column}
+.rd-clip:hover{border-color:var(--acc-line)}
 /* aspect-ratio, not the height:0 + padding-bottom:56.25% hack. Percentage padding
    resolves to ZERO while a grid row is being intrinsically sized, so the row came
    out shorter than the card it had to hold and the thumbnail pushed the buttons
@@ -733,30 +736,29 @@ a.rd-btn{text-decoration:none}
 .rd-thumb::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,transparent 40%,rgba(0,0,0,.55))}
 .rd-media::after{content:none}
 .rd-play{position:absolute;inset:0;display:grid;place-items:center;z-index:2}
-.rd-play .ring{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;padding-left:4px;
-  background:rgba(10,10,12,.72);color:#fff;opacity:0;transition:opacity var(--dur-fast)}
-.rd-clip:hover .rd-play .ring{opacity:1}
+.rd-play .ring{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;padding-left:4px;
+  background:rgba(20,12,30,.62);border:2px solid rgba(255,255,255,.85);color:#fff;transition:background var(--dur-fast),border-color var(--dur-fast)}
+.rd-clip:hover .rd-play .ring{background:var(--grad);border-color:transparent}
 /* Both badges overlay the clip player, so a backdrop-filter on them means the
    browser re-blurs that patch of video on every decoded frame. They also sit
    one-per-card in the review grid, each its own blur layer, which is what made
    scrolling a full queue heavy. An opaque background gives the same contrast
    over a bright thumbnail for none of the per-frame cost. */
-/* Nothing hovers on a phone, so the play mark is always there. */
-@media(hover:none){.rd-play .ring{opacity:1}}
-/* ONE CHIP ON THE PICTURE: what this clip is (its score, or "Highlight"). The
-   rest of what we know about it is a line of text underneath. There were up to
-   four, in four colours, over the part of the clip you are trying to see. */
-.rd-scorebadge{position:absolute;top:8px;left:8px;z-index:2;display:inline-flex;align-items:center;gap:4px;
-  font-size:12px;font-weight:600;line-height:16px;padding:4px 8px;border-radius:var(--r-sm);color:#fff;background:rgba(10,10,12,.86);font-variant-numeric:tabular-nums}
-.rd-scorebadge .pip{width:6px;height:6px;border-radius:50%}
-.rd-viralbadge{display:inline-flex;align-items:center;font-size:13px;color:var(--fg-2);font-variant-numeric:tabular-nums}
-.rd-viralbadge.hot{color:var(--cta)}
-.rd-viralbadge.warm{color:var(--fg)}
+/* TWO NUMBERS, ONE IN EACH CORNER, each with its name and its colour: how
+   viral it looks on the left, what the detector measured on the right. */
+.rd-scorebadge,.rd-viralbadge,.rd-clippedbadge{position:absolute;top:8px;z-index:2;display:inline-flex;align-items:center;gap:4px;
+  font-size:12px;font-weight:700;line-height:16px;padding:4px 8px;border-radius:99px;color:#fff;background:rgba(14,9,20,.86);font-variant-numeric:tabular-nums}
+.rd-scorebadge{right:8px}
+.rd-scorebadge .pip{width:8px;height:8px;border-radius:50%}
+.rd-viralbadge{left:8px}
+.rd-viralbadge.hot{background:linear-gradient(135deg,#f7a745,#f943ff)}
+.rd-viralbadge.warm{color:var(--pending)}
 /* HIGH INTEREST. Highlightz measured an unusual spike of audience activity at
    this timestamp — used by both the crowd suggester and the VOD scanner, which
    are the same finding arrived at two ways. Sits under the virality badge so
    both are readable. */
-.rd-clippedbadge{display:inline-flex;align-items:center;gap:4px;font-size:13px;color:var(--live)}
+.rd-viralbadge + .rd-clippedbadge{top:40px}
+.rd-clippedbadge{left:8px;color:#04130c;background:linear-gradient(135deg,#3ee08a,#2ee0c8)}
 /* ── Crowd suggestions ────────────────────────────────────────────────────
    A moment VIEWERS clipped, surfaced without consulting our score. It has to
    look unlike everything else in the grid, because it means something else:
@@ -796,10 +798,10 @@ a.rd-btn{text-decoration:none}
        static glow + badge pulse         60.0 fps   p95 16.8ms    0% dropped
    The card still reads as glowing and alive; it just stopped repainting
    a 310x323 region twenty times over on every frame to do it. */
-.rd-clip.suggested{border-color:var(--acc-line)}
-.rd-clip.suggested:hover{border-color:var(--acc)}
-.rd-sugbadge{position:absolute;top:8px;left:8px;z-index:2;display:inline-flex;align-items:center;gap:4px;
-  font-size:12px;font-weight:600;line-height:16px;padding:4px 8px;border-radius:var(--r-sm);color:#221129;background:var(--sug)}
+.rd-clip.suggested{border-color:color-mix(in srgb,var(--sug) 75%,transparent);box-shadow:0 4px 14px -6px rgba(184,106,220,.6)}
+.rd-clip.suggested:hover{border-color:var(--sug)}
+.rd-sugbadge{position:absolute;top:8px;right:8px;z-index:2;display:inline-flex;align-items:center;gap:4px;
+  font-size:12px;font-weight:700;line-height:16px;padding:4px 8px;border-radius:99px;color:#221129;background:linear-gradient(135deg,var(--sug),var(--sug-deep))}
 .rd-apbadge{position:absolute;left:8px;bottom:8px;z-index:2;display:inline-flex;align-items:center;gap:4px;
   font-size:12px;font-weight:600;line-height:16px;padding:4px 8px;border-radius:var(--r-sm);
   color:#fff;background:rgba(10,10,12,.86)}
@@ -815,8 +817,8 @@ a.rd-btn{text-decoration:none}
 .ap-switch{all:unset;box-sizing:border-box;cursor:pointer;width:40px;height:24px;border-radius:99px;background:var(--panel-hi);
   border:1px solid var(--hair-2);position:relative;flex-shrink:0;transition:background var(--dur-fast)}
 .ap-switch i{position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:var(--fg);transition:transform var(--dur-fast)}
-.ap-switch.on{background:var(--acc);border-color:transparent}
-.ap-switch.on i{transform:translateX(16px);background:var(--rd-bg)}
+.ap-switch.on{background:var(--grad);border-color:transparent}
+.ap-switch.on i{transform:translateX(16px);background:#fff}
 .ap-switch:disabled{opacity:.6;cursor:default}
 .ap-body{margin-top:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
 .ap-grp{display:flex;flex-direction:column;gap:8px;min-width:0}
@@ -831,11 +833,12 @@ a.rd-btn{text-decoration:none}
 .apx-tabs{display:inline-flex;gap:4px;padding:4px;border-radius:var(--r-md);background:var(--panel);border:1px solid var(--hair);align-self:flex-start}
 .apx-tabs button{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;gap:8px;min-height:32px;padding:4px 12px;border-radius:var(--r-sm);font-size:13px;font-weight:600;color:var(--fg-2);transition:background var(--dur-fast),color var(--dur-fast)}
 .apx-tabs button:hover{color:var(--fg)}
-.apx-tabs button.on{background:var(--panel-hi);color:var(--fg)}
+.apx-tabs button.on{background:var(--grad-soft);color:var(--fg);box-shadow:inset 0 0 0 1px var(--acc-line)}
 /* On a phone a row of four pills (the Campaigns filter) is wider than the
    screen; it scrolls inside its own pill instead of panning the page. */
 @media(max-width:700px){.apx-tabs{max-width:100%;overflow-x:auto;scrollbar-width:none}.apx-tabs::-webkit-scrollbar{display:none}.apx-tabs button{flex-shrink:0;white-space:nowrap}}
-.apx-hero{padding:24px;border-radius:var(--r-lg);border:1px solid var(--hair);display:flex;flex-direction:column;gap:24px;background:var(--panel)}
+.apx-hero{padding:24px;border-radius:var(--r-lg);border:1px solid var(--hair);display:flex;flex-direction:column;gap:24px;background:var(--lit)}
+.apx-ico{width:48px;height:48px;border-radius:var(--r-md);display:grid;place-items:center;background:var(--grad);color:var(--grad-ink);flex-shrink:0}
 .apx-hero-top{display:flex;align-items:center;gap:16px}
 .apx-hero-tx{flex:1;min-width:0}
 .apx-hero-tx h2{margin:0;font-size:20px;font-weight:600;letter-spacing:-.03em;display:flex;align-items:center;gap:12px}
@@ -846,6 +849,8 @@ a.rd-btn{text-decoration:none}
 .apx-flow{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;align-items:center;gap:24px;padding:16px 0;border-top:1px solid var(--hair);border-bottom:1px solid var(--hair)}
 .apx-step{display:flex;flex-direction:column;gap:4px}
 .apx-step b{font-size:24px;font-weight:600;letter-spacing:-.03em;line-height:1.2}
+.apx-step.work b{color:var(--acc)}
+.apx-step.done b{color:var(--live)}
 .apx-step span{font-size:13px;color:var(--fg-3)}
 .apx-arrow{color:var(--fg-3);display:grid;place-items:center}
 .apx-arrow svg{transform:rotate(-90deg)}
@@ -856,7 +861,7 @@ a.rd-btn{text-decoration:none}
 .mk-tabs{align-self:flex-start;display:inline-flex;gap:4px;padding:4px;border-radius:var(--r-md);background:var(--panel);border:1px solid var(--hair)}
 .mk-tabs button{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;gap:8px;min-height:32px;padding:4px 12px;border-radius:var(--r-sm);font-size:13px;font-weight:600;color:var(--fg-2);transition:background var(--dur-fast),color var(--dur-fast)}
 .mk-tabs button:hover{color:var(--fg)}
-.mk-tabs button.on{background:var(--panel-hi);color:var(--fg)}
+.mk-tabs button.on{background:var(--grad-soft);color:var(--fg);box-shadow:inset 0 0 0 1px var(--acc-line)}
 .mk-tabs button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 @media(max-width:520px){ .mk-tabs{align-self:stretch} .mk-tabs button{flex:1;justify-content:center;padding:8px 12px} .mk-long{display:none} }
 .cmp{max-width:1180px;margin:0 auto;padding:8px 0 48px;display:flex;flex-direction:column;gap:24px}
@@ -866,8 +871,8 @@ a.rd-btn{text-decoration:none}
 .cmp-n{margin-left:4px;font-size:12px;opacity:.7}
 .cmp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
 .cmp-card{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;border-radius:var(--r-lg);overflow:hidden;
-  border:1px solid var(--hair);background:var(--panel);transition:border-color var(--dur-fast),background var(--dur-fast)}
-.cmp-card:hover{border-color:var(--hair-2);background:var(--panel-2)}
+  border:1px solid var(--hair);background:var(--lit);transition:border-color var(--dur-fast)}
+.cmp-card:hover{border-color:var(--acc-line)}
 .cmp-card:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .cmp-img{position:relative;aspect-ratio:16/9;background:var(--panel-2);display:grid;place-items:center;color:var(--fg-3)}
 .cmp-img img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
@@ -950,7 +955,7 @@ a.cmp-chip:hover{border-color:var(--hair-2)}
 .cmp-dates b{font-size:16px}
 .cmp-dates .wide{grid-column:1/-1}
 .cmp-dates small{font-size:12px;color:var(--fg-3)}
-.cmp-join{display:flex;align-items:center;gap:16px;padding:24px;border-radius:var(--r-lg);border:1px solid var(--hair-2);background:var(--panel)}
+.cmp-join{display:flex;align-items:center;gap:16px;padding:24px;border-radius:var(--r-lg);border:1px solid var(--acc-line);background:var(--grad-soft)}
 .cmp-join-tx{display:flex;flex-direction:column;gap:4px;flex:1;min-width:0}
 .cmp-join-tx b{font-size:16px}
 .cmp-join-tx span{font-size:14px;color:var(--fg-2);line-height:1.5}
@@ -1212,18 +1217,19 @@ a.cmp-chip:hover{border-color:var(--hair-2)}
 .rd-dur{position:absolute;right:8px;bottom:8px;z-index:2;font-size:12px;line-height:16px;color:#fff;
   background:rgba(10,10,12,.86);padding:4px 8px;border-radius:var(--r-sm);font-variant-numeric:tabular-nums}
 .rd-clip-body{padding:12px 16px 16px;flex:1;display:flex;flex-direction:column;gap:4px}
-.rd-status{font-size:12px;font-weight:600;line-height:16px;padding:4px 8px;border-radius:var(--r-sm);display:inline-flex;align-items:center;gap:4px;text-transform:capitalize}
+.rd-status{font-size:12px;font-weight:600;line-height:16px;padding:4px 8px;border-radius:99px;display:inline-flex;align-items:center;gap:4px;text-transform:capitalize}
 .rd-status.pending{background:var(--pending-soft);color:var(--pending)}
 .rd-status.approved{background:var(--live-soft);color:var(--live)}
 .rd-status.rejected{background:var(--danger-soft);color:var(--danger)}
-.rd-clip-title{font-size:16px;color:var(--fg);font-weight:600;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
-.rd-clip-meta{display:flex;align-items:center;font-size:13px;color:var(--fg-3);white-space:nowrap;overflow:hidden;min-width:0}
-.rd-clip-meta > *{overflow:hidden;text-overflow:ellipsis}
-.rd-clip-meta > * + *::before{content:'·';margin:0 8px;color:var(--fg-3)}
-.rd-clip-meta .ch{color:var(--fg-2);font-weight:500;flex-shrink:0;max-width:50%}
-.rd-clip-meta .tm{flex-shrink:0;overflow:visible}
-.rd-clip-more{display:flex;align-items:center;flex-wrap:wrap;gap:0 12px}
-.rd-tag{font-size:12px;color:var(--fg-2);background:var(--panel-2);padding:4px 8px;border-radius:var(--r-sm)}
+/* Who, then what, then when and where: the order it has always been in. */
+.rd-clip-ch{display:flex;align-items:center;gap:8px;min-width:0;font-size:14px;font-weight:600}
+.rd-clip-ch > b{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rd-clip-ch .av{width:24px;height:24px;border-radius:var(--r-sm);background:var(--grad);display:grid;place-items:center;flex-shrink:0;font-size:12px;font-weight:700;color:var(--grad-ink)}
+.rd-clip-ch .rd-status{margin-left:auto;flex-shrink:0}
+.rd-clip-title{margin-top:4px;font-size:14px;color:var(--fg);font-weight:500;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rd-clip-meta{display:flex;gap:8px;margin-top:4px;min-width:0;overflow:hidden}
+.rd-tag{font-size:12px;color:var(--fg-2);background:var(--panel-2);padding:4px 8px;border-radius:99px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex-shrink:0}
+.rd-tag:last-child{flex-shrink:1}
 /* "Preparing" wears the button's shape so the row does not reflow when it
    becomes the real download, but it is visibly not pressable. */
 .rd-dl-wait{opacity:.6}
@@ -1245,11 +1251,8 @@ a.cmp-chip:hover{border-color:var(--hair-2)}
    have a real width to be too wide with. At a zero basis nothing is ever too
    wide, so the wrap never fired and clipping was the only outcome. */
 .rd-clip-actions .rd-btn{flex:1 1 auto}
-.rd-clip-util{display:flex;align-items:center;gap:4px;flex:1 0 100%;margin:0 -8px}
-.rd-clip-util .rd-btn{flex:0 0 auto;background:transparent;border-color:transparent;color:var(--fg-2);font-weight:500;padding:4px 8px}
-.rd-clip-util .rd-btn:hover{background:var(--panel-2);color:var(--fg)}
-.rd-clip-util .rd-btn.ico{padding:0}
-.rd-clip-util > :first-child:not(.ico){margin-right:auto}
+/* A second line for what you can do besides deciding. */
+.rd-clip-util{display:flex;align-items:center;gap:8px;flex:1 0 100%}
 .rd-clip-actions .rd-btn.ico{flex:0 0 32px}
 .rd-resolved{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--fg-2);padding:4px 0;flex-wrap:wrap}
 .rd-grid-empty{grid-column:1/-1;text-align:center;padding:64px 0;color:var(--fg-3)}
@@ -1287,13 +1290,13 @@ a.cmp-chip:hover{border-color:var(--hair-2)}
 ::-webkit-scrollbar-thumb{background:var(--panel-hi);border-radius:99px;border:2px solid transparent;background-clip:padding-box}
 ::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.18);background-clip:padding-box}
 .rd-nav{display:flex;flex-direction:column;gap:4px;padding:16px 12px 12px;min-height:0;overflow-y:auto;scrollbar-width:none;
-  border-right:1px solid var(--hair);background:var(--rd-bg);z-index:6}
+  border-right:1px solid var(--hair);background:rgba(14,11,17,.5);z-index:6}
 .rd-nav .logo{display:flex;align-items:center;gap:8px;height:24px;margin:0 8px 24px;font-family:var(--mono);font-size:14px;font-weight:600;letter-spacing:.12em;color:var(--fg)}
 /* The mark is a transparent PNG cropped to its own ink, so `height` is now the
    height of the GLYPH — under the old plated JPEG the same 44px was mostly
    empty background with a ~19px mark floating in it. Sizes here and everywhere
    else were re-picked against the visible mark, not carried over. */
-.rd-nav .logo img{height:24px;width:auto}
+.rd-nav .logo img{height:26px;width:auto;filter:drop-shadow(0 0 10px color-mix(in srgb,var(--acc) 55%,transparent))}
 .rd-navitem{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:12px;min-height:36px;padding:4px 8px;border-radius:var(--r-md);
   color:var(--fg-2);font-size:14px;font-weight:500;transition:background var(--dur-fast),color var(--dur-fast)}
 .rd-navitem:hover{color:var(--fg);background:var(--panel)}
@@ -1302,21 +1305,22 @@ a.cmp-chip:hover{border-color:var(--hair-2)}
    an unresponsive app. */
 .rd-navitem.blocked{opacity:.4;cursor:not-allowed}
 .rd-navitem.blocked:hover{color:var(--fg-3);background:transparent}
-.rd-navitem.active{color:var(--fg);background:var(--panel-2)}
+.rd-navitem.active{color:#fff;background:var(--grad-soft);box-shadow:inset 0 0 0 1px var(--acc-line)}
 .rd-navitem.active .ic{color:var(--acc)}
 .rd-navitem .ic,.rd-navitem span{min-width:0}
 .rd-navitem .ic{display:grid;place-items:center;width:20px;height:20px;flex-shrink:0;color:var(--fg-3)}
-.rd-navitem:hover .ic{color:var(--fg-2)}
+.rd-navitem:hover .ic{color:var(--fg)}
+.rd-navitem.active .ic,.rd-navitem.active:hover .ic{color:var(--acc)}
 .rd-nav .gap{height:1px;margin:8px;background:var(--hair);flex-shrink:0}
-/* Whose account this is, at the foot of the sidebar: it opens Settings, and
-   signing out sits beside it. */
-.rd-me{display:flex;align-items:center;gap:4px;margin-top:8px;padding-top:12px;border-top:1px solid var(--hair)}
-.rd-me .rd-user-chip{flex:1;min-width:0}
+/* Is the live feed connected: beside the platform switch, as it always was. */
+.rd-live{display:inline-flex;align-items:center;gap:8px;min-height:32px;padding:4px 12px;border-radius:99px;font-size:13px;font-weight:600;
+  color:var(--acc);background:var(--acc-soft);border:1px solid var(--acc-line)}
+.rd-live .dot{width:8px;height:8px;border-radius:50%;background:var(--acc)}
 .rd-nav .sp{flex:1;min-height:16px}
 /* Drawer affordances exist only at the mobile breakpoint (see @media below). */
 .rd-menubtn,.rd-navscrim{display:none}
-.rd-nav .navbadge{margin-left:auto;order:3;min-width:20px;height:20px;padding:0 4px;border-radius:var(--r-sm);background:var(--panel-hi);color:var(--fg);
-  font-size:12px;font-weight:600;line-height:20px;text-align:center;font-variant-numeric:tabular-nums}
+.rd-nav .navbadge{margin-left:auto;order:3;min-width:20px;height:20px;padding:0 4px;border-radius:99px;background:var(--grad);color:var(--grad-ink);
+  font-size:12px;font-weight:700;line-height:20px;text-align:center;font-variant-numeric:tabular-nums}
 .rd-header .htitle{font-size:16px;font-weight:600;letter-spacing:-.02em;line-height:1.3;white-space:nowrap}
 .rd-hd-t{display:flex;align-items:baseline;gap:12px;min-width:0}
 @media(max-width:1240px){.rd-header .hsub{display:none}}
@@ -1349,8 +1353,8 @@ a.cmp-chip:hover{border-color:var(--hair-2)}
 /* This column scrolls, so nothing in it is squeezed to fit. */
 .rd-detail > *{flex-shrink:0}
 .rd-detail-head{display:flex;align-items:center;gap:16px}
-.rd-detail-head .av{width:40px;height:40px;border-radius:var(--r-md);background:var(--panel-hi);display:grid;place-items:center;
-  font-family:var(--head);font-weight:600;color:var(--fg);font-size:14px}
+.rd-detail-head .av{width:48px;height:48px;border-radius:var(--r-md);background:var(--grad);display:grid;place-items:center;
+  font-family:var(--head);font-weight:700;color:var(--grad-ink);font-size:16px}
 .rd-detail-head h2{font-size:24px;font-weight:600;letter-spacing:-.03em;line-height:1.2}
 .rd-detail-head .mt{font-size:13px;color:var(--fg-2);margin-top:4px;display:flex;gap:8px;align-items:center}
 .rd-detail-head .sp{flex:1}
@@ -1363,7 +1367,7 @@ a.cmp-chip:hover{border-color:var(--hair-2)}
    pulsing live head. The pulse is an ambient loop, so it keeps its own
    duration rather than a token. */
 .rd-chart-t{font-family:var(--mono);font-size:12px;fill:var(--fg-3)}
-.rd-chart-t.hot{fill:var(--cta);opacity:1}
+.rd-chart-t.hot{fill:var(--warm);opacity:1}
 .rd-chart-t.clip{fill:var(--fg);font-size:12px}
 .rd-chart-pulse{transform-box:fill-box;transform-origin:center;animation:rd-pulse 1800ms ease-out infinite}
 @keyframes rd-pulse{0%{transform:scale(1);opacity:.9}100%{transform:scale(3.2);opacity:0}}
@@ -1374,16 +1378,17 @@ a.cmp-chip:hover{border-color:var(--hair-2)}
 .rd-chart-card{position:relative;overflow:hidden;flex-shrink:0}
 .rd-chart-head>div{display:flex;flex-direction:column;gap:4px}
 .rd-chart-state{font-size:13px;color:var(--fg-3)}
-.rd-chart-state.hot{color:var(--cta);font-weight:600}
+.rd-chart-state.hot{color:var(--warm);font-weight:600}
 @media(prefers-reduced-motion:reduce){.rd-chart-pulse{animation:none}}
-.rd-metrics{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--hair);border-radius:var(--r-lg);background:var(--panel);overflow:hidden}
+.rd-metrics{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--hair);border-radius:var(--r-lg);background:var(--lit);overflow:hidden}
 .rd-metric{padding:16px 24px;border-left:1px solid var(--hair)}
 .rd-metric:first-child{border-left:0}
 /* One strip of figures, not four boxes. */
-.rd-metric.glass{background:#0f0e11;border:0}
+.rd-metric.glass{background:none;border:0;border-left:1px solid var(--hair)}
+.rd-metric.glass:first-child{border-left:0}
 .rd-metric .k{font-size:13px;color:var(--fg-3)}
 .rd-metric .v{font-size:24px;font-weight:600;letter-spacing:-.03em;margin-top:4px}
-.rd-card2 h3{font-size:16px;font-weight:600;letter-spacing:-.02em}
+.rd-card2 h3{font-size:16px;font-weight:600;letter-spacing:-.02em;display:flex;align-items:center;gap:8px}
 .rd-card2 > h3{margin-bottom:16px}
 .rd-readout{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:0 32px;margin-top:12px}
 .rd-readout > div{display:flex;justify-content:space-between;gap:16px;padding:8px 0;border-top:1px solid var(--hair);font-size:14px}
@@ -1400,8 +1405,8 @@ a.cmp-chip:hover{border-color:var(--hair-2)}
 .rd-weight{display:flex;align-items:center;gap:16px;margin-bottom:12px}
 .rd-weight:last-child{margin-bottom:0}
 .rd-weight .wl{width:112px;font-size:14px;color:var(--fg-2)}
-.rd-weight .wt{flex:1;height:4px;border-radius:99px;background:var(--panel-hi);overflow:hidden}
-.rd-weight .wf{display:block;height:100%;border-radius:99px;background:var(--acc)}
+.rd-weight .wt{flex:1;height:6px;border-radius:99px;background:var(--panel-hi);overflow:hidden}
+.rd-weight .wf{display:block;height:100%;border-radius:99px;background:var(--grad)}
 .rd-weight .wv{width:48px;text-align:right;font-size:13px;color:var(--fg-2);font-variant-numeric:tabular-nums}
 .rd-settings{max-width:960px;margin:0 auto;display:flex;flex-direction:column;gap:24px;width:100%}
 /* VOD Scanner, sized up (2026-09-16): a wider column, 16px copy, and an
@@ -1435,7 +1440,7 @@ a.cmp-chip:hover{border-color:var(--hair-2)}
 .rd-suggitem.on{background:var(--panel-2)}
 .rd-vod .vod-pf{display:inline-flex;gap:4px;padding:4px;border-radius:var(--r-md);background:var(--panel);border:1px solid var(--hair)}
 .rd-vod .vod-pf button{all:unset;box-sizing:border-box;cursor:pointer;min-height:40px;padding:4px 16px;font-size:14px;display:inline-flex;align-items:center;border-radius:var(--r-sm);font-weight:600;color:var(--fg-2)}
-.rd-vod .vod-pf button[aria-pressed=true]{background:var(--panel-hi);color:var(--fg)}
+.rd-vod .vod-pf button[aria-pressed=true]{background:var(--grad-soft);color:var(--fg);box-shadow:inset 0 0 0 1px var(--acc-line)}
 .rd-vod .vod-pf button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .rd-vod .vod-mine{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}
 .rd-vod .vod-list{display:flex;flex-direction:column;margin-top:24px}
@@ -1512,6 +1517,9 @@ a.cmp-chip:hover{border-color:var(--hair-2)}
   .tut-title{font-size:18px}
 }
 .rd-card{border-radius:var(--r-lg);padding:24px}
+/* The little coloured tile a card opens with. */
+.si{width:32px;height:32px;border-radius:var(--r-sm);background:var(--grad-soft);color:var(--acc);display:grid;place-items:center;flex-shrink:0}
+.si.bad{background:var(--danger-soft);color:var(--danger)}
 .rd-card h3{font-size:18px;font-weight:600;display:flex;align-items:center;gap:8px;letter-spacing:-.02em}
 .rd-card .desc{font-size:14px;color:var(--fg-3);margin:4px 0 16px}
 /* ── Clip Editor ── */
@@ -1616,7 +1624,7 @@ body.hz-player .vod-hl-badge,body.hz-player .vod-hl-badge::before,body.hz-player
    one job of this surface is to be impossible to miss. */
 .rd-ann-bg{position:fixed;inset:0;z-index:300;background:rgba(5,5,7,.86);display:grid;place-items:center;padding:24px}
 .rd-ann{width:min(520px,100%);padding:24px;border-radius:var(--r-xl);display:flex;flex-direction:column;gap:12px;background:var(--rd-bg-2);border-color:var(--hair-2);box-shadow:var(--shadow-pop)}
-.rd-ann-k{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:500;color:var(--fg-3)}
+.rd-ann-k{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--acc)}
 .rd-ann h3{margin:0;font-size:20px;font-weight:600;letter-spacing:-.03em;line-height:1.3}
 .rd-ann-body{white-space:pre-wrap;font-size:14px;line-height:1.6;color:var(--fg-2);max-height:50vh;overflow:auto}
 .rd-ann .rd-btn{align-self:flex-end}
@@ -1631,7 +1639,7 @@ body.hz-player .vod-hl-badge,body.hz-player .vod-hl-badge::before,body.hz-player
 .rd-bell{position:relative}
 .rd-bell.on{color:var(--fg);background:var(--panel-hi)}
 .rd-bell-n{position:absolute;top:0;right:0;min-width:16px;height:16px;padding:0 4px;border-radius:99px;
-  background:var(--cta);color:var(--cta-ink);font-size:12px;font-weight:600;line-height:16px;text-align:center}
+  background:var(--grad);color:var(--grad-ink);font-size:12px;font-weight:600;line-height:16px;text-align:center}
 /* OPAQUE, not .97: checked in Chromium at phone width, a near-opaque fill
    hanging out of the header let the screen underneath read through it at
    roughly a fifth of its brightness ("Waiting for clips" across the offer). */
@@ -1647,7 +1655,7 @@ body.hz-player .vod-hl-badge,body.hz-player .vod-hl-badge::before,body.hz-player
 .rd-inbox-item:last-child{border-bottom:none}
 .rd-inbox-item.fresh{background:var(--acc-soft);background:color-mix(in srgb,var(--acc) 9%,transparent)}
 .rd-inbox-k{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:500;color:var(--fg-3)}
-.rd-inbox-new{padding:0 8px;border-radius:var(--r-sm);background:var(--acc-soft);color:var(--acc)}
+.rd-inbox-new{padding:0 8px;border-radius:99px;background:var(--grad);color:var(--grad-ink)}
 .rd-inbox-when{margin-left:auto;color:var(--fg-3)}
 .rd-inbox-t{font-size:14px;font-weight:600;color:var(--fg);overflow-wrap:anywhere}
 .rd-inbox-b{white-space:pre-wrap;font-size:13px;line-height:1.55;color:var(--fg-2);overflow-wrap:anywhere}
@@ -1746,10 +1754,10 @@ body.hz-player .vod-hl-badge,body.hz-player .vod-hl-badge::before,body.hz-player
 .ed-hint.on{animation:none;color:#fff}
 @keyframes edfade{0%,70%{opacity:1}100%{opacity:0}}
 .ed-transport{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.ed-play{width:40px;height:40px;border-radius:50%;border:none;background:var(--fg);color:var(--rd-bg);display:grid;place-items:center;
+.ed-play{width:40px;height:40px;border-radius:50%;border:none;background:var(--grad);color:var(--grad-ink);display:grid;place-items:center;
   cursor:pointer;flex-shrink:0;padding:0}
 .ed-play:disabled{opacity:.4;cursor:default;box-shadow:none}
-.ed-pause{width:12px;height:14px;border-left:4px solid var(--rd-bg);border-right:4px solid var(--rd-bg);display:block}
+.ed-pause{width:12px;height:14px;border-left:4px solid var(--grad-ink);border-right:4px solid var(--grad-ink);display:block}
 .ed-step{width:32px;height:32px;border-radius:var(--r-sm);border:1px solid var(--hair);background:var(--panel-2);
   color:var(--fg-2);font-size:18px;line-height:1;cursor:pointer;padding:0;transition:background var(--dur-fast),color var(--dur-fast)}
 .ed-step:hover{background:var(--panel-hi);color:#fff}
@@ -1842,7 +1850,7 @@ body.hz-player .vod-hl-badge,body.hz-player .vod-hl-badge::before,body.hz-player
 .ed-ch:disabled{opacity:.5;cursor:default}
 .ed-steps{display:grid;gap:8px;margin-top:12px}
 .ed-stepl{display:flex;gap:8px;align-items:flex-start;font-size:12px;line-height:1.5;color:var(--fg-2)}
-.ed-stepl .n{flex:none;width:20px;height:20px;border-radius:50%;background:var(--panel-hi);color:var(--fg);font-weight:600;
+.ed-stepl .n{flex:none;width:20px;height:20px;border-radius:50%;background:var(--grad);color:var(--grad-ink);font-weight:600;
   display:grid;place-items:center;font-size:12px}
 .ed-stepl b{color:#fff}
 .ed-tlinfo{display:flex;justify-content:space-between;font-size:12px;color:var(--fg-2);font-variant-numeric:tabular-nums}
@@ -1863,15 +1871,15 @@ body.hz-player .vod-hl-badge,body.hz-player .vod-hl-badge::before,body.hz-player
   transition:background var(--dur-fast),border-color var(--dur-fast),color var(--dur-fast)}
 .ed-tpl:last-child{grid-column:1/-1}
 .ed-tpl:hover{background:var(--panel-2);color:var(--fg)}
-.ed-tpl.on{background:var(--acc-soft);border-color:var(--acc-line);color:var(--fg)}
+.ed-tpl.on{background:var(--grad-soft);border-color:var(--acc-line);color:var(--fg)}
 .ed-tpl:disabled{opacity:.5;cursor:default}
 .ed-tpl-n{font-size:14px;font-weight:600;line-height:1.2;min-width:0;overflow-wrap:anywhere}
 /* AUTO EDIT, featured (owner, 2026-09-24: "can we make the auto edit stand
    out more"). Its own full-width card above the grid, in the accent, with a
    sparkle, a New tag and one line saying what it does: it is the one style
    that is a finished edit, not a preset. */
-.ed-tpl-feat{width:100%;padding:12px 16px;gap:12px;align-items:flex-start;color:var(--fg);background:var(--acc-soft);border-color:var(--acc-line)}
-.ed-tpl-feat:hover{background:var(--acc-soft);border-color:var(--acc);color:var(--fg)}
+.ed-tpl-feat{width:100%;padding:12px 16px;gap:12px;align-items:flex-start;color:var(--fg);background:var(--grad-soft);border-color:var(--acc-line)}
+.ed-tpl-feat:hover{background:var(--grad-soft);border-color:var(--acc);color:var(--fg)}
 .ed-tpl-feat.on{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
 .ed-feat-ic{color:var(--acc);flex-shrink:0;display:flex;padding-top:4px}
 .ed-feat-tx{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0}
@@ -1977,7 +1985,7 @@ input[type=datetime-local]{color-scheme:dark}
 .ed-look{display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:4px;border-radius:var(--r-md);cursor:pointer;
   border:1px solid var(--hair);background:transparent;color:var(--fg-2);min-width:0}
 .ed-look:hover{background:var(--panel-hi);color:#fff}
-.ed-look.on{border-color:var(--acc);background:var(--acc-soft);color:var(--fg)}
+.ed-look.on{border-color:var(--acc);background:var(--grad-soft);color:var(--fg)}
 .ed-look:disabled{opacity:.5;cursor:default}
 .ed-look-s{display:flex;align-items:center;justify-content:center;gap:4px;height:40px;border-radius:var(--r-sm);
   background:#24242a;font:800 12px/1 Inter,system-ui,sans-serif;color:#fff;overflow:hidden}
@@ -2042,7 +2050,7 @@ input[type=datetime-local]{color-scheme:dark}
   border:1px solid var(--hair);background:transparent;font-size:13px;font-weight:500;
   color:var(--fg-2);text-decoration:none;transition:border-color var(--dur-fast),background var(--dur-fast)}
 a.sc-acct:hover{border-color:var(--hair-2);background:var(--panel-2);color:var(--fg)}
-.sc-acct.on{color:var(--fg)}
+.sc-acct.on{color:var(--fg);background:var(--grad-soft);border-color:var(--acc-line)}
 .sc-acct.err{border-color:var(--pending);color:var(--pending)}
 .sc-acct.off{opacity:.5}
 .sc-acct .dot{width:8px;height:8px;border-radius:99px;background:var(--fg-3);flex-shrink:0}
@@ -2079,7 +2087,7 @@ a.sc-acct:hover{border-color:var(--hair-2);background:var(--panel-2);color:var(-
    is what the owner saw (2026-09-19). A grid of times is a data surface and
    wants one flat colour behind it, so this card opts out: a solid background
    and no backdrop blur, which the opaque fill made pointless work anyway. */
-.sc-cal{margin-top:16px;padding:16px;background:var(--panel)}
+.sc-cal{margin-top:16px;padding:16px;background:var(--rd-bg-2)}
 .sc-cal-head{display:flex;align-items:center;gap:8px;margin-bottom:12px}
 .sc-cal-head h3{flex:1;font-size:18px;font-weight:600;letter-spacing:-.02em;margin:0}
 .sc-cal-nav{all:unset;box-sizing:border-box;cursor:pointer;width:32px;height:32px;border-radius:var(--r-md);display:grid;
@@ -2250,7 +2258,7 @@ a.sc-acct:hover{border-color:var(--hair-2);background:var(--panel-2);color:var(-
 .rv-stars{display:flex;gap:4px;margin:4px 0}
 .rv-star{background:none;border:0;cursor:pointer;font-size:32px;line-height:1;
   padding:0 4px;color:rgba(255,255,255,.2);transition:color var(--dur-fast)}
-.rv-star.on{color:var(--cta)}
+.rv-star.on{color:var(--warm)}
 .rv-quote{margin:0;padding:var(--s-3);border-radius:var(--r-md);border:1px solid var(--hair);
   background:var(--panel);font-size:14px;line-height:1.5;color:var(--fg);white-space:pre-wrap}
 .rv-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px}
@@ -2352,6 +2360,7 @@ a.sc-acct:hover{border-color:var(--hair-2);background:var(--panel-2);color:var(-
   z-index:60;display:grid;place-items:center;padding:32px}
 .rd-modal{width:min(960px,100%);max-height:90vh;border-radius:var(--r-xl);overflow:hidden;display:flex;flex-direction:column;
   box-shadow:var(--shadow-pop);background:var(--rd-bg-2);border:1px solid var(--hair-2)}
+.rd-modal .rd-sugbadge,.rd-modal .rd-scorebadge{right:auto;left:8px}
 .rd-modal-media{position:relative;width:100%;padding-bottom:46%;flex-shrink:0}
 .rd-modal-media .thumb{position:absolute;inset:0}
 .rd-modal-media .thumb::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,transparent 50%,rgba(0,0,0,.6))}
@@ -2389,11 +2398,9 @@ a.sc-acct:hover{border-color:var(--hair-2);background:var(--panel-2);color:var(-
   .rd-app{grid-template-columns:64px minmax(0,1fr)}
   .rd-nav{align-items:stretch}
   .rd-nav .logo{margin:0 8px 24px}
-  .rd-nav .logo b,.rd-navitem .tx,.rd-me .uc-name{display:none}
+  .rd-nav .logo b,.rd-navitem .tx{display:none}
   .rd-navitem{justify-content:center;position:relative}
   .rd-nav .navbadge{position:absolute;top:0;right:0;min-width:16px;height:16px;line-height:16px;font-size:12px;box-shadow:0 0 0 2px var(--rd-bg)}
-  .rd-me{flex-direction:column}
-  .rd-me .rd-user-chip{padding:4px}
 }
 @media(max-width:900px){
   .apx-cols{grid-template-columns:minmax(0,1fr)}.apx-flow{gap:12px;align-items:start}
@@ -2434,8 +2441,10 @@ a.sc-acct:hover{border-color:var(--hair-2);background:var(--panel-2);color:var(-
     padding:16px 12px calc(16px + env(safe-area-inset-bottom));background:var(--rd-bg);
     transform:translateX(-102%);transition:transform var(--dur-slow) var(--ease)}
   .rd-nav.open{transform:translateX(0);box-shadow:var(--shadow-pop)}
-  /* The account row stays in sight however short the screen is. */
-  .rd-me{position:sticky;bottom:-16px;padding-bottom:16px;background:var(--rd-bg)}
+  /* A phone's header has room for the title, the platform and the account's
+     picture; the word Live and the name give way, as they always have. */
+  .rd-live,.rd-user-chip .uc-name{display:none}
+  .rd-user-chip{padding:4px;border-color:transparent;background:none}
   .rd-navitem{min-height:44px}
   /* Scrim: tap anywhere off the drawer to dismiss. */
   .rd-navscrim{position:fixed;inset:0;z-index:59;background:rgba(0,0,0,.55);
@@ -3076,10 +3085,10 @@ function RdScoreChart({ data, threshold = 0, marks = [] }) {
     <svg ref={svgRef} className={'rd-chart'+(over?' over':'')} viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none">
       <defs>
         <linearGradient id="cg" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" style={{stopColor:'var(--acc)',stopOpacity:.16}}/><stop offset="1" style={{stopColor:'var(--acc)',stopOpacity:0}}/>
+          <stop offset="0" style={{stopColor:'var(--acc-2)',stopOpacity:.42}}/><stop offset="1" style={{stopColor:'var(--acc)',stopOpacity:0}}/>
         </linearGradient>
         <linearGradient id="ch" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="rgba(247,167,69,.28)"/><stop offset="1" stopColor="rgba(247,167,69,0)"/>
+          <stop offset="0" stopColor="rgba(247,167,69,.45)"/><stop offset="1" stopColor="rgba(247,167,69,0)"/>
         </linearGradient>
         {yThr!==null && <clipPath id="cabove"><rect x="0" y="0" width={w} height={Math.max(0, yThr)}/></clipPath>}
       </defs>
@@ -3118,7 +3127,7 @@ function RdScoreChart({ data, threshold = 0, marks = [] }) {
         <text x={xOf(s)} y={pad+10} className="rd-chart-t clip" textAnchor="middle">clip</text>
       </g>)}
       {/* The live head: a soft glow, a pulse ring, the dot. */}
-      <circle className="rd-chart-pulse" cx={last[0]} cy={last[1]} r="5" fill="none" style={{stroke:over?'var(--cta)':'var(--acc)'}} strokeWidth="1"/>
+      <circle className="rd-chart-pulse" cx={last[0]} cy={last[1]} r="5" fill="none" style={{stroke:over?'var(--warm)':'var(--acc)'}} strokeWidth="1"/>
       <circle cx={last[0]} cy={last[1]} r="4" fill="#fff"/>
     </svg>
   );
@@ -3281,8 +3290,8 @@ function EngineReadout({ s, scoreData, profile }) {
     .concat([['Learned from', p.velocity_samples ? Number(p.velocity_samples).toLocaleString() + ' checks of this channel' : '']]).filter(([, v]) => v);
   if (!rows.length) return null;
   return (
-    <details className="rd-card2 glass rd-details">
-      <summary><h3>Live readout</h3></summary>
+    <details className="rd-card2 glass rd-details" open>
+      <summary><h3><span className="si"><Icon name="zap" size={16}/></span>Live readout</h3></summary>
       <div className="rd-readout">{rows.map(([k, v]) => <div key={k}><span>{k}</span><b>{v}</b></div>)}</div>
     </details>
   );
@@ -3377,15 +3386,15 @@ function RdClip({ clip, onApprove, onReject, onDelete, onOpen, onEdit, onPost, l
   // Offered for a FETCHABLE clip too: the editor route fetches the file from
   // Twitch inline when there is none, so Edit stays one click either way.
   const edBtn = ((clip.has_file || clip.fetchable) && onEdit) ? (
-    <button className="rd-btn sm ico" title="Edit this clip" aria-label="Edit this clip"
-       onClick={e=>{e.stopPropagation();onEdit(clip)}}><Icon name="sliders" size={14}/></button>
+    <button className="rd-btn sm" title="Edit this clip"
+       onClick={e=>{e.stopPropagation();onEdit(clip)}}><Icon name="sliders" size={14}/>Edit</button>
   ) : null;
   // Straight to a connected account, no queue first. `onPost` is only passed
   // when the Scheduler is reachable for this account, like onEdit. The hint
   // names no platform: which ones are open differs by account and by day
   // (PUBLIC_PLATFORMS), and it used to promise Instagram to everybody.
   const postBtn = ((clip.has_file || clip.fetchable) && onPost) ? (
-    <button className="rd-btn sm" title="Post this clip now"
+    <button className="rd-btn sm grad" title="Post this clip now"
        onClick={e=>{e.stopPropagation();onPost(clip)}}>
       <Icon name="upload" size={13}/>Post</button>
   ) : null;
@@ -3425,6 +3434,21 @@ function RdClip({ clip, onApprove, onReject, onDelete, onOpen, onEdit, onPost, l
             </span>
           : <span className="rd-scorebadge" title="Trigger score — what the detector measured at that moment">
               <span className="pip" style={{background:scoreColor(score)}}/>{score}% trigger</span>}
+        {!sug && clip.virality_score>0 && <span className={'rd-viralbadge'+(clip.virality_score>=65?' hot':clip.virality_score>=35?' warm':'')} title="Virality — how shareable this moment looks">
+          <Icon name="trending" size={12}/>{Math.round(clip.virality_score)}% viral
+        </span>}
+        {/* ONE VOCABULARY FOR BOTH DETECTORS. A crowd suggestion and a VOD
+            moment that the audience also reacted to are the same finding —
+            Highlightz measured a spike of interest at this timestamp — so they
+            say the same thing. They used to read "2 viewers clipped it" and
+            "412 clipped it", which credited the audience with the find and
+            made the product look like it had outsourced the work. The strength
+            of the signal is what a reviewer can act on; who supplied it is not,
+            and it is still on the record either way. */}
+        {((sug && clip.clipper_count>1) || clip.viewer_clipped) && <span className="rd-clippedbadge"
+          title="Highlightz measured unusually high audience interest at this moment">
+          <Icon name="trending" size={12}/>{spikeLabel(clip)}
+        </span>}
         {/* Visible BEFORE the card is opened, because that is when it changes
             what you do: a gated clip cannot be reviewed inline, and on a plan
             with a weekly keep limit it is worth knowing before you spend a
@@ -3448,29 +3472,13 @@ function RdClip({ clip, onApprove, onReject, onDelete, onOpen, onEdit, onPost, l
         {dur && <span className="rd-dur">{dur}</span>}
       </div>
       <div className="rd-clip-body">
-        <div className="rd-clip-title">{title}</div>
+        <div className="rd-clip-ch"><span className="av">{initials(clip.channel)}</span><b>{clip.channel}</b>
+          <span className={'rd-status '+clip.status}>{clip.status}</span></div>
+        <div className="rd-clip-title" title={title}>{title}</div>
         <div className="rd-clip-meta">
-          <span className="ch">{clip.channel}</span>
-          {clip.game && <span>{clip.game}</span>}
-          {time && <span className="tm">{time}</span>}
+          {time && <span className="rd-tag">{time}</span>}
+          {clip.game && <span className="rd-tag">{clip.game}</span>}
         </div>
-        {/* ONE VOCABULARY FOR BOTH DETECTORS. A crowd suggestion and a VOD
-            moment that the audience also reacted to are the same finding —
-            Highlightz measured a spike of interest at this timestamp — so they
-            say the same thing. They used to read "2 viewers clipped it" and
-            "412 clipped it", which credited the audience with the find and
-            made the product look like it had outsourced the work. The strength
-            of the signal is what a reviewer can act on; who supplied it is not,
-            and it is still on the record either way. */}
-        {((!sug && clip.virality_score>0) || (sug && clip.clipper_count>1) || clip.viewer_clipped) && <div className="rd-clip-more">
-          {!sug && clip.virality_score>0 && <span className={'rd-viralbadge'+(clip.virality_score>=65?' hot':clip.virality_score>=35?' warm':'')} title="Virality — how shareable this moment looks">
-            {Math.round(clip.virality_score)}% viral
-          </span>}
-          {((sug && clip.clipper_count>1) || clip.viewer_clipped) && <span className="rd-clippedbadge"
-            title="Highlightz measured unusually high audience interest at this moment">
-            <Icon name="trending" size={13}/>{spikeLabel(clip)}
-          </span>}
-        </div>}
         <div className="rd-clip-actions">
           {clip.status==='pending' ? <>
             {/* Guarded: the library no longer passes these, and an unguarded
@@ -3478,17 +3486,16 @@ function RdClip({ clip, onApprove, onReject, onDelete, onOpen, onEdit, onPost, l
             <button className="rd-btn live sm" onClick={e=>{e.stopPropagation();onApprove&&onApprove(clip.id)}}><Icon name="check" size={14}/>Approve</button>
             <button className="rd-btn danger sm" onClick={e=>{e.stopPropagation();onReject&&onReject(clip.id)}}><Icon name="x" size={14}/>Reject</button>
             <div className="rd-clip-util">{dlBtn}{edBtn}
-              {outHref && <a href={outHref} target="_blank" rel="noopener" className="rd-btn sm ico" title={openTitle} aria-label={openTitle} onClick={e=>e.stopPropagation()}><Icon name="external" size={14}/></a>}</div>
+              {outHref && <a href={outHref} target="_blank" rel="noopener" className="rd-btn sm ico" title={openTitle} aria-label={openTitle} onClick={e=>e.stopPropagation()}><Icon name="play" size={14}/></a>}</div>
           </> : libraryMode && clip.status==='approved' ? <>
+            {outHref && <a href={outHref} target="_blank" rel="noopener" className="rd-btn sm grad" title={openTitle} onClick={e=>e.stopPropagation()}><Icon name="play" size={13}/>{recorded ? 'Channel on Twitch' : 'Open on ' + outName}</a>}
             {dlBtn}
-            {postBtn}
-            {edBtn}
-            {outHref && <a href={outHref} target="_blank" rel="noopener" className={'rd-btn sm'+(dlBtn?' ico':'')} title={openTitle} aria-label={openTitle} onClick={e=>e.stopPropagation()}><Icon name="external" size={14}/>{dlBtn ? null : recorded ? 'Channel on Twitch' : 'Open on ' + outName}</a>}
-            {onDelete && <button className="rd-btn danger sm ico" aria-label="Remove from library" title="Remove from library" onClick={e=>{e.stopPropagation();onDelete(clip.id)}}><Icon name="trash" size={13}/></button>}
+            <div className="rd-clip-util">{edBtn}{postBtn}
+              {onDelete && <button className="rd-btn danger sm ico" aria-label="Remove from library" title="Remove from library" onClick={e=>{e.stopPropagation();onDelete(clip.id)}}><Icon name="trash" size={13}/></button>}</div>
           </> : <span className="rd-resolved">
             <Icon name={clip.status==='approved'?'check':'x'} size={14} style={{color:clip.status==='approved'?'var(--live)':'var(--danger)'}}/>
             {clip.status==='approved'?'Approved':'Rejected'}
-            {outHref && <a href={outHref} target="_blank" rel="noopener" className="rd-btn sm ico" title={openTitle} aria-label={openTitle} onClick={e=>e.stopPropagation()}><Icon name="external" size={14}/></a>}
+            {outHref && <a href={outHref} target="_blank" rel="noopener" className="rd-btn sm ico" title={openTitle} aria-label={openTitle} onClick={e=>e.stopPropagation()}><Icon name="play" size={14}/></a>}
             {dlBtn}
             {edBtn}
             {clip.status==='approved' && postBtn}
@@ -5529,7 +5536,7 @@ function ChannelPerformance() {
   if(!stats || !stats.length) return null;
   return (
     <div className="rd-card glass">
-      <h3>Channel performance</h3>
+      <h3><span className="si"><Icon name="trending" size={16}/></span>Channel performance</h3>
       <div className="desc">All time, per channel — including streamers you no longer monitor.</div>
       <div className="rd-tablewrap"><table className="rd-table">
         <thead><tr>{['Channel','This week','Total clips','Approval rate','Avg score','Avg virality','Pending','Top signal'].map(h=><th key={h} scope="col">{h}</th>)}</tr></thead>
@@ -5642,7 +5649,7 @@ function StreamsScreen({ streams, scores, profiles, histories, clips, activePlat
           <div className="rd-metric glass"><div className="k">Threshold</div><div className="v">{p.trigger_threshold?p.trigger_threshold.toFixed(0):'—'}</div></div>
           <div className="rd-metric glass"><div className="k">Avg velocity</div><div className="v">{p.avg_velocity>0?p.avg_velocity.toFixed(1):'—'}<span style={{fontSize:12,color:'var(--fg-3)'}}> m/s</span></div></div>
           <div className="rd-metric glass"><div className="k">Approval rate</div>
-            <div className="v">
+            <div className="v" style={{color:p.total_clips?scoreColor(p.approval_rate*100):undefined}}>
               {p.total_clips?Math.round(p.approval_rate*100)+'%':'—'}
             </div>
           </div>
@@ -5652,11 +5659,11 @@ function StreamsScreen({ streams, scores, profiles, histories, clips, activePlat
           <div className="rd-metric glass" title="Clips from this channel you have approved or rejected. Clips still waiting in Clip Review are not counted."><div className="k">Reviewed</div><div className="v">{p.total_clips||0}</div></div>
         </div>
         {Object.keys(sw).length>0 && <div className="rd-card2 glass">
-          <h3>What this channel responds to</h3>
+          <h3><span className="si"><Icon name="sliders" size={16}/></span>Learned signal weights</h3>
           {WK.filter(k=>sw[k]!=null).map(k=>{const v=sw[k]||1;const pct=Math.min(100,(v/2.5)*100);return <div className="rd-weight" key={k}>
             <span className="wl">{signalLabel(k)}</span>
             <span className="wt"><span className="wf" style={{width:pct+'%'}}/></span>
-            <span className="wv">{v.toFixed(2)}x</span>
+            <span className="wv" style={{color:v>=1.1?'var(--live)':v>=1?'var(--fg)':undefined}}>{v.toFixed(2)}x</span>
           </div>;})}
         </div>}
         <EngineReadout s={active} scoreData={sd} profile={p}/>
@@ -5920,7 +5927,7 @@ function LibraryScreen({ clips, onOpen, onDelete, onEdit, onPost, onGoReview, ba
             : clipsArr.length + ' of ' + approved.length}
         </span>
         <div className="rd-toolbar-acts">
-          {pendingCount>0 && <button className="rd-btn sm" onClick={()=>onGoReview&&onGoReview()}
+          {pendingCount>0 && <button className="rd-btn sm ghost-force" onClick={()=>onGoReview&&onGoReview()}
             title="Undecided clips live in Clip Review">
             <Icon name="grid" size={13}/>{pendingCount} waiting in Clip Review
           </button>}
@@ -6059,7 +6066,7 @@ function SettingsScreen({ streams, profiles = {}, me = null, activePlatform = 't
 
         {/* ── Your channels: the preset and the sensitivity dial, per channel. */}
         <div className="rd-card glass">
-          <h3>Your {platName} channels</h3>
+          <h3><span className="si"><Icon name="radio" size={16}/></span>Your {platName} channels</h3>
           <div className="desc">Each channel learns its own bar. The preset sets the rules it starts from; the dial moves the bar up or down from what it has learned.</div>
           {rows.length === 0
             ? <div className="rd-grid-empty" style={{padding: '24px 0'}}>
@@ -6096,7 +6103,7 @@ function SettingsScreen({ streams, profiles = {}, me = null, activePlatform = 't
 
         {/* ── Defaults and behaviour: account-wide switches. */}
         <div className="rd-card glass">
-          <h3>Defaults</h3>
+          <h3><span className="si"><Icon name="cog" size={16}/></span>Defaults</h3>
           <div className="desc">How new channels start and where clips go.</div>
           <div className="rd-field" style={{alignItems: 'center'}}>
             <div style={{flex: 1, minWidth: 0}}>
@@ -6124,7 +6131,7 @@ function SettingsScreen({ streams, profiles = {}, me = null, activePlatform = 't
 
         {/* ── Language: captions and auto-edit titles (src/language.py). */}
         <div className="rd-card glass">
-          <h3>Language</h3>
+          <h3><span className="si"><Icon name="chat" size={16}/></span>Language</h3>
           <div className="desc">What auto-captions are written in, and the titles on your auto-edits. Pick the language of the streamers you clip.</div>
           <div className="rd-field" style={{alignItems: 'center'}}>
             <div style={{flex: 1, minWidth: 0}}>
@@ -6151,7 +6158,7 @@ function SettingsScreen({ streams, profiles = {}, me = null, activePlatform = 't
 
         {/* ── The preset descriptions, as reference, folded away. */}
         <details className="rd-card glass rd-details">
-          <summary><h3 style={{margin: 0}}>What each preset does</h3></summary>
+          <summary><h3 style={{margin: 0}}><span className="si"><Icon name="film" size={16}/></span>What each preset does</h3></summary>
           <div className="rd-preset-grid" style={{marginTop: 12}}>
             {PRESETS.map(p=><div className="rd-preset" key={p.name}>
               <div className="pn">
@@ -6355,7 +6362,7 @@ function TutorialScreen({ doc, onGo }){
 
 // Three runs with a hairline between them: catch clips, make and post them,
 // earn; then help and settings at the foot (`foot`).
-const NAV=[{id:'streams',label:'Live Streams',icon:'radio'},{id:'review',label:'Clip Review',icon:'grid'},{id:'library',label:'Clip Library',icon:'film'},{id:'vod',label:'VOD Scanner',icon:'video'},{id:'uploads',label:'Editor',icon:'sliders',gap:true},{id:'schedule',label:'Scheduler',icon:'clock'},{id:'marketplace',label:'Marketplace',icon:'trophy',marketOnly:true,gap:true},{id:'training',label:'Training',icon:'sparkles',labelerOnly:true},{id:'landing',label:'Landing Page',icon:'trending',adminOnly:true},{id:'tutorial',label:'Tutorial',icon:'book',foot:true},{id:'feedback',label:'Feedback',icon:'chat',foot:true},{id:'settings',label:'Settings',icon:'cog',foot:true}];
+const NAV=[{id:'streams',label:'Live Streams',icon:'radio'},{id:'review',label:'Clip Review',icon:'grid'},{id:'library',label:'Clip Library',icon:'film'},{id:'vod',label:'VOD Scanner',icon:'video'},{id:'uploads',label:'Editor',icon:'upload',gap:true},{id:'schedule',label:'Scheduler',icon:'clock'},{id:'marketplace',label:'Marketplace',icon:'trophy',marketOnly:true},{id:'training',label:'Training',icon:'sparkles',labelerOnly:true},{id:'landing',label:'Landing Page',icon:'trending',adminOnly:true},{id:'tutorial',label:'Tutorial',icon:'book',gap:true},{id:'settings',label:'Settings',icon:'cog'},{id:'feedback',label:'Feedback',icon:'chat'}];
 // Tabs that close on Kick WHEN `kickOpen` (in the app) is false. Kick
 // monitoring went live on 2026-09-15 (chat + audio + viewers, clips cut from
 // live capture — no Kick-hosted clip, no Highlight clips) as an admin-only
@@ -6814,7 +6821,7 @@ function AccountScreen({ me, connections = [], accountsOn = false, embedded = fa
 
         {/* Subscription */}
         <div className="rd-card glass">
-          <h3>Subscription</h3>
+          <h3><span className="si"><Icon name="card" size={16}/></span>Subscription</h3>
           <div className="desc">Your plan and billing.</div>
           <div className="rd-field">
             <div><div className="fl">Plan status</div></div>
@@ -6890,7 +6897,7 @@ function AccountScreen({ me, connections = [], accountsOn = false, embedded = fa
 
         {/* Profile & Connected Platforms */}
         <div className="rd-card glass">
-          <h3>Profile &amp; Platforms</h3>
+          <h3><span className="si"><Icon name="user" size={16}/></span>Profile &amp; Platforms</h3>
           <div className="desc">{accountsOn && postable.length ? 'Your account, the streaming platforms you clip from, and the accounts Highlightz posts to for you.' : 'Your account and connected streaming platforms.'}</div>
 
           {/* Avatar + display name + sign out */}
@@ -6990,7 +6997,7 @@ function AccountScreen({ me, connections = [], accountsOn = false, embedded = fa
 
         {/* Legal links */}
         <div className="rd-card glass">
-          <h3>Legal</h3>
+          <h3><span className="si"><Icon name="database" size={16}/></span>Legal</h3>
           <div className="desc">Terms, privacy, and cookie information.</div>
           {[['Terms of Service','/tos'],['Privacy Policy','/privacy'],['Cookie Policy','/cookies']].map(([lbl,href])=>(
             <div key={href} className="rd-field">
@@ -7004,7 +7011,7 @@ function AccountScreen({ me, connections = [], accountsOn = false, embedded = fa
             using it are the best ones to recommend it. A new tab, so the
             dashboard's live socket survives. */}
         <div className="rd-card glass">
-          <h3>Earn with Highlightz</h3>
+          <h3><span className="si"><Icon name="zap" size={16}/></span>Earn with Highlightz</h3>
           <div className="desc">Share your link and earn {((me&&me.affiliate_terms)||{}).pct||30}% of every subscription you bring in, every month for each account’s first {((me&&me.affiliate_terms)||{}).months||12} months.</div>
           <div className="rd-field">
             <div className="fl">Affiliate program</div>
@@ -7017,7 +7024,7 @@ function AccountScreen({ me, connections = [], accountsOn = false, embedded = fa
 
         {/* Danger zone */}
         <div className="rd-card glass">
-          <h3>Danger zone</h3>
+          <h3><span className="si bad"><Icon name="trash" size={16}/></span>Danger zone</h3>
           <div className="desc">Permanently delete your account and all data — clips, streams, and settings. This cannot be undone.</div>
           {isSubscribed && <div style={{fontSize:12,color:'var(--pending)',marginBottom:12,padding:'8px 12px',background:'var(--pending-soft)',borderRadius:6}}>
             You have an active subscription. Cancel it via <a href="/billing/portal" style={{color:'var(--pending)'}}>Manage billing</a> before deleting your account so you are not charged again.
@@ -7116,7 +7123,7 @@ function FeedbackScreen({ onSeen }) {
     <div className="rd-scroll">
       <div className="rd-settings">
         <div className="rd-card glass">
-          <h3>Send feedback</h3>
+          <h3><span className="si"><Icon name="chat" size={16}/></span>Send feedback</h3>
           <div className="desc">Questions, suggestions, bug reports — we read everything.</div>
           {sent ? (
             <div style={{padding:'24px 0',textAlign:'center'}}>
@@ -7157,7 +7164,7 @@ function FeedbackScreen({ onSeen }) {
 
         {threads.length > 0 &&
           <div className="rd-card glass" style={{marginTop:16}}>
-            <h3>Your messages</h3>
+            <h3><span className="si"><Icon name="chat" size={16}/></span>Your messages</h3>
             <div className="desc">Your conversations with us — anything you have sent, anything we have sent you, and every reply either way.</div>
             <div style={{display:'flex',flexDirection:'column',gap:12,marginTop:12}}>
               {threads.map(t=>(
@@ -7263,7 +7270,7 @@ function TwitchImport() {
 
   return (
     <div className="rd-card glass">
-      <h3>Your Twitch clips</h3>
+      <h3><span className="si"><Icon name="download" size={16}/></span>Your Twitch clips</h3>
       <div className="desc">
         Every clip on your channel — the ones you made and the ones your viewers made.
         Browse and watch them here; Twitch doesn't let apps download clip files, so
@@ -11901,6 +11908,7 @@ function AutopilotSection({ me, ap, onSaved, clips = {}, connections = [], capti
     <section className="apx apx-embed" id="editor-autopilot" ref={secRef} aria-label="Autopilot">
           <div className={'apx-hero' + (on ? ' on' : '')}>
             <div className="apx-hero-top">
+              <span className="apx-ico"><Icon name="zap" size={24}/></span>
               <div className="apx-hero-tx">
                 <h2>Autopilot <span className={'apx-pill ' + (working ? 'work' : on ? 'on' : 'off')}>{working ? 'Working' : on ? 'On' : 'Off'}</span></h2>
                 <p>{heroLine}</p>
@@ -12982,7 +12990,7 @@ function VodScreen({ clips = {}, me, streams = {}, onOpen }) {
           {/* vod-findcard: above the card after it, so the name suggestions
               paint over it (each glass card is its own stacking context). */}
           <div className="rd-card glass vod-findcard">
-          <h3>Pick a past stream</h3>
+          <h3><span className="si"><Icon name="film" size={16}/></span>Pick a past stream</h3>
           {freeScan && <div className="desc" style={{color:'var(--fg)'}}><b>One free scan, on us.</b> Pick any past stream and its best moments land in your review queue. More scans come with Pro.</div>}
           {vodMonth && monthLeft > 0 && <div className="desc" style={{color:'var(--fg)'}}><b>{monthLeft} of {vodMonth.limit} scans left this month.</b> Each one comes back 30 days after you use it. Pro scans without a limit.</div>}
           <div className="desc">Any streamer on Twitch or Kick: type their name, pick one of their past streams, and scan it.</div>
@@ -13064,7 +13072,7 @@ function VodScreen({ clips = {}, me, streams = {}, onOpen }) {
           )}
           </div>
           <div className="rd-card glass">
-          <h3>Or paste a VOD link</h3>
+          <h3><span className="si"><Icon name="video" size={16}/></span>Or paste a VOD link</h3>
           <div className="desc">Paste a Twitch or Kick VOD link and the bot will scan it for highlight moments{audioOn?' — chat replay plus the stream\u2019s audio on Twitch.':' — no video download needed.'} A Kick VOD takes longer, about five minutes for every hour of stream: Kick hands its chat over a few seconds at a time.</div>
           <div className="vod-line">
             <input
@@ -16123,7 +16131,7 @@ function RdApp() {
       <div className={'rd-navscrim'+(navOpen?' open':'')} onClick={()=>setNavOpen(false)}/>
       <nav className={'rd-nav'+(navOpen?' open':'')} aria-label="Main">
         <span className="logo"><img src="/static/logo-mark.png" alt="Highlightz"/><b aria-hidden="true">HIGHLIGHTZ</b></span>
-        {NAV.filter(n=>(!n.labelerOnly||(me&&(me.is_labeler||me.is_admin)))&&(!n.adminOnly||(me&&me.is_admin))&&(!n.marketOnly||canCampaignsFor(me)||canPromoteFor(me))).map((n,i,shown)=>{
+        {NAV.filter(n=>(!n.labelerOnly||(me&&(me.is_labeler||me.is_admin)))&&(!n.adminOnly||(me&&me.is_admin))&&(!n.marketOnly||canCampaignsFor(me)||canPromoteFor(me))).map(n=>{
           // On Kick every platform-specific tab is closed off, so the button is
           // genuinely disabled — not just visually dimmed. `disabled` is what
           // actually stops the click; the class only makes that visible.
@@ -16131,7 +16139,6 @@ function RdApp() {
           const blocked = ytBlocked || (activePlatform==='kick' && !kickOpen && KICK_BLOCKED.includes(n.id));
           return (
           <React.Fragment key={n.id}>
-          {n.foot && !(shown[i-1]||{}).foot && <span className="sp"/>}
           {n.gap && <span className="gap"/>}
           <button disabled={blocked} aria-disabled={blocked} aria-current={route===n.id?'page':undefined}
             title={ytBlocked?'A YouTube moment has no video file':blocked?'Not available on Kick yet':n.label}
@@ -16145,18 +16152,10 @@ function RdApp() {
           </React.Fragment>
           );
         })}
-        <div className="rd-me">
-          <button className="rd-user-chip" title="Settings" onClick={()=>{ openAccount(); setNavOpen(false); }}>
-            {me.avatar_url
-              ? <img src={me.avatar_url} alt=""/>
-              : <span className="uc-init">{(me.username||'?')[0].toUpperCase()}</span>}
-            <span className="uc-name"><b>{me.username||'Account'}</b>
-              {me.plan && me.plan!=='locked' && <small>{me.is_admin ? 'Admin' : PLAN_NAME(me.plan)}</small>}</span>
-          </button>
-        <button className="rd-iconbtn" aria-label="Sign out" title="Sign out" onClick={()=>Promise.all([edCacheClear(), fetch('/logout',{method:'POST'})]).then(()=>{location.href='/login';})}>
-            <Icon name="logout" size={16}/>
-          </button>
-        </div>
+        <span className="sp"/>
+        <button className="rd-navitem" title="Sign out" onClick={()=>Promise.all([edCacheClear(), fetch('/logout',{method:'POST'})]).then(()=>{location.href='/login';})}>
+          <span className="ic"><Icon name="logout" size={18}/></span><span className="tx">Sign out</span>
+        </button>
       </nav>
       <div className="rd-frame">
         <header className="rd-header">
@@ -16169,8 +16168,15 @@ function RdApp() {
             <button className={'plat-sw-btn '+(activePlatform==='kick'?'sw-on-kick':'sw-off')} onClick={()=>switchPlatform('kick')}>Kick</button>
             {ytOn && <button className={'plat-sw-btn '+(activePlatform==='youtube'?'sw-on-youtube':'sw-off')} onClick={()=>switchPlatform('youtube')}>YouTube</button>}
           </div>
+          <span className="rd-live"><span className="dot"/>Live</span>
           <HoursPill wh={me.watch_hours}/>
           <InboxBell inbox={inbox} onRead={markInboxRead} onOpenCampaign={openCampaign}/>
+          <button className="rd-user-chip" title="Settings" onClick={()=>openAccount()}>
+            {me.avatar_url
+              ? <img src={me.avatar_url} alt=""/>
+              : <span className="uc-init">{(me.username||'?')[0].toUpperCase()}</span>}
+            <span className="uc-name">{me.username||'Account'}</span>
+          </button>
         </header>
         {me.subscription_status==='trialing' && <div className="rd-strip">
           <span>Free trial — {me.trial_days_left||0} day{(me.trial_days_left||0)===1?'':'s'} left. <span>{me.trial_converts?'Your card is charged when it ends — cancel before then and you pay nothing.':'Subscribe to keep access when it ends.'}</span></span>

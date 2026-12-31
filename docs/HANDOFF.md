@@ -579,8 +579,7 @@ normal Clip Review screen, which still shows scores.
 ## Frontend / pages
 
 **How the inside looks and the rules that keep it that way: "The facelift (2026-12-31)" at the end
-of this file.** Older entries that mention glass, glows, gradient buttons, "Live" pills or a top-right
-account chip describe what it replaced.
+of this file.** Older entries that mention glass or blur describe what it replaced.
 
 - Dashboard = one Babel-standalone React string in `aurora_html.py` —
   no bundler. A JSX error white-screens everything → ALWAYS extract the
@@ -15379,36 +15378,39 @@ only change what is inside the site".
 pictures (`static/landing/tour-*.webp`) therefore still show the OLD app. Retaking them changes how
 the landing page looks, so it is the owner's call; it has been offered.
 
-**The direction.** The inside now wears the landing page's own brand, so signing in no longer feels
-like a different product. What good tools in this space share, and what this follows: hierarchy from
-type and spacing rather than colour, one accent for the one thing to press, surfaces told apart by
-a small step in lightness and a hairline rather than by shadow, and a dim sidebar.
+**Then, the same day, of the plain near-black version with one amber button**: "I like the look
+but I still want the colors like I had on the other screen I need it colorful and I dont want it
+too different so people dont understand it anymore". So what stands is the clean LAYOUT in the OLD
+COLOURS, with every button where it was and named as it was. Do not take the colour out again.
 
-**The rules** (held by `tests/test_flat_look.py` and `tests/test_design_tokens.py`):
-- One flat near-black ground (`--rd-bg`), panels one step up (`--panel`), hairlines (`--hair`). No
-  glass, no blur, no glow. Shadow only on what floats over the page (`--shadow-pop`). A gradient
-  only where it is a picture's shade or a shimmer, and each of those is named in the test.
-- **Amber (`.rd-btn.grad`, `--cta`) is the one thing to press on a screen**, and nothing else is
-  amber except a warning. Purple (`--acc`) means selected or live, and follows the platform: Kick's
-  green, YouTube's red.
-- Four corners: 4, 6, 8, 12 px. Nine text sizes: 12 13 14 16 18 20 24 32 44. Sora for titles and
+**The rules** (held by `tests/test_look.py` and `tests/test_design_tokens.py`):
+- **Colour goes through names**, so Kick turns it green and YouTube red: `--grad` (the pink-to-purple
+  button, tab badge, switch, bars, avatars), `--grad-soft` (selected), `--lit` (what every panel is
+  made of), `--acc` (text and lines). Green is yes and live, red is no and delete, orange (`--warm`)
+  is Force clip and a hot score.
+- The page is one painted purple ground, lit from two corners and still. No `backdrop-filter`
+  anywhere: it made clips judder (measured, `tests/test_player_smoothness.py`).
+- Two shadows, `--shadow-pop` and `--glow`, plus a Highlight card's small one.
+- **The calendar has no light in it** (owner, 2026-09-19).
+- Four corners: 6, 10, 14, 18 px. Nine text sizes: 12 13 14 16 18 20 24 32 44. Sora for titles and
   big figures, Plex Mono for small measurements and times, Inter for everything read. Labels are
   sentence case.
 - Sora's equal-width "1" has a slab foot and reads as another font, so its figures are not
   `tabular-nums`; the ones that tick are right-aligned.
 - Every control shows a keyboard ring. `all:unset` drops it, which is why the rule is written twice.
 
-**What moved.** The sidebar has names beside its icons (icons only between 701 and 1080 px, a drawer
-on phones), with the account and Sign out at its foot; the header is one line. A clip card is the
-picture with one badge, then title, "channel, game, time", what the audience did, Approve and
-Reject, and a quiet row for the rest. A watched channel is one row; its raw engine figures are one
-folded "Live readout" beside the chart, in words. Clips and edits show their first frame with a play
-mark (`ClipVideo`) instead of a black player.
+**What is different from before the facelift.** The sidebar has names beside its icons, in the same
+order (icons only between 701 and 1080 px, a drawer on phones). Live, the bell and the account are
+still at the top right. A clip card is in the same order with room to breathe, and Edit has its name.
+A watched channel is one row with its Clip button; its raw engine figures are one "Live readout"
+beside the chart, in words, open. Clips and edits show their first frame with a play mark
+(`ClipVideo`) instead of a black player.
 
 **Owner's earlier wishes kept**: the Highlight purple; the shimmering "Highlight clip" badge in the
 VOD Scanner and on Highlightz's own campaigns; calibration said above the score; the calendar with
 no aura; Reach's rule line small; Download named, not only an icon; the pink hook row, the trim
-handles and the white playhead as three different things. The Highlight cards' glow and pulse went.
+handles and the white playhead as three different things. The Highlight cards keep a small
+still glow; their pulse went.
 
 **Bugs found on the way and fixed**: "Learned signal weights" drew empty bars; Basic was called Pro
 in one place; the platform switch's pill was narrower than its label; a question popup opened with

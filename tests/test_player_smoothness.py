@@ -172,9 +172,12 @@ _NO_BLUR_OVER_VIDEO = ("rd-modal-bg", "rd-modal-close", "rd-scorebadge", "rd-vir
 
 
 def _css_rule(selector: str) -> str:
-    m = re.search(r"\." + selector + r"\{(.*?)\}", CSS, re.S)
-    assert m, f".{selector} rule not found"
-    return m.group(1)
+    # Every rule that names it: the badges share one for their ground.
+    plain = re.sub(r"/\*.*?\*/", "", CSS, flags=re.S)
+    hit = [b for names, b in re.findall(r"([^{}]+)\{([^{}]*)\}", plain)
+           if "." + selector in [n.strip() for n in names.split(",")]]
+    assert hit, f".{selector} rule not found"
+    return ";".join(hit)
 
 
 @pytest.mark.parametrize("selector", _NO_BLUR_OVER_VIDEO)
@@ -188,9 +191,7 @@ def test_nothing_covering_the_player_blurs_even_when_it_is_not_playing(selector)
         f"browser re-blurs that patch of video on every decoded frame.")
 
 
-# The viral figure left the picture for the text under it (2026-12-31), so it has
-# no ground of its own to be opaque.
-@pytest.mark.parametrize("selector", [x for x in _NO_BLUR_OVER_VIDEO if x != "rd-viralbadge"])
+@pytest.mark.parametrize("selector", _NO_BLUR_OVER_VIDEO)
 def test_the_removed_blur_was_paid_for_with_opacity(selector):
     """The blur was doing real visual work — separating the badges from a bright
     thumbnail, and dimming the page behind the modal. Dropping it without

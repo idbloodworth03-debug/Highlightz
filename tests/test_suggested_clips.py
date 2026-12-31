@@ -775,10 +775,9 @@ def test_the_vod_scanner_uses_the_same_words():
 
 def test_a_highlight_is_obviously_different_and_wears_the_highlight_purple():
     """Asked for: obviously different. It was gold and it glowed; the owner
-    recoloured it to the --sug purple and renamed the badge "Highlight". With
-    the flat look (2026-12-31) the glow went and the two things that say it
-    stayed: a filled purple badge, where every other card has a dark one, and
-    the card's own edge in the accent."""
+    recoloured it to the --sug purple and renamed the badge "Highlight". What
+    says it: a filled purple badge, where every other card has a dark one, and
+    the card's own edge and small glow in the same purple."""
     # Assert on the DECLARATIONS, not on the selector appearing somewhere.
     # Mutation testing caught this: renaming the glow rule's selector left this
     # test green, because a second `.rd-clip.suggested{position:relative}` rule
@@ -786,11 +785,11 @@ def test_a_highlight_is_obviously_different_and_wears_the_highlight_purple():
     # up whichever came first. The two rules are now merged into one, and this
     # reads the declarations that actually make the card glow.
     rule = CSS.split(".rd-clip.suggested{")[1].split("}")[0]
-    assert "border-color:var(--acc-line)" in rule, \
+    assert "var(--sug)" in rule and "184,106,220" in rule, \
         "the suggested card lost its edge"
     badge = CSS.split(".rd-sugbadge{")[1].split("}")[0]
-    assert "background:var(--sug)" in badge, "the badge no longer wears its own identity"
-    other = CSS.split("\n.rd-scorebadge{")[1].split("}")[0]
+    assert "linear-gradient(135deg,var(--sug),var(--sug-deep))" in badge, "the badge no longer wears its own identity"
+    other = CSS.split("\n.rd-scorebadge,.rd-viralbadge,.rd-clippedbadge{")[1].split("}")[0]
     assert "var(--sug)" not in other and "var(--acc)" not in other
     root = _re.search(r":root\s*\{([^}]*)\}", CSS).group(1).lower()
     assert "--sug: #c489e4" in root and "--sug-deep: #b86adc" in root, \
@@ -832,11 +831,13 @@ def test_nothing_on_a_highlight_card_moves():
     assert "sugpulse" not in CSS
 
 
-def test_a_highlight_card_does_not_glow():
+def test_the_glow_does_not_go_back_to_a_thirty_pixel_blur():
     """Half the dropped frames were the glow's own paint cost, which scales
     with blur radius and with how many cards carry it."""
     card = CSS.split(".rd-clip.suggested{")[1].split("}")[0]
-    assert "box-shadow" not in card
+    assert card.count("box-shadow") == 1
+    radii = [int(m) for m in _re.findall(r"(\d+)px", card.split("box-shadow:")[1])]
+    assert max(radii) <= 20, f"the glow blur is back up to {max(radii)}px"
 
 
 def test_the_pulse_respects_reduced_motion():

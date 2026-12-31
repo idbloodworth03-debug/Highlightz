@@ -3817,13 +3817,13 @@ _PLAN_CHANGE_HTML = """<!doctype html><html><head><meta charset="utf-8">
 <style>@font-face{font-family:'Inter';font-weight:400 800;font-display:swap;src:url(/static/fonts/inter-var.woff2) format('woff2')}
 @font-face{font-family:'Sora';font-weight:100 900;font-display:swap;src:url(/static/fonts/sora-var.woff2) format('woff2')}
 body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;
-background:#0a0a0c;color:#f2eaf7;font:15px/1.6 Inter,system-ui,sans-serif;padding:16px;box-sizing:border-box}
-.card{max-width:440px;width:100%;padding:32px;background:#111013;border:1px solid rgba(242,234,247,.13);border-radius:12px;box-sizing:border-box}
+background:radial-gradient(900px 480px at 18% -10%,rgba(184,106,220,.28),transparent 62%),radial-gradient(760px 440px at 92% 0%,rgba(249,67,255,.16),transparent 58%),#0e0b11;color:#f2eaf7;font:15px/1.6 Inter,system-ui,sans-serif;padding:16px;box-sizing:border-box}
+.card{max-width:440px;width:100%;padding:32px;background:linear-gradient(160deg,rgba(184,106,220,.2),rgba(184,106,220,.06) 45%,rgba(184,106,220,.1)),#16111c;border:1px solid rgba(242,234,247,.13);border-radius:18px;box-sizing:border-box}
 h1{font-family:Sora,Inter,sans-serif;font-weight:600;letter-spacing:-.03em;font-size:20px;margin:0 0 16px}p{color:#b9aec4;margin:0 0 16px}
 .row{display:flex;justify-content:space-between;gap:16px;padding:12px 0;border-top:1px solid rgba(242,234,247,.13);color:#f2eaf7}
 .row span:first-child{color:#9c90a6}.row:last-of-type{border-bottom:1px solid rgba(242,234,247,.13);margin-bottom:16px}
-button{all:unset;box-sizing:border-box;display:block;width:100%;text-align:center;cursor:pointer;padding:12px 24px;border-radius:8px;
-background:#f7a745;color:#0a0a0c;font-weight:600;margin-bottom:12px}
+button{all:unset;box-sizing:border-box;display:block;width:100%;text-align:center;cursor:pointer;padding:12px 24px;border-radius:10px;
+background:linear-gradient(135deg,#f943ff 0%,#b86adc 52%,#7c6bff 100%);color:#fff;font-weight:600;margin-bottom:12px}
 button:focus-visible,a:focus-visible{outline:2px solid #c489e4;outline-offset:2px}
 a{display:block;text-align:center;color:#9c90a6;text-decoration:none;padding:8px}</style></head>
 <body><div class="card"><h1>{title}</h1>
@@ -3970,11 +3970,11 @@ _PORTAL_ERROR_HTML = """<!doctype html><html><head><meta charset="utf-8">
 <style>@font-face{font-family:'Inter';font-weight:400 800;font-display:swap;src:url(/static/fonts/inter-var.woff2) format('woff2')}
 @font-face{font-family:'Sora';font-weight:100 900;font-display:swap;src:url(/static/fonts/sora-var.woff2) format('woff2')}
 body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;
-background:#0a0a0c;color:#f2eaf7;font:15px/1.6 Inter,system-ui,sans-serif;text-align:center}
-.card{max-width:420px;padding:32px 32px;background:#111013;border:1px solid rgba(242,234,247,.13);border-radius:12px}
+background:radial-gradient(900px 480px at 18% -10%,rgba(184,106,220,.28),transparent 62%),radial-gradient(760px 440px at 92% 0%,rgba(249,67,255,.16),transparent 58%),#0e0b11;color:#f2eaf7;font:15px/1.6 Inter,system-ui,sans-serif;text-align:center}
+.card{max-width:420px;padding:32px 32px;background:linear-gradient(160deg,rgba(184,106,220,.2),rgba(184,106,220,.06) 45%,rgba(184,106,220,.1)),#16111c;border:1px solid rgba(242,234,247,.13);border-radius:18px}
 h1{font-family:Sora,Inter,sans-serif;font-weight:600;letter-spacing:-.03em;font-size:20px;margin:0 0 8px}p{color:#9c90a6;margin:0 0 24px}
-a{display:inline-block;padding:12px 24px;border-radius:8px;background:#f7a745;
-color:#0a0a0c;text-decoration:none;font-weight:600}</style></head><body><div class="card">
+a{display:inline-block;padding:12px 24px;border-radius:10px;background:linear-gradient(135deg,#f943ff 0%,#b86adc 52%,#7c6bff 100%);
+color:#fff;text-decoration:none;font-weight:600}</style></head><body><div class="card">
 <h1>Billing portal is temporarily unavailable</h1>
 <p>Your subscription is fine — nothing has changed. Please try again in a few
 minutes, or email <b>business@highlightz.app</b> and we'll sort it out.</p>
@@ -9224,12 +9224,12 @@ _GOOGLE_UNVERIFIED_HTML = """<!doctype html><html><head><meta charset="utf-8">
 <style>@font-face{font-family:'Inter';font-weight:400 800;font-display:swap;src:url(/static/fonts/inter-var.woff2) format('woff2')}
 @font-face{font-family:'Sora';font-weight:100 900;font-display:swap;src:url(/static/fonts/sora-var.woff2) format('woff2')}
 body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;
-background:#0a0a0c;color:#f2eaf7;font:15px/1.6 Inter,system-ui,sans-serif;padding:16px;box-sizing:border-box}
-.card{max-width:480px;width:100%;padding:32px;background:#111013;border:1px solid rgba(242,234,247,.13);border-radius:12px;box-sizing:border-box}
+background:radial-gradient(900px 480px at 18% -10%,rgba(184,106,220,.28),transparent 62%),radial-gradient(760px 440px at 92% 0%,rgba(249,67,255,.16),transparent 58%),#0e0b11;color:#f2eaf7;font:15px/1.6 Inter,system-ui,sans-serif;padding:16px;box-sizing:border-box}
+.card{max-width:480px;width:100%;padding:32px;background:linear-gradient(160deg,rgba(184,106,220,.2),rgba(184,106,220,.06) 45%,rgba(184,106,220,.1)),#16111c;border:1px solid rgba(242,234,247,.13);border-radius:18px;box-sizing:border-box}
 h1{font-family:Sora,Inter,sans-serif;font-weight:600;letter-spacing:-.03em;font-size:20px;margin:0 0 16px}p{color:#b9aec4;margin:0 0 16px}b{color:#f2eaf7}
 ol{margin:0 0 16px;padding:0 0 0 24px;color:#b9aec4}li{margin:0 0 8px}
-.go{box-sizing:border-box;display:block;width:100%;text-align:center;cursor:pointer;padding:12px 24px;border-radius:8px;
-background:#f7a745;color:#0a0a0c;font-weight:600;margin-bottom:12px;text-decoration:none}
+.go{box-sizing:border-box;display:block;width:100%;text-align:center;cursor:pointer;padding:12px 24px;border-radius:10px;
+background:linear-gradient(135deg,#f943ff 0%,#b86adc 52%,#7c6bff 100%);color:#fff;font-weight:600;margin-bottom:12px;text-decoration:none}
 a:focus-visible{outline:2px solid #c489e4;outline-offset:2px}
 .no{display:block;text-align:center;color:#9c90a6;text-decoration:none;padding:8px}</style></head>
 <body><div class="card"><h1>Google will show a warning first</h1>
@@ -14082,11 +14082,11 @@ _SIGN_OUT_HTML = """<!doctype html><html><head><meta charset="utf-8">
 <style>@font-face{font-family:'Inter';font-weight:400 800;font-display:swap;src:url(/static/fonts/inter-var.woff2) format('woff2')}
 @font-face{font-family:'Sora';font-weight:100 900;font-display:swap;src:url(/static/fonts/sora-var.woff2) format('woff2')}
 body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;
-background:#0a0a0c;color:#f2eaf7;font:15px/1.6 Inter,system-ui,sans-serif;padding:16px;box-sizing:border-box}
-.card{max-width:400px;width:100%;padding:32px;background:#111013;border:1px solid rgba(242,234,247,.13);border-radius:12px;box-sizing:border-box;text-align:center}
+background:radial-gradient(900px 480px at 18% -10%,rgba(184,106,220,.28),transparent 62%),radial-gradient(760px 440px at 92% 0%,rgba(249,67,255,.16),transparent 58%),#0e0b11;color:#f2eaf7;font:15px/1.6 Inter,system-ui,sans-serif;padding:16px;box-sizing:border-box}
+.card{max-width:400px;width:100%;padding:32px;background:linear-gradient(160deg,rgba(184,106,220,.2),rgba(184,106,220,.06) 45%,rgba(184,106,220,.1)),#16111c;border:1px solid rgba(242,234,247,.13);border-radius:18px;box-sizing:border-box;text-align:center}
 h1{font-family:Sora,Inter,sans-serif;font-weight:600;letter-spacing:-.03em;font-size:20px;margin:0 0 24px}
-button{all:unset;box-sizing:border-box;display:block;width:100%;text-align:center;cursor:pointer;padding:12px 24px;border-radius:8px;
-background:#f7a745;color:#0a0a0c;font-weight:600;margin-bottom:12px}
+button{all:unset;box-sizing:border-box;display:block;width:100%;text-align:center;cursor:pointer;padding:12px 24px;border-radius:10px;
+background:linear-gradient(135deg,#f943ff 0%,#b86adc 52%,#7c6bff 100%);color:#fff;font-weight:600;margin-bottom:12px}
 button:focus-visible,a:focus-visible{outline:2px solid #c489e4;outline-offset:2px}
 a{display:block;color:#9c90a6;text-decoration:none;padding:8px}</style></head>
 <body><div class="card"><h1>Sign out of Highlightz?</h1>
@@ -19052,24 +19052,24 @@ LOGIN_HTML = """<!DOCTYPE html>
 <style>
   @font-face{font-family:'Inter';font-style:normal;font-weight:400 800;font-display:swap;src:url(/static/fonts/inter-var.woff2) format('woff2')}
   @font-face{font-family:'Sora';font-style:normal;font-weight:100 900;font-display:swap;src:url(/static/fonts/sora-var.woff2) format('woff2')}
-  /* The same ground, hairline, corners and type as the app behind it
-     (2026-12-31): flat, no glow, and Twitch's own purple on Twitch's button. */
+  /* The app's own look (2026-12-31): its purple ground and lit panel, its
+     type, and Twitch's own purple on Twitch's button. */
   *{box-sizing:border-box;margin:0;padding:0}
-  body{background:#0a0a0c;color:#f2eaf7;font-family:Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;padding:24px}
+  body{background:radial-gradient(900px 480px at 18% -10%,rgba(184,106,220,.28),transparent 62%),radial-gradient(760px 440px at 92% 0%,rgba(249,67,255,.16),transparent 58%),#0e0b11;color:#f2eaf7;font-family:Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;padding:24px}
   a:focus-visible,button:focus-visible{outline:2px solid #c489e4;outline-offset:2px}
   /* width was a flat 360px, which hangs off a 320px screen — and this is the
      sign-in card, so the overflow lands on the one button the page exists
      for. max-width keeps the same size everywhere it fits. */
-  .card{background:#111013;border:1px solid rgba(242,234,247,.085);border-radius:12px;padding:32px;width:100%;max-width:400px;text-align:center}
+  .card{background:linear-gradient(160deg,rgba(184,106,220,.2),rgba(184,106,220,.06) 45%,rgba(184,106,220,.1)),#16111c;border:1px solid rgba(236,214,250,.14);border-radius:18px;padding:32px;width:100%;max-width:400px;text-align:center}
   .logo-wrap{display:flex;justify-content:center;margin-bottom:24px}
-  .logo-wrap img{height:40px;width:auto}
+  .logo-wrap img{height:48px;width:auto;filter:drop-shadow(0 0 14px rgba(196,137,228,.5))}
   h1{font-family:Sora,Inter,system-ui,sans-serif;font-size:24px;font-weight:600;margin-bottom:8px;letter-spacing:-.03em;line-height:1.2}
   .sub{font-size:14px;color:#b9aec4;margin-bottom:24px}
-  .price-pill{display:inline-flex;align-items:center;gap:8px;background:rgba(242,234,247,.06);color:#f2eaf7;font-size:13px;font-weight:500;padding:4px 12px;border-radius:6px;margin-bottom:24px}
+  .price-pill{display:inline-flex;align-items:center;gap:8px;background:rgba(196,137,228,.14);border:1px solid rgba(196,137,228,.4);color:#d9b3ee;font-size:13px;font-weight:600;padding:4px 12px;border-radius:99px;margin-bottom:24px}
   .price-pill .dot{width:8px;height:8px;border-radius:50%;background:#34d399}
   .price-note{font-size:13px;color:#9c90a6;margin-top:16px;line-height:1.5}
-  .twitch-btn,.kick-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:48px;border:none;border-radius:8px;padding:12px 16px;font-size:15px;font-weight:600;cursor:pointer;text-decoration:none;transition:background 150ms}
-  .twitch-btn{background:#9146ff;color:#fff}
+  .twitch-btn,.kick-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:48px;border:none;border-radius:10px;padding:12px 16px;font-size:16px;font-weight:600;cursor:pointer;text-decoration:none;transition:background 150ms}
+  .twitch-btn{background:#9146ff;color:#fff;box-shadow:0 6px 18px -6px rgba(145,70,255,.7)}
   .twitch-btn:hover{background:#7f36ec}
   .twitch-btn svg,.kick-btn svg{flex-shrink:0}
   .kick-btn{background:#53fc18;color:#0a0a0e;margin-top:8px}
@@ -19079,11 +19079,11 @@ LOGIN_HTML = """<!DOCTYPE html>
   .or-divider{margin:12px 0}
   .or-divider::before,.or-divider::after,.divider::before,.divider::after{content:'';flex:1;height:1px;background:rgba(242,234,247,.085)}
   label{font-size:13px;color:#b9aec4;display:block;margin-bottom:8px;font-weight:500;text-align:left}
-  input{width:100%;min-height:40px;background:rgba(242,234,247,.032);border:1px solid rgba(242,234,247,.17);border-radius:8px;color:#f2eaf7;padding:8px 12px;font:inherit;font-size:16px;outline:none;margin-bottom:12px;transition:border-color 150ms}
+  input{width:100%;min-height:40px;background:rgba(242,234,247,.032);border:1px solid rgba(242,234,247,.17);border-radius:10px;color:#f2eaf7;padding:8px 12px;font:inherit;font-size:16px;outline:none;margin-bottom:12px;transition:border-color 150ms}
   input:focus{border-color:#c489e4}
-  .pw-btn{width:100%;min-height:40px;background:rgba(242,234,247,.06);color:#f2eaf7;border:1px solid rgba(242,234,247,.085);border-radius:8px;padding:8px 16px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;transition:background 150ms}
+  .pw-btn{width:100%;min-height:40px;background:rgba(242,234,247,.06);color:#f2eaf7;border:1px solid rgba(242,234,247,.085);border-radius:10px;padding:8px 16px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;transition:background 150ms}
   .pw-btn:hover{background:rgba(242,234,247,.1)}
-  .error{color:#ff5a78;font-size:14px;margin-bottom:16px;background:rgba(255,90,120,.12);padding:8px 12px;border-radius:8px;line-height:1.5}
+  .error{color:#ff5a78;font-size:14px;margin-bottom:16px;background:rgba(255,90,120,.12);padding:8px 12px;border-radius:10px;line-height:1.5}
   .admin-toggle{font-size:13px;color:#9c90a6;margin-top:24px;cursor:pointer}
   .admin-toggle:hover{color:#f2eaf7}
   #admin-form{display:none;margin-top:16px}
@@ -19153,21 +19153,21 @@ PAYWALL_HTML = """<!DOCTYPE html>
 <style>
   @font-face{font-family:'Inter';font-style:normal;font-weight:400 800;font-display:swap;src:url(/static/fonts/inter-var.woff2) format('woff2')}
   @font-face{font-family:'Sora';font-style:normal;font-weight:100 900;font-display:swap;src:url(/static/fonts/sora-var.woff2) format('woff2')}
-  /* The app's own look (2026-12-31): flat panels, one amber button, on the
-     plan most people pick. */
+  /* The app's own look (2026-12-31): its purple ground and lit panels, and
+     the gradient button on the plan most people pick. */
   *{box-sizing:border-box;margin:0;padding:0}
-  body{background:#0a0a0c;color:#f2eaf7;font-family:Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;padding:32px 16px}
+  body{background:radial-gradient(900px 480px at 18% -10%,rgba(184,106,220,.28),transparent 62%),radial-gradient(760px 440px at 92% 0%,rgba(249,67,255,.16),transparent 58%),#0e0b11;color:#f2eaf7;font-family:Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;padding:32px 16px}
   a:focus-visible{outline:2px solid #c489e4;outline-offset:2px}
   .card{max-width:680px;width:100%;text-align:center}
   .plan-row{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;text-align:left}
-  .plan{position:relative;background:#111013;border:1px solid rgba(242,234,247,.085);border-radius:12px;padding:24px;display:flex;flex-direction:column}
-  .plan.pro{border-color:rgba(247,167,69,.5)}
-  .plan-pop{position:absolute;top:24px;right:24px;font-size:12px;font-weight:600;line-height:20px;color:#f7a745;background:rgba(247,167,69,.12);padding:0 8px;border-radius:4px;white-space:nowrap}
-  .plan-name{font-family:Sora,Inter,system-ui,sans-serif;font-size:16px;font-weight:600;letter-spacing:-.02em}
+  .plan{position:relative;background:linear-gradient(160deg,rgba(184,106,220,.2),rgba(184,106,220,.06) 45%,rgba(184,106,220,.1)),#16111c;border:1px solid rgba(236,214,250,.14);border-radius:18px;padding:24px;display:flex;flex-direction:column}
+  .plan.pro{border-color:rgba(196,137,228,.75);box-shadow:0 0 30px -12px rgba(184,106,220,.7)}
+  .plan-pop{position:absolute;top:24px;right:24px;font-size:12px;font-weight:600;line-height:20px;color:#fff;background:linear-gradient(135deg,#f943ff,#b86adc);padding:0 8px;border-radius:99px;white-space:nowrap}
+  .plan-name{color:#d9b3ee;font-family:Sora,Inter,system-ui,sans-serif;font-size:16px;font-weight:600;letter-spacing:-.02em}
   .plan-price{font-family:Sora,Inter,system-ui,sans-serif;font-size:32px;font-weight:600;letter-spacing:-.04em;line-height:1.2;margin:12px 0 16px}
   .plan-price span{font-family:Inter,system-ui,sans-serif;font-size:14px;color:#9c90a6;font-weight:500;letter-spacing:0;margin-left:4px}
   .plan-price .plan-was{font-size:18px;font-weight:600;color:#9c90a6;margin:0 8px 0 0;
-    text-decoration:line-through;text-decoration-color:#f7a745;text-decoration-thickness:2px}
+    text-decoration:line-through;text-decoration-color:#f943ff;text-decoration-thickness:2px}
   .plan-price .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
   /* The holiday sale (src/dashboard/holiday_sale.py), only while it runs. */
   .sale-top{margin:0 0 16px;padding:12px 16px;border-radius:8px;font-size:14px;line-height:1.5;
@@ -19189,13 +19189,13 @@ PAYWALL_HTML = """<!DOCTYPE html>
   @media(max-width:820px){.plan-row.three{grid-template-columns:1fr}.card:has(.plan-row.three){max-width:480px}}
   @media(max-width:560px){.plan-row{grid-template-columns:1fr}}
   .logo-wrap{display:flex;justify-content:center;margin-bottom:24px}
-  .logo-wrap img{height:40px}
+  .logo-wrap img{height:48px;filter:drop-shadow(0 0 14px rgba(196,137,228,.5))}
   h1{font-family:Sora,Inter,system-ui,sans-serif;font-size:32px;font-weight:600;letter-spacing:-.04em;line-height:1.2;margin-bottom:8px}
   .sub{font-size:15px;color:#b9aec4;margin:0 auto 32px;line-height:1.6;max-width:56ch}
-  .cta{display:block;width:100%;min-height:40px;background:#f7a745;color:#0a0a0c;border:1px solid transparent;border-radius:8px;padding:8px 16px;font-size:14px;font-weight:600;line-height:22px;text-align:center;cursor:pointer;text-decoration:none;transition:background 150ms}
-  .cta:hover{background:#ffb964}
-  .cta.ghost{background:rgba(242,234,247,.06);color:#f2eaf7;border-color:rgba(242,234,247,.085)}
-  .cta.ghost:hover{background:rgba(242,234,247,.1)}
+  .cta{display:block;width:100%;min-height:40px;background:linear-gradient(135deg,#f943ff 0%,#b86adc 52%,#7c6bff 100%);background-origin:border-box;color:#fff;border:1px solid transparent;border-radius:10px;box-shadow:0 6px 18px -6px rgba(184,106,220,.6);padding:8px 16px;font-size:14px;font-weight:600;line-height:22px;text-align:center;cursor:pointer;text-decoration:none;transition:background 150ms,filter 150ms}
+  .cta:hover{filter:brightness(1.1)}
+  .cta.ghost{background:rgba(236,214,250,.09);color:#f2eaf7;border-color:rgba(236,214,250,.16);box-shadow:none}
+  .cta.ghost:hover{background:rgba(236,214,250,.16);filter:none}
   .fine{font-size:13px;color:#9c90a6;margin:0 0 16px;line-height:1.5}
   .manage,.logout{display:inline-block;font-size:13px;color:#b9aec4;margin:0 12px;padding:8px 0;text-decoration:none}
   .manage:hover,.logout:hover{color:#f2eaf7;text-decoration:underline}

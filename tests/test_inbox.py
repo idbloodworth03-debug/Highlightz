@@ -277,14 +277,11 @@ def test_opening_marks_read_here_at_once_and_on_the_server():
 
 # ── 6. where it is, and the admin side ───────────────────────────────────────
 
-def test_the_bell_is_in_the_header_last_on_the_right():
+def test_the_bell_is_in_the_header_beside_the_account_chip():
     start = SRC.index('<header className="rd-header">')
     head = SRC[start:SRC.index("</header>", start)]
-    # The account row sits at the foot of the sidebar (2026-12-31).
     assert head.index("<InboxBell inbox={inbox} onRead={markInboxRead}") \
-        > head.index("plat-switch")
-    nav = SRC[SRC.index('<nav className={\'rd-nav\''):SRC.index("</nav>")]
-    assert 'className="rd-user-chip"' in nav and "/logout" in nav
+        < head.index('className="rd-user-chip"')
     bell = SRC[SRC.index("function InboxBell("):SRC.index("// AUTO-EDIT ON A CLIP")]
     assert 'aria-expanded={open}' in bell and 'role="dialog"' in bell
     item = SRC[SRC.index("function InboxItem("):SRC.index("function InboxBell(")]
