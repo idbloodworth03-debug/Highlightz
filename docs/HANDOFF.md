@@ -15425,3 +15425,16 @@ notices. The admin and affiliate pages already matched.
 writes the WebP the page uses as well as the PNG, shows live channels with invented game pictures
 (`scripts/demo_thumbs`), and says Basic rather than Free. Run it again after changing a screen it
 shows.
+
+## Is somebody guessing at the sign-in? (2026-12-31)
+
+`cd /opt/highlightz && venv/bin/python scripts/login_check.py` reads nginx's logs and users.json
+and says, for every address that pressed sign-in more than 30 times, whether a page that needs an
+account ever opened for it (the form answers right and wrong alike, so the answer is in what opened
+next), and whether any account with a password uses one of the passwords everybody tries first.
+Read-only. It prints addresses and account names, so its output is for the chat, not for this file.
+
+The alert `stripe_webhook_invalid` with "Unable to extract timestamp and signatures from header"
+means a message with NO Stripe signature: not Stripe. A wrong webhook secret says "No signatures
+found matching the expected signature" instead, and that one is a real fault. Do not put the name in
+ALERT_IGNORE: it would hide the second with the first.
