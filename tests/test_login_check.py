@@ -27,20 +27,39 @@ def guesses(ip, n=40):
 def report(tmp_path, text, users=()):
     f = tmp_path / "access.log"
     f.write_text(text)
-    return "\n".join(lc.report(lc.read([f]), list(users)))
+    return "\n".join(lc.report([f], list(users)))
 
 
-def test_refused_everywhere_is_a_plain_no(tmp_path):
+def test_refused_everywhere_is_counted_and_not_listed(tmp_path):
     out = report(tmp_path, guesses("1.1.1.1") + line("1.1.1.1", "08:00:00", "GET /admin", 302)
-                 + line("1.1.1.1", "08:00:01", "GET /admin/overview", 401) + line("1.1.1.1", "08:00:02", "GET /", 200)
-                 + line("1.1.1.1", "08:00:03", "GET /campaigns-news", 200) + line("1.1.1.1", "08:00:04", "GET /static/icon.png", 200))
-    assert "NO. No page that needs an account ever opened" in out
+                 + line("1.1.1.1", "08:00:01", "GET /admin/overview", 401) + line("1.1.1.1", "08:00:03", "GET /campaigns-news", 200)
+                 + line("1.1.1.1", "08:00:04", "GET /static/icon.png", 200))
+    assert "Nobody, in these logs." in out and "The other 1: 40 tries" in out and "1.1.1.1" not in out
 
 
-@pytest.mark.parametrize("path", ["/admin", "/admin/overview"])
-def test_an_admin_page_that_opened_is_said_loudly(tmp_path, path):
-    out = report(tmp_path, guesses("1.1.1.1") + line("1.1.1.1", "08:00:00", f"GET {path}?x=1", 200))
-    assert "IT WAS SIGNED IN" in out and f"OPENED: {path} x1" in out and "or a PASSWORD" in out
+def test_an_admin_page_that_opened_for_a_guesser_is_said_loudly_with_the_minutes_round_it(tmp_path):
+    out = report(tmp_path, guesses("1.1.1.1") + line("1.1.1.1", "08:00:00", "POST /login", 302)
+                 + line("1.1.1.1", "08:00:01", "GET /admin?token=SECRET", 200) + line("1.1.1.1", "09:00:00", "GET /later", 200))
+    assert "THIS ONE WAS ALSO GUESSING PASSWORDS" in out
+    around = out[out.index("THE MINUTES ROUND IT"):]
+    assert "08:00:00  POST /login" in around and "GET /admin  200" in around and "<-- THIS" in around
+    assert "SECRET" not in out and "/later" not in out
+
+
+def test_what_was_changed_in_the_admin_page_is_listed(tmp_path):
+    out = report(tmp_path, line("5.5.5.5", "08:00:00", "GET /admin", 200)
+                 + line("5.5.5.5", "08:00:05", "POST /admin/users/aB3dEf6hIj9kLmN/admin", 200)
+                 + line("5.5.5.5", "08:00:06", "POST /admin/campaign-requests/aB3dEf6hIj9kLmN/approve", 200)
+                 + line("5.5.5.5", "08:00:07", "DELETE /admin/users/aB3dEf6hIj9kLmN", 403))
+    assert "5.5.5.5  3 times" in out and "POST /admin/users/(id)/admin x1" in out
+    assert "POST /admin/campaign-requests/(id)/approve x1" in out and "DELETE" not in out and "GUESSING PASSWORDS" not in out
+
+
+def test_being_sent_on_to_the_app_is_told_from_being_sent_back(tmp_path):
+    out = report(tmp_path, guesses("1.1.1.1") + line("1.1.1.1", "08:00:00", "POST /login", 302)
+                 + line("1.1.1.1", "08:00:01", "GET /login?error=incorrect_password", 200)
+                 + line("1.1.1.1", "08:01:00", "POST /login", 302) + line("1.1.1.1", "08:01:01", "GET /", 200))
+    assert "sent back to the form 1 times, and on to the front page 1 times" in out and "Dec 31 08:01 UTC  1.1.1.1" in out
 
 
 def test_an_account_signed_in_with_twitch_is_named(tmp_path):
@@ -48,20 +67,34 @@ def test_an_account_signed_in_with_twitch_is_named(tmp_path):
     at = datetime(2026, 12, 31, 8, 0, 5, tzinfo=timezone.utc).timestamp()
     out = report(tmp_path, guesses("2.2.2.2") + line("2.2.2.2", "08:00:01", "GET /auth/twitch/callback?code=abc&state=y", 307)
                  + line("2.2.2.2", "08:00:09", "GET /me", 200), [{"username": "nova", "created_at": at}, {"username": "someoneelse", "created_at": 5}])
-    assert "with Twitch or Kick, 1 time(s), as nova" in out and "someoneelse" not in out and "none opened" in out
+    assert "with Twitch or Kick 1 time(s), as nova" in out and "someoneelse" not in out and "WAS SIGNED IN" in out
     assert "abc" not in out, "a sign-in code was printed"
 
 
-def test_somebody_who_mistyped_is_not_listed(tmp_path):
+def test_somebody_who_mistyped_is_not_a_guesser(tmp_path):
     out = report(tmp_path, guesses("3.3.3.3", 5) + line("3.3.3.3", "08:00:00", "GET /me", 200))
-    assert "Nobody pressed sign-in" in out
+    assert "(0 addresses, 0 tries)" in out and "3.3.3.3" not in out
 
 
 def test_zipped_logs_and_garbage_lines_are_read_through(tmp_path):
     f = tmp_path / "access.log.2.gz"
     with gzip.open(f, "wt") as g:
         g.write('9.9.9.9 - - [31/Dec/2026:07:00:00 +0000] "\\x16\\x03\\x01" 400 157 "-" "-"\nrubbish\n' + guesses("1.1.1.1"))
-    assert lc.judge(lc.read([f]))[0]["tries"] == 40
+    assert lc.tally([f])[0]["1.1.1.1"]["tries"] == 40
+
+
+def test_ordinary_visitors_are_not_kept(tmp_path):
+    """Millions of requests on a small server: only addresses that matter stay in memory."""
+    f = tmp_path / "access.log"
+    f.write_text("".join(line(f"7.7.{i // 250}.{i % 250}", "07:00:00", "GET /", 200) for i in range(2000)) + guesses("1.1.1.1", 2))
+    by, span = lc.tally([f])
+    assert list(by) == ["1.1.1.1"] and span["n"] == 2002
+
+
+def test_staff_are_named_with_how_they_sign_in():
+    out = "\n".join(lc.accounts([{"username": "boss", "is_admin": True, "password_hash": "x"}, {"username": "helper", "is_labeler": True, "twitch_id": "1"},
+                                 {"username": "customer"}]))
+    assert "boss  ADMIN, signs in with a password" in out and "helper  trainer only, signs in with Twitch" in out and "customer" not in out
 
 
 def test_every_page_it_calls_private_really_needs_a_sign_in():

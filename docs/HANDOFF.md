@@ -15426,13 +15426,24 @@ writes the WebP the page uses as well as the PNG, shows live channels with inven
 (`scripts/demo_thumbs`), and says Basic rather than Free. Run it again after changing a screen it
 shows.
 
-## Is somebody guessing at the sign-in? (2026-12-31)
+## Is somebody in the admin page? (2026-12-31)
 
-`cd /opt/highlightz && venv/bin/python scripts/login_check.py` reads nginx's logs and users.json
-and says, for every address that pressed sign-in more than 30 times, whether a page that needs an
-account ever opened for it (the form answers right and wrong alike, so the answer is in what opened
-next), and whether any account with a password uses one of the passwords everybody tries first.
-Read-only. It prints addresses and account names, so its output is for the chat, not for this file.
+Two scripts, for when it looks as if somebody got in or is trying to:
+
+- `venv/bin/python scripts/login_check.py` (read-only) reads all of nginx's logs and says who
+  opened an admin page and what they changed there, shows the minutes round it for an address that
+  was also guessing passwords, sums up the guessers, and lists every account that can open the
+  admin page. `/admin` answers 200 to an admin account and nobody else, so one address the owner
+  does not know in part 1 is the finding. "No sign of it" is not proof (its docstring says why). It
+  prints addresses and account names: for the chat, not for this file.
+- `cd /opt/highlightz && systemctl stop highlightz && venv/bin/python scripts/lock_admin.py now;
+  systemctl start highlightz` ends every sign-in (a new DASHBOARD_SECRET_KEY, so customers sign in
+  again once) and gives each password admin a new random password, shown once. It refuses, changing
+  nothing, while the site is up or if TOKEN_ENCRYPTION_KEY is not a key of its own: connected
+  posting accounts are locked with that one and must not be lost.
+
+Changing DASHBOARD_PASSWORD in .env does NOT change the admin's password: it only makes a first
+admin on a server that has none.
 
 The alert `stripe_webhook_invalid` with "Unable to extract timestamp and signatures from header"
 means a message with NO Stripe signature: not Stripe. A wrong webhook secret says "No signatures
