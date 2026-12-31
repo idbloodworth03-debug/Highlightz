@@ -212,7 +212,9 @@ def test_every_picker_asks_the_same_question_and_a_held_platform_cannot_be_ticke
     page = pathlib.Path("src/dashboard/aurora_html.py").read_text()
     assert "function canPostTo(c) { return !!(c && c.connected && !c.held && !c.last_error); }" in page
     assert "const ready = id => canPostTo(conn[id]) && (!camp || camp.platforms.includes(id));" in page
-    assert page.count("filter(c=>canPostTo(c) && c.id !== 'tiktok')") == 2          # the Scheduler and Autopilot
+    assert page.count("filter(c=>canPostTo(c) && c.id !== 'tiktok')") == 1          # Autopilot, never TikTok
+    # The Scheduler: TikTok too, once its choices are made on the clip (2026-12-31).
+    assert "filter(c=>canPostTo(c) && (c.id !== 'tiktok' || ttSet))" in page
     assert "if (canPostTo(c)) return (" in page                                      # the connected-accounts row
     # No picker is left asking only "connected and healthy".
     assert "c.connected && !c.last_error &&" not in page

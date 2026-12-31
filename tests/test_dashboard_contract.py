@@ -389,11 +389,13 @@ def test_the_queue_says_exactly_when_it_posts_and_when_it_only_reminds():
     # 2026-11-18: YouTube opened ahead of Instagram, so the platforms in that
     # sentence are READ from the account's connections (autoPosting) instead
     # of typed; with neither open it still reads "YouTube and Instagram".
-    for phrase in ("connected {autoposting(connections).and} accounts are posted to for you",
-                   "connected {ap.and} accounts are posted to for you at this time",
+    # 2026-12-31: TikTok can be scheduled too, so it is in the list the
+    # Scheduler names (`timed`), and still not in the one Autopilot names.
+    for phrase in ("connected {autoposting(connections).timed} accounts are posted to for you",
+                   "connected {ap.timed} accounts are posted to for you at this time",
                    "and: pitchlist(open) || 'youtube and instagram'",
-                   "tiktok and the rest get a reminder and one-tap share",
-                   "tiktok goes out when you press post",
+                   "timed: pitchlist(timed) || 'youtube, tiktok and instagram'",
+                   "anywhere else you get a reminder and one-tap share",
                    "only the clips you choose, only while the account is connected"):
         assert phrase in low, f"the Scheduler no longer says {phrase!r}"
     for gone in ("never posts for you", "a reminder here is a nudge, not an upload",

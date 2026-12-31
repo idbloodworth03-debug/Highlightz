@@ -121,31 +121,34 @@ def test_no_page_promises_instagram_while_it_is_held(live):
         low = live[name].lower()
         for bad in ("youtube, tiktok and instagram",
                     "youtube and instagram accounts",
-                    "youtube and instagram reels, from the scheduler",
+                    "instagram reels, from the scheduler",
                     "connect youtube or instagram and it posts"):
             assert bad not in low, f"{name} still says {bad!r}"
     # The compare page: a plain tick on "Shorts and Reels" would claim Reels.
     assert live["ROW"].startswith("'Shorts'|")
     assert "Instagram Reels is built and coming soon" in live["ROW"]
-    assert "You want Reels or TikTok posted for you automatically." in live["COMPARE"]
+    assert "You want Reels posted for you." in live["COMPARE"]
+    assert "We post TikTok and Shorts on a schedule today; Reels are coming soon." in live["COMPARE"]
 
 
 def test_every_page_says_youtube_is_open_and_instagram_is_coming(live):
     s = live
-    assert "posts your clips to it as Shorts for you" in s["LANDING"]
+    assert "Connect your YouTube channel and TikTok account once and the Scheduler posts your clips to them for you" in s["LANDING"]
     assert "posted to YouTube by itself" in s["LANDING"]                  # the FAQ
     assert "auto-posting to YouTube built in." in s["RAW"]                # structured data
     assert "posts them to YouTube and TikTok." in s["RAW"]                # link previews
-    # TikTok is named, and never as something posted by itself (2026-12-31).
-    assert ("posted to YouTube from the Scheduler (or by Autopilot, with no one in the loop), "
-            "and to TikTok when you press Post.") in " ".join(s["LLMS"].replace(">", " ").split())
-    assert "the Scheduler posts to YouTube; " in s["FULL"]
-    assert "TikTok is posted from the clip, when you press Post." in s["FULL"]
-    assert "the Scheduler to post it to YouTube for you, and one-press posting to TikTok" in s["PAYWALL"]
+    # TikTok goes out from the Scheduler at its time, and never from Autopilot
+    # (2026-12-31: its choices are made on each clip by a person).
+    llms = " ".join(s["LLMS"].replace(">", " ").split())
+    assert ("posted to YouTube and TikTok from the Scheduler at the time you set. For TikTok you choose who "
+            "can see each clip first. Autopilot does it for YouTube with no one in the loop.") in llms
+    assert "the Scheduler posts to YouTube and TikTok at the time you set; " in s["FULL"]
+    assert "for every clip you approve, for YouTube. TikTok asks you to choose who can see each clip first." in s["FULL"]
+    assert "the Scheduler to post it to YouTube and TikTok for you, at the time you pick" in s["PAYWALL"]
     for name in ("LANDING", "LLMS", "FULL"):
         assert "Posting to Instagram is coming soon." in s[name], name
     # "those accounts" Autopilot posts to by itself never include TikTok.
-    assert "to the YouTube accounts you connect" in s["LLMS"]
+    assert "queued to your YouTube accounts on a schedule you choose, with nobody in the loop" in s["LLMS"]
 
 
 def test_the_private_sentence_is_beside_every_promise_until_the_audit(live, audited):
@@ -161,11 +164,11 @@ def test_the_private_sentence_is_beside_every_promise_until_the_audit(live, audi
 def test_the_announcements_are_there_only_while_it_is_true(live):
     assert 'class="proof-new" href="#post"' in live["PILL"]
     assert "now posts to YouTube Shorts" in live["PILL"]
-    assert "Autopilot Yes Posts to YouTube Shorts for you Yes Ahead of Free when busy Yes Front of the line No" in live["LANDING"]
-    assert "| Posts to YouTube Shorts for you | No | Yes | Yes |" in live["FULL"]
+    assert "Autopilot Yes Posts to YouTube Shorts and TikTok for you Yes Ahead of Free when busy Yes Front of the line No" in live["LANDING"]
+    assert "| Posts to YouTube Shorts and TikTok for you | No | Yes | Yes |" in live["FULL"]
     held = _surfaces("tiktok")
     assert held["PILL"] == ""
-    assert "Posts to YouTube Shorts for you" not in held["LANDING"] + held["FULL"]
+    assert "Posts to YouTube Shorts" not in held["LANDING"] + held["FULL"]
     # And the TikTok-only pages are the pages they were.
     assert "Scheduler Yes Autopilot Yes Ahead of Free when busy Yes Front of the line No" in held["LANDING"]
     assert "Posting to YouTube and Instagram is coming soon" in held["LANDING"]
@@ -189,11 +192,10 @@ def test_the_line_above_the_headline_is_filled_per_request(monkeypatch):
 def test_everything_still_returns_when_every_platform_opens():
     s = _surfaces("youtube,tiktok,instagram", audited=True)
     assert "auto-posting built in" in s["RAW"]
-    assert "posted to YouTube and Instagram from the Scheduler" in s["LLMS"]
-    assert "and to TikTok when you press Post." in " ".join(s["LLMS"].replace(">", " ").split())
+    assert "posted to YouTube, TikTok and Instagram from the Scheduler" in " ".join(s["LLMS"].replace(">", " ").split())
     assert "coming soon" not in s["PAYWALL"]
     assert s["ROW"].startswith("True|")
-    assert "Connect your YouTube and Instagram accounts once" in s["LANDING"]
+    assert "Connect your YouTube, TikTok and Instagram accounts once" in s["LANDING"]
 
 
 # ── X opened the same day ("lets get X active now too") ─────────────────────
@@ -210,16 +212,17 @@ def test_with_x_open_every_page_names_it_and_still_not_instagram(with_x):
         for bad in ("youtube, tiktok and instagram", "youtube and instagram accounts",
                     "connect youtube or instagram and it posts"):
             assert bad not in low, f"{name} still says {bad!r}"
-    assert "Connect your YouTube channel and X account once and the Scheduler posts your clips to them for you" in s["LANDING"]
+    assert "Connect your YouTube channel, TikTok account and X account once and the Scheduler posts your clips to them for you" in s["LANDING"]
     assert "posted to YouTube and X by itself" in s["LANDING"]
     assert "auto-posting to YouTube and X built in." in s["RAW"]
     assert "posts them to YouTube, TikTok and X." in s["RAW"]
-    assert "posted to YouTube and X from the Scheduler" in s["LLMS"]
-    assert "to the YouTube and X accounts you connect" in s["LLMS"]
-    assert "post it to YouTube and X for you, and one-press posting to TikTok" in s["PAYWALL"]
+    llms = " ".join(s["LLMS"].replace(">", " ").split())
+    assert "posted to YouTube, TikTok and X from the Scheduler" in llms
+    assert "queued to your YouTube and X accounts" in llms
+    assert "post it to YouTube, TikTok and X for you, at the time you pick" in s["PAYWALL"]
     assert "now posts to YouTube Shorts and X" in s["PILL"]
-    assert "Autopilot Yes Posts to YouTube Shorts and X for you Yes Ahead of Free when busy Yes Front of the line No" in s["LANDING"]
-    assert "| Posts to YouTube Shorts and X for you | No | Yes | Yes |" in s["FULL"]
+    assert "Autopilot Yes Posts to YouTube Shorts, TikTok and X for you Yes Ahead of Free when busy Yes Front of the line No" in s["LANDING"]
+    assert "| Posts to YouTube Shorts, TikTok and X for you | No | Yes | Yes |" in s["FULL"]
     for name in ("LANDING", "LLMS", "FULL"):
         assert "Posting to Instagram is coming soon." in s[name], name
     # The compare row is about Shorts and Reels: X being open ticks neither.
@@ -238,7 +241,7 @@ def test_x_set_up_but_held_is_coming_soon_and_nothing_more():
     s = _surfaces("tiktok,youtube", x_keys=True)
     assert "Posting to Instagram and X is coming soon." in s["LANDING"]
     assert "now posts to YouTube Shorts<" in s["PILL"]
-    assert "Posts to YouTube Shorts for you Yes" in s["LANDING"]
+    assert "Posts to YouTube Shorts and TikTok for you Yes" in s["LANDING"]
 
 
 # ── 6. the dashboard ─────────────────────────────────────────────────────────
@@ -247,9 +250,9 @@ def test_the_dashboard_names_the_platforms_that_are_open():
     from src.dashboard.aurora_html import DASHBOARD_HTML as h
     assert "function autoPosting(connections)" in h
     # The lines that used to type "YouTube and Instagram" read it instead.
-    assert "Connected {autoPosting(connections).and} accounts are posted to for you; TikTok goes out" in h
-    assert "To have it posted for you at its time, tick {ap.or} above" in h
-    assert "Connected {ap.and} accounts are posted to for you at this time" in h
+    assert "Connected {autoPosting(connections).timed} accounts are posted to for you, at the time you give each clip" in h
+    assert "To have it posted for you at its time, tick {ap.timedOr} above" in h
+    assert "Connected {ap.timed} accounts are posted to for you at this time" in h
     assert "Connect {autoPosting(connections).or} in Settings" in h
     # With neither open the old wording stands (the TikTok-only dashboard).
     assert "and: pitchList(open) || 'YouTube and Instagram'" in h

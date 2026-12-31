@@ -20,7 +20,9 @@ from config.settings import settings
 ORDER = ("youtube", "tiktok", "instagram", "x")
 LABELS = {"youtube": "YouTube", "tiktok": "TikTok", "instagram": "Instagram", "x": "X"}
 # The platforms Autopilot posts to by itself. TikTok is never one: its
-# Direct Post rules put the choices on the person, every post.
+# Direct Post rules put the choices on the person, every post. It CAN go out at
+# a time from the Scheduler, because there the person makes them for that clip
+# when they schedule it (owner, 2026-12-31).
 AUTO = ("youtube", "instagram", "x")
 # Platforms that do not exist ANYWHERE on the site until the operator has put
 # their app keys in: no chip, no "coming soon", no destination to tick. X was

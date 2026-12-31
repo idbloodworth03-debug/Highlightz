@@ -126,14 +126,16 @@ def test_the_plans_page_and_sign_in(pages):
 
 def test_the_terms_say_what_happens_and_when(pages):
     tos = pages["/tos"]["text"]
-    assert "Effective date: December 26, 2026" in tos
+    # The pages were changed after the close (2026-12-31, scheduled TikTok posts):
+    # they carry the later date.
+    assert "Effective date: December 31, 2026" in tos
     assert "The Service is offered on three paid plans. Basic is $5/month" in tos
     assert "The free plan closed to new accounts on December 26, 2026." in tos
     assert "keeps the free plan, with no weekly limit on live monitoring, until January 9, 2027" in tos
     assert "its channels are kept, not removed, and its clips remain in its library" in tos
     assert "does not expire" not in tos
     privacy = pages["/privacy"]["text"]
-    assert "Effective date: December 26, 2026" in privacy
+    assert "Effective date: December 31, 2026" in privacy
     assert "until December 26, 2026 the free plan counted how long your channels were live" in privacy
 
 
@@ -158,7 +160,7 @@ def test_with_free_open_the_same_pages_are_as_they_were():
     assert '"lowPrice": "0.00"' in api.LANDING_HTML
     assert "Free to start &mdash; no card needed" in api.LOGIN_HTML
     assert "The Service offers a free plan and two paid plans." in api.TOS_HTML
-    assert "Effective date: December 18, 2026" in api.TOS_HTML
+    assert "Effective date: December 31, 2026" in api.TOS_HTML
 
 
 def test_the_swaps_still_match_the_pages_they_rewrite():

@@ -610,12 +610,14 @@ FAQ: tuple[tuple[str, str], ...] = (
      "the same thing that happens when you press Twitch's own Clip button. Nothing is "
      "posted anywhere else unless you tell it to: approving a clip keeps it in your "
      # Follows the release flag (2026-09-30): while posting is held back there is
-     # no posting queue or Autopilot to point at, and TikTok is never automatic.
+     # no posting queue or Autopilot to point at, and Autopilot never posts to TikTok.
      + ("library, and from there you download the file and post it wherever you like."
         if not settings.uploads_enabled else
-        "library, and a clip only goes to another platform when you post it, or when "
+        "library, and a clip only goes to another platform when you post it or "
+        "give it a time to be posted, or when "
         "Autopilot is switched on for an account you connected."
-        + (" TikTok is always posted by you, from the clip." if _tiktok_named() else ""))),
+        + (" A clip only goes to TikTok once you have chosen who can see it there."
+           if _tiktok_named() else ""))),
 
     ("Do you record my stream?",
      "Not all of it, and never a channel that has opted out. While a channel is being "

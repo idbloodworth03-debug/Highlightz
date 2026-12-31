@@ -3656,9 +3656,7 @@ def _paywall_copy(kind: str, user: dict | None = None) -> dict:
     _live = _rel.live_platforms()
     _pro = ("the Clip Editor for reframing any clip for vertical and the "
             "Scheduler to post it to "
-            # TikTok goes out when the person presses Post, never "for you".
-            + (_rel.join(_rel.auto_live()) + " for you"
-               + (", and one-press posting to TikTok" if _rel_tiktok_live() else "")
+            + (_rel_timed() + " for you, at the time you pick"
                if _rel.auto_posting_live() else _rel.join(_live))
             if _live else
             "with the Clip Editor and Scheduler coming soon")
@@ -9755,11 +9753,16 @@ async def publish_schedule_update(request: Request, item_id: str):
         else:
             targets = (None if body.get("platforms") is None
                        else [p for p in body["platforms"] if p in plat.BY_ID])
+            # TikTok's choices, made ahead of time: with them on the card the
+            # clip goes to TikTok when it is due (owner, 2026-12-31).
+            options = None
+            if isinstance(body.get("options"), dict) and "tiktok" in body["options"]:
+                options = {"tiktok": _tiktok_choices_for_later(uid, body["options"]["tiktok"])}
             item = sched.update(
                 item_id, uid,
                 caption=None if body.get("caption") is None else str(body["caption"]),
                 due_at=None if body.get("due_at") is None else float(body["due_at"]),
-                platforms=targets)
+                platforms=targets, options=options)
     except (ValueError, TypeError) as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     if not item:
@@ -9875,6 +9878,23 @@ def _clean_tiktok_options(raw) -> dict:
             "allow_duet": bool(raw.get("allow_duet")), "allow_stitch": bool(raw.get("allow_stitch")),
             "commercial": commercial, "your_brand": your_brand, "branded_content": branded,
             "consent": True}
+
+
+def _tiktok_choices_for_later(uid: str, raw) -> dict:
+    """The same choices, for a clip that goes out at a time: checked the same
+    way, and tied to the TikTok account they were made for, so connecting
+    another one before then does not send the clip there
+    (poster.tiktok_approved)."""
+    from src.publish import connections as pub_conns, release
+    from src.auth import users as _us
+    if not release.open_for("tiktok", _us.get_by_id(uid)):
+        raise HTTPException(status_code=403, detail="Posting to TikTok is coming soon.")
+    conn = pub_conns.get(uid, "tiktok")
+    if conn is None or conn.last_error:
+        raise HTTPException(status_code=400,
+                            detail="TikTok is not connected (or needs reconnecting). "
+                                   "Connect it in Settings first.")
+    return {**_clean_tiktok_options(raw), "account_id": conn.account_id}
 
 
 @app.post("/publish/post-now", status_code=202)
@@ -10063,8 +10083,8 @@ async def schedule_due_task() -> None:
                 # "time to post" toast next to "Posting to YouTube…" reads as
                 # a contradiction.
                 auto_ok = pub_conns.connected_platforms(item.user_id)
-                if not item.options.get("tiktok"):
-                    auto_ok = auto_ok - {"tiktok"}      # TikTok is never posted for them
+                if not poster.tiktok_approved(item):
+                    auto_ok = auto_ok - {"tiktok"}      # waiting for their TikTok choices
                 manual = [p for p in item.platforms if p not in auto_ok]
                 if manual or not item.platforms:
                     await broadcast({"event": "schedule_due", "item": item.public()},
@@ -14579,10 +14599,12 @@ async def llms_txt():
     _held_note = f" Posting to {_held} is coming soon." if live and _held else ""
     # And while YouTube has not audited the app, what goes there lands private.
     _held_note += (" " + _rel.YOUTUBE_PRIVATE_NOTE) if _rel.youtube_private() else ""
-    # What is posted to BY ITSELF (never TikTok): "those accounts" below must
-    # not include one that is only ever posted by hand.
+    # Two lists: what the Scheduler posts at the time you set (TikTok too, once
+    # you have chosen who can see that clip), and what Autopilot posts to by
+    # itself (never TikTok).
     _auto_to = _rel.join(_rel.auto_live())
-    _tt_press = ", and to TikTok when you press Post" if _auto and _rel_tiktok_live() else ""
+    _timed_to = _rel_timed()
+    _tt_ask = " For TikTok you choose who can see each clip first." if _auto and _rel_tiktok_live() else ""
     _pitch = (
         "so the clip can be downloaded and taken anywhere. Reframing for "
         "vertical (Clip Editor) and posting to YouTube, TikTok and Instagram "
@@ -14590,11 +14612,11 @@ async def llms_txt():
         "testing, not yet open to accounts."
         if not live else
         "so the clip can be downloaded, reframed for vertical in the Clip "
-        # TikTok is only ever posted by a person pressing Post, which is what
-        # its audit was granted for: the sentence about nobody being in the
-        # loop names what goes out by itself and nothing else (2026-12-31).
-        + (f"Editor, and posted to {_auto_to} from the Scheduler (or by Autopilot, with "
-           f"no one in the loop)" + _tt_press + "." if _auto else
+        # The sentence about nobody being in the loop names what Autopilot
+        # posts to and nothing else: TikTok always has a person's choices
+        # behind it (2026-12-31).
+        + (f"Editor, and posted to {_timed_to} from the Scheduler at the time you set."
+           + _tt_ask + f" Autopilot does it for {_auto_to} with no one in the loop." if _auto else
            f"Editor, and posted to {_to} from the Scheduler.")
         + _held_note)
     _pro_extra = (
@@ -14608,11 +14630,10 @@ async def llms_txt():
         + ("caption it automatically, " if settings.captions_enabled else "")
         + f"add transitions and a sound, export it frame by frame in the browser), "
         + (f"the Scheduler (post "
-           f"exported clips to the {_auto_to} accounts you "
+           f"exported clips to the {_timed_to} accounts you "
            f"connect, at a time you set) and Autopilot (every clip you approve is "
-           f"rendered vertical and queued to those accounts on a schedule you "
-           f"choose, with nobody in the loop)"
-           + (", and posting to TikTok from the clip when you press Post." if _tt_press else ".")
+           f"rendered vertical and queued to your {_auto_to} accounts on a schedule you "
+           f"choose, with nobody in the loop)." + _tt_ask
            if _auto else
            f"the Scheduler (queue exported clips and post them to {_to} with "
            f"one press) and Autopilot (every clip you approve is rendered "
@@ -14797,9 +14818,10 @@ async def llms_full_txt():
         "open to accounts. "
         if not settings.uploads_enabled else
         "It is what the Clip Editor reframes for vertical and the Scheduler posts to "
-        + (_rel_auto_names() if _rel_auto() else _rel_live_phrase()) + "; "
-        + ("Autopilot (Pro, off by default) does both for every clip you approve. "
-           + ("TikTok is posted from the clip, when you press Post. " if _rel_tiktok_live() else "")
+        + (_rel_timed() + " at the time you set" if _rel_auto() else _rel_live_phrase()) + "; "
+        + ("Autopilot (Pro, off by default) does both for every clip you approve"
+           + (", for " + _rel_auto_names() + ". TikTok asks you to choose who can see each clip first. "
+              if _rel_tiktok_live() else ". ")
            + _rel_held_sentence() + _rel_youtube_sentence()
            if _rel_auto() else
            "Autopilot (Pro, off by default) reframes and queues every clip you approve. "
@@ -14840,7 +14862,7 @@ async def llms_full_txt():
     w(f"| Scheduler | {_released('uploads', f)} | {_released('uploads', pro)} | {_released('uploads', sd)} |")
     w(f"| Autopilot | {_released('uploads', f)} | {_released('uploads', pro)} | {_released('uploads', sd)} |")
     if _posts_to_shorts():
-        w(f"| Posts to {_rel_products()} for you | {yn(f, 'uploads')} | {yn(pro, 'uploads')} | {yn(sd, 'uploads')} |")
+        w(f"| Posts to {_rel_timed_products()} for you | {yn(f, 'uploads')} | {yn(pro, 'uploads')} | {yn(sd, 'uploads')} |")
     w(f"| Ahead of {_floor_label()} accounts when the server is busy | {yn(f, 'ahead')} | {yn(pro, 'ahead')} | {yn(sd, 'ahead')} |")
     w(f"| Front of the line when the server is busy | {yn(f, 'priority')} | {yn(pro, 'priority')} | {yn(sd, 'priority')} |")
     w(f"| Clip videos kept {settings.clip_file_max_age_days} days | {yn(f, 'keep_files')} | {yn(pro, 'keep_files')} | {yn(sd, 'keep_files')} |")
@@ -18002,7 +18024,8 @@ def _rel_auto_names() -> str:
     return release.join(release.auto_live())
 
 
-_REL_ACCOUNT = {"youtube": "YouTube channel", "instagram": "Instagram account", "x": "X account"}
+_REL_ACCOUNT = {"youtube": "YouTube channel", "tiktok": "TikTok account",
+                "instagram": "Instagram account", "x": "X account"}
 _REL_PRODUCT = {"youtube": "YouTube Shorts", "instagram": "Instagram Reels", "x": "X"}
 
 
@@ -18010,6 +18033,33 @@ def _rel_accounts() -> str:
     """"YouTube channel", "YouTube channel and X account": what to connect."""
     from src.publish import release
     return release.join_words([_REL_ACCOUNT[p] for p in release.auto_live()])
+
+
+def _rel_timed_ids() -> tuple[str, ...]:
+    """What the Scheduler posts to at the time you set: what is posted to by
+    itself, and TikTok once its posts go out public (its choices are made on
+    the clip when it is scheduled; owner, 2026-12-31)."""
+    from src.publish import release
+    want = set(release.auto_live()) | ({"tiktok"} if _rel_tiktok_live() else set())
+    return tuple(p for p in release.ORDER if p in want)
+
+
+def _rel_timed() -> str:
+    """"YouTube and TikTok"."""
+    from src.publish import release
+    return release.join(_rel_timed_ids())
+
+
+def _rel_timed_accounts() -> str:
+    """"YouTube channel and TikTok account": what to connect for that."""
+    from src.publish import release
+    return release.join_words([_REL_ACCOUNT[p] for p in _rel_timed_ids()])
+
+
+def _rel_timed_products() -> str:
+    """"YouTube Shorts and TikTok": where they end up at the time you set."""
+    from src.publish import release
+    return release.join_words([_REL_PRODUCT.get(p, release.LABELS[p]) for p in _rel_timed_ids()])
 
 
 def _rel_products() -> str:
@@ -18207,7 +18257,7 @@ def _pricing() -> str:
             # Named on the plans the day it opened (owner, 2026-11-18: "make
             # it known everywhere"). Only while YouTube is really posted to
             # by itself, so the TikTok-only table is the table it always was.
-            *([("Posts to " + _rel_products() + " for you", "Yes" if limits.get("uploads") else "No")]
+            *([("Posts to " + _rel_timed_products() + " for you", "Yes" if limits.get("uploads") else "No")]
               if _posts_to_shorts() else []),
             # Studio's four (2026-11-03), on every column so the difference
             # is read across, not described.
@@ -18317,9 +18367,10 @@ def _editor_section() -> str:
     # The Scheduler, marketed the same day it started posting (owner:
     # "market the scheduler and only open it to pro"). Same block, under the
     # editor cards: cut it, then post it, is one story.
-    # TikTok is never posted automatically (its Direct Post rules put the
-    # choices on the person, every post), so no card promises it; and while the
-    # Scheduler is held back the cards say what it WILL do (2026-09-30).
+    # TikTok goes out at its time like the rest, once the person has chosen who
+    # can see that clip (its Direct Post rules; 2026-12-31): said wherever it is
+    # named. Autopilot never posts there. While the Scheduler is held back the
+    # cards say what it WILL do (2026-09-30).
     held = not settings.uploads_enabled
     # Released with TikTok alone (2026-10-05): YouTube and Instagram are still
     # "coming soon", so nothing may promise they are posted for you today.
@@ -18330,24 +18381,25 @@ def _editor_section() -> str:
           "clip with one press. Your account stays yours; Highlightz only holds "
           "what it needs to post.")
          if tiktok_only else
-         "Connect your " + _rel_accounts() + " from the Scheduler tab and your clips "
-         + ("go up as Shorts" if _rel_only_youtube() else "are posted there for you")
-         + ("; TikTok posts from the clip with one press" if _rel_tiktok_live() else "")
+         "Connect your " + _rel_timed_accounts() + " from the Scheduler tab and your clips "
+         + ("go up as Shorts" if _rel_only_youtube() and not _rel_tiktok_live()
+            else "are posted there for you")
          + ". Your account stays yours; Highlightz only holds what it needs to post."
          if _rel_mixed() else
-         "YouTube and Instagram Reels, from the Scheduler tab; TikTok posts from the "
-         "clip with one press. Your account stays yours; Highlightz only holds what "
-         "it needs to post."),
+         "YouTube, TikTok and Instagram Reels, from the Scheduler tab. Your account stays "
+         "yours; Highlightz only holds what it needs to post."),
         ("Pick a time",
          ("Every export will land in the queue. Give it a time and Highlightz will "
           "post it for you, with your caption, to every account you chose. Or press "
           "Post now." if held else
-          "Every export lands in the queue, with your caption ready. Give it a time "
-          "and Highlightz reminds you when it is due; press Post and it goes out. "
+          "Every export lands in the queue, with your caption ready. Give it a time, "
+          "choose who can see it, and it goes out then. "
           "Or press Post now." if tiktok_only else
           "Every export lands in the queue. Give it a time and Highlightz posts it "
-          "for you, with your caption, to every account you chose. Or press Post "
-          "now.")),
+          "for you, with your caption, to every account you chose. "
+          + ("TikTok asks who can see each clip, so you choose that first. "
+             if _rel_tiktok_live() else "")
+          + "Or press Post now.")),
         ("One caption, checked",
          "Written once, used everywhere, and checked against each platform's "
          "length, ratio and format limits before it goes out, so the upload page "
@@ -18372,8 +18424,8 @@ def _editor_section() -> str:
                 "titled and cut, right where it landed. In the browser, on your "
                 "machine, with nothing waiting on a render queue.")
     post_sub = ("Connect your YouTube and Instagram accounts once and the Scheduler "
-                "will post your clips to them for you, at the time you set; TikTok "
-                "will be one press from the clip. In testing with the platforms now."
+                "will post your clips to them for you, at the time you set, and to "
+                "TikTok once you say who can see each one. In testing with the platforms now."
                 if soon else
                 "Connect your " + _rel_live_phrase() + " account and post any clip "
                 "with one press, with your caption checked against its limits "
@@ -18381,18 +18433,18 @@ def _editor_section() -> str:
                 "for vertical and queued in the Scheduler by itself, ready to post. "
                 + _rel_held_sentence().replace("Posting to", "Automatic posting to").strip()
                 if not _rel_auto() else
-                "Connect your " + _rel_accounts() + " once and the Scheduler posts your "
-                "clips to " + ("it as Shorts" if _rel_only_youtube() else
-                               "it" if _rel_one_auto() else "them")
+                "Connect your " + _rel_timed_accounts() + " once and the Scheduler posts your "
+                "clips to " + ("them" if _rel_tiktok_live() or not _rel_one_auto() else
+                               "it as Shorts" if _rel_only_youtube() else "it")
                 + " for you, at the time you set. Switch on "
                 "Autopilot and every clip you approve is reframed for vertical and "
-                "posted with nobody in the loop. "
-                + ("TikTok is one press from the clip. " if _rel_tiktok_live() else "")
+                "posted " + ("to " + _rel_products() + " " if _rel_tiktok_live() else "")
+                + "with nobody in the loop. "
                 + _rel_held_sentence() + _rel_youtube_sentence().strip()
                 if _rel_mixed() else
-                "Connect your YouTube and Instagram accounts once and the Scheduler "
-                "posts your clips to them for you, at the time you set. TikTok is one "
-                "press from the clip." + (" " + _rel_youtube_sentence()).rstrip())
+                "Connect your YouTube, TikTok and Instagram accounts once and the Scheduler "
+                "posts your clips to them for you, at the time you set."
+                + (" " + _rel_youtube_sentence()).rstrip())
     cta = ('<p class="edit-cta"><a href="/login" class="btn btn-dark btn-lg">'
            + ("Start clipping" if _free_closed() else "Start free") + '</a>'
            "<span>Both arrive with Pro, alongside the VOD Scanner. Clipping works "
@@ -18776,17 +18828,19 @@ def _faq() -> str:
          "on the cut, and exports it frame by frame at up to 1080×1920, in your browser, "
          "with nothing waiting on a render queue. "
          + ("The Scheduler holds the clips you send it, each with one caption checked against "
-            "the platform's limits first, and you post each one to TikTok with one press, on "
-            "TikTok's own posting screen. Autopilot, also Pro, does the editing for you: "
+            "the platform's limits first, and posts it to TikTok at the time you pick once you "
+            "have chosen who can see it, or right away with Post now. Autopilot, also Pro, does "
+            "the editing for you: "
             "switch it on and every clip you approve is reframed for vertical by itself, "
             "and queued in the Scheduler too once you turn that on there. "
             + _rel_held_sentence()
             if settings.uploads_enabled and not _rel_auto() else
             "The Scheduler takes any clip you send it and posts it to the "
-            + _rel_accounts() + " you connect" + (" as a Short" if _rel_only_youtube() else "")
+            + _rel_timed_accounts() + " you connect"
+            + (" as a Short" if _rel_only_youtube() and not _rel_tiktok_live() else "")
             + ", at the time you pick, with one caption "
             "checked against the platform's limits first"
-            + ("; TikTok you post with one press, on TikTok's own posting screen"
+            + (". For TikTok you choose who can see each clip before it goes out"
                if _rel_tiktok_live() else "")
             + ". Autopilot, also Pro, does it all for you: "
             "switch it on, and turn on automatic adding in the Scheduler, and every clip "
@@ -18795,9 +18849,9 @@ def _faq() -> str:
             + _rel_held_sentence() + _rel_youtube_sentence()
             if _rel_mixed() else
             "The Scheduler takes any clip you send it and "
-            "posts it to the YouTube and Instagram accounts you connect, at the time you pick, "
-            "with one caption checked against each platform's limits first; TikTok you post with one "
-            "press, on TikTok's own posting screen. " + _rel_youtube_sentence())
+            "posts it to the YouTube, TikTok and Instagram accounts you connect, at the time you "
+            "pick, with one caption checked against each platform's limits first. For TikTok you "
+            "choose who can see each clip before it goes out. " + _rel_youtube_sentence())
          + "Disconnect an account and Highlightz forgets its login."
          # Only while TikTok is named as live and still unaudited: once its
          # posts land private it is "coming soon" here instead (2026-12-08).
@@ -19380,7 +19434,7 @@ TOS_HTML = """<!DOCTYPE html>
 <main class="legal">
   <div class="k">Legal</div>
   <h1>Terms of Service</h1>
-  <p class="meta">Effective date: December 18, 2026 &nbsp;|&nbsp; ANTI Technology LLC</p>
+  <p class="meta">Effective date: December 31, 2026 &nbsp;|&nbsp; ANTI Technology LLC</p>
 
   <p>Please read these Terms of Service ("Terms") carefully before using Highlightz ("Service"), operated by ANTI Technology LLC ("we," "us," or "our"). By accessing or using the Service you agree to be bound by these Terms. If you do not agree, do not use the Service.</p>
 
@@ -19507,7 +19561,7 @@ PRIVACY_HTML = """<!DOCTYPE html>
 <main class="legal">
   <div class="k">Legal</div>
   <h1>Privacy Policy</h1>
-  <p class="meta">Effective date: December 18, 2026 &nbsp;|&nbsp; ANTI Technology LLC</p>
+  <p class="meta">Effective date: December 31, 2026 &nbsp;|&nbsp; ANTI Technology LLC</p>
 
   <p>This Privacy Policy describes how ANTI Technology LLC ("we," "us," or "our") collects, uses, and shares information when you use Highlightz ("Service"). By using the Service you agree to the practices described here.</p>
 
@@ -19517,7 +19571,7 @@ PRIVACY_HTML = """<!DOCTYPE html>
     <li><strong>Account information</strong> — your Twitch user ID, login, display name, and avatar URL, obtained when you sign in via Twitch OAuth2, or your Kick user ID, username and avatar URL when you sign in via Kick OAuth2 (the Kick access token is used once to identify you and is not kept); when your account was created, when you last signed in and when you last used the site; how many times a day, over the last 60 days, you approved or rejected a clip, added a channel, scanned a VOD, downloaded a clip, opened the editor or posted (counts only, kept so we can tell whether the product is working for you); the referral code, if any, on the link you signed up through, so we know which outreach brought you here; your answer to the question we ask when you sign up about where you heard of us, and anything you add to it, for the same reason; and, if you ever opened the payment page, when you first did, so we can tell where people stop.</li>
     <li><strong>Email address</strong> — the email on your Twitch account, which Twitch provides to us only if you approve the <code>user:read:email</code> permission on the sign-in screen, and the billing email on your Stripe customer record if you subscribe. We use it to contact you about your account and to prevent the same person paying twice for two accounts. We do not sell it, share it, or add you to a mailing list. You can ask us to delete it at any time, and deleting your account deletes it with the rest of your data.</li>
     <li><strong>Twitch access tokens</strong> — the OAuth access and refresh tokens that authorize the Service to create clips on your behalf. These are stored in encrypted form and are never shared.</li>
-    <li><strong>Connected posting accounts</strong> — if you connect a YouTube, TikTok, Instagram or X account from Settings, the OAuth tokens that authorize the Service to upload clips to that account, and the account's public name. For TikTok we also read the account's profile picture and posting options when you open the posting screen, to show which account you are posting to and what it allows; the picture is not stored. A clip is uploaded only when you post it, or, for YouTube and Instagram, when you schedule it or switch on Autopilot for that account; a TikTok post is made only when you press Post, with the visibility and other settings you choose each time. The tokens are stored in encrypted form, used only to post the clips you choose, never shared, and deleted when you disconnect the account or delete yours. Use of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener noreferrer">Google API Services User Data Policy</a>, including the Limited Use requirements.</li>
+    <li><strong>Connected posting accounts</strong> — if you connect a YouTube, TikTok, Instagram or X account from Settings, the OAuth tokens that authorize the Service to upload clips to that account, and the account's public name. For TikTok we also read the account's profile picture and posting options when you open the posting screen, to show which account you are posting to and what it allows; the picture is not stored. A clip is uploaded only when you post it, when you schedule it, or, for YouTube and Instagram, when you switch on Autopilot for that account; a TikTok post is made only when you press Post or at the time you scheduled that clip for, with the visibility and other settings you choose for it each time. The tokens are stored in encrypted form, used only to post the clips you choose, never shared, and deleted when you disconnect the account or delete yours. Use of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener noreferrer">Google API Services User Data Policy</a>, including the Limited Use requirements.</li>
     <li><strong>Chat samples</strong> — the detector reads public chat in real time to measure how busy it is. It does not retain that stream, with one exception: when a clip is created we keep up to <!--CHATN--> of the chat messages from around that moment, so you can see why the clip was flagged. These are message texts only — we do not store who sent them.</li>
     <li><strong>Uploaded video</strong> — if you upload a video to the Clip Editor, that file is stored on our servers under your account so it can be played back and edited. It is visible only to you, and it is deleted when you delete it or when you delete your account.</li>
     <li><strong>Billing information</strong> — payment processing is handled entirely by Stripe. We store only your Stripe Customer ID and subscription status. We never see or store your card details.</li>
@@ -19678,7 +19732,7 @@ COOKIES_HTML = """<!DOCTYPE html>
 <main class="legal">
   <div class="k">Legal</div>
   <h1>Cookie Policy</h1>
-  <p class="meta">Effective date: December 18, 2026 &nbsp;|&nbsp; ANTI Technology LLC</p>
+  <p class="meta">Effective date: December 31, 2026 &nbsp;|&nbsp; ANTI Technology LLC</p>
 
   <p>This Cookie Policy explains how Highlightz uses cookies and similar technologies. By using the Service you consent to the use of cookies as described here.</p>
 
@@ -19739,8 +19793,11 @@ def _legal_free_closed_swaps() -> tuple[tuple, tuple]:
         d = datetime.fromtimestamp(ts, tz=timezone.utc)
         return f"{d:%B} {d.day}, {d.year}"
     closed, ends = day(free_closed_at()), day(free_ends_at())
-    was = "Effective date: December 18, 2026"
-    now = "Effective date: " + closed
+    # The date on the pages is the last time they were changed (2026-12-31,
+    # posts scheduled to TikTok); the close replaces it only if it is later.
+    was = "Effective date: December 31, 2026"
+    now = ("Effective date: " + closed
+           if free_closed_at() >= datetime(2026, 12, 31, tzinfo=timezone.utc).timestamp() else was)
     tos = (
         (was, now),
         ("<p>The Service offers a free plan that does not expire and does not require a payment "

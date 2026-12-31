@@ -233,7 +233,8 @@ def test_the_scheduler_has_post_now_and_it_is_always_visible():
     # switched-off button was a dead button for every TikTok-only account
     # (tests/test_post_button_never_dead.py).
     assert "disabled={auto.length === 0}" not in drawer
-    assert "onClick={auto.length ? postNow : choosePost}" in drawer
+    # And with TikTok's choices still to make it opens the dialog that asks them.
+    assert "onClick={auto.length && !ttAsk ? postNow : choosePost}" in drawer
 
 
 def test_the_dialog_offers_tiktok_and_instagram_and_ticks_nothing():
@@ -338,23 +339,34 @@ def test_the_dialog_follows_tiktoks_direct_post_rules():
     creator_info's own list, interactions off until ticked and greyed when the
     creator disabled them, a commercial-content switch that starts off with
     Your brand / Branded content, no private branded content, and the
-    music-usage declaration above the button."""
-    dlg = _fn(_page(), "PostNowDialog")
+    music-usage declaration above the button.
+
+    One hook and one box since 2026-12-31, used by this dialog and by a clip's
+    panel in the Scheduler, so the two cannot ask for different things."""
+    page = _page()
+    dlg = _fn(page, "useTikTokChoices") + _fn(page, "TikTokChoices")
+    assert "useTikTokChoices(tiktokOn, clip.duration_seconds || 0)" in _fn(page, "PostNowDialog")
+    assert "useTikTokChoices(ttAsk, item.duration_s || 0, ttSet ? item.options.tiktok : null)" in _fn(page, "ScheduleDrawer")
+    for screen in ("PostNowDialog", "ScheduleDrawer"):
+        assert "<TikTokChoices t={t}" in _fn(page, screen), screen
     assert "fetch('/publish/tiktok/creator')" in dlg and "Posting as" in dlg
     assert "<video className=\"tt-vid\"" in dlg, "no preview of what is being posted"
-    assert "useState('')" in dlg and "Select…" in dlg, "visibility has a default"
+    # No default: only what they chose before for this same clip.
+    assert "useState(was.privacy_level || '')" in dlg and "const was = saved || {};" in dlg
+    assert "Select…" in dlg, "visibility has a default"
     assert "privacy_level_options" in dlg, "the list is not the account's own"
     for k in ("comment_disabled", "duet_disabled", "stitch_disabled"):
         assert f"td.{k}" in dlg, f"{k} does not grey the box out"
     for name in ("ttCom", "ttDuet", "ttStitch", "ttDisc", "ttBrand", "ttBranded"):
-        assert f"useState(false)" in dlg and f"[{name}, " in dlg
+        assert f"[{name}, " in dlg
+    assert dlg.count("useState(!!was.") == 6, "an option is on before anybody ticked it"
     assert "Disclose commercial content" in dlg and "Your brand" in dlg and "Branded content" in dlg
     assert "Branded content visibility cannot be set to private." in dlg
     assert "You need to indicate if your content promotes yourself, a third party, or both." in dlg
     assert "By posting, you agree to TikTok's" in dlg
     assert "Music Usage Confirmation" in dlg and "Branded Content Policy" in dlg
     assert "consent: true" in dlg
-    assert "TikTok can take a few minutes to process" in dlg
+    assert "TikTok can take a few minutes to process" in _fn(page, "PostNowDialog")
 
 
 def test_the_scheduler_offers_every_clip_and_shows_clips_posted_straight_away():

@@ -3,9 +3,25 @@
 **Status (2026-12-31).** The owner has the Direct Post approval. It is switched
 on with `scripts/tiktok_public.py on`, which first asks TikTok for the request
 it refuses while the audit is outstanding and changes nothing without a yes.
-**What was promised below still binds us:** nothing is posted to TikTok
-automatically, on a schedule or in bulk. Adding any of that means telling TikTok
-first.
+The answers below say what the app does now, scheduled posts included (added
+2026-12-31); the note to send TikTok about them is the next section. **They bind
+us:** nothing goes to TikTok without its owner's own choices for that video, and
+Autopilot never posts there. Changing either means telling TikTok first.
+
+## Update for TikTok: scheduled posts (2026-12-31)
+
+> Highlightz (Content Posting API, Direct Post). We have added one thing: a user
+> can now give a post a time. In our Scheduler they open one clip, tick TikTok,
+> and see the same posting screen as when they post right away: their account
+> name, a preview, the caption, who can view (from creator_info, nothing
+> preselected), comments, duets and stitches (off by default), the commercial
+> content disclosure (off by default) and the Music Usage Confirmation. They
+> confirm that one video, and it is sent to TikTok at the time they set. Until
+> then they can change or cancel it. Each post is chosen and confirmed one at a
+> time by its owner; there is no bulk posting, and our automatic editing feature
+> does not post to TikTok. If the visibility they chose is no longer offered, or
+> they connect a different TikTok account, the post is not sent and they are asked
+> to choose again.
 
 **Status before that (2026-11-19).** The APP REVIEW passed on 2026-10-05 ("Your app is
 approved!": real accounts can connect). The **Direct Post audit has NOT been
@@ -34,12 +50,17 @@ Highlightz catches Twitch and Kick stream highlights; you edit a clip and post i
   their Clip Library, presses Post, chooses TikTok, and sees the posting screen
   (their name, a preview, the title, who can view with no default, comments/duet/
   stitch off by default, the commercial-content toggle off by default, and the
-  Music Usage Confirmation). They press Post. Only then is the video uploaded to
-  TikTok. **Nothing is ever posted to TikTok automatically, on a schedule, or in
-  bulk: every TikTok post is one person pressing Post.**
+  Music Usage Confirmation). They press Post, and the video is uploaded to TikTok;
+  or, for a clip in the Scheduler, they make the same choices there, confirm, and
+  it is uploaded at the time they set. **Every TikTok post is one person's own
+  choices for one video. Nothing is posted in bulk, and Autopilot never posts to
+  TikTok.**
 
 ## Behaviour we can state
-- Posts go only to the connected user's own account, after they press Post.
+- Posts go only to the connected user's own account, when they press Post or at
+  the time they scheduled that clip for.
+- A scheduled post carries the account it was confirmed for: connect another
+  TikTok account and it is not sent until they choose again.
 - Privacy level comes from `creator_info`; nothing is preselected.
 - Comment/duet/stitch are off by default and greyed out when the creator's TikTok
   settings disable them.
@@ -61,8 +82,10 @@ Highlightz catches Twitch and Kick stream highlights; you edit a clip and post i
 5. Open TikTok on the same account and show the post arriving (private until audit).
    Record this with `TIKTOK_AUDITED=false` on the server: with it `true` the post
    asks for the chosen visibility and TikTok refuses it, so there is nothing to show.
-6. Say: there is no automatic or scheduled TikTok posting; each one is a press of Post.
+6. Open the **Scheduler**, open a clip, tick **TikTok**: the same choices, then
+   **Schedule for TikTok** and the time it goes out. Say: every TikTok post is chosen
+   and confirmed one video at a time; Autopilot does not post to TikTok.
 
-Note for reviewers: posting is part of the paid plans (Pro and Studio). TikTok is
-never posted to automatically: Autopilot and the Scheduler post only to YouTube, and
-every TikTok post is the person pressing Post on the screen shown above.
+Note for reviewers: posting is part of the paid plans (Pro and Studio). Autopilot
+posts only to YouTube. The Scheduler posts a clip to TikTok only after its owner has
+made the choices shown above for that clip.

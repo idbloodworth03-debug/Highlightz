@@ -41,8 +41,9 @@ needs_node = pytest.mark.skipif(not Path(NODE).exists(), reason="node is not ins
 @needs_node
 def test_with_tiktok_only_it_promises_tiktok_and_says_the_rest_are_coming():
     s = _pitch(["tiktok"])
-    assert "Connect YouTube" not in s and "posted for you" not in s
-    assert "post it to TikTok with one press." in s
+    assert "Connect YouTube" not in s
+    assert s.startswith("Connect TikTok, give a clip a time, and it is posted for you.")
+    assert "TikTok asks who can see each clip first." in s
     assert "YouTube and Instagram are coming soon." in s
     assert s.endswith("Included with Pro, with the Editor and the VOD scanner.")
 
@@ -50,15 +51,14 @@ def test_with_tiktok_only_it_promises_tiktok_and_says_the_rest_are_coming():
 @needs_node
 def test_when_instagram_opens_it_is_promised_and_only_youtube_is_coming():
     s = _pitch(["tiktok", "instagram"])
-    assert s.startswith("Connect Instagram and have every clip you export posted for you at the time you pick, "
-                        "and post to TikTok with one press.")
+    assert s.startswith("Connect TikTok and Instagram, give a clip a time, and it is posted for you.")
     assert "YouTube is coming soon." in s
 
 
 @needs_node
 def test_when_everything_is_open_nothing_is_coming():
     s = _pitch(["youtube", "tiktok", "instagram"])
-    assert s.startswith("Connect YouTube and Instagram and have every clip") and "coming soon" not in s
+    assert s.startswith("Connect YouTube, TikTok and Instagram, give a clip a time") and "coming soon" not in s
 
 
 @needs_node

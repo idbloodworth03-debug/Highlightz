@@ -187,7 +187,8 @@ def test_everyone_is_told_once_and_it_can_be_taken_down(tmp_path, monkeypatch):
 
 def test_the_update_promises_nothing_the_app_does_not_do():
     assert len(tp.TITLE) <= 80 and len(tp.BODY) <= 1000
-    assert "always posted by you" in tp.BODY and "Autopilot and scheduled posts do not go there" in tp.BODY
+    assert "choose who can see it, and give it a time" in tp.BODY       # scheduling (2026-12-31)
+    assert "so Autopilot does not post there" in tp.BODY
     assert "included with Pro and Studio" in tp.BODY
     from src.billing.plans import PLAN_LIMITS
     assert PLAN_LIMITS["pro"]["uploads"] and PLAN_LIMITS["studio"]["uploads"] and not PLAN_LIMITS["basic"]["uploads"]

@@ -1,17 +1,19 @@
-"""TikTok is only ever posted by a person, from its posting screen.
+"""Nothing goes to TikTok without its owner's own choices for that video.
 
 TikTok's Direct Post rules put the choices (who can view, comments/duets/
 stitches, commercial-content disclosure, the music-usage agreement) on the
-person for EACH post, and the app submission says nothing is posted until they
-press Post. So nothing automatic may post there: not Autopilot, not the
-Scheduler's due-time worker, not a retry, not a "Post now" on a queue card.
+person for EACH post. They make them on the posting screen, or, since
+2026-12-31, on the clip's panel in the Scheduler for a clip that goes out at a
+time (tests/test_tiktok_scheduling.py). Without them nothing posts there: not
+Autopilot, not the due-time worker, not a retry, not a "Post now" on a card.
 
 What these defend:
   1. `poster.auto_platforms` skips TikTok unless the item carries the person's
-     own TikTok choices (`options["tiktok"]`, set only by /publish/post-now);
+     own TikTok choices (`options["tiktok"]`);
   2. Autopilot's saved config can no longer list TikTok (old configs are cleaned);
   3. the "time to post" nudge still reaches the person for a scheduled TikTok;
-  4. the screens no longer offer TikTok as automatic.
+  4. Autopilot's screen does not offer TikTok, and the Scheduler's panel calls
+     it "Auto" only once those choices are made.
 """
 
 import time
@@ -47,7 +49,7 @@ def _item(**kw):
                      time.time() - 5, **kw)
 
 
-def test_a_scheduled_item_is_never_posted_to_tiktok_automatically():
+def test_a_scheduled_item_without_the_choices_is_not_posted_to_tiktok():
     assert poster.auto_platforms(_item()) == ["instagram"]
 
 
@@ -87,4 +89,4 @@ def test_the_screens_do_not_offer_tiktok_as_automatic():
     assert "TikTok is posted by you, not by Autopilot" in ap_screen
     drawer = page[page.index("function ScheduleDrawer("):]
     drawer = drawer[:drawer.index("\nfunction ", 10)]
-    assert "c.id !== 'tiktok'" in drawer
+    assert "canPostTo(c) && (c.id !== 'tiktok' || ttSet)" in drawer

@@ -1,11 +1,11 @@
-"""No public page promises automatic TikTok posting (2026-09-30).
+"""No public page promises TikTok posting with nobody involved (2026-09-30).
 
-Highlightz never posts to TikTok by itself: TikTok's Direct Post rules put the
-choices (who can view, interactions, disclosure, the music-usage agreement) on
-the person for each post, and the app review says so. The landing page, the
-compare page, the FAQ and the in-app Scheduler card all used to say the
-Scheduler posts to "YouTube, TikTok and Instagram". Checked with posting held
-back AND released, because the pages render different copy for each.
+TikTok's Direct Post rules put the choices (who can view, interactions,
+disclosure, the music-usage agreement) on the person for each post. Since
+2026-12-31 they can make them when they SCHEDULE a clip, so the pages may say
+the Scheduler posts to TikTok at a time; Autopilot, which has nobody to ask,
+still never does, and no page may say so. Checked with posting held back AND
+released, because the pages render different copy for each.
 """
 
 import re
@@ -27,8 +27,9 @@ for p in ("/", "/compare", "/tutorial", "/blog/clipping-platforms"):
 print("\\n".join(out))
 """
 
-AUTO_TIKTOK = re.compile(r"YouTube, TikTok (and|or) Instagram|Auto-posts to TikTok|"
-                         r"switch on Autopilot to post it for you")
+AUTO_TIKTOK = re.compile(r"Auto-posts to TikTok|switch on Autopilot to post it for you|"
+                         r"posted to [^.]*TikTok[^.]* (by itself|with nobody in the loop)|"
+                         r"Autopilot (posts|cuts and posts)[^.]*TikTok")
 
 
 @pytest.mark.parametrize("flag", ["false", "true"])
@@ -48,17 +49,20 @@ def test_the_in_app_scheduler_card_does_not_either():
 
 
 def test_the_privacy_policy_says_how_tiktok_posting_works():
-    """2026-09-30: the policy said the tokens "upload clips you schedule",
-    which for TikTok (never scheduled, never automatic) was untrue."""
+    """2026-09-30: the policy said the tokens "upload clips you schedule", which
+    for TikTok was untrue then. Scheduled posts exist since 2026-12-31, and the
+    policy says when one goes out and whose settings it carries."""
     from src.dashboard import api
     p = api.PRIVACY_HTML
     assert "upload clips you schedule" not in p
-    assert "a TikTok post is made only when you press Post" in p
+    assert ("a TikTok post is made only when you press Post or at the time you scheduled that clip for, "
+            "with the visibility and other settings you choose for it each time") in p
+    assert "for YouTube and Instagram, when you switch on Autopilot" in p
     assert "the picture is not stored" in p
     # Re-dated with the Terms and the Cookie Policy when campaigns were added
     # (2026-10-23), and again when the Cookie Policy stopped a visitor's
     # cookie (2026-11-24), again for YouTube's required lines (2026-12-07),
     # again for Kick Highlights (2026-12-08), and again for clips cut from a
-    # scanned past broadcast (2026-12-18); the TikTok wording above is
-    # unchanged.
-    assert "Effective date: December 18, 2026" in p
+    # scanned past broadcast (2026-12-18), and again for the scheduled TikTok
+    # posts above (2026-12-31).
+    assert "Effective date: December 31, 2026" in p

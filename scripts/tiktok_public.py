@@ -21,10 +21,10 @@ kept), one in-app update to every account (once: a second run does not send
 it again), then a restart, which moves every public page from "TikTok coming
 soon" to live. `off` puts the line back and takes the update down.
 
-WHAT IT DOES NOT CHANGE. TikTok is still only ever posted by a person pressing
-Post, with their own choices for that video. That is what the audit was
-applied for with (docs/tiktok-submission.md) and what the Privacy Policy says.
-Autopilot and timed posts do not go there.
+WHAT IT DOES NOT CHANGE. A clip only goes to TikTok with its owner's own
+choices for that video: made on the posting screen, or in the Scheduler for a
+clip that goes out at a time (owner, 2026-12-31). Autopilot has nobody to ask,
+so it does not post there.
 """
 from __future__ import annotations
 
@@ -45,18 +45,18 @@ _LINE = re.compile(r"^[ \t]*(?:export[ \t]+)?" + KEY + r"[ \t]*=.*$", re.M)
 _TRUE = {"1", "true", "yes", "on"}
 PROBE_BYTES = 1024 * 1024          # the size announced for the upload that is never sent
 
-TITLE = "TikTok posting is live"
+TITLE = "TikTok posting and scheduling is live"
 BODY = """You can now post your clips straight to TikTok from Highlightz, and they go out public.
 
 1. Open Settings and connect your TikTok account.
-2. Open your Clip Library and press Post on a clip.
-3. Tick TikTok, choose who can see it, and press Post now.
+2. To post right away, press Post on a clip in your Clip Library and tick TikTok.
+3. To schedule it, open the clip in the Scheduler, tick TikTok, choose who can see it, and give it a time. It goes out by itself then.
 
-TikTok is always posted by you. It asks you to choose who can see each video, so Autopilot and scheduled posts do not go there.
+TikTok asks you to choose who can see each video, so Autopilot does not post there.
 
 Clips you posted to TikTok through Highlightz before today went out private. You can make those public inside TikTok.
 
-Posting is included with Pro and Studio."""
+Posting and scheduling to YouTube and TikTok are included with Pro and Studio."""
 
 
 def current(text: str) -> bool:

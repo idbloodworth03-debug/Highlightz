@@ -4374,6 +4374,10 @@ were not opened in the browser check.
 
 ## TikTok is never automatic (2026-09-30) — decision made for the audit submission
 
+**Superseded in part 2026-12-31:** a clip can be SCHEDULED to TikTok once its owner has
+made TikTok's choices on it; see "TikTok can be scheduled" at the end. Autopilot still never
+posts there, and nothing goes there without those choices.
+
 TikTok's Direct Post rules put the choices (who can view, interactions, the
 commercial-content disclosure, the music-usage agreement) on the person for each
 post, and the submission says nothing is posted until they press Post. That was
@@ -15314,3 +15318,48 @@ styles. Kept: the hero's and the closing frame's link rows (/learn, /compare)
 and the big "How we compare to others" under the plans (`.guide-price`, which
 still uses `.guide`/`.guide-t`). `tests/test_landing_guides.py` holds the new
 counts (money phrase 2, compare 3) and that the block does not come back.
+
+## TikTok can be scheduled (2026-12-31)
+
+Owner: "I want everyone on the pro to be able to access scheduling to yt and tiktok". They
+had been told the day before that the TikTok application described posting by hand only, and
+asked for it anyway: that is the decision. YouTube scheduling was already open to Pro and
+Studio. TikTok was not, because a scheduled card had nowhere to keep the choices TikTok makes
+a person take for each video.
+
+**How it works.** Scheduler, open a clip, tick TikTok: the panel asks who can view (no
+default), comments/duets/stitches, commercial content and shows the music-usage line, exactly
+as Post now does. "Schedule for TikTok" sends `PATCH /publish/schedule/{id}` with
+`options.tiktok`; the server checks them with the same function as Post now
+(`_clean_tiktok_options`) and adds the `account_id` they were made for. The poster then sends
+the clip at its time.
+
+- **One gate:** `poster.tiktok_approved(item)`. No choices, or another TikTok account connected
+  since: it does not go there. `auto_platforms` asks it for the due-time worker, Retry and Post
+  now on a card alike. **Autopilot still never posts to TikTok** (`release.AUTO`,
+  `autopilot.AUTO_PLATFORMS`): it has nobody to ask.
+- **Nothing is left out in silence.** A card for YouTube and TikTok without the choices used to
+  post to YouTube and read "Posted". TikTok now gets its own failed row saying what is missing
+  (`_tiktok_needs`), the card reads "Needs attention", and the week marks a waiting clip "Finish
+  TikTok". That row never blocks YouTube's own retry.
+- **A restart mid-post** no longer lets TikTok go again by itself (`reclaim_posting_orphans`:
+  not retryable for TikTok): it holds the video for minutes before answering, so it has most
+  likely gone out, and going again would post it twice.
+- **The worker posts for up to three accounts at once** (`ACCOUNTS_AT_ONCE`), one clip at a
+  time within an account. It was one at a time for everybody, and a TikTok post can wait three
+  minutes. A clip removed or moved while it waits its turn is not posted.
+- **The page:** `useTikTokChoices` + `TikTokChoices` are one hook and one box for the Post now
+  dialog and the Scheduler panel; change them once. `autoPosting().timed` names what the
+  Scheduler posts to (TikTok included), `.and` what Autopilot posts to (never TikTok). A clip
+  given its first time with nowhere to go opens its panel. The panel's content no longer
+  shrinks (it squashed the caption box).
+- **Words:** `_rel_timed()`, `_rel_timed_accounts()`, `_rel_timed_products()` in api.py name what
+  goes out at a time; TikTok is in them only while `_rel_tiktok_live()`. The Privacy Policy says
+  when a TikTok post goes out, and all three legal pages are dated December 31, 2026. The go-live
+  update sent by `scripts/tiktok_public.py on` covers scheduling too.
+- **What TikTok is told** is in `docs/tiktok-submission.md`, with the note about scheduling ready
+  to send.
+
+Checked in a browser against pretend platforms: scheduled to both and both went out at the time;
+TikTok left unanswered, said so, answered, posted; another account connected, asked again and not
+sent; phone width; Post now unchanged. Not checked: a real scheduled post on TikTok.

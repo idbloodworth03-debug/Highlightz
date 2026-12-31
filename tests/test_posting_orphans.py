@@ -52,12 +52,23 @@ def test_an_item_left_posting_by_a_restart_is_freed(store):
 def test_it_is_marked_retryable_because_the_post_may_have_landed(store):
     """We lost track; we did not observe a failure. Saying otherwise would
     stop the automatic retry AND tell the user something we do not know."""
-    it = store.add(sched.POSTING, {"tiktok": {"status": sched.R_POSTING, "at": 1.0}})
+    it = store.add(sched.POSTING, {"youtube": {"status": sched.R_POSTING, "at": 1.0}})
     sched.reclaim_posting_orphans()
-    row = it.results["tiktok"]
+    row = it.results["youtube"]
     assert row["retryable"] is True
     assert "restarted" in row["error"]
     assert "lost track" in row["error"]
+
+
+def test_tiktok_waits_for_its_owner_instead_of_going_out_twice(store):
+    """TikTok holds the whole video for up to three minutes before it answers,
+    so a post interrupted there has most likely gone out. Since TikTok can be
+    scheduled (2026-12-31) a retry would come by itself: this one must not."""
+    it = store.add(sched.POSTING, {"tiktok": {"status": sched.R_POSTING, "at": 1.0}})
+    sched.reclaim_posting_orphans()
+    row = it.results["tiktok"]
+    assert row["status"] == sched.R_FAILED and row["retryable"] is False
+    assert "Check the account before retrying" in row["error"]
 
 
 def test_a_platform_that_already_posted_is_left_alone(store):

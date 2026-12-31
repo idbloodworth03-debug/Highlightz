@@ -36,7 +36,7 @@ def _body(name: str) -> str:
 
 def test_the_schedulers_post_now_is_never_switched_off():
     drawer = _body("ScheduleDrawer")
-    start = drawer.index('<button className="rd-btn sm grad" onClick={auto.length ? postNow : choosePost}')
+    start = drawer.index('<button className="rd-btn sm grad" onClick={auto.length && !ttAsk ? postNow : choosePost}')
     button = drawer[start:drawer.index("</button>", start)]
     assert "Post now" in button and "Retry" in button
     assert "disabled" not in button, "the button can be dead again"
@@ -44,7 +44,7 @@ def test_the_schedulers_post_now_is_never_switched_off():
     # and no longer promises Instagram in its hint.
     assert "Choose ' + ap.or + ' above" not in drawer
     assert "with the clip's <b>Post</b> button in the Clip Library" not in drawer
-    assert "Press <b>Post now</b> below to post it to TikTok." in drawer
+    assert "To post it yourself now, press <b>Post now</b> below." in drawer
 
 
 def test_with_nothing_to_post_by_itself_it_opens_the_dialog_for_that_clip():
@@ -72,6 +72,11 @@ def test_a_queued_clip_is_handed_to_the_dialog_with_what_its_card_holds():
                      "ratio": "9:16", "fmt": "mp4", "file": "/uploads/up9/file"}
     assert saved["caption"] == "old words"                    # nothing typed since: what was saved
     assert bare["caption"] == "" and bare["picked"] == [] and bare["clip_title"] == "Your clip"
+    # Where it already went is not offered again: that would be a second post there.
+    half = {**item, "results": {"youtube": {"status": "posted"}, "tiktok": {"status": "failed"}}}
+    got = subprocess.run(["node", "-e", fn + f"\nconsole.log(JSON.stringify(queuedAsClip({json.dumps(half)}, null).picked));"],
+                         capture_output=True, text=True, timeout=30)
+    assert json.loads(got.stdout) == ["tiktok"]
 
 
 def test_the_dialog_posts_a_queued_clip_by_its_upload_id():
@@ -82,7 +87,7 @@ def test_the_dialog_posts_a_queued_clip_by_its_upload_id():
     assert "new Set((clip.queued ? clip.picked || [] : []).filter(id => canPostTo(conn[id])))" in dialog
     assert "clip.queued ? String(clip.caption || '')" in dialog
     # Its own video for TikTok's preview, its own shape for the fit check.
-    assert "src={clip.queued ? clip.file : ('/clips/' + clip.id + '/file')}" in dialog
+    assert "video={clip.queued ? clip.file : ('/clips/' + clip.id + '/file')}" in dialog
     assert "fitIssues(pf, clip.duration_seconds || 0, clip.ratio || '16:9', cap, clip.fmt || 'mp4')" in dialog
     # An export is not "the clip as Highlightz caught it (widescreen)".
     assert "{!sent && !clip.queued && <div className=\"sc-sub\">Posts the clip as Highlightz caught it" in dialog

@@ -395,33 +395,38 @@ FEATURES = (
      "sound effects and burned-in captions, made frame by frame in the browser "
      "from the clip Highlightz already caught."),
 
-    # Shorts and Reels only (2026-09-30): Highlightz never posts to TikTok by
-    # itself — its Direct Post rules put the choices on the person each time —
-    # so a row promising automatic TikTok posting would be a tick we cannot earn.
+    # Shorts and Reels only (2026-09-30): Autopilot never posts to TikTok — its
+    # Direct Post rules put the choices on the person each time — so a row
+    # promising it hands-off would be a tick we cannot earn. The Scheduler does
+    # post there at a time you set, once those choices are made on the clip
+    # (2026-12-31), and the note says which is which.
     ("Auto-posts to Shorts and Reels",
      "Shorts" if _shorts_only() else True if _reels_ticked() else "Soon", True, True,
      "Theirs today; ours shortly. The Scheduler is built and in testing — "
      "connect YouTube or Instagram and it posts at the time you set, with "
-     "Autopilot cutting and queueing every clip you approve. TikTok will be one "
-     "press from the clip. Not open to accounts yet, so this row is not a tick "
-     "either."
+     "Autopilot cutting and queueing every clip you approve. TikTok goes out at "
+     "its time too, once you say who can see the clip. Not open to accounts yet, "
+     "so this row is not a tick either."
      if not _shipped() else
      "Theirs today; ours shortly. The Scheduler and Autopilot are open, and "
-     "TikTok is one press from the clip, never automatic. Posting to YouTube "
+     "TikTok goes out at the time you set once you choose who can see the clip. "
+     "Posting to YouTube "
      "Shorts and Instagram Reels by itself is built and coming soon, so this "
      "row is not a tick yet." + _and_x()
      if not (_shorts_only() or _reels_ticked()) else
      "Theirs to both; ours to Shorts today. Connect your YouTube channel and the "
      "Scheduler posts at the time you set; Autopilot cuts and posts every clip "
      "you approve by itself. "
-     + ("Instagram Reels is built and coming soon. TikTok is one press from the "
-        "clip, never automatic." if _tiktok_live() else
+     + ("Instagram Reels is built and coming soon. The Scheduler posts to TikTok "
+        "at the time you set too, once you choose who can see the clip; Autopilot "
+        "does not." if _tiktok_live() else
         "Instagram Reels and TikTok are coming soon.")
      + _and_x() + _yt_private()
      if _shorts_only() else
      "All three. Ours is the Scheduler: connect YouTube or Instagram and it "
      "posts at the time you set; Autopilot cuts and queues every clip you "
-     "approve by itself. TikTok is one press from the clip, never automatic."
+     "approve by itself. The Scheduler posts to TikTok at the time you set too, "
+     "once you choose who can see the clip; Autopilot does not."
      + _and_x() + _yt_private()),
 
     ("Works on any uploaded video, not just live streams",
@@ -622,21 +627,19 @@ THEY_DO_BETTER = {
          if not _shipped() else
          ("You want it posted for you automatically.",
           "They publish to TikTok, Shorts and Reels on a schedule. We post to "
-          "TikTok when you press Post; Shorts and Reels on a schedule are "
-          "coming soon.")
+          "TikTok at the time you set; Shorts and Reels are coming soon.")
          if not (_shorts_only() or _reels_ticked()) else
-         ("You want Reels or TikTok posted for you automatically.",
+         ("You want Reels posted for you.",
           "They publish to TikTok, Shorts and Reels on a schedule. We post "
-          "Shorts on a schedule; Reels are coming soon, and TikTok goes out "
-          "only when you press Post.")
+          "TikTok and Shorts on a schedule today; Reels are coming soon.")
          if _shorts_only() and _tiktok_live() else
          ("You want Reels or TikTok posted for you.",
           "They publish to TikTok, Shorts and Reels on a schedule. We post "
           "Shorts on a schedule today; Reels and TikTok are coming soon.")
          if _shorts_only() else
-         ("You want TikTok posted for you automatically.",
-          "They schedule TikTok posts. We post Shorts and Reels on a schedule, "
-          "but TikTok only when you press Post.")),
+         ("You want every TikTok posted without a step from you.",
+          "They schedule TikTok posts, and so do we, but you choose who can see "
+          "each clip first, and Autopilot does not post there.")),
     ),
 }
 

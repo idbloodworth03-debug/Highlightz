@@ -87,12 +87,11 @@ class Item:
     # clip the server rendered and queued by itself. Autopilot reads its own
     # last due time from this to space posts out.
     source: str = ""
-    # What the USER chose for a platform at post time, by platform id. Only
+    # What the USER chose for a platform for this clip, by platform id. Only
     # TikTok has any today: its Direct Post rules make the person pick who can
     # see the video, whether comments/duets/stitches are on, and declare
-    # commercial content, on the screen they post from. Absent for a platform
-    # that never asked (Autopilot, an older card), and the provider then falls
-    # back to its own defaults.
+    # commercial content, on the screen they post it or schedule it from.
+    # Without them the clip does not go to TikTok (poster.tiktok_approved).
     options: dict = field(default_factory=dict)
     # The marketplace campaign this post was made for, "" for none. Set by
     # /publish/post-now when the person picks a campaign; the campaign's entry
@@ -393,7 +392,11 @@ def reclaim_posting_orphans() -> list[Item]:
         for p, r in item.results.items():
             if r.get("status") == R_POSTING:
                 item.results[p] = {
-                    "status": R_FAILED, "at": time.time(), "retryable": True,
+                    # TikTok waits for a person. It has the whole video up to
+                    # three minutes before it says so, which makes "it went out
+                    # and we did not hear" the likely case, and going again by
+                    # ourselves would put the clip on their profile twice.
+                    "status": R_FAILED, "at": time.time(), "retryable": p != "tiktok",
                     "error": "The server restarted while this was posting, so "
                              "we lost track of it. Check the account before "
                              "retrying, in case it went out.",

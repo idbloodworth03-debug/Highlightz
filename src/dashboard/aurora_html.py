@@ -2153,7 +2153,7 @@ a.sc-acct:hover{border-color:var(--hair-2);background:rgba(255,255,255,.06);colo
 .sc-chip i{width:8px;height:8px;border-radius:99px;flex-shrink:0;background:var(--acc)}
 .sc-chip.posted i{background:#5ce0a8}
 .sc-chip.posted{opacity:.75}
-.sc-chip.failed i,.sc-chip.missed i{background:#f7a745}
+.sc-chip.failed i,.sc-chip.missed i,.sc-chip.setup i{background:#f7a745}
 .sc-chip.posting i{animation:scPulse 1s infinite}
 .sc-chip.due{border-color:rgba(184,106,220,.5)}
 @keyframes scPulse{0%,100%{opacity:1}50%{opacity:.25}}
@@ -2220,7 +2220,7 @@ a.sc-acct:hover{border-color:var(--hair-2);background:rgba(255,255,255,.06);colo
   background:rgba(255,255,255,.04);border:1px solid var(--hair);border-radius:12px;padding:12px 16px}
 .apx-note > span{flex:1;min-width:200px}
 .sc-state{font-size:12px;font-weight:800;color:var(--acc);flex-shrink:0}
-.sc-state.failed,.sc-state.missed{color:#f7a745}
+.sc-state.failed,.sc-state.missed,.sc-state.setup{color:#f7a745}
 .sc-state.posted{color:#5ce0a8}
 /* No backdrop blur on the scrim: the drawer holds a playing <video>, and a live
    blur layer beside a decoding video drops frames (test_player_smoothness). */
@@ -2232,6 +2232,8 @@ a.sc-acct:hover{border-color:var(--hair-2);background:rgba(255,255,255,.06);colo
 .sc-dr-head{display:flex;align-items:center;gap:8px;padding:16px;border-bottom:1px solid var(--hair)}
 .sc-dr-head b{flex:1;min-width:0;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sc-dr-body{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:12px}
+/* Nothing in here gives way: a tall panel scrolls, it does not squash the caption. */
+.sc-dr-body > *{flex-shrink:0}
 .sc-dr-body video{width:100%;max-height:280px;border-radius:12px;background:#000;object-fit:contain}
 .sc-dr-foot{padding:12px 16px;border-top:1px solid var(--hair);display:flex;gap:8px;flex-wrap:wrap}
 .sc-dr-foot a{text-decoration:none}
@@ -10936,16 +10938,18 @@ function dayKey(d) {
   const p = n => String(n).padStart(2, '0');
   return d.getFullYear() + '-' + p(d.getMonth()+1) + '-' + p(d.getDate());
 }
-function scState(it) {
+function scState(it, connections) {
   if (it.status === 'posting') return 'posting';
   if (it.status === 'posted' || it.status === 'skipped') return 'posted';
   if (it.status === 'failed') return 'failed';
+  // Ticked for TikTok with TikTok's choices not made yet: it would not go out.
+  if (tiktokWaits(it, connections)) return 'setup';
   if (it.missed) return 'missed';
   if (it.due) return 'due';
   return 'pending';
 }
 const SC_LABEL = {posting:'Posting…', posted:'Posted', failed:'Needs attention',
-                  missed:'Missed', due:'Due now', pending:'Scheduled'};
+                  missed:'Missed', due:'Due now', pending:'Scheduled', setup:'Finish TikTok'};
 const scTime = ts => new Date(ts * 1000).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'});
 
 /* CAN THIS ACCOUNT POST THERE RIGHT NOW? Connected, healthy, and OPEN to it.
@@ -10995,7 +10999,7 @@ function AccountChips({ me, connections = [] }) {
         })}
       </div>
       <p className="sc-hint">
-        Connected {autoPosting(connections).and} accounts are posted to for you; TikTok goes out when you press Post. Only the clips you choose, only while the account is connected.{autoPosting(connections).soonLine}
+        Connected {autoPosting(connections).timed} accounts are posted to for you, at the time you give each clip. Only the clips you choose, only while the account is connected.{autoPosting(connections).soonLine}
         {autoPosting(connections).note ? ' ' + autoPosting(connections).note : ''}
       </p>
       {/* Admin-only setup card (2026-09-17): each platform that has no app
@@ -11056,7 +11060,7 @@ function InboxTray({ items, onOpen }) {
    The 30-minute step is the schedule's resolution on purpose: it is enough
    control to miss a rival's upload or hit an evening, and few enough rows
    that a whole day fits in one scroll. */
-function WeekCalendar({ weekStart, onWeek, items, onOpen, onMove, onSlot }) {
+function WeekCalendar({ weekStart, onWeek, items, connections = [], onOpen, onMove, onSlot }) {
   const [over, setOver] = useState('');
   const body = useRef(null);
 
@@ -11124,7 +11128,7 @@ function WeekCalendar({ weekStart, onWeek, items, onOpen, onMove, onSlot }) {
               const k = dayKey(d) + '#' + s;
               const list = byCell[k] || [];
               const it = list[0];
-              const st = it ? scState(it) : '';
+              const st = it ? scState(it, connections) : '';
               const cls = 'wk-cell' + (dayKey(d) === todayKey ? ' is-today' : '')
                         + (over === k ? ' is-over' : '') + (it ? '' : ' free');
               return (
@@ -11251,17 +11255,147 @@ function AddClipPicker({ clips, items, onClose, mode = 'add', onPick = null }) {
    card. Closing it does not stop the upload. */
 /* A clip that is ALREADY IN THE QUEUE (an export, or one Autopilot made), in
    the shape the dialog takes. The Scheduler's own "Post now" opens the dialog
-   with this whenever the server has nothing it can post by itself, which for
-   a TikTok clip is always: TikTok's choices are the person's, every time, and
-   this dialog is where they are made. `upload_id` is what the server is sent
+   with this whenever the server has nothing it can post by itself, or the clip
+   is for TikTok and TikTok's choices have not been made on it yet: they are
+   the person's, every time, and this dialog asks for them. `upload_id` is what the server is sent
    in place of a clip id; the caption and the accounts already ticked on the
    card come with it. `queued` is what the dialog goes by, never the mere
    presence of a field a caught clip might one day also carry. */
 function queuedAsClip(item, caption) {
   return {queued: true, id: '', upload_id: item.upload_id, channel: '', clip_title: item.filename || 'Your clip',
-          caption: caption != null ? caption : (item.caption || ''), picked: item.platforms || [],
+          caption: caption != null ? caption : (item.caption || ''),
+          // Not where it already went: posting there again would be a second post.
+          picked: (item.platforms || []).filter(p => ((item.results || {})[p] || {}).status !== 'posted'),
           duration_seconds: item.duration_s || 0, ratio: item.ratio || '', fmt: item.fmt || '',
           file: '/uploads/' + item.upload_id + '/file'};
+}
+/* TIKTOK'S CHOICES, for one video. Its Direct Post rules put these on the
+   PERSON, on the screen they post or schedule from: who can view (no default),
+   comments/duets/stitches (all off until ticked), and a commercial-content
+   declaration. Nothing is pre-filled, except by the choices they already made
+   for this same clip when they come back to change them (`saved`).
+
+   One hook and one box, used by the posting screen (Post now) and by a clip's
+   panel in the Scheduler (goes out at its time; owner, 2026-12-31), so the two
+   cannot ask for different things. The server checks the same rules again. */
+const TT_LEVELS = [['PUBLIC_TO_EVERYONE', 'Everyone'], ['FOLLOWER_OF_CREATOR', 'Followers'],
+                   ['MUTUAL_FOLLOW_FRIENDS', 'Friends'], ['SELF_ONLY', 'Only me']];
+function useTikTokChoices(on, seconds, saved = null) {
+  const was = saved || {};
+  const [tt, setTt] = useState({state: 'idle', data: null, err: ''});   // creator_info
+  const [ttPriv, setTtPriv] = useState(was.privacy_level || '');
+  const [ttCom, setTtCom] = useState(!!was.allow_comment);
+  const [ttDuet, setTtDuet] = useState(!!was.allow_duet);
+  const [ttStitch, setTtStitch] = useState(!!was.allow_stitch);
+  const [ttDisc, setTtDisc] = useState(!!was.commercial);
+  const [ttBrand, setTtBrand] = useState(!!was.your_brand);
+  const [ttBranded, setTtBranded] = useState(!!was.branded_content);
+  // TikTok: read the ACCOUNT once, the first time it is asked about.
+  useEffect(() => {
+    if (!on || tt.state !== 'idle') return;
+    setTt({state: 'loading', data: null, err: ''});
+    fetch('/publish/tiktok/creator').then(async r => {
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.detail || 'Could not read your TikTok account.');
+      setTt({state: 'ok', data: d, err: ''});
+    }).catch(e => setTt({state: 'err', data: null, err: (e && e.message) || 'Could not read your TikTok account.'}));
+  }, [on]);
+  const td = tt.data || {};
+  const offered = TT_LEVELS.filter(([k]) => (td.privacy_level_options || []).includes(k));
+  const brandedPrivate = ttDisc && ttBranded;
+  const ttOver = !!(td.max_video_post_duration_sec && (seconds || 0) > td.max_video_post_duration_sec);
+  const ttWhy = tt.state !== 'ok' ? (tt.state === 'err' ? tt.err : 'Reading your TikTok account…')
+    : ttOver ? 'This clip is longer than TikTok allows for this account (' + Math.round(td.max_video_post_duration_sec) + 's).'
+    : !offered.some(([k]) => k === ttPriv) ? 'Choose who can view this video.'
+    : (ttDisc && !ttBrand && !ttBranded) ? 'You need to indicate if your content promotes yourself, a third party, or both.'
+    : (brandedPrivate && td.audited === false) ? 'Branded content cannot be posted until TikTok has approved Highlightz.'
+    : '';
+  const options = {privacy_level: ttPriv, allow_comment: ttCom, allow_duet: ttDuet,
+    allow_stitch: ttStitch, commercial: ttDisc, your_brand: ttDisc && ttBrand,
+    branded_content: ttDisc && ttBranded, consent: true};
+  return {tt, td, offered, brandedPrivate, ttWhy, options, ttPriv, setTtPriv, ttCom, setTtCom, ttDuet, setTtDuet,
+          ttStitch, setTtStitch, ttDisc, setTtDisc, ttBrand, setTtBrand, ttBranded, setTtBranded};
+}
+function TikTokChoices({ t, disabled = false, video = '', children = null }) {
+  const {tt, td, offered, brandedPrivate, ttPriv, setTtPriv, ttCom, setTtCom, ttDuet, setTtDuet,
+         ttStitch, setTtStitch, ttDisc, setTtDisc, ttBrand, setTtBrand, ttBranded, setTtBranded} = t;
+  return (
+    <div className="tt-box">
+      <div className="tt-l">TikTok</div>
+      {tt.state === 'loading' && <div className="sc-sub">Reading your TikTok account…</div>}
+      {tt.state === 'err' && <div className="ed-warn">{tt.err}</div>}
+      {tt.state === 'ok' && <>
+        <div className="tt-who">
+          {td.avatar_url ? <img src={td.avatar_url} alt=""/> : null}
+          <span>Posting as <b>{td.nickname || td.username || 'your TikTok account'}</b>{td.username && td.nickname ? ' (@' + td.username + ')' : ''}</span>
+        </div>
+        {video && <video className="tt-vid" src={video} controls playsInline preload="metadata"/>}
+        <div className="tt-f">
+          <label htmlFor="tt-priv" className="tt-l">Who can view this video</label>
+          <select id="tt-priv" className="ed-in" value={ttPriv} disabled={disabled}
+            onChange={e => setTtPriv(e.target.value)}>
+            <option value="">Select…</option>
+            {offered.map(([k, l]) => (
+              <option key={k} value={k} disabled={k === 'SELF_ONLY' && brandedPrivate}
+                title={k === 'SELF_ONLY' && brandedPrivate ? 'Branded content visibility cannot be set to private.' : ''}>{l}</option>))}
+          </select>
+          {td.audited === false && <div className="sc-sub">Highlightz is waiting for TikTok's approval, so this post will be private
+            (only you can see it) whatever you choose here.</div>}
+        </div>
+        <div className="tt-f">
+          <span className="tt-l">Allow people to</span>
+          <label className="tt-chk"><input type="checkbox" checked={ttCom} disabled={disabled || td.comment_disabled}
+            onChange={e => setTtCom(e.target.checked)}/>Comment
+            {td.comment_disabled && <small>Turned off in your TikTok settings</small>}</label>
+          <label className="tt-chk"><input type="checkbox" checked={ttDuet} disabled={disabled || td.duet_disabled}
+            onChange={e => setTtDuet(e.target.checked)}/>Duet
+            {td.duet_disabled && <small>Turned off in your TikTok settings</small>}</label>
+          <label className="tt-chk"><input type="checkbox" checked={ttStitch} disabled={disabled || td.stitch_disabled}
+            onChange={e => setTtStitch(e.target.checked)}/>Stitch
+            {td.stitch_disabled && <small>Turned off in your TikTok settings</small>}</label>
+        </div>
+        <div className="tt-f">
+          <label className="tt-chk"><input type="checkbox" checked={ttDisc} disabled={disabled}
+            onChange={e => { setTtDisc(e.target.checked); if (!e.target.checked) { setTtBrand(false); setTtBranded(false); } }}/>
+            Disclose commercial content</label>
+          <div className="sc-sub">Turn this on if the video promotes yourself, a brand, a product or a service.</div>
+          {ttDisc && <>
+            <label className="tt-chk"><input type="checkbox" checked={ttBrand} disabled={disabled}
+              onChange={e => setTtBrand(e.target.checked)}/>Your brand
+              <small>You are promoting yourself or your own business</small></label>
+            <label className="tt-chk"><input type="checkbox" checked={ttBranded} disabled={disabled}
+              onChange={e => { setTtBranded(e.target.checked); if (e.target.checked && ttPriv === 'SELF_ONLY') setTtPriv(''); }}/>Branded content
+              <small>You are promoting another brand or a third party</small></label>
+          </>}
+        </div>
+        <div className="tt-decl">
+          {ttDisc && ttBranded
+            ? <>By posting, you agree to TikTok's <a href="https://www.tiktok.com/legal/page/global/bc-policy/en" target="_blank" rel="noopener noreferrer">Branded Content Policy</a> and <a href="https://www.tiktok.com/legal/page/global/music-usage-confirmation/en" target="_blank" rel="noopener noreferrer">Music Usage Confirmation</a>.</>
+            : <>By posting, you agree to TikTok's <a href="https://www.tiktok.com/legal/page/global/music-usage-confirmation/en" target="_blank" rel="noopener noreferrer">Music Usage Confirmation</a>.</>}
+        </div>
+        {children}
+      </>}
+    </div>
+  );
+}
+/* The choices in one line, for a clip they are already made on. */
+function tiktokSays(o) {
+  const who = (TT_LEVELS.find(([k]) => k === o.privacy_level) || [])[1] || 'Only me';
+  const on = [['allow_comment', 'comments'], ['allow_duet', 'duets'], ['allow_stitch', 'stitches']].filter(([k]) => o[k]).map(([, l]) => l);
+  return 'Who can view: ' + who + '. ' + (on.length ? pitchList(on).replace(/^./, c => c.toUpperCase()) + ' on.' : 'Comments, duets and stitches off.')
+    + (o.commercial ? ' Disclosed as ' + (o.your_brand && o.branded_content ? 'your brand and branded content.' : o.branded_content ? 'branded content.' : 'your brand.') : '');
+}
+/* Are those choices made on this queued clip, for the TikTok account that is
+   connected now? The server's own question (poster.tiktok_approved). */
+function tiktokSet(item, conn) {
+  const o = (item.options || {}).tiktok;
+  return !!(o && o.privacy_level && (!o.account_id || (conn && o.account_id === conn.account_id)));
+}
+/* ...and is it a clip that is waiting for them? */
+function tiktokWaits(item, connections) {
+  const c = (connections || []).find(x => x.id === 'tiktok');
+  return canPostTo(c) && (item.platforms || []).includes('tiktok')
+      && ((item.results || {}).tiktok || {}).status !== 'posted' && !tiktokSet(item, c);
 }
 function PostNowDialog({ clip, platforms = [], connections = [], queue = [], onClose,
                         campaigns = [], initialCampaign = '' }) {
@@ -11292,17 +11426,6 @@ function PostNowDialog({ clip, platforms = [], connections = [], queue = [], onC
     }
   };
   const campMissing = camp ? campaignMissing(camp, cap) : [];
-  // TikTok's Direct Post rules put these choices on the PERSON, on this screen:
-  // who can view (no default), comments/duets/stitches (all off until ticked),
-  // and a commercial-content declaration. Nothing here is pre-filled.
-  const [tt, setTt] = useState({state: 'idle', data: null, err: ''});   // creator_info
-  const [ttPriv, setTtPriv] = useState('');
-  const [ttCom, setTtCom] = useState(false);
-  const [ttDuet, setTtDuet] = useState(false);
-  const [ttStitch, setTtStitch] = useState(false);
-  const [ttDisc, setTtDisc] = useState(false);
-  const [ttBrand, setTtBrand] = useState(false);
-  const [ttBranded, setTtBranded] = useState(false);
   const item = itemId ? (queue || []).find(i => i.id === itemId) : null;
   const results = (item && item.results) || {};
   const working = busy || (!!item && (item.status === 'posting'
@@ -11317,37 +11440,15 @@ function PostNowDialog({ clip, platforms = [], connections = [], queue = [], onC
   const chosen = specs.filter(pf => picked.has(pf.id));
   const issues = chosen.map(pf => fitIssues(pf, clip.duration_seconds || 0, clip.ratio || '16:9', cap, clip.fmt || 'mp4')[0]).filter(Boolean);
 
-  // TikTok: read the ACCOUNT once, the first time TikTok is ticked.
   const tiktokOn = picked.has('tiktok');
-  useEffect(() => {
-    if (!tiktokOn || tt.state !== 'idle') return;
-    setTt({state: 'loading', data: null, err: ''});
-    fetch('/publish/tiktok/creator').then(async r => {
-      const d = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(d.detail || 'Could not read your TikTok account.');
-      setTt({state: 'ok', data: d, err: ''});
-    }).catch(e => setTt({state: 'err', data: null, err: (e && e.message) || 'Could not read your TikTok account.'}));
-  }, [tiktokOn]);
-  const td = tt.data || {};
-  const LEVELS = [['PUBLIC_TO_EVERYONE', 'Everyone'], ['FOLLOWER_OF_CREATOR', 'Followers'],
-                  ['MUTUAL_FOLLOW_FRIENDS', 'Friends'], ['SELF_ONLY', 'Only me']];
-  const offered = LEVELS.filter(([k]) => (td.privacy_level_options || []).includes(k));
-  const brandedPrivate = ttDisc && ttBranded;
-  const ttOver = !!(td.max_video_post_duration_sec && (clip.duration_seconds || 0) > td.max_video_post_duration_sec);
-  const ttWhy = tt.state !== 'ok' ? (tt.state === 'err' ? tt.err : 'Reading your TikTok account…')
-    : ttOver ? 'This clip is longer than TikTok allows for this account (' + Math.round(td.max_video_post_duration_sec) + 's).'
-    : !ttPriv ? 'Choose who can view this video.'
-    : (ttDisc && !ttBrand && !ttBranded) ? 'You need to indicate if your content promotes yourself, a third party, or both.'
-    : (brandedPrivate && td.audited === false) ? 'Branded content cannot be posted until TikTok has approved Highlightz.'
-    : '';
+  const t = useTikTokChoices(tiktokOn, clip.duration_seconds || 0);
+  const { tt, ttWhy } = t;
   const canPost = picked.size > 0 && (!tiktokOn || !ttWhy) && campMissing.length === 0;
 
   const post = async () => {
     if (!canPost || busy) return;
     setBusy(true); setErr('');
-    const options = tiktokOn ? {tiktok: {privacy_level: ttPriv, allow_comment: ttCom, allow_duet: ttDuet,
-      allow_stitch: ttStitch, commercial: ttDisc, your_brand: ttDisc && ttBrand,
-      branded_content: ttDisc && ttBranded, consent: true}} : {};
+    const options = tiktokOn ? {tiktok: t.options} : {};
     try {
       const r = await fetch('/publish/post-now', {method: 'POST', headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({...(clip.queued ? {upload_id: clip.upload_id} : {clip_id: clip.id}),
@@ -11422,61 +11523,8 @@ function PostNowDialog({ clip, platforms = [], connections = [], queue = [], onC
           placeholder="Caption + hashtags" onChange={e => setCap(e.target.value)}/>
         {issues.map((t, i) => <div key={i} className="pub-warn">{t}</div>)}
 
-        {tiktokOn && <div className="tt-box">
-          <div className="tt-l">TikTok</div>
-          {tt.state === 'loading' && <div className="sc-sub">Reading your TikTok account…</div>}
-          {tt.state === 'err' && <div className="ed-warn">{tt.err}</div>}
-          {tt.state === 'ok' && <>
-            <div className="tt-who">
-              {td.avatar_url ? <img src={td.avatar_url} alt=""/> : null}
-              <span>Posting as <b>{td.nickname || td.username || 'your TikTok account'}</b>{td.username && td.nickname ? ' (@' + td.username + ')' : ''}</span>
-            </div>
-            <video className="tt-vid" src={clip.queued ? clip.file : ('/clips/' + clip.id + '/file')} controls playsInline preload="metadata"/>
-            <div className="tt-f">
-              <label htmlFor="tt-priv" className="tt-l">Who can view this video</label>
-              <select id="tt-priv" className="ed-in" value={ttPriv} disabled={sent}
-                onChange={e => setTtPriv(e.target.value)}>
-                <option value="">Select…</option>
-                {offered.map(([k, l]) => (
-                  <option key={k} value={k} disabled={k === 'SELF_ONLY' && brandedPrivate}
-                    title={k === 'SELF_ONLY' && brandedPrivate ? 'Branded content visibility cannot be set to private.' : ''}>{l}</option>))}
-              </select>
-              {td.audited === false && <div className="sc-sub">Highlightz is waiting for TikTok's approval, so this post will be private
-                (only you can see it) whatever you choose here.</div>}
-            </div>
-            <div className="tt-f">
-              <span className="tt-l">Allow people to</span>
-              <label className="tt-chk"><input type="checkbox" checked={ttCom} disabled={sent || td.comment_disabled}
-                onChange={e => setTtCom(e.target.checked)}/>Comment
-                {td.comment_disabled && <small>Turned off in your TikTok settings</small>}</label>
-              <label className="tt-chk"><input type="checkbox" checked={ttDuet} disabled={sent || td.duet_disabled}
-                onChange={e => setTtDuet(e.target.checked)}/>Duet
-                {td.duet_disabled && <small>Turned off in your TikTok settings</small>}</label>
-              <label className="tt-chk"><input type="checkbox" checked={ttStitch} disabled={sent || td.stitch_disabled}
-                onChange={e => setTtStitch(e.target.checked)}/>Stitch
-                {td.stitch_disabled && <small>Turned off in your TikTok settings</small>}</label>
-            </div>
-            <div className="tt-f">
-              <label className="tt-chk"><input type="checkbox" checked={ttDisc} disabled={sent}
-                onChange={e => { setTtDisc(e.target.checked); if (!e.target.checked) { setTtBrand(false); setTtBranded(false); } }}/>
-                Disclose commercial content</label>
-              <div className="sc-sub">Turn this on if the video promotes yourself, a brand, a product or a service.</div>
-              {ttDisc && <>
-                <label className="tt-chk"><input type="checkbox" checked={ttBrand} disabled={sent}
-                  onChange={e => setTtBrand(e.target.checked)}/>Your brand
-                  <small>You are promoting yourself or your own business</small></label>
-                <label className="tt-chk"><input type="checkbox" checked={ttBranded} disabled={sent}
-                  onChange={e => { setTtBranded(e.target.checked); if (e.target.checked && ttPriv === 'SELF_ONLY') setTtPriv(''); }}/>Branded content
-                  <small>You are promoting another brand or a third party</small></label>
-              </>}
-            </div>
-            <div className="tt-decl">
-              {ttDisc && ttBranded
-                ? <>By posting, you agree to TikTok's <a href="https://www.tiktok.com/legal/page/global/bc-policy/en" target="_blank" rel="noopener noreferrer">Branded Content Policy</a> and <a href="https://www.tiktok.com/legal/page/global/music-usage-confirmation/en" target="_blank" rel="noopener noreferrer">Music Usage Confirmation</a>.</>
-                : <>By posting, you agree to TikTok's <a href="https://www.tiktok.com/legal/page/global/music-usage-confirmation/en" target="_blank" rel="noopener noreferrer">Music Usage Confirmation</a>.</>}
-            </div>
-          </>}
-        </div>}
+        {tiktokOn && <TikTokChoices t={t} disabled={sent}
+          video={clip.queued ? clip.file : ('/clips/' + clip.id + '/file')}/>}
         {!sent && !clip.queued && <div className="sc-sub">Posts the clip as Highlightz caught it (widescreen). For a vertical
           9:16 version, close this and use Edit first.</div>}
 
@@ -11573,19 +11621,32 @@ function ScheduleDrawer({ item, platforms, connections = [], onClose, onDrop, on
 
   // Which chosen platforms the SERVER will post to (connected, healthy) and
   // which the user still posts by hand. Same split the poster makes.
-  // TikTok is never posted for them (see poster.auto_platforms), so it is never
-  // "Auto" here: it is the one they post by hand from the clip's Post button.
-  const connected = new Set((connections||[]).filter(c=>canPostTo(c) && c.id !== 'tiktok').map(c=>c.id));
+  // TikTok is one of them once its own choices are made on this clip
+  // (poster.tiktok_approved); until then the box below asks for them.
+  const ttConn = (connections||[]).find(c=>c.id === 'tiktok');
+  const ttSet = tiktokSet(item, ttConn);
+  const connected = new Set((connections||[]).filter(c=>canPostTo(c) && (c.id !== 'tiktok' || ttSet)).map(c=>c.id));
   // Neither YouTube nor Instagram can be connected by this account yet
   // (PUBLIC_PLATFORMS) — do not tell them to tick one.
-  const autoHeld = (connections||[]).length > 0 && !(connections||[]).some(c=>c.id !== 'tiktok' && c.configured);
   const ap = autoPosting(connections);
   const results = item.results || {};
   const auto   = [...picked].filter(p=>connected.has(p));
   const manual = [...picked].filter(p=>!connected.has(p));
   const posting = item.status === 'posting';
   const done    = item.status === 'posted';
-  const st = scState(item);
+  const st = scState(item, connections);
+  // TIKTOK'S CHOICES, made here ahead of time (owner, 2026-12-31: "everyone on
+  // the pro to be able to access scheduling to yt and tiktok").
+  const [ttEdit, setTtEdit] = useState(false);
+  const [ttBusy, setTtBusy] = useState(false);
+  const ttHere = picked.has('tiktok') && !posting && !done && (results.tiktok || {}).status !== 'posted';
+  const ttAsk = ttHere && canPostTo(ttConn) && (!ttSet || ttEdit);
+  const t = useTikTokChoices(ttAsk, item.duration_s || 0, ttSet ? item.options.tiktok : null);
+  // Its time has passed (or it was tried and TikTok was left out): saving is posting.
+  const late = item.status === 'failed' || (item.due_at > 0 && item.due_at * 1000 <= Date.now());
+  const goesOut = late ? '' : item.due_at
+    ? 'Goes out ' + new Date(item.due_at * 1000).toLocaleString([], {weekday:'long', month:'short', day:'numeric', hour:'numeric', minute:'2-digit'}) + '.'
+    : 'Pick a time below and it goes out then.';
 
   const save = async (patch) => {
     setBusyErr('');
@@ -11593,7 +11654,18 @@ function ScheduleDrawer({ item, platforms, connections = [], onClose, onDrop, on
       const r = await fetch('/publish/schedule/'+item.id, {method:'PATCH',
         headers:{'Content-Type':'application/json'}, body: JSON.stringify(patch)});
       if(!r.ok){ let d='Could not save'; try{ d=(await r.json()).detail||d; }catch{} setBusyErr(d); }
-    } catch { setBusyErr('Could not reach the server'); }
+      return r.ok;
+    } catch { setBusyErr('Could not reach the server'); return false; }
+  };
+  const saveTikTok = async () => {
+    if (t.ttWhy || ttBusy) return;
+    setTtBusy(true);
+    // The caption with it: pressing this button is what leaves that box.
+    if (await save({caption: cap, platforms: [...picked], options: {tiktok: t.options}})) {
+      setTtEdit(false);
+      if (late) await postNow();
+    }
+    setTtBusy(false);
   };
 
   const toggle = (id) => {
@@ -11613,8 +11685,8 @@ function ScheduleDrawer({ item, platforms, connections = [], onClose, onDrop, on
       if(!r.ok){ let d='Could not start posting'; try{ d=(await r.json()).detail||d; }catch{} setBusyErr(d); }
     } catch { setBusyErr('Could not reach the server'); }
   };
-  // NOTHING THE SERVER CAN POST BY ITSELF (nothing ticked, or only TikTok,
-  // which is never automatic): the button used to be switched off here, while
+  // NOTHING THE SERVER CAN POST BY ITSELF (nothing ticked, or TikTok with its
+  // choices not made yet): the button used to be switched off here, while
   // looking exactly as it does when it works. For every account whose only
   // open platform is TikTok that was every clip in the queue. It now opens
   // the Post dialog for THIS clip: where it goes, TikTok's own choices, Post.
@@ -11681,13 +11753,26 @@ function ScheduleDrawer({ item, platforms, connections = [], onClose, onDrop, on
             })}
           </div>
           {issues.map((t,i)=><div key={i} className="pub-warn">{t}</div>)}
-          {!posting && !done && auto.length === 0 && (autoHeld
-            // YouTube/Instagram not open to this account yet: only TikTok.
-            ? <div className="sc-sub">Press <b>Post now</b> below to post it to TikTok. Automatic posting to YouTube and Instagram is coming soon.</div>
-            : <div className="sc-sub">To have it posted for you at its time, tick {ap.or} above (connect it in <b>Settings</b>).
-              To post it yourself now, TikTok included, press <b>Post now</b> below.</div>)}
+          {ttHere && !canPostTo(ttConn) && ttConn && ttConn.configured &&
+            <div className="sc-sub"><a href="/publish/connect/tiktok" style={{color:'var(--acc)'}}>{ttConn.connected ? 'Reconnect' : 'Connect'} TikTok</a> to have it posted there for you.</div>}
+          {ttAsk && <TikTokChoices t={t} disabled={ttBusy}>
+            {t.ttWhy ? <div className="sc-sub">{t.ttWhy}</div> : goesOut ? <div className="sc-sub">{goesOut}</div> : null}
+            <div style={{display:'flex', gap:8, flexWrap:'wrap'}}>
+              <button className="rd-btn sm grad" onClick={saveTikTok} disabled={!!t.ttWhy || ttBusy}>
+                <Icon name="clock" size={13}/>&nbsp;{ttBusy ? 'Saving…' : late ? 'Post to TikTok now' : item.due_at ? 'Schedule for TikTok' : 'Save for TikTok'}</button>
+              {ttEdit && <button className="rd-btn sm" onClick={()=>setTtEdit(false)} disabled={ttBusy}>Cancel</button>}
+            </div>
+          </TikTokChoices>}
+          {ttHere && ttSet && !ttAsk && canPostTo(ttConn) && <div className="tt-box">
+            <div className="tt-l">TikTok is set</div>
+            <div className="sc-sub">{tiktokSays(item.options.tiktok)} {goesOut || 'Press ' + (st === 'failed' ? 'Retry' : 'Post now') + ' below to send it.'}</div>
+            <div><button className="rd-btn sm" onClick={()=>setTtEdit(true)}>Change</button></div>
+          </div>}
+          {!posting && !done && auto.length === 0 && !ttAsk &&
+            <div className="sc-sub">To have it posted for you at its time, tick {ap.timedOr} above (connect it in <b>Settings</b>).
+              To post it yourself now, press <b>Post now</b> below.</div>}
           <div className="sc-sub">
-            Connected {ap.and} accounts are posted to for you at this time; TikTok and the rest get a reminder and one-tap share.{ap.note ? ' ' + ap.note : ''}
+            Connected {ap.timed} accounts are posted to for you at this time; anywhere else you get a reminder and one-tap share.{ap.note ? ' ' + ap.note : ''}
             {manual.length > 0 && <> Open: {manual.map((p,i)=>(
               <span key={p}>{i ? ', ' : ' '}<a href={(byId[p]||{}).upload_url} target="_blank" rel="noopener noreferrer">{(byId[p]||{}).label || p}</a></span>
             ))}</>}
@@ -11722,8 +11807,8 @@ function ScheduleDrawer({ item, platforms, connections = [], onClose, onDrop, on
               had no Post now at all (owner, 2026-09-28: "I have no post now
               button"). With nothing to post to it is disabled and says why. */}
           {!posting && !done &&
-            <button className="rd-btn sm grad" onClick={auto.length ? postNow : choosePost}
-              title={auto.length ? '' : 'Choose where it goes, then post it'}>
+            <button className="rd-btn sm grad" onClick={auto.length && !ttAsk ? postNow : choosePost}
+              title={auto.length && !ttAsk ? '' : 'Choose where it goes, then post it'}>
               <Icon name="upload" size={13}/>&nbsp;{st === 'failed' ? 'Retry' : 'Post now'}
             </button>}
           {shareable && manual.length > 0 && <button className="rd-btn sm" onClick={share}>
@@ -12063,7 +12148,7 @@ function AutopilotSection({ me, ap, onSaved, clips = {}, connections = [], capti
                     ? (autoHeld
                       // YouTube/Instagram not open to this account yet
                       // (PUBLIC_PLATFORMS): do not send them to a "soon" chip.
-                      ? <div className="hint">Automatic posting to YouTube and Instagram is coming soon. Until then Autopilot edits each clip{queues ? ' and puts it in the Scheduler, ready for you to post to TikTok with one press' : ''}.</div>
+                      ? <div className="hint">Automatic posting to YouTube and Instagram is coming soon. Until then Autopilot edits each clip{queues ? ' and puts it in the Scheduler, ready for you to give it a time for TikTok' : ''}.</div>
                       : <div className="hint">No account connected yet. Connect {autoPosting(connections).or} in Settings. Until then Autopilot still edits each clip{queues ? ' and puts it in the Scheduler as a reminder' : ''}.{autoPosting(connections).soonLine}</div>)
                     : <div className="sc-pchips">
                         {connected.map(c=>{ const picked = cfg.platforms.includes(c.id); return (
@@ -12072,7 +12157,7 @@ function AutopilotSection({ me, ap, onSaved, clips = {}, connections = [], capti
                             {picked ? '✓ ' : ''}{c.label}
                           </button>); })}
                       </div>}
-                  {hasTiktok && <div className="hint">TikTok is posted by you, not by Autopilot: TikTok asks you to choose who can view each video and agree to its terms every time. Use <b>Post</b> on any clip in the Clip Library.</div>}
+                  {hasTiktok && <div className="hint">TikTok is posted by you, not by Autopilot: TikTok asks you to choose who can view each video and agree to its terms every time. Use <b>Post</b> on any clip in the Clip Library, or give it a time in the <b>Scheduler</b>.</div>}
                 </div>
               </section>
               <section className="apx-sec">
@@ -12203,9 +12288,12 @@ function AutopilotSection({ me, ap, onSaved, clips = {}, connections = [], capti
 // used to promise YouTube and Instagram auto-posting to Free users while both
 // were still "coming soon" (audit, 2026-10-20).
 const PITCH_NAMES = {youtube: 'YouTube', instagram: 'Instagram', tiktok: 'TikTok', x: 'X'};
-// The ones posted to with nobody in the loop. TikTok is never one. X joined
+// The ones Autopilot posts to, with nobody in the loop. TikTok is never one. X joined
 // on 2026-11-18 and is only in a list here when the server offers it.
 const AUTO_IDS = ['youtube', 'instagram', 'x'];
+// The ones a clip can go to AT ITS TIME from the Scheduler: those, and TikTok
+// once its choices are made on that clip (owner, 2026-12-31).
+const TIMED_IDS = ['youtube', 'tiktok', 'instagram', 'x'];
 function pitchList(xs) { return xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1]; }
 // The platforms Highlightz posts to BY ITSELF (never TikTok) that THIS account
 // may connect, and the ones still "soon" for it (PUBLIC_PLATFORMS). Every
@@ -12216,7 +12304,10 @@ function autoPosting(connections) {
   const cs = (connections || []).filter(c => AUTO_IDS.includes(c.id));
   const pick = ok => AUTO_IDS.filter(id => cs.some(c => c.id === id && ok(c))).map(id => PITCH_NAMES[id]);
   const open = pick(c => c.configured), soon = pick(c => !c.configured);
+  const timed = TIMED_IDS.filter(id => (connections || []).some(c => c.id === id && c.configured)).map(id => PITCH_NAMES[id]);
   return {open, soon,
+          timed: pitchList(timed) || 'YouTube, TikTok and Instagram',
+          timedOr: timed.length ? timed.join(' or ') : 'YouTube, TikTok or Instagram',
           and: pitchList(open) || 'YouTube and Instagram',
           or: open.length ? open.join(' or ') : 'Instagram or YouTube',
           // "Instagram is coming soon." only once something else is open;
@@ -12230,8 +12321,7 @@ function schedulerPitch(open) {
   const tiktok = open.includes('tiktok');
   const soon = ['youtube', 'tiktok', 'instagram'].filter(p => !open.includes(p)).map(p => PITCH_NAMES[p]);
   let s;
-  if (auto.length) s = 'Connect ' + pitchList(auto) + ' and have every clip you export posted for you at the time you pick' + (tiktok ? ', and post to TikTok with one press.' : '.');
-  else if (tiktok) s = 'Give every clip you export a time and a caption, and post it to TikTok with one press.';
+  if (auto.length || tiktok) s = 'Connect ' + pitchList(TIMED_IDS.filter(p => open.includes(p)).map(p => PITCH_NAMES[p])) + ', give a clip a time, and it is posted for you.' + (tiktok ? ' TikTok asks who can see each clip first.' : '');
   else s = 'Give every clip you export a time and a caption, ready for when posting opens.';
   if (soon.length) s += ' ' + pitchList(soon) + (soon.length > 1 ? ' are' : ' is') + ' coming soon.';
   return s + ' Included with Pro, with the Editor and the VOD scanner.';
@@ -12308,6 +12398,10 @@ function ScheduleScreen({ me, queue = [], clips = {}, platforms = [], connection
     await fetch('/publish/schedule/'+id, {method:'PATCH',
       headers:{'Content-Type':'application/json'},
       body: JSON.stringify({due_at: Math.floor(when.getTime()/1000)})}).catch(()=>{});
+    // Given its first time with nowhere to go yet (or TikTok's choices not
+    // made): it would sit there and not be posted, so its panel opens to ask.
+    const it = items.find(i=>i.id === id);
+    if (it && !it.due_at && (!(it.platforms||[]).length || tiktokWaits(it, connections))) setOpenId(id);
   };
   const move = (id, d, slot) => at(id, slotTime(d, slot));
   const fillSlot = (it, when) => { setSlotAt(null); at(it.id, when); };
@@ -12321,8 +12415,8 @@ function ScheduleScreen({ me, queue = [], clips = {}, platforms = [], connection
     return (
       <div className="rd-scroll">
         <UnderConstruction theme="violet" icon="clock" title="Scheduler is coming soon">
-          Connect YouTube and Instagram once, give each clip a time, and Highlightz posts it
-          for you with your caption. TikTok you post yourself, from the clip. It is built and
+          Connect YouTube, TikTok and Instagram once, give each clip a time, and Highlightz posts
+          it for you with your caption. TikTok asks who can see each clip first. It is built and
           in testing — we'll switch it on together with the Clip Editor and Autopilot.
         </UnderConstruction>
       </div>
@@ -12364,7 +12458,7 @@ function ScheduleScreen({ me, queue = [], clips = {}, platforms = [], connection
       {items.length === 0 && <div className="rd-how">
         {[['plus','1','Add a clip','Press Add a clip here, or Add to Scheduler after exporting in the Editor. Nothing arrives by itself unless you turn that on below.'],
           ['chat','2','Write it once','One caption, reused for every platform. We check it fits before it goes out.'],
-          ['clock','3','Post it','Click a half hour in the week, or drag a clip onto one. Connected ' + autoPosting(connections).and + ' accounts are posted to for you; TikTok and the rest get a reminder and one-tap share.']
+          ['clock','3','Post it','Click a half hour in the week, or drag a clip onto one, and choose where it goes. Connected ' + autoPosting(connections).timed + ' accounts are posted to for you at that time.']
         ].map(([icon,n,title,body])=>(
           <div className="rd-step" key={n}>
             <span className="sn">{n}</span>
@@ -12399,7 +12493,7 @@ function ScheduleScreen({ me, queue = [], clips = {}, platforms = [], connection
       </div>
 
       <InboxTray items={inbox} onOpen={it=>setOpenId(it.id)}/>
-      <WeekCalendar weekStart={weekStart} onWeek={setWeekStart} items={scheduled}
+      <WeekCalendar weekStart={weekStart} onWeek={setWeekStart} items={scheduled} connections={connections}
         onOpen={it=>setOpenId(it.id)} onMove={move} onSlot={(day, slot)=>setSlotAt({day, slot})}/>
 
       <SlotPicker at={slotAt} items={inbox} onPick={fillSlot} onClose={()=>setSlotAt(null)}/>

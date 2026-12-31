@@ -85,7 +85,8 @@ def test_no_fully_live_while_youtube_uploads_land_private(prod, monkeypatch):
 def test_the_scheduler_copy_holds_tiktok_with_instagram(prod):
     assert api._rel_held_sentence() == "Posting to TikTok and Instagram is coming soon. "
     faq = api._faq()
-    assert "TikTok you post with one press" not in faq
+    assert "For TikTok you choose who can see each clip" not in faq
+    assert "YouTube channel you connect as a Short" in faq
     assert "TikTok may land a post as private" not in faq
     assert "Posting to TikTok and Instagram is coming soon." in faq
 

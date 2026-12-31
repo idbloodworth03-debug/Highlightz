@@ -111,7 +111,8 @@ _PRODUCTS = {"youtube": "YouTube Shorts", "instagram": "Instagram Reels", "x": "
 
 def posts_by_itself() -> tuple:
     """Where Autopilot posts with nobody pressing anything, as the public
-    pages may say it: live, posting publicly, and not TikTok (never automatic)."""
+    pages may say it: live, posting publicly, and not TikTok (a person chooses
+    who can see each clip there, so Autopilot never posts to it)."""
     from src.publish import release
     if not shipped() or release.youtube_private():
         return ()

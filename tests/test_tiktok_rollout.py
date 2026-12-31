@@ -221,8 +221,9 @@ def test_everything_returns_when_every_platform_opens():
     s = _surfaces("youtube,tiktok,instagram")
     assert "auto-posting built in" in s["RAW"]
     assert "coming soon" not in s["PAYWALL"]
-    assert "posted to YouTube and Instagram from the Scheduler" in s["LLMS"]
-    assert "and to TikTok when you press Post." in " ".join(s["LLMS"].replace(">", " ").split())
+    llms = " ".join(s["LLMS"].replace(">", " ").split())
+    assert "posted to YouTube, TikTok and Instagram from the Scheduler at the time you set." in llms
+    assert "Autopilot does it for YouTube and Instagram with no one in the loop." in llms
     assert s["ROW"].startswith("True|")
 
 
