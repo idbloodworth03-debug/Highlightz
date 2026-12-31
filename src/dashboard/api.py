@@ -3655,8 +3655,11 @@ def _paywall_copy(kind: str, user: dict | None = None) -> dict:
     from src.publish import release as _rel
     _live = _rel.live_platforms()
     _pro = ("the Clip Editor for reframing any clip for vertical and the "
-            "Scheduler to post it to " + _rel.join(_live)
-            + (" for you" if _rel.auto_posting_live() else "")
+            "Scheduler to post it to "
+            # TikTok goes out when the person presses Post, never "for you".
+            + (_rel.join(_rel.auto_live()) + " for you"
+               + (", and one-press posting to TikTok" if _rel_tiktok_live() else "")
+               if _rel.auto_posting_live() else _rel.join(_live))
             if _live else
             "with the Clip Editor and Scheduler coming soon")
     return {
@@ -14579,15 +14582,20 @@ async def llms_txt():
     # What is posted to BY ITSELF (never TikTok): "those accounts" below must
     # not include one that is only ever posted by hand.
     _auto_to = _rel.join(_rel.auto_live())
+    _tt_press = ", and to TikTok when you press Post" if _auto and _rel_tiktok_live() else ""
     _pitch = (
         "so the clip can be downloaded and taken anywhere. Reframing for "
         "vertical (Clip Editor) and posting to YouTube, TikTok and Instagram "
         "(Scheduler, and Autopilot with nobody in the loop) are built and in "
         "testing, not yet open to accounts."
         if not live else
-        f"so the clip can be downloaded, reframed for vertical in the Clip "
-        f"Editor, and posted to {_to} from the Scheduler"
-        + (" (or by Autopilot, with no one in the loop)." if _auto else ".")
+        "so the clip can be downloaded, reframed for vertical in the Clip "
+        # TikTok is only ever posted by a person pressing Post, which is what
+        # its audit was granted for: the sentence about nobody being in the
+        # loop names what goes out by itself and nothing else (2026-12-31).
+        + (f"Editor, and posted to {_auto_to} from the Scheduler (or by Autopilot, with "
+           f"no one in the loop)" + _tt_press + "." if _auto else
+           f"Editor, and posted to {_to} from the Scheduler.")
         + _held_note)
     _pro_extra = (
         f"{keeps(pro)}, plus the VOD Scanner. The Clip Editor, the Scheduler "
@@ -14603,7 +14611,8 @@ async def llms_txt():
            f"exported clips to the {_auto_to} accounts you "
            f"connect, at a time you set) and Autopilot (every clip you approve is "
            f"rendered vertical and queued to those accounts on a schedule you "
-           f"choose, with nobody in the loop)."
+           f"choose, with nobody in the loop)"
+           + (", and posting to TikTok from the clip when you press Post." if _tt_press else ".")
            if _auto else
            f"the Scheduler (queue exported clips and post them to {_to} with "
            f"one press) and Autopilot (every clip you approve is rendered "
@@ -14788,8 +14797,9 @@ async def llms_full_txt():
         "open to accounts. "
         if not settings.uploads_enabled else
         "It is what the Clip Editor reframes for vertical and the Scheduler posts to "
-        + _rel_live_phrase() + "; "
+        + (_rel_auto_names() if _rel_auto() else _rel_live_phrase()) + "; "
         + ("Autopilot (Pro, off by default) does both for every clip you approve. "
+           + ("TikTok is posted from the clip, when you press Post. " if _rel_tiktok_live() else "")
            + _rel_held_sentence() + _rel_youtube_sentence()
            if _rel_auto() else
            "Autopilot (Pro, off by default) reframes and queues every clip you approve. "
@@ -18045,7 +18055,17 @@ def _proof_youtube() -> str:
     else:
         # A phone keeps "YouTube Shorts fully live" (one line, like the rest
         # of these pills); the words in .proof-new-k come back where there is room.
-        lead = ('<span class="proof-new-k">Posting to </span>' + _rel_products()
+        # TikTok joins them once its posts go out public (owner, 2026-12-31:
+        # "tiktok has been accepted ... announce it everywhere"). It is posting
+        # that is live, not automatic posting, so it is named here and never in
+        # _rel_products(), which is what goes out by itself.
+        names = [_REL_PRODUCT[p] for p in release.auto_live()]
+        if _rel_tiktok_live():
+            names.insert(1, "TikTok")
+        shown = release.join_words(names)
+        if len(names) > 1 and shown.startswith("YouTube Shorts"):
+            shown = '<span class="proof-new-k">YouTube </span>' + shown[len("YouTube "):]
+        lead = ('<span class="proof-new-k">Posting to </span>' + shown
                 + '<span class="proof-new-k"> is</span> fully live')
     soon = ('<span class="proof-new-k"> &middot; ' + release.join(held) + " coming soon</span>"
             if held and settings.uploads_enabled else "")

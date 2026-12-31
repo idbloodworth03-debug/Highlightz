@@ -63,6 +63,19 @@ def test_on_a_phone_the_pill_is_short(prod):
     assert _text(phone).strip() == "New YouTube Shorts fully live &rarr;"
 
 
+def test_the_pill_names_tiktok_once_its_posts_go_out_public(prod, monkeypatch):
+    """Owner, 2026-12-31: "tiktok has been accepted ... announce it everywhere".
+    Turning the switch on used to drop TikTok from "coming soon" and say
+    nothing else, because the pill named only what is posted by itself."""
+    import re
+    monkeypatch.setattr(prod, "tiktok_audited", True)
+    pill = api._proof_youtube()
+    assert "Posting to YouTube Shorts and TikTok is fully live" in _text(pill)
+    assert "Instagram coming soon" in _text(pill) and "TikTok and Instagram" not in _text(pill)
+    phone = re.sub(r'<span class="proof-new-k">.*?</span>', "", pill)
+    assert _text(phone).strip() == "New Shorts and TikTok fully live &rarr;"
+
+
 def test_no_fully_live_while_youtube_uploads_land_private(prod, monkeypatch):
     monkeypatch.setattr(prod, "youtube_audited", False)
     pill = api._proof_youtube()

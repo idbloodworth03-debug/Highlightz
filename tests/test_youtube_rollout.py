@@ -136,9 +136,12 @@ def test_every_page_says_youtube_is_open_and_instagram_is_coming(live):
     assert "posted to YouTube by itself" in s["LANDING"]                  # the FAQ
     assert "auto-posting to YouTube built in." in s["RAW"]                # structured data
     assert "posts them to YouTube and TikTok." in s["RAW"]                # link previews
-    assert "posted to YouTube and TikTok from the Scheduler (or by Autopilot" in s["LLMS"]
-    assert "the Scheduler posts to YouTube and TikTok" in s["FULL"]
-    assert "the Scheduler to post it to YouTube and TikTok for you" in s["PAYWALL"]
+    # TikTok is named, and never as something posted by itself (2026-12-31).
+    assert ("posted to YouTube from the Scheduler (or by Autopilot, with no one in the loop), "
+            "and to TikTok when you press Post.") in " ".join(s["LLMS"].replace(">", " ").split())
+    assert "the Scheduler posts to YouTube; " in s["FULL"]
+    assert "TikTok is posted from the clip, when you press Post." in s["FULL"]
+    assert "the Scheduler to post it to YouTube for you, and one-press posting to TikTok" in s["PAYWALL"]
     for name in ("LANDING", "LLMS", "FULL"):
         assert "Posting to Instagram is coming soon." in s[name], name
     # "those accounts" Autopilot posts to by itself never include TikTok.
@@ -186,7 +189,8 @@ def test_the_line_above_the_headline_is_filled_per_request(monkeypatch):
 def test_everything_still_returns_when_every_platform_opens():
     s = _surfaces("youtube,tiktok,instagram", audited=True)
     assert "auto-posting built in" in s["RAW"]
-    assert "YouTube, TikTok and Instagram" in s["LLMS"]
+    assert "posted to YouTube and Instagram from the Scheduler" in s["LLMS"]
+    assert "and to TikTok when you press Post." in " ".join(s["LLMS"].replace(">", " ").split())
     assert "coming soon" not in s["PAYWALL"]
     assert s["ROW"].startswith("True|")
     assert "Connect your YouTube and Instagram accounts once" in s["LANDING"]
@@ -210,9 +214,9 @@ def test_with_x_open_every_page_names_it_and_still_not_instagram(with_x):
     assert "posted to YouTube and X by itself" in s["LANDING"]
     assert "auto-posting to YouTube and X built in." in s["RAW"]
     assert "posts them to YouTube, TikTok and X." in s["RAW"]
-    assert "posted to YouTube, TikTok and X from the Scheduler" in s["LLMS"]
+    assert "posted to YouTube and X from the Scheduler" in s["LLMS"]
     assert "to the YouTube and X accounts you connect" in s["LLMS"]
-    assert "post it to YouTube, TikTok and X for you" in s["PAYWALL"]
+    assert "post it to YouTube and X for you, and one-press posting to TikTok" in s["PAYWALL"]
     assert "now posts to YouTube Shorts and X" in s["PILL"]
     assert "Autopilot Yes Posts to YouTube Shorts and X for you Yes Ahead of Free when busy Yes Front of the line No" in s["LANDING"]
     assert "| Posts to YouTube Shorts and X for you | No | Yes | Yes |" in s["FULL"]

@@ -14420,6 +14420,39 @@ Fifteen lessons now (`learn_content.py`). Order: 2 set up your clip accounts
 
 Tests: `tests/test_school_accounts.py`. Seen at desktop and phone width.
 
+## TikTok goes live: the switch asks TikTok first (2026-12-31)
+
+Owner: "tiktok has been accepted for auto post now lets set it up and then
+announce it everywhere".
+
+- **`scripts/tiktok_public.py on`** is the go-live, one command: it asks
+  TikTok, sets `TIKTOK_AUDITED=true`, sends the in-app update to every
+  account once, and restarts. `check` asks and changes nothing; `off` undoes
+  it. Whether it has been run on production, and what TikTok answered, is not
+  recorded here: `scripts/tiktok_public.py` with no word says which way it is.
+- **Why it asks.** On 2026-10-05 the app-review email was taken for this
+  approval and every TikTok post failed for six weeks. The script uses an
+  admin's own connected TikTok to open one upload with a public setting, the
+  exact request an unaudited app is refused, and sends no video. Not a yes:
+  NOTHING WAS CHANGED. It never touches a customer's account, and never
+  refreshes a login (the running site would be left with a spent token).
+- **"Auto post" is not automatic posting.** The approval lets a pressed Post
+  go out public. The application told TikTok that nothing is posted there
+  automatically, on a schedule or in bulk, and the Privacy Policy says the
+  same, so Autopilot and timed posts still skip it (`poster.auto_platforms`,
+  unchanged). If the owner wants scheduled TikTok posts, tell TikTok first,
+  then collect the person's choices when they schedule.
+- **What the pages say when it flips.** Every "TikTok coming soon" goes by
+  itself (`release.advertised_live`). Fixed on the way: the landing pill now
+  reads "Posting to YouTube Shorts and TikTok is fully live" (it would have
+  dropped TikTok without a word), and llms.txt, llms-full.txt and the plans
+  line no longer say the Scheduler or Autopilot posts to TikTok.
+- **Not verified:** the check has not been run against live TikTok from here.
+  That an upload nobody finishes is dropped is TikTok's documented behaviour,
+  not something seen.
+
+Tests: `tests/test_tiktok_public_script.py`; pins in the rollout tests updated.
+
 ## The school: view jail (2026-12-30)
 
 Owner: "mention things about different platforms like tiktoks 300 view jail or

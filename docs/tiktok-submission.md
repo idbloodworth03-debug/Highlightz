@@ -1,6 +1,13 @@
 # TikTok app review and Direct Post audit: answers and demo script
 
-**Status (2026-11-19).** The APP REVIEW passed on 2026-10-05 ("Your app is
+**Status (2026-12-31).** The owner has the Direct Post approval. It is switched
+on with `scripts/tiktok_public.py on`, which first asks TikTok for the request
+it refuses while the audit is outstanding and changes nothing without a yes.
+**What was promised below still binds us:** nothing is posted to TikTok
+automatically, on a schedule or in bulk. Adding any of that means telling TikTok
+first.
+
+**Status before that (2026-11-19).** The APP REVIEW passed on 2026-10-05 ("Your app is
 approved!": real accounts can connect). The **Direct Post audit has NOT been
 applied for**: the developer portal's Content Posting API panel still says
 "Posted content will be subject to restrictions outlined in Direct Post API -
