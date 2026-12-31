@@ -209,9 +209,12 @@ def test_a_full_queue_is_told_to_wait_rather_than_queue(client, store, monkeypat
 
 # ── 4. unchanged from the person's side ──────────────────────────────────────
 
-def test_the_per_ip_limit_still_applies_and_now_says_so_on_the_page(client, store):
+def test_the_per_ip_limit_still_applies_and_now_says_so_on_the_page(client, store, monkeypatch):
     user_store.create("rev", "reviewer-password-1")
+    from src.auth import password_guard
     from src.dashboard import api
+    # The limit on wrong ones (tests/test_password_guard.py) would answer first.
+    monkeypatch.setattr(password_guard, "PER_ADDRESS", 1000)
     for _ in range(api._LOGIN_MAX_ATTEMPTS):
         assert _sign_in(client, "a-wrong-guess-123").headers["location"] == "/login?error=incorrect_password"
     assert _sign_in(client, "reviewer-password-1").headers["location"] == "/login?error=too_many_attempts"

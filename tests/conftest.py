@@ -24,6 +24,16 @@ def _isolate_trial_ledger(tmp_path, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _forget_wrong_passwords():
+    """Wrong passwords are counted for an hour (src/auth/password_guard.py),
+    and every test client has the same address."""
+    from src.auth import password_guard
+    password_guard.forget()
+    yield
+    password_guard.forget()
+
+
+@pytest.fixture(autouse=True)
 def _forget_shared_ledger_scans():
     """The admin pages keep a whole-ledger read for a minute
     (stream_stats._shared). A test must never be handed the previous test's."""

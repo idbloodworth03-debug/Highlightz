@@ -124,7 +124,8 @@ def front_pages(paths, asked: list[tuple[str, float]]) -> dict[tuple[str, float]
     for ip, t in asked:
         size = next((r[6] for r in rows if r[1] == ip and r[3] == "/" and 0 <= r[0] - t <= 3), 0)
         near = any(abs(size - s) <= 40 for s in app)
-        out[(ip, t)] = (f"{size}b, THE SIZE OF THE APP: THIS PASSWORD WAS RIGHT" if near else
+        out[(ip, t)] = ("no page was sent, so the log cannot say which" if not size else
+                        f"{size}b, THE SIZE OF THE APP: THIS PASSWORD WAS RIGHT" if near else
                         f"{size}b, not the size of the app" if app else f"{size}b, nobody signed in to compare with")
     return out
 

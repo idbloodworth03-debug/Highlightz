@@ -503,10 +503,14 @@ async def _staff_marker(request: Request, call_next):
     """Sets hz_staff on the response of a staff sign-in (_mark_staff). A
     cookie of its own, not a session key, so signing out does not clear it:
     the owner looking at their own landing page while signed out is still not
-    a visitor. Only staff browsers ever carry it (Cookie Policy)."""
+    a visitor. Only staff browsers ever carry it (Cookie Policy). Signed, with
+    the account's id: it also keeps the password form open to this browser
+    while somebody is guessing (_staff_browser)."""
     response = await call_next(request)
-    if getattr(request.state, "mark_staff", False):
-        response.set_cookie(_STAFF_COOKIE, "1", max_age=365 * 86400, httponly=True,
+    uid = getattr(request.state, "mark_staff", "")
+    if uid:
+        response.set_cookie(_STAFF_COOKIE, "1." + _staff_signer().sign(uid).decode(),
+                            max_age=_STAFF_COOKIE_S, httponly=True,
                             secure=settings.dashboard_https_only, samesite="lax")
     return response
 
@@ -1959,7 +1963,7 @@ async def twitch_callback(request: Request, code: str = "", state: str = "", err
     # the same one-line window pending_ref and pending_invite live in.
     if user.get("is_admin"):
         funnel.undo(request.session.get("_fn"))
-        _mark_staff(request)
+        _mark_staff(request, user["id"])
     else:
         funnel.record("signup" if _was_new else "returning")
         # "Where did you find us?" is due for a new account (owner,
@@ -2073,7 +2077,7 @@ async def kick_callback(request: Request, code: str = "", state: str = "", error
     user_store.mark_login(user["id"])
     if user.get("is_admin"):
         funnel.undo(request.session.get("_fn"))
-        _mark_staff(request)
+        _mark_staff(request, user["id"])
     else:
         funnel.record("signup" if _was_new else "returning")
         if _was_new:                           # same as the Twitch sign-up
@@ -13951,6 +13955,7 @@ _ERROR_MESSAGES = {
     "invalid_state":      "Login session expired. Please try again.",
     "incorrect_password": "Incorrect password. Please try again.",
     "too_many_attempts":  "Too many sign-in attempts. Wait a minute and try again.",
+    "signin_paused":      "Password sign-in is paused after too many wrong tries. Try again in an hour, or sign in with Twitch.",
     "account_deleted":    "Account deleted successfully.",
     "account_removed":    "This account has been deleted.",
 }
@@ -14042,21 +14047,36 @@ async def login(request: Request, password: str = Form(...)):
     ip = request.client.host if request.client else "unknown"
     # A person at the form, so a page rather than JSON when told to wait.
     too_many = RedirectResponse("/login?error=too_many_attempts", status_code=302)
+    # Too many wrong passwords, from here or from everywhere: this one is not
+    # looked at (src/auth/password_guard.py).
+    from src.auth import password_guard
+    staff = _staff_browser(request)
+    attempt = password_guard.begin(ip, staff)
+    if attempt is None:
+        return RedirectResponse("/login?error=signin_paused", status_code=302)
     try:
         await _check_login_rate(ip)
+        user = await _password_account(password)
     except HTTPException as exc:
+        attempt.not_checked()
         if exc.status_code == 429:
             return too_many
         raise
-    try:
-        user = await _password_account(password)
     except _SignInBusy:
+        attempt.not_checked()
         log.warning("login_busy", ip=ip)
         return too_many
+    except BaseException:
+        attempt.not_checked()
+        raise
     if user:
+        attempt.right()
         await _clear_login_rate(ip)
         if user.get("is_admin"):
-            _mark_staff(request)
+            log.info("admin_password_signin", username=user["username"], ip=ip)
+            _tell_owner_email(*password_guard.signed_in_email(
+                user["username"], ip, request.headers.get("user-agent", ""), bool(staff)))
+            _mark_staff(request, user["id"])
         after = request.session.get("after_login")
         # Fix 10: clear any existing session before setting new auth data (session fixation)
         request.session.clear()
@@ -14067,6 +14087,11 @@ async def login(request: Request, password: str = Form(...)):
         request.session["is_admin"]            = user.get("is_admin", False)
         request.session["subscription_status"] = user.get("subscription_status", "none")
         return RedirectResponse(_after_sign_in(after), status_code=302)
+    if attempt.wrong():
+        log.info("password_signin_paused", until=password_guard.paused_until())
+        email = password_guard.pause_email()
+        if email:
+            _tell_owner_email(*email)
     return RedirectResponse("/login?error=incorrect_password", status_code=302)
 
 
@@ -14249,7 +14274,7 @@ def _fn_record(request: Request, step: str) -> None:
     # after them (the trip out to Twitch or Kick and back) need the session
     # for the sign-in itself, so their journal stays.
     if step in _COOKIELESS_STEPS:
-        if request.cookies.get(_STAFF_COOKIE) != "1":
+        if not request.cookies.get(_STAFF_COOKIE, "").startswith("1"):
             funnel.record(step)
         return
     j = request.session.get("_fn")
@@ -14261,12 +14286,36 @@ def _fn_record(request: Request, step: str) -> None:
 
 _COOKIELESS_STEPS = ("landing", "login_view")
 _STAFF_COOKIE = "hz_staff"
+_STAFF_COOKIE_S = 365 * 86400
 
 
-def _mark_staff(request: Request) -> None:
+def _mark_staff(request: Request, user_id: str) -> None:
     """This browser belongs to staff: from now on its landing and sign-in page
-    views are not counted. Set on the response by _staff_marker."""
-    request.state.mark_staff = True
+    views are not counted, and the password form stays open to it. Set on the
+    response by _staff_marker."""
+    request.state.mark_staff = str(user_id)
+
+
+def _staff_signer():
+    from itsdangerous import TimestampSigner
+    return TimestampSigner(settings.dashboard_secret_key, salt="hz-staff-browser")
+
+
+def _staff_browser(request: Request) -> str:
+    """The admin account that has signed in on this browser, or ''. Only a
+    cookie this server signed counts, and only while that account is still an
+    admin: anybody can send the plain "1" of an old one."""
+    from itsdangerous import BadSignature
+    from src.auth import users as user_store
+    mark, _, signed = request.cookies.get(_STAFF_COOKIE, "").partition(".")
+    if mark != "1" or not signed:
+        return ""
+    try:
+        uid = _staff_signer().unsign(signed, max_age=_STAFF_COOKIE_S).decode()
+    except (BadSignature, UnicodeError):
+        return ""
+    user = user_store.get_by_id(uid)
+    return uid if user and user.get("is_admin") else ""
 
 
 def _verification_tags() -> str:
@@ -19754,7 +19803,7 @@ COOKIES_HTML = """<!DOCTYPE html>
   <table>
     <tr><th>Name</th><th>Purpose</th><th>Duration</th><th>Type</th></tr>
     <tr><td><code>session</code></td><td>Keeps you signed in between page loads. It carries your session details — your account id, Twitch username and avatar URL, and your plan status — signed so they cannot be altered, and readable only by your browser and our server over HTTPS. While you are signing in it also carries the sign-in's security check, a referral or invite code you arrived with, and which steps of signing in your browser went through, so that our own staff's sign-ins can be left out of our sign-up counts. It is set only once you start signing in, or arrive from a referral or invite link: looking at the site does not set it. Nothing in it is used to track you across other sites.</td><td>30 days from your last visit</td><td>Strictly necessary</td></tr>
-    <tr><td><code>hz_staff</code></td><td>Set only in the browsers of Highlightz staff when they sign in, so that our own visits are not counted as visitors. It is never set for anyone else.</td><td>1 year</td><td>Staff only</td></tr>
+    <tr><td><code>hz_staff</code></td><td>Set only in the browsers of Highlightz staff when they sign in, so that our own visits are not counted as visitors, and so that password sign-in stays open to them when it is paused because somebody is guessing. It holds the id of the staff account, signed so it cannot be altered. It is never set for anyone else.</td><td>1 year</td><td>Staff only</td></tr>
   </table>
   <p>The dashboard and the Clipping School also use your browser's local storage for a few small preferences. These are not cookies and are never sent to our servers — they stay in your browser, and clearing your site data clears them.</p>
   <table>

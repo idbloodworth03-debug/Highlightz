@@ -15435,8 +15435,9 @@ Two scripts, for when it looks as if somebody got in or is trying to:
   was also guessing passwords, sums up the guessers, and lists every account that can open the
   admin page. `/admin` answers 200 to an admin account and nobody else, so one address the owner
   does not know in part 1 is the finding. OPTIONS never counts: the site answers it 200 for every
-  address, `/admin` and made-up ones alike, signed in or not (it was read as a break-in once). "No sign of it" is not proof (its docstring says why). It
-  prints addresses and account names: for the chat, not for this file.
+  address, `/admin` and made-up ones alike, signed in or not (it was read as a break-in once).
+  "No sign of it" is not proof (its docstring says why). It prints addresses and account names: for
+  the chat, not for this file.
 - `cd /opt/highlightz && systemctl stop highlightz && venv/bin/python scripts/lock_admin.py now;
   systemctl start highlightz` ends every sign-in (a new DASHBOARD_SECRET_KEY, so customers sign in
   again once) and gives each password admin a new random password, shown once. It refuses, changing
@@ -15450,3 +15451,24 @@ The alert `stripe_webhook_invalid` with "Unable to extract timestamp and signatu
 means a message with NO Stripe signature: not Stripe. A wrong webhook secret says "No signatures
 found matching the expected signature" instead, and that one is a real fault. Do not put the name in
 ALERT_IGNORE: it would hide the second with the first.
+
+## Too many wrong passwords pause the form (2026-12-31)
+
+Owner: "create the rule for too many sign in attempts". `src/auth/password_guard.py`, used by
+`POST /login` and nothing else. Over the last hour: 10 wrong from one address and that address
+waits; 30 wrong from everybody together and password sign-in is paused for an hour. While it is
+paused no password is looked at, and the right one gets the same answer as a wrong one
+(`?error=signin_paused`). Twitch and Kick sign-in are untouched, so customers never notice.
+
+- **The owner cannot be locked out by somebody guessing.** `hz_staff` (set by every admin sign-in,
+  Twitch and Kick included) is now signed and names the account; a browser that has it skips both
+  limits and has 10 wrong an hour of its own. An old plain "1" still keeps staff out of the visitor
+  counts but opens nothing. The Cookie Policy's row says so.
+- **Emails** to ALERT_EMAIL_TO: when the form is paused (at most one every 6 hours) and every time
+  an admin account is signed in to with its password (address, browser, the `lock_admin.py` command).
+  Not for Twitch or Kick sign-ins, and not for a reviewer's password account.
+- Counted in memory: a restart starts from zero. The older limit of 10 presses a minute per address
+  (`_check_login_rate`) stays, for load.
+- A new test client has the same address as every other: `tests/conftest.py` clears the counts.
+
+Tests: `tests/test_password_guard.py`.

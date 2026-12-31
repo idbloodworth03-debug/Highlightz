@@ -74,6 +74,9 @@ def test_the_front_page_after_a_guess_is_told_from_the_app_by_its_size(tmp_path)
                      + sized("1.1.1.1", "08:01:01", "GET /", 200, size))
         assert ("THIS PASSWORD WAS RIGHT" in out) is right, out
         assert "THE SECONDS ROUND IT, 1.1.1.1" in out
+    out = report(tmp_path, guesses("1.1.1.1") + someone + line("1.1.1.1", "08:01:00", "POST /login", 302)
+                 + sized("1.1.1.1", "08:01:01", "GET /", 499, 0))
+    assert "the log cannot say which" in out and "the size of the app" not in out.lower()
     out = report(tmp_path, guesses("1.1.1.1") + line("1.1.1.1", "08:01:00", "POST /login", 302) + line("1.1.1.1", "08:01:01", "GET /", 200))
     assert "nobody signed in to compare with" in out
 
