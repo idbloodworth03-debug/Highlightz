@@ -709,7 +709,7 @@ def test_the_promote_screen_is_wired_live():
     refetchAll, and the screen follows access from /me."""
     from src.dashboard.aurora_html import DASHBOARD_HTML as page
     # Promote is the Marketplace's second half (owner, 2026-12-08).
-    assert "{id:'marketplace',label:'Marketplace',icon:'trophy',marketOnly:true}" in page
+    assert "{id:'marketplace',label:'Marketplace',icon:'trophy',marketOnly:true" in page
     assert "(!n.marketOnly||canCampaignsFor(me)||canPromoteFor(me))" in page
     assert "else if(view==='marketplace') screen=<PromoteScreen" in page
     assert "(me.features || {}).campaign_requests" in page

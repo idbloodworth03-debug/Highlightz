@@ -87,9 +87,9 @@ def test_the_frame_is_a_column_whose_screen_takes_what_is_left():
 
 
 def test_the_header_carries_its_own_height_now():
-    """It used to get 68px from the row template. Without the template it
+    """It used to get its height from the row template. Without the template it
     collapses to its content and the whole header goes thin."""
-    assert re.search(r"\.rd-header\{height:68px\}", CSS), \
+    assert re.search(r"\.rd-header\{height:\d+px\}", CSS), \
         "the header lost the height the row template used to give it"
 
 

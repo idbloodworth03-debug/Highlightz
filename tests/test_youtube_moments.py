@@ -624,4 +624,4 @@ def test_a_moment_plays_in_youtubes_player_and_offers_no_file():
     assert "<b>A moment, not a file.</b>" in A and "Open on YouTube" in A
     assert "use the Clip button" in A
     assert "flash('Error: '+errText(e))" in A, "a refusal written for the person is shown as written"
-    assert "placeholder={onYouTube ? '@name or youtube.com/@name' : 'search a streamer'}" in A
+    assert "placeholder={onYouTube ? '@name or youtube.com/@name' : 'Search a streamer'}" in A

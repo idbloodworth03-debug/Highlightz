@@ -146,6 +146,9 @@ def test_the_scan_list_says_highlight_clip_and_never_viewer_clipped():
     assert "s.type!=='VIEWER_CLIPPED'" in row, "the signal list still prints VIEWER CLIPPED"
     assert ">Highlight clip</span>" in row and "vod-hl" in row
     css = page[page.index(".vod-row.vod-hl{"):page.index(".vod-wait{")]
-    assert "hlShimmer" in css and "hlTwinkle" in css and "box-shadow" in css
+    assert "hlShimmer" in css and "hlTwinkle" in css
+    # The badge is lit and sparkly and the row's score is filled in the same
+    # purple; the glow round the row went with the flat look (2026-12-31).
+    assert ".vod-sc.hl{" in css and "var(--sug)" in css
     # Lit and sparkly, but still quiet under reduced motion and behind a player.
     assert "prefers-reduced-motion" in css and "body.hz-player .vod-hl-badge" in css

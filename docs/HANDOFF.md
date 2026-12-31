@@ -578,6 +578,10 @@ normal Clip Review screen, which still shows scores.
 
 ## Frontend / pages
 
+**How the inside looks and the rules that keep it that way: "The facelift (2026-12-31)" at the end
+of this file.** Older entries that mention glass, glows, gradient buttons, "Live" pills or a top-right
+account chip describe what it replaced.
+
 - Dashboard = one Babel-standalone React string in `aurora_html.py` —
   no bundler. A JSX error white-screens everything → ALWAYS extract the
   babel block and compile with @babel/preset-react before pushing.
@@ -15363,3 +15367,59 @@ the clip at its time.
 Checked in a browser against pretend platforms: scheduled to both and both went out at the time;
 TikTok left unanswered, said so, answered, posted; another account connected, asked again and not
 sent; phone width; Post now unchanged. Not checked: a real scheduled post on TikTok.
+
+## The facelift (2026-12-31)
+
+Owner: "okay now I want a huge ui facelife. i really want this site super polished and clean. I
+want you to look into what makes good sites like mine look more professional I dont want any clunky
+ui I want you to change everything but the landing page because I love the way it looks right now
+only change what is inside the site".
+
+**The landing page was not touched**: `LANDING_HTML` is byte for byte what it was. Its four product
+pictures (`static/landing/tour-*.webp`) therefore still show the OLD app. Retaking them changes how
+the landing page looks, so it is the owner's call; it has been offered.
+
+**The direction.** The inside now wears the landing page's own brand, so signing in no longer feels
+like a different product. What good tools in this space share, and what this follows: hierarchy from
+type and spacing rather than colour, one accent for the one thing to press, surfaces told apart by
+a small step in lightness and a hairline rather than by shadow, and a dim sidebar.
+
+**The rules** (held by `tests/test_flat_look.py` and `tests/test_design_tokens.py`):
+- One flat near-black ground (`--rd-bg`), panels one step up (`--panel`), hairlines (`--hair`). No
+  glass, no blur, no glow. Shadow only on what floats over the page (`--shadow-pop`). A gradient
+  only where it is a picture's shade or a shimmer, and each of those is named in the test.
+- **Amber (`.rd-btn.grad`, `--cta`) is the one thing to press on a screen**, and nothing else is
+  amber except a warning. Purple (`--acc`) means selected or live, and follows the platform: Kick's
+  green, YouTube's red.
+- Four corners: 4, 6, 8, 12 px. Nine text sizes: 12 13 14 16 18 20 24 32 44. Sora for titles and
+  big figures, Plex Mono for small measurements and times, Inter for everything read. Labels are
+  sentence case.
+- Sora's equal-width "1" has a slab foot and reads as another font, so its figures are not
+  `tabular-nums`; the ones that tick are right-aligned.
+- Every control shows a keyboard ring. `all:unset` drops it, which is why the rule is written twice.
+
+**What moved.** The sidebar has names beside its icons (icons only between 701 and 1080 px, a drawer
+on phones), with the account and Sign out at its foot; the header is one line. A clip card is the
+picture with one badge, then title, "channel, game, time", what the audience did, Approve and
+Reject, and a quiet row for the rest. A watched channel is one row; its raw engine figures are one
+folded "Live readout" beside the chart, in words. Clips and edits show their first frame with a play
+mark (`ClipVideo`) instead of a black player.
+
+**Owner's earlier wishes kept**: the Highlight purple; the shimmering "Highlight clip" badge in the
+VOD Scanner and on Highlightz's own campaigns; calibration said above the score; the calendar with
+no aura; Reach's rule line small; Download named, not only an icon; the pink hook row, the trim
+handles and the white playhead as three different things. The Highlight cards' glow and pulse went.
+
+**Bugs found on the way and fixed**: "Learned signal weights" drew empty bars; Basic was called Pro
+in one place; the platform switch's pill was narrower than its label; a question popup opened with
+its first answer ringed, as if picked; the first screen's box collapsed on a phone; "Unlimited live
+watching (Free has ...)" was still said on the plans page after Free closed; the Tutorial described a
+welcome popup that has not existed since the first screen replaced it.
+
+**Also restyled**: sign-in, the plans page, and the plan-change, sign-out, billing and Google-warning
+notices. The admin and affiliate pages already matched.
+
+**The Tutorial's pictures** were retaken with `node scripts/capture_tutorial_media.mjs`, which now
+writes the WebP the page uses as well as the PNG, shows live channels with invented game pictures
+(`scripts/demo_thumbs`), and says Basic rather than Free. Run it again after changing a screen it
+shows.

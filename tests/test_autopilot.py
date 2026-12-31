@@ -368,7 +368,7 @@ def test_autopilot_has_its_own_screen_and_the_clip_card_shows_its_state():
     assert "function AutopilotSection(" in h and "function AutopilotCard(" not in h
     assert "function AutopilotScreen(" not in h
     assert "{id:'autopilot'" not in h, "Autopilot has a nav tab of its own again"
-    assert "{id:'uploads',label:'Editor',icon:'upload'}" in h
+    assert "{id:'uploads',label:'Editor',icon:" in h
     assert "autopilotSection={<AutopilotSection " in h
     sched_screen = h[h.index("function ScheduleScreen("):h.index("function UploadScreen(")]
     assert "<AutopilotCard" not in sched_screen and "onOpenAutopilot" in sched_screen

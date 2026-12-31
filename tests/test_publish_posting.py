@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 import time
 from pathlib import Path
 
@@ -845,22 +846,16 @@ def test_the_calendar_is_a_flat_surface_not_a_glass_one():
     """Owner: "I dont like the weird aura gradient going on inside the
     scheduler."
 
-    `.glass` is redefined inside an `@supports` block LATER in the stylesheet
-    than `.sc-cal`, with a 165deg gradient border and a fill of `--panel` at
-    .035 alpha that lets `.rd-app`'s three background radials through. An
-    earlier `.sc-cal` rule loses that on source order however opaque it is,
-    which is why the opt-out has to live inside the same block.
-
-    On a small card that treatment is a rim light. Wrapped around a 650px
-    grid of times it is an aura sweeping over the half-hour lines."""
+    It was a gradient border and a tint over three background radials. Since
+    2026-12-31 nothing in the app is either: the page is one flat colour, so
+    the calendar's tint has nothing to show through it."""
     from src.dashboard.aurora_html import DASHBOARD_HTML as html
-    block = html[html.index("@supports (background:linear-gradient(#000,#000) padding-box)"):]
-    block = block[:block.index(".rd-modal{")]
-    assert ".sc-cal{" in block, "the calendar is back on the gradient border"
-    i = block.index(".glass{")
-    assert block.index(".sc-cal{") > i, "the opt-out sits before .glass and loses"
-    assert "background:var(--rd-bg-2)" in block
-    assert "box-shadow:none" in block
+    css = html[html.index("<style>"):html.index("</style>")]
+    for sel in (".sc-cal", ".glass", ".rd-app", "body"):
+        for rule in re.findall(r"(?m)^" + re.escape(sel) + r"\{([^}]*)\}", css):
+            assert "gradient" not in rule and "box-shadow" not in rule, sel
+    assert not re.search(r"gradient\([^;{}]*padding-box", css), "the gradient border is back"
+    assert re.search(r"(?m)^body\{[^}]*background:var\(--rd-bg\)", css)
 
 
 def test_the_card_calls_a_channel_calibrated_on_the_engines_own_gate():
@@ -926,11 +921,7 @@ def test_calibration_looks_right_on_kick_too():
     i = html.index(".rd-chip.cal{")
     rule = html[i:html.index("}", i)]
     assert "rgba(184,106,220" not in rule, "the calibrating chip is hardcoded Twitch purple"
-    assert "var(--acc)" in rule and "var(--grad-soft)" in rule
-    # The accent-tinted border is behind the same color-mix guard the rest of
-    # the stylesheet uses, with a plain hairline as the fallback.
-    assert "border:1px solid var(--hair-2)" in rule
-    assert "color-mix(in srgb,var(--acc) 35%,transparent)" in html
+    assert "var(--acc)" in rule and "var(--acc-soft)" in rule
     # And the moving parts take the accent too.
     dot = html[html.index(".rd-cal .dot{"):]
     assert "background:var(--acc)" in dot[:dot.index("}")]
@@ -958,16 +949,16 @@ def test_the_calibration_banner_is_above_the_numbers_it_explains():
     It was a footnote under the stats grid. While a channel calibrates the
     trigger score is pinned at 0 and the card is otherwise a wall of figures
     that have not settled — the banner is the one thing on it that explains
-    the other twelve, so it comes first. The finished state stays a quiet
-    line at the bottom, because "Calibrated" is not news."""
+    the rest, so it comes first. "Calibrated" is not news and is not said."""
     from src.dashboard.aurora_html import DASHBOARD_HTML as html
     card = html[html.index("function RdStream("):html.index("/* THE AUDIENCE BADGE")]
     banner = card.index("rd-calbox")
     score = card.index('<div className="rd-score">')
-    grid = card.index('<div className="rd-pgrid">')
-    assert banner < score < grid, "the calibration banner sank back down the card"
-    # And the two states do not both render.
-    assert "{!calibrating &&" in card
+    assert banner < score, "the calibration banner sank back down the card"
+    # Only while it is true. The wall of figures it had to stand above is one
+    # folded "Live readout" beside the chart since 2026-12-31.
+    assert "{calibrating &&\n        <div className=\"rd-calbox\">" in card
+    assert "rd-pgrid" not in html
 
 
 def test_the_scheduler_says_coming_soon_while_it_is_held_back():

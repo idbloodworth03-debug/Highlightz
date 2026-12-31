@@ -148,7 +148,8 @@ def test_what_it_says_in_each_state():
 def test_it_is_a_button_with_a_name_and_wears_the_themes_own_colours():
     chip = JS[JS.index("function AutopilotChip("):JS.index("\n}\n", JS.index("function AutopilotChip("))]
     assert '<button type="button"' in chip and "aria-label={AP_LABEL[st].tip}" in chip
-    assert re.search(r"\.rd-apchip\.off\{[^}]*background:var\(--grad-soft\)", CSS)
+    # Off is quiet: only a running Autopilot takes a colour (2026-12-31).
+    assert re.search(r"\.rd-apchip\.off\{[^}]*color:var\(--fg-2\)", CSS)
     assert re.search(r"\.rd-apchip\.on\{[^}]*background:var\(--live-soft\)", CSS)
     rules = "".join(re.findall(r"\.rd-ap(?:chip|strip)[^{]*\{[^}]*\}", CSS))
     assert "184,106,220" not in rules and "#c489e4" not in rules, "a purple that the Kick theme would not change"

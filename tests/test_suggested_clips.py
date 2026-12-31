@@ -761,9 +761,10 @@ def test_the_vod_scanner_uses_the_same_words():
     outsourced framing in two dialects."""
     body = _code(_fn("RdClip"))
     assert "clip.viewer_clipped" in body, "the VOD badge was dropped entirely"
-    vod = body.split("clip.viewer_clipped")[1][:300]
-    assert "spikeLabel(clip)" in vod, "the VOD badge still credits the clippers"
-    assert "clipped it" not in vod
+    # One badge for both detectors, so both say spikeLabel's words.
+    badge = body[body.index("((sug && clip.clipper_count>1) || clip.viewer_clipped) && <span"):][:320]
+    assert "spikeLabel(clip)" in badge, "the VOD badge still credits the clippers"
+    assert "clipped it" not in body
 
     from src.vod import analyzer
     import inspect
@@ -772,12 +773,12 @@ def test_the_vod_scanner_uses_the_same_words():
         "the VOD fallback clip title still credits the audience"
 
 
-def test_the_glow_exists_and_is_the_highlight_purple():
-    """Asked for: bright, glowing, and obviously different. It was gold; the
-    owner recoloured it to the --sug purple and renamed the badge "Highlight".
-    The constraint that survives the recolour: it must stay visibly unlike the
-    viral badge (orange-to-pink) and the crowd-clipped badge (green-to-teal)
-    beside it."""
+def test_a_highlight_is_obviously_different_and_wears_the_highlight_purple():
+    """Asked for: obviously different. It was gold and it glowed; the owner
+    recoloured it to the --sug purple and renamed the badge "Highlight". With
+    the flat look (2026-12-31) the glow went and the two things that say it
+    stayed: a filled purple badge, where every other card has a dark one, and
+    the card's own edge in the accent."""
     # Assert on the DECLARATIONS, not on the selector appearing somewhere.
     # Mutation testing caught this: renaming the glow rule's selector left this
     # test green, because a second `.rd-clip.suggested{position:relative}` rule
@@ -785,18 +786,15 @@ def test_the_glow_exists_and_is_the_highlight_purple():
     # up whichever came first. The two rules are now merged into one, and this
     # reads the declarations that actually make the card glow.
     rule = CSS.split(".rd-clip.suggested{")[1].split("}")[0]
-    assert "box-shadow" in rule and "border-color" in rule, \
-        "the suggested card lost its glow"
-    assert "196,137,228" in rule or "184,106,220" in rule, \
-        "the glow lost the highlight purple"
+    assert "border-color:var(--acc-line)" in rule, \
+        "the suggested card lost its edge"
     badge = CSS.split(".rd-sugbadge{")[1].split("}")[0]
-    assert "var(--sug)" in badge, "the badge no longer wears its own identity"
+    assert "background:var(--sug)" in badge, "the badge no longer wears its own identity"
+    other = CSS.split("\n.rd-scorebadge{")[1].split("}")[0]
+    assert "var(--sug)" not in other and "var(--acc)" not in other
     root = _re.search(r":root\s*\{([^}]*)\}", CSS).group(1).lower()
     assert "--sug: #c489e4" in root and "--sug-deep: #b86adc" in root, \
         "the --sug identity is not the purples the owner chose"
-    # unlike its neighbours, still
-    assert "f7a745" in CSS, "the viral badge lost its orange, the contrast case"
-    assert "@keyframes sugpulse" in CSS
 
 
 def test_the_glow_costs_nothing_while_a_clip_is_playing():
@@ -805,11 +803,10 @@ def test_the_glow_costs_nothing_while_a_clip_is_playing():
     for sel in [".rd-clip.suggested{", ".rd-sugbadge{"]:
         rule = CSS.split(sel)[1].split("}")[0]
         assert "backdrop-filter" not in rule, f"{sel} reintroduced a blur layer"
-    assert "body.hz-player .rd-sugbadge{animation:none" in CSS, \
-        "the pulse keeps repainting while a clip is playing"
+        assert "animation" not in rule, f"{sel} repaints on a timer"
 
 
-def test_only_a_small_element_is_allowed_to_pulse():
+def test_nothing_on_a_highlight_card_moves():
     """THE STUTTER FIX, and the reason it was only ever the suggested clips.
 
     The pulse used to be a full-card ::after ring animating opacity over a
@@ -825,24 +822,21 @@ def test_only_a_small_element_is_allowed_to_pulse():
     will-change:opacity on the ring was tried and made it WORSE (45.6 fps),
     because promoting twenty layers costs more than the repaint it saves.
 
-    So: no animation on the CARD, only on the badge."""
+    So: no animation on the CARD. The badge's own pulse went too with the flat
+    look (2026-12-31)."""
     card = CSS.split(".rd-clip.suggested{")[1].split("}")[0]
     assert "animation" not in card, \
         "the whole card is animating again — that is the 23%-dropped version"
     assert "::after" not in CSS.split(".rd-clip.suggested{")[1].split(".rd-sugbadge")[0], \
         "the full-card pulse ring is back"
-    badge = CSS.split(".rd-sugbadge{")[1].split("}")[0]
-    assert "animation:sugpulse" in badge, "the badge no longer pulses at all"
+    assert "sugpulse" not in CSS
 
 
-def test_the_glow_does_not_go_back_to_a_thirty_pixel_blur():
+def test_a_highlight_card_does_not_glow():
     """Half the dropped frames were the glow's own paint cost, which scales
     with blur radius and with how many cards carry it."""
-    import re as _re2
     card = CSS.split(".rd-clip.suggested{")[1].split("}")[0]
-    assert card.count("box-shadow") == 1
-    radii = [int(m) for m in _re2.findall(r"(\d+)px", card.split("box-shadow:")[1])]
-    assert max(radii) <= 20, f"the glow blur is back up to {max(radii)}px"
+    assert "box-shadow" not in card
 
 
 def test_the_pulse_respects_reduced_motion():

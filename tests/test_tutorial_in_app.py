@@ -151,7 +151,7 @@ def test_the_tab_exists_in_the_nav_and_has_a_screen_behind_it():
     """A nav entry with no route renders an empty screen; a route with no nav
     entry is unreachable. Both have happened here before."""
     from src.dashboard.aurora_html import DASHBOARD_HTML as h
-    assert "{id:'tutorial',label:'Tutorial',icon:'book'}" in h
+    assert "{id:'tutorial',label:'Tutorial',icon:'book'" in h
     assert "view==='tutorial'" in h
     assert "tutorial:['Tutorial'," in h, "the tab has no header"
     assert "book: <>" in h, "the nav icon does not exist and would render blank"

@@ -3814,16 +3814,18 @@ _PLAN_CHANGE_TTL_S = 15 * 60
 _PLAN_CHANGE_HTML = """<!doctype html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><title>{title} &mdash; Highlightz</title>
-<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;
-background:#0b0b12;color:#e8e8f0;font:15px/1.6 'Sora','Sora Fallback',system-ui,sans-serif;padding:16px;box-sizing:border-box}
-.card{max-width:440px;width:100%;padding:32px;background:#14141f;border:1px solid #26263a;border-radius:16px;box-sizing:border-box}
-h1{font-size:19px;margin:0 0 16px}p{color:#b4b4c6;margin:0 0 16px}
-.row{display:flex;justify-content:space-between;gap:16px;padding:12px 0;border-top:1px solid #26263a;color:#e8e8f0}
-.row span:first-child{color:#9a9aae}.row:last-of-type{border-bottom:1px solid #26263a;margin-bottom:16px}
-button{all:unset;box-sizing:border-box;display:block;width:100%;text-align:center;cursor:pointer;padding:12px 24px;border-radius:10px;
-background:linear-gradient(135deg,#7c3aed,#b86adc);color:#fff;font-weight:600;margin-bottom:12px}
+<style>@font-face{font-family:'Inter';font-weight:400 800;font-display:swap;src:url(/static/fonts/inter-var.woff2) format('woff2')}
+@font-face{font-family:'Sora';font-weight:100 900;font-display:swap;src:url(/static/fonts/sora-var.woff2) format('woff2')}
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;
+background:#0a0a0c;color:#f2eaf7;font:15px/1.6 Inter,system-ui,sans-serif;padding:16px;box-sizing:border-box}
+.card{max-width:440px;width:100%;padding:32px;background:#111013;border:1px solid rgba(242,234,247,.13);border-radius:12px;box-sizing:border-box}
+h1{font-family:Sora,Inter,sans-serif;font-weight:600;letter-spacing:-.03em;font-size:20px;margin:0 0 16px}p{color:#b9aec4;margin:0 0 16px}
+.row{display:flex;justify-content:space-between;gap:16px;padding:12px 0;border-top:1px solid rgba(242,234,247,.13);color:#f2eaf7}
+.row span:first-child{color:#9c90a6}.row:last-of-type{border-bottom:1px solid rgba(242,234,247,.13);margin-bottom:16px}
+button{all:unset;box-sizing:border-box;display:block;width:100%;text-align:center;cursor:pointer;padding:12px 24px;border-radius:8px;
+background:#f7a745;color:#0a0a0c;font-weight:600;margin-bottom:12px}
 button:focus-visible,a:focus-visible{outline:2px solid #c489e4;outline-offset:2px}
-a{display:block;text-align:center;color:#9a9aae;text-decoration:none;padding:8px}</style></head>
+a{display:block;text-align:center;color:#9c90a6;text-decoration:none;padding:8px}</style></head>
 <body><div class="card"><h1>{title}</h1>
 <div class="row"><span>Now</span><span>{current_label} &middot; {current_price}</span></div>
 <div class="row"><span>After</span><span>{new_label} &middot; {new_price}</span></div>
@@ -3965,12 +3967,14 @@ async def billing_change_confirm(request: Request, plan: str = Form(""), token: 
 _PORTAL_ERROR_HTML = """<!doctype html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><title>Billing portal unavailable</title>
-<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;
-background:#0b0b12;color:#e8e8f0;font:15px/1.6 'Sora','Sora Fallback',system-ui,sans-serif;text-align:center}
-.card{max-width:420px;padding:32px 32px;background:#14141f;border:1px solid #26263a;border-radius:16px}
-h1{font-size:17px;margin:0 0 8px}p{color:#9a9aae;margin:0 0 24px}
-a{display:inline-block;padding:12px 24px;border-radius:10px;background:linear-gradient(135deg,#7c3aed,#b86adc);
-color:#fff;text-decoration:none;font-weight:600}</style></head><body><div class="card">
+<style>@font-face{font-family:'Inter';font-weight:400 800;font-display:swap;src:url(/static/fonts/inter-var.woff2) format('woff2')}
+@font-face{font-family:'Sora';font-weight:100 900;font-display:swap;src:url(/static/fonts/sora-var.woff2) format('woff2')}
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;
+background:#0a0a0c;color:#f2eaf7;font:15px/1.6 Inter,system-ui,sans-serif;text-align:center}
+.card{max-width:420px;padding:32px 32px;background:#111013;border:1px solid rgba(242,234,247,.13);border-radius:12px}
+h1{font-family:Sora,Inter,sans-serif;font-weight:600;letter-spacing:-.03em;font-size:20px;margin:0 0 8px}p{color:#9c90a6;margin:0 0 24px}
+a{display:inline-block;padding:12px 24px;border-radius:8px;background:#f7a745;
+color:#0a0a0c;text-decoration:none;font-weight:600}</style></head><body><div class="card">
 <h1>Billing portal is temporarily unavailable</h1>
 <p>Your subscription is fine — nothing has changed. Please try again in a few
 minutes, or email <b>business@highlightz.app</b> and we'll sort it out.</p>
@@ -9217,15 +9221,17 @@ async def publish_connections(request: Request):
 _GOOGLE_UNVERIFIED_HTML = """<!doctype html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><title>Connect YouTube &mdash; Highlightz</title>
-<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;
-background:#0b0b12;color:#e8e8f0;font:15px/1.6 'Sora','Sora Fallback',system-ui,sans-serif;padding:16px;box-sizing:border-box}
-.card{max-width:480px;width:100%;padding:32px;background:#14141f;border:1px solid #26263a;border-radius:16px;box-sizing:border-box}
-h1{font-size:19px;margin:0 0 16px}p{color:#b4b4c6;margin:0 0 16px}b{color:#e8e8f0}
-ol{margin:0 0 16px;padding:0 0 0 24px;color:#b4b4c6}li{margin:0 0 8px}
-.go{box-sizing:border-box;display:block;width:100%;text-align:center;cursor:pointer;padding:12px 24px;border-radius:10px;
-background:linear-gradient(135deg,#7c3aed,#b86adc);color:#fff;font-weight:600;margin-bottom:12px;text-decoration:none}
+<style>@font-face{font-family:'Inter';font-weight:400 800;font-display:swap;src:url(/static/fonts/inter-var.woff2) format('woff2')}
+@font-face{font-family:'Sora';font-weight:100 900;font-display:swap;src:url(/static/fonts/sora-var.woff2) format('woff2')}
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;
+background:#0a0a0c;color:#f2eaf7;font:15px/1.6 Inter,system-ui,sans-serif;padding:16px;box-sizing:border-box}
+.card{max-width:480px;width:100%;padding:32px;background:#111013;border:1px solid rgba(242,234,247,.13);border-radius:12px;box-sizing:border-box}
+h1{font-family:Sora,Inter,sans-serif;font-weight:600;letter-spacing:-.03em;font-size:20px;margin:0 0 16px}p{color:#b9aec4;margin:0 0 16px}b{color:#f2eaf7}
+ol{margin:0 0 16px;padding:0 0 0 24px;color:#b9aec4}li{margin:0 0 8px}
+.go{box-sizing:border-box;display:block;width:100%;text-align:center;cursor:pointer;padding:12px 24px;border-radius:8px;
+background:#f7a745;color:#0a0a0c;font-weight:600;margin-bottom:12px;text-decoration:none}
 a:focus-visible{outline:2px solid #c489e4;outline-offset:2px}
-.no{display:block;text-align:center;color:#9a9aae;text-decoration:none;padding:8px}</style></head>
+.no{display:block;text-align:center;color:#9c90a6;text-decoration:none;padding:8px}</style></head>
 <body><div class="card"><h1>Google will show a warning first</h1>
 <p>Google is still reviewing Highlightz, so its next screen is headed
 <b>&ldquo;Google hasn&rsquo;t verified this app&rdquo;</b>. That is expected, and it goes away when the review is finished.</p>
@@ -14073,14 +14079,16 @@ async def logout(request: Request):
 _SIGN_OUT_HTML = """<!doctype html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><title>Sign out of Highlightz?</title>
-<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;
-background:#0b0b12;color:#e8e8f0;font:15px/1.6 'Sora','Sora Fallback',system-ui,sans-serif;padding:16px;box-sizing:border-box}
-.card{max-width:400px;width:100%;padding:32px;background:#14141f;border:1px solid #26263a;border-radius:16px;box-sizing:border-box;text-align:center}
-h1{font-size:19px;margin:0 0 24px}
-button{all:unset;box-sizing:border-box;display:block;width:100%;text-align:center;cursor:pointer;padding:12px 24px;border-radius:10px;
-background:linear-gradient(135deg,#7c3aed,#b86adc);color:#fff;font-weight:600;margin-bottom:12px}
+<style>@font-face{font-family:'Inter';font-weight:400 800;font-display:swap;src:url(/static/fonts/inter-var.woff2) format('woff2')}
+@font-face{font-family:'Sora';font-weight:100 900;font-display:swap;src:url(/static/fonts/sora-var.woff2) format('woff2')}
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;
+background:#0a0a0c;color:#f2eaf7;font:15px/1.6 Inter,system-ui,sans-serif;padding:16px;box-sizing:border-box}
+.card{max-width:400px;width:100%;padding:32px;background:#111013;border:1px solid rgba(242,234,247,.13);border-radius:12px;box-sizing:border-box;text-align:center}
+h1{font-family:Sora,Inter,sans-serif;font-weight:600;letter-spacing:-.03em;font-size:20px;margin:0 0 24px}
+button{all:unset;box-sizing:border-box;display:block;width:100%;text-align:center;cursor:pointer;padding:12px 24px;border-radius:8px;
+background:#f7a745;color:#0a0a0c;font-weight:600;margin-bottom:12px}
 button:focus-visible,a:focus-visible{outline:2px solid #c489e4;outline-offset:2px}
-a{display:block;color:#9a9aae;text-decoration:none;padding:8px}</style></head>
+a{display:block;color:#9c90a6;text-decoration:none;padding:8px}</style></head>
 <body><div class="card"><h1>Sign out of Highlightz?</h1>
 <form method="post" action="/logout"><button type="submit">Sign out</button></form>
 <a href="/">Back to the dashboard</a></div></body></html>"""
@@ -19042,48 +19050,52 @@ LOGIN_HTML = """<!DOCTYPE html>
 <title>Highlightz - Sign In</title>
 <link rel="icon" type="image/png" href="/static/icon.png">
 <style>
+  @font-face{font-family:'Inter';font-style:normal;font-weight:400 800;font-display:swap;src:url(/static/fonts/inter-var.woff2) format('woff2')}
+  @font-face{font-family:'Sora';font-style:normal;font-weight:100 900;font-display:swap;src:url(/static/fonts/sora-var.woff2) format('woff2')}
+  /* The same ground, hairline, corners and type as the app behind it
+     (2026-12-31): flat, no glow, and Twitch's own purple on Twitch's button. */
   *{box-sizing:border-box;margin:0;padding:0}
-  body{background:#0e0b11;color:#f2eaf7;font-family:Inter,system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;padding:24px}
-  body::before{content:'';position:fixed;inset:0;z-index:-1;background:radial-gradient(700px 400px at 20% -10%,rgba(184,106,220,.22),transparent 60%),radial-gradient(600px 350px at 85% 8%,rgba(249,67,255,.14),transparent 55%)}
+  body{background:#0a0a0c;color:#f2eaf7;font-family:Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;padding:24px}
+  a:focus-visible,button:focus-visible{outline:2px solid #c489e4;outline-offset:2px}
   /* width was a flat 360px, which hangs off a 320px screen — and this is the
      sign-in card, so the overflow lands on the one button the page exists
      for. max-width keeps the same size everywhere it fits. */
-  .card{background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.08);border-radius:22px;padding:48px 32px;width:100%;max-width:360px;-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px)}
+  .card{background:#111013;border:1px solid rgba(242,234,247,.085);border-radius:12px;padding:32px;width:100%;max-width:400px;text-align:center}
   .logo-wrap{display:flex;justify-content:center;margin-bottom:24px}
-  .logo-wrap img{height:54px;width:auto;filter:drop-shadow(0 0 18px rgba(196,137,228,.4))}
-  h1{font-size:24px;font-weight:800;color:#c489e4;margin-bottom:4px;letter-spacing:-.02em}
-  .sub{font-size:12px;color:#b9aec4;margin-bottom:16px}
-  .price-pill{display:inline-flex;align-items:center;gap:8px;background:rgba(145,70,255,.14);border:1px solid rgba(145,70,255,.35);color:#c489e4;font-size:12px;font-weight:700;padding:8px 12px;border-radius:99px;margin-bottom:24px}
-  .price-pill .dot{width:7px;height:7px;border-radius:50%;background:#22c55e;box-shadow:0 0 8px #22c55e}
-  .price-note{font-size:12px;color:#9c90a6;text-align:center;margin-top:12px}
-  .twitch-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;background:#9146ff;color:#fff;border:none;border-radius:12px;padding:12px;font-size:14px;font-weight:700;cursor:pointer;text-decoration:none;transition:background var(--dur-fast)}
-  .twitch-btn:hover{background:#772ce8}
-  .twitch-btn svg{flex-shrink:0}
-  .kick-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;background:#53fc18;color:#0a0a0e;border:none;border-radius:12px;padding:12px;font-size:14px;font-weight:700;text-decoration:none;margin-top:8px;cursor:pointer}
-  .kick-btn:hover{filter:brightness(1.08)}
-  .kick-btn svg{flex-shrink:0}
-  .or-line{margin:12px 0 0;font-size:12px;color:#9c90a6;text-align:center}
-  .or-divider{display:flex;align-items:center;gap:12px;margin:12px 0;color:#9c90a6;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase}
-  .or-divider::before,.or-divider::after{content:'';flex:1;height:1px;background:rgba(255,255,255,.08)}
-  .divider{display:flex;align-items:center;gap:12px;margin:16px 0;color:#9c90a6;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase}
-  .divider::before,.divider::after{content:'';flex:1;height:1px;background:rgba(255,255,255,.08)}
-  label{font-size:12px;color:#b9aec4;display:block;margin-bottom:4px;font-weight:600;letter-spacing:.04em;text-transform:uppercase}
-  input{width:100%;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:10px;color:#f2eaf7;padding:12px 12px;font-size:14px;outline:none;margin-bottom:12px;transition:var(--dur-fast)}
-  input:focus{border-color:rgba(196,137,228,.5);box-shadow:0 0 0 4px rgba(184,106,220,.1)}
-  .pw-btn{width:100%;background:rgba(255,255,255,.06);color:#f2eaf7;border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:12px;font-size:12px;font-weight:600;cursor:pointer;transition:var(--dur-fast)}
-  .pw-btn:hover{background:rgba(255,255,255,.1)}
-  .error{color:#ff5a78;font-size:12px;margin-bottom:12px;background:rgba(255,90,120,.12);padding:8px 12px;border-radius:10px;border:1px solid rgba(255,90,120,.25)}
-  .admin-toggle{font-size:12px;color:#9c90a6;text-align:center;margin-top:16px;cursor:pointer;text-decoration:underline}
+  .logo-wrap img{height:40px;width:auto}
+  h1{font-family:Sora,Inter,system-ui,sans-serif;font-size:24px;font-weight:600;margin-bottom:8px;letter-spacing:-.03em;line-height:1.2}
+  .sub{font-size:14px;color:#b9aec4;margin-bottom:24px}
+  .price-pill{display:inline-flex;align-items:center;gap:8px;background:rgba(242,234,247,.06);color:#f2eaf7;font-size:13px;font-weight:500;padding:4px 12px;border-radius:6px;margin-bottom:24px}
+  .price-pill .dot{width:8px;height:8px;border-radius:50%;background:#34d399}
+  .price-note{font-size:13px;color:#9c90a6;margin-top:16px;line-height:1.5}
+  .twitch-btn,.kick-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:48px;border:none;border-radius:8px;padding:12px 16px;font-size:15px;font-weight:600;cursor:pointer;text-decoration:none;transition:background 150ms}
+  .twitch-btn{background:#9146ff;color:#fff}
+  .twitch-btn:hover{background:#7f36ec}
+  .twitch-btn svg,.kick-btn svg{flex-shrink:0}
+  .kick-btn{background:#53fc18;color:#0a0a0e;margin-top:8px}
+  .kick-btn:hover{background:#6cff38}
+  .or-line{margin:12px 0 0;font-size:13px;color:#9c90a6;text-align:center}
+  .or-divider,.divider{display:flex;align-items:center;gap:12px;margin:16px 0;color:#9c90a6;font-size:13px}
+  .or-divider{margin:12px 0}
+  .or-divider::before,.or-divider::after,.divider::before,.divider::after{content:'';flex:1;height:1px;background:rgba(242,234,247,.085)}
+  label{font-size:13px;color:#b9aec4;display:block;margin-bottom:8px;font-weight:500;text-align:left}
+  input{width:100%;min-height:40px;background:rgba(242,234,247,.032);border:1px solid rgba(242,234,247,.17);border-radius:8px;color:#f2eaf7;padding:8px 12px;font:inherit;font-size:16px;outline:none;margin-bottom:12px;transition:border-color 150ms}
+  input:focus{border-color:#c489e4}
+  .pw-btn{width:100%;min-height:40px;background:rgba(242,234,247,.06);color:#f2eaf7;border:1px solid rgba(242,234,247,.085);border-radius:8px;padding:8px 16px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;transition:background 150ms}
+  .pw-btn:hover{background:rgba(242,234,247,.1)}
+  .error{color:#ff5a78;font-size:14px;margin-bottom:16px;background:rgba(255,90,120,.12);padding:8px 12px;border-radius:8px;line-height:1.5}
+  .admin-toggle{font-size:13px;color:#9c90a6;margin-top:24px;cursor:pointer}
+  .admin-toggle:hover{color:#f2eaf7}
   #admin-form{display:none;margin-top:16px}
   .footer{margin-top:24px;text-align:center;font-size:12px;color:#9c90a6;line-height:1.7}
-  .footer a{color:#9c90a6;text-decoration:none}.footer a:hover{color:#b9aec4}
+  .footer a{color:#9c90a6;text-decoration:none}.footer a:hover{color:#f2eaf7}
 </style>
 </head>
 <body>
 <div class="card">
   <div class="logo-wrap"><img src="/static/logo-mark.png" alt="Highlightz logo"></div>
-  <h1>Highlightz</h1>
-  <p class="sub">Sign in to start clipping highlights</p>
+  <h1>Sign in to Highlightz</h1>
+  <p class="sub">Catch the moments. Post the clips.</p>
   <div class="price-pill"><span class="dot"></span>Free to start &mdash; no card needed</div>
   {error}
   <a href="/auth/twitch" class="twitch-btn">
@@ -19139,25 +19151,29 @@ PAYWALL_HTML = """<!DOCTYPE html>
 <title>Highlightz - Subscribe</title>
 <link rel="icon" type="image/png" href="/static/icon.png">
 <style>
+  @font-face{font-family:'Inter';font-style:normal;font-weight:400 800;font-display:swap;src:url(/static/fonts/inter-var.woff2) format('woff2')}
+  @font-face{font-family:'Sora';font-style:normal;font-weight:100 900;font-display:swap;src:url(/static/fonts/sora-var.woff2) format('woff2')}
+  /* The app's own look (2026-12-31): flat panels, one amber button, on the
+     plan most people pick. */
   *{box-sizing:border-box;margin:0;padding:0}
-  body{background:#0e0b11;color:#f2eaf7;font-family:Inter,system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;padding:16px}
-  body::before{content:'';position:fixed;inset:0;z-index:-1;background:radial-gradient(700px 400px at 20% -10%,rgba(184,106,220,.22),transparent 60%),radial-gradient(600px 350px at 85% 8%,rgba(249,67,255,.14),transparent 55%)}
-  .card{background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.08);border-radius:22px;padding:48px 48px;max-width:560px;width:100%;text-align:center;-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px)}
-  .plan-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:8px;text-align:left}
-  .plan{position:relative;border:1px solid rgba(255,255,255,.1);border-radius:16px;padding:16px 16px;display:flex;flex-direction:column}
-  .plan.pro{border-color:rgba(184,106,220,.55);box-shadow:0 0 30px -12px rgba(184,106,220,.5)}
-  .plan-pop{position:absolute;top:-9px;left:50%;transform:translateX(-50%);font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#fff;background:linear-gradient(135deg,#f943ff,#b86adc);padding:4px 8px;border-radius:99px;white-space:nowrap}
-  .plan-name{font-size:12px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#c489e4}
-  .plan-price{font-size:30px;font-weight:800;margin:4px 0 8px}
-  .plan-price span{font-size:12px;color:#b9aec4;font-weight:600}
-  .plan-price .plan-was{font-size:18px;font-weight:700;color:#b9aec4;margin-right:8px;
-    text-decoration:line-through;text-decoration-color:#f943ff;text-decoration-thickness:2px}
+  body{background:#0a0a0c;color:#f2eaf7;font-family:Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;padding:32px 16px}
+  a:focus-visible{outline:2px solid #c489e4;outline-offset:2px}
+  .card{max-width:680px;width:100%;text-align:center}
+  .plan-row{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;text-align:left}
+  .plan{position:relative;background:#111013;border:1px solid rgba(242,234,247,.085);border-radius:12px;padding:24px;display:flex;flex-direction:column}
+  .plan.pro{border-color:rgba(247,167,69,.5)}
+  .plan-pop{position:absolute;top:24px;right:24px;font-size:12px;font-weight:600;line-height:20px;color:#f7a745;background:rgba(247,167,69,.12);padding:0 8px;border-radius:4px;white-space:nowrap}
+  .plan-name{font-family:Sora,Inter,system-ui,sans-serif;font-size:16px;font-weight:600;letter-spacing:-.02em}
+  .plan-price{font-family:Sora,Inter,system-ui,sans-serif;font-size:32px;font-weight:600;letter-spacing:-.04em;line-height:1.2;margin:12px 0 16px}
+  .plan-price span{font-family:Inter,system-ui,sans-serif;font-size:14px;color:#9c90a6;font-weight:500;letter-spacing:0;margin-left:4px}
+  .plan-price .plan-was{font-size:18px;font-weight:600;color:#9c90a6;margin:0 8px 0 0;
+    text-decoration:line-through;text-decoration-color:#f7a745;text-decoration-thickness:2px}
   .plan-price .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
   /* The holiday sale (src/dashboard/holiday_sale.py), only while it runs. */
-  .sale-top{margin:0 0 16px;padding:12px 16px;border-radius:12px;font-size:14px;line-height:1.5;
+  .sale-top{margin:0 0 16px;padding:12px 16px;border-radius:8px;font-size:14px;line-height:1.5;
     background:rgba(193,39,45,.2);border:1px solid rgba(255,227,163,.35);color:#f2eaf7}
   .sale-code{letter-spacing:.08em;color:#ffe3a3}
-  .sale-note{margin:0 0 8px;font-size:12px;font-weight:700;color:#ffe3a3}
+  .sale-note{margin:0 0 8px;font-size:13px;font-weight:600;color:#ffe3a3}
   /* The new prices (src/dashboard/price_news.py) in the sale's place. */
   .sale-top.pn-top{background:rgba(247,167,69,.12);border-color:rgba(247,167,69,.45)}
   .pn-top s{color:#b9aec4;text-decoration-color:#f7a745;text-decoration-thickness:2px}
@@ -19165,35 +19181,30 @@ PAYWALL_HTML = """<!DOCTYPE html>
   .pn-holiday s{color:#d9cbb0;text-decoration-color:#ffe3a3;text-decoration-thickness:2px}
   .pn-holiday b{color:#fff}
   .pn-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-  .plan-feats{list-style:none;margin:0 0 16px;padding:0;flex:1}
-  .plan-feats li{font-size:12px;color:#b9aec4;padding:4px 0 4px 16px;position:relative}
-  .plan-feats li::before{content:'✓';position:absolute;left:0;color:#34d399;font-weight:800;font-size:12px}
-  .plan .cta{margin-bottom:0;padding:12px;font-size:14px}
-  .cta.ghost{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);box-shadow:none}
-  .cta.ghost:hover{background:rgba(255,255,255,.12);filter:none}
+  .plan-feats{list-style:none;margin:0 0 24px;padding:16px 0 0;flex:1;border-top:1px solid rgba(242,234,247,.085)}
+  .plan-feats li{font-size:14px;color:#b9aec4;padding:4px 0 4px 24px;position:relative;line-height:1.5}
+  .plan-feats li::before{content:'';position:absolute;left:4px;top:9px;width:5px;height:9px;border:solid #34d399;border-width:0 2px 2px 0;transform:rotate(45deg)}
   .plan-row.three{grid-template-columns:repeat(3,1fr)}
-  .card:has(.plan-row.three){max-width:800px}
-  @media(max-width:520px){.plan-row{grid-template-columns:1fr}}
-  @media(max-width:720px){.plan-row.three{grid-template-columns:1fr}}
-  .logo-wrap{display:flex;justify-content:center;margin-bottom:16px}
-  .logo-wrap img{height:46px;filter:drop-shadow(0 0 14px rgba(196,137,228,.4))}
-  .badge{display:inline-flex;align-items:center;gap:4px;background:rgba(196,137,228,.12);border:1px solid rgba(196,137,228,.25);color:#c489e4;font-size:12px;font-weight:700;padding:4px 12px;border-radius:99px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:24px}
-  h1{font-size:30px;font-weight:800;letter-spacing:-.025em;margin-bottom:8px}
-  .sub{font-size:14px;color:#b9aec4;margin-bottom:32px;line-height:1.6}
-  .features{text-align:left;margin-bottom:32px;display:flex;flex-direction:column;gap:8px}
-  .feat{display:flex;align-items:center;gap:12px;font-size:14px}
-  .feat .ic{width:24px;height:24px;border-radius:8px;background:rgba(196,137,228,.12);color:#c489e4;display:grid;place-items:center;flex-shrink:0;font-size:12px}
-  .cta{display:block;width:100%;background:linear-gradient(135deg,#f943ff 0%,#b86adc 52%,#7c6bff 100%);color:#fff;border:none;border-radius:13px;padding:12px;font-size:14px;font-weight:700;cursor:pointer;text-decoration:none;transition:filter var(--dur-fast);box-shadow:0 6px 24px -6px rgba(184,106,220,.6);margin-bottom:12px}
-  .cta:hover{filter:brightness(1.08)}
-  .manage{display:block;font-size:12px;color:#9c90a6;text-align:center;margin-top:4px;text-decoration:none}
-  .manage:hover{color:#b9aec4}
-  .logout{display:block;font-size:12px;color:#9c90a6;text-align:center;margin-top:16px;text-decoration:none}
-  .logout:hover{color:#b9aec4}
-  .footer{margin-top:24px;text-align:center;font-size:12px;color:#9c90a6;line-height:1.7}
-  .footer a{color:#9c90a6;text-decoration:none}.footer a:hover{color:#b9aec4}
+  .card:has(.plan-row.three){max-width:960px}
+  @media(max-width:820px){.plan-row.three{grid-template-columns:1fr}.card:has(.plan-row.three){max-width:480px}}
+  @media(max-width:560px){.plan-row{grid-template-columns:1fr}}
+  .logo-wrap{display:flex;justify-content:center;margin-bottom:24px}
+  .logo-wrap img{height:40px}
+  h1{font-family:Sora,Inter,system-ui,sans-serif;font-size:32px;font-weight:600;letter-spacing:-.04em;line-height:1.2;margin-bottom:8px}
+  .sub{font-size:15px;color:#b9aec4;margin:0 auto 32px;line-height:1.6;max-width:56ch}
+  .cta{display:block;width:100%;min-height:40px;background:#f7a745;color:#0a0a0c;border:1px solid transparent;border-radius:8px;padding:8px 16px;font-size:14px;font-weight:600;line-height:22px;text-align:center;cursor:pointer;text-decoration:none;transition:background 150ms}
+  .cta:hover{background:#ffb964}
+  .cta.ghost{background:rgba(242,234,247,.06);color:#f2eaf7;border-color:rgba(242,234,247,.085)}
+  .cta.ghost:hover{background:rgba(242,234,247,.1)}
+  .fine{font-size:13px;color:#9c90a6;margin:0 0 16px;line-height:1.5}
+  .manage,.logout{display:inline-block;font-size:13px;color:#b9aec4;margin:0 12px;padding:8px 0;text-decoration:none}
+  .manage:hover,.logout:hover{color:#f2eaf7;text-decoration:underline}
+  .footer{margin-top:32px;text-align:center;font-size:12px;color:#9c90a6;line-height:1.7}
+  .footer a{color:#9c90a6;text-decoration:none}.footer a:hover{color:#f2eaf7}
 @media(max-width:480px){
-  .card{padding:32px 24px;border-radius:18px}
   h1{font-size:24px}
+  .plan{padding:16px}
+  .plan-pop{top:16px;right:16px}
 }
 
   /* The one page in the product with no reduced-motion rule at all. It has a
@@ -19210,12 +19221,11 @@ PAYWALL_HTML = """<!DOCTYPE html>
 <body>
 <div class="card">
   <div class="logo-wrap"><img src="/static/logo-mark.png" alt="Highlightz"></div>
-  <span class="badge">Highlightz</span>
   <h1>{headline}</h1>
   <p class="sub">Hi {username} — {subline}</p>
   <!--SALE_PAYWALL-->
   <!--PAYWALLPLANS-->
-  <p class="sub" style="font-size:12px;margin-top:14px">{cta_note}</p>
+  <p class="fine">{cta_note}</p>
   <a href="/billing/portal" class="manage">Already subscribed? Manage billing</a>
   <a href="#" class="logout" onclick="fetch('/logout',{method:'POST'}).then(()=>{location.href='/login';});return false;">Sign out</a>
 </div>
@@ -19274,7 +19284,7 @@ def _paywall_plans() -> str:
                      "No weekly hour limit"], False) if closed else "")
             + card(pro, "pro", "pro", "",
                    [*(["Unlimited live watching (Free has " + _free_time("short") + ")"]
-                      if _free_metered() else []),
+                      if _free_metered() and not closed else []),
                     "VOD Scanner included", "Clip Editor included",
                     "Scheduler included",
                     # Pro's since 2026-11-18 (plans `ahead`).

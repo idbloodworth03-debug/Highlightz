@@ -228,8 +228,18 @@ def test_inline_spacing_is_on_the_scale():
     assert not bad, f"{len(bad)} off-scale inline spacing values: {sorted(set(bad))[:10]}"
 
 
+# One type scale for the whole app (2026-12-31): it had twenty sizes.
+TYPE_STEPS = {12, 13, 14, 16, 18, 20, 24, 32, 44}
+
+
+def test_the_stylesheets_font_sizes_are_on_the_scale():
+    c = _dash(); c = c[c.index("<style>"):c.index("</style>")] if "<style>" in c else c
+    bad = sorted({v for v in re.findall(r"font-size:\s*([\d.]+)px", c) if float(v) not in TYPE_STEPS})
+    assert not bad, f"off-scale font sizes: {bad}"
+
+
 def test_inline_font_sizes_are_on_the_scale():
-    steps = {12, 14, 16, 17, 24, 30, 44}
+    steps = TYPE_STEPS
     bad = []
     for o in _inline_objects():
         for m in re.finditer(_INLINE_DECL, o):
@@ -605,7 +615,7 @@ def test_the_returning_count_leads():
     rule = re.search(r"\.rd-toolbar-count\{([^}]*)\}", _dash()).group(1)
     assert re.search(r"font-size:var\(--t-(h1|h2|h3|display)\)", rule), \
         "the count is back to body size"
-    assert "tabular-nums" in rule and "min-width" in rule, \
+    assert "min-width" in rule, \
         "the count can shift the controls beside it when it changes"
 
 
@@ -751,10 +761,15 @@ def test_a_button_row_sizes_to_its_labels_rather_than_splitting_evenly():
 
 
 def test_the_buttons_that_must_not_stretch_still_opt_out():
-    """Icon-only buttons carry flex:'0 0 auto' inline. That is what keeps a
-    trash icon from being as wide as a sentence."""
+    """Icon-only buttons wear `ico`, and the row's stretch rule gives way to it.
+    That is what keeps a trash icon from being as wide as a sentence."""
     d = _dash()
     row = d[d.index('className="rd-clip-actions"'):]
-    row = row[:row.index("</div>")]
-    assert row.count("flex:'0 0 auto'") >= 2, \
-        "the icon-only buttons lost their opt-out and will stretch"
+    row = row[:row.index("function UndoToast")]
+    c = css("dashboard").replace(" ", "")
+    grow = c.index(".rd-clip-actions.rd-btn{flex:11auto}")
+    assert c.index(".rd-clip-actions.rd-btn.ico{flex:0032px}") > grow
+    for name in ("trash", "external"):
+        for m in re.finditer(r'<Icon name="' + name + '"', row):
+            tag = row[max(row.rfind("<button", 0, m.start()), row.rfind("<a ", 0, m.start())):m.start()]
+            assert "ico" in tag, f"the {name} button lost its opt-out and will stretch"

@@ -24,6 +24,7 @@ What these defend:
      send an Update as well as an Announcement.
 """
 
+import re
 import base64
 import json
 import time
@@ -276,11 +277,14 @@ def test_opening_marks_read_here_at_once_and_on_the_server():
 
 # ── 6. where it is, and the admin side ───────────────────────────────────────
 
-def test_the_bell_is_in_the_header_beside_the_account_chip():
+def test_the_bell_is_in_the_header_last_on_the_right():
     start = SRC.index('<header className="rd-header">')
     head = SRC[start:SRC.index("</header>", start)]
+    # The account row sits at the foot of the sidebar (2026-12-31).
     assert head.index("<InboxBell inbox={inbox} onRead={markInboxRead}") \
-        < head.index('className="rd-user-chip"')
+        > head.index("plat-switch")
+    nav = SRC[SRC.index('<nav className={\'rd-nav\''):SRC.index("</nav>")]
+    assert 'className="rd-user-chip"' in nav and "/logout" in nav
     bell = SRC[SRC.index("function InboxBell("):SRC.index("// AUTO-EDIT ON A CLIP")]
     assert 'aria-expanded={open}' in bell and 'role="dialog"' in bell
     item = SRC[SRC.index("function InboxItem("):SRC.index("function InboxBell(")]
@@ -306,7 +310,8 @@ def test_the_panel_is_opaque():
     brightness on a phone (checked in Chromium)."""
     rule = SRC[SRC.index(".rd-inbox-panel{position:absolute"):]
     rule = rule[:rule.index("}")]
-    assert "background:#100e16" in rule and "rgba(" not in rule.split("background:")[1].split(";")[0]
+    assert "background:var(--rd-bg-2)" in rule
+    assert re.search(r"--rd-bg-2:\s*#[0-9a-f]{6};", SRC), "the panel's ground is see-through"
 
 
 def test_the_popup_says_update_for_an_update():

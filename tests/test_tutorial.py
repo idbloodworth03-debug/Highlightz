@@ -100,7 +100,7 @@ def test_the_dashboard_empty_state_links_to_it():
 QUOTED_UI_LABELS = [
     "Live Streams", "Clip Review", "Clip Library", "VOD Scanner",
     "Settings", "Account", "Feedback",
-    "search a streamer", "Monitor stream", "Monitored streams",
+    "Search a streamer", "Monitor stream", "Monitored streams",
     "No streams yet.", "Waiting for clips",
     "Small streamer", "Chess / Strategy", "Casino / Gambling",
     "IRL / Outdoor", "Variety / Just Chatting", "Sports",

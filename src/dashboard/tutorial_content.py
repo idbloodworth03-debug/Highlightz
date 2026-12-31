@@ -15,7 +15,7 @@ open is worse than omitting it — they go looking, fail, and stop trusting the
 rest of the page.
 
 EVERY LABEL IN **BOLD** IS COPIED FROM THE REAL UI. "Monitor stream", "Scan
-VOD", "search a streamer", the nine preset names, the empty-state sentences —
+VOD", "Search a streamer", the nine preset names, the empty-state sentences —
 all lifted from src/dashboard/aurora_html.py rather than invented, so a reader
 can pattern-match the page against their screen.
 
@@ -162,34 +162,34 @@ QUICKSTART: tuple[Section, ...] = (
     Section(
         id="qs-welcome",
         nav="First look",
-        title="Read the welcome card",
+        title="Name a channel to watch",
         body=(
-            "The first time the dashboard loads you get a short explainer of how "
-            "the detector works. It is worth thirty seconds — it is the clearest "
-            "summary of why clips fire when they do."
+            "A new account opens on one question: which channel to watch. "
+            "Yours or someone else's, both work. The rest of the app appears as "
+            "soon as you have answered it."
         ),
         steps=(
-            "Skim the five numbered points.",
-            "Click **Start clipping** to dismiss it.",
+            "Type a channel's name in the box, or paste its link.",
+            "Click **Watch**. Scoring starts within seconds of the channel going live.",
         ),
         media=Media(
             src="02-welcome.webp",
-            alt="The welcome overlay listing five numbered points about how Highlightz "
-                "scores a stream, with a Start clipping button.",
+            alt="The first screen, headed Add a channel to watch, with one box for "
+                "the channel's name and a Watch button.",
         ),
     ),
     Section(
         id="qs-add",
         nav="Add a channel",
-        title="Add a channel to monitor",
+        title="Add more channels",
         body=(
-            "Nothing happens until Highlightz has a channel to watch. It does not "
+            "Every other channel is added from **Live Streams**. It does not "
             "have to be your own — you can monitor any live Twitch channel that "
             "has not opted out."
         ),
         steps=(
             "Open the **Live Streams** tab.",
-            "Type a name into **search a streamer**. Suggestions appear as you type.",
+            "Type a name into **Search a streamer**. Suggestions appear as you type.",
             "Pick a preset that matches the content — see the list below.",
             "Click **Monitor stream**.",
         ),
@@ -245,7 +245,7 @@ FEATURES: tuple[Section, ...] = (
             "and a loud FPS stream fire at the same fairness."
         ),
         steps=(
-            "Type a channel into **search a streamer** and pick it from the list.",
+            "Type a channel into **Search a streamer** and pick it from the list.",
             "Choose the preset that fits: **Default**, **Small streamer**, **FPS**, "
             "**MOBA**, **Chess / Strategy**, **Casino / Gambling**, **IRL / Outdoor**, "
             "**Variety / Just Chatting** or **Sports**.",

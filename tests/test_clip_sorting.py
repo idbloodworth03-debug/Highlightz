@@ -865,7 +865,7 @@ def test_a_split_section_with_nothing_in_it_draws_nothing():
 def test_the_toolbar_sort_stands_down_when_the_sections_carry_it():
     """Two controls for one job, and the toolbar one would silently drive only
     the Highlights half."""
-    assert "hideSort={split}" in JS, "the toolbar keeps its sort in split mode"
+    assert "hideSort={split || pending === 0}" in JS, "the toolbar keeps its sort in split mode"
     controls = _screen("ClipControls")
     assert "{!hideSort && <SortPicker" in controls, \
         "ClipControls ignores hideSort"
@@ -887,7 +887,8 @@ def test_the_split_sections_scroll_as_one_list():
     assert "overflow-y:auto" in wrap, "the split wrapper does not scroll"
     # Same column rule as the single-list grid, or the cards change size when
     # you switch modes.
-    assert "minmax(310px,1fr)" in sect_g and "minmax(310px,1fr)" in grid
+    col = re.search(r"minmax\(\d+px,1fr\)", grid).group(0)
+    assert col in sect_g
 
 
 def test_the_sort_control_is_not_written_twice():

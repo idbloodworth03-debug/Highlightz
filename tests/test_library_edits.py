@@ -118,7 +118,12 @@ def test_the_app_hands_the_library_what_the_shelf_needs():
 
 def test_the_shelf_card_plays_edits_and_downloads_them():
     card = _fn("EditedCard")
-    assert "<video src={up.url} controls playsInline preload=\"metadata\"/>" in card
+    # ClipVideo shows the first frame and a play mark, and turns into the
+    # browser's own player when pressed (2026-12-31).
+    assert "<ClipVideo src={up.url} name={up.filename}/>" in card
+    vid = _fn("ClipVideo")
+    assert "controls={on} playsInline preload=\"metadata\"/>" in vid
+    assert "aria-label={'Play ' + name}" in vid
     assert "href={up.url + '?download=1'}" in card
 
 

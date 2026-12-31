@@ -84,8 +84,9 @@ def test_clip_card_can_grow_to_fit_its_actions():
     narrowest grid column and cut the action row — the 'Open on Twitch' button —
     off the bottom at wider ones (37px of it at a 1100px viewport).
 
-    Both halves matter: min-height lets the card grow, and aspect-ratio is what
-    makes the growth reach the content. Percentage padding resolves to zero
+    Both halves matter: the grid's rows are as tall as their cards (max-content,
+    since 2026-12-31; a 360px floor on the card used to hold them open), and
+    aspect-ratio is what makes the growth reach the content. Percentage padding resolves to zero
     while a grid row is being intrinsically sized, so the old
     `height:0;padding-bottom:56.25%` hack sized the row as if the thumbnail
     were not there.
@@ -93,7 +94,8 @@ def test_clip_card_can_grow_to_fit_its_actions():
     m = re.search(r"\n\.rd-clip\{([^}]*)\}", SRC)
     assert m, ".rd-clip rule not found"
     rule = m.group(1)
-    assert "min-height:360px" in rule, ".rd-clip must not pin a fixed height"
+    grid = re.search(r"\n\.rd-grid\{([^}]*)\}", SRC).group(1)
+    assert "grid-auto-rows:max-content" in grid, "a row can be shorter than its card"
     assert not re.search(r"(?<!min-)height:\d", rule), \
         f".rd-clip has a fixed height again: {rule}"
 

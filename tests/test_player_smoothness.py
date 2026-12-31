@@ -56,44 +56,31 @@ def _blurring_selectors() -> set[str]:
     return found
 
 
-def _switched_off_while_playing() -> set[str]:
-    """Selectors the body.hz-player rule turns back off."""
-    m = re.search(r"((?:body\.hz-player [^{},]+,\s*(?:/\*.*?\*/\s*)?)*"
-                  r"body\.hz-player [^{},]+)\{[^{}]*backdrop-filter:\s*none[^{}]*\}",
-                  CSS, re.S)
-    assert m, "the body.hz-player rule is gone — nothing switches the blur off"
-    out = set()
-    for part in re.sub(r"/\*.*?\*/", "", m.group(1), flags=re.S).split(","):
-        part = " ".join(part.split())
-        if part.startswith("body.hz-player "):
-            out.add(part[len("body.hz-player "):])
-    return out
-
-
 # ── the rule that generalises ────────────────────────────────────────────────
 
-def test_every_blur_in_the_stylesheet_is_switched_off_while_a_clip_plays():
+def test_nothing_in_the_stylesheet_blurs():
     """THE TEST THE LAST FIX NEEDED AND DID NOT HAVE.
 
-    Not a hand-picked list — the set of selectors that turn a blur on must
-    equal the set the player rule turns off. Add a backdrop-filter anywhere and
-    this fails, and the person adding it has to decide whether it may stay
-    alive next to a decoding video. The answer is almost certainly no."""
-    on, off = _blurring_selectors(), _switched_off_while_playing()
-    missing = sorted(on - off)
-    assert not missing, (
-        "these carry a backdrop-filter that stays live while a clip is "
-        "playing: " + str(missing) + ". Add them to the body.hz-player rule — "
-        "a page that keeps blur layers alive next to a decoding video drops "
-        "frames windowed and is smooth only in fullscreen.")
+    It was a pair of sets: every selector that turned a blur on had to be in
+    the rule that turned it off while a clip played. Since 2026-12-31 the app
+    is flat and has no blur at all, which is the stronger form of the same
+    thing: a page that keeps blur layers alive next to a decoding video drops
+    frames windowed and is smooth only in fullscreen."""
+    assert not _blurring_selectors(), (
+        "a backdrop-filter is back, and it stays live while a clip is playing: "
+        + str(sorted(_blurring_selectors())))
+    assert "backdropFilter" not in JS and "WebkitBackdropFilter" not in JS
 
 
-def test_the_player_rule_does_not_switch_off_blurs_that_do_not_exist():
-    """A stale entry is a lie about what the rule covers, and it is how the
-    list drifts back out of step with the stylesheet."""
-    on, off = _blurring_selectors(), _switched_off_while_playing()
-    stale = sorted(off - on)
-    assert not stale, f"body.hz-player names selectors that never blur: {stale}"
+def test_the_blur_search_still_finds_one():
+    """Guards the parser: an empty set from a search that finds nothing at all
+    would make the test above pass for ever."""
+    global CSS
+    kept, CSS = CSS, CSS + "\n.x{backdrop-filter:blur(4px)}"
+    try:
+        assert _blurring_selectors() == {"script> .x"} or _blurring_selectors() == {".x"}
+    finally:
+        CSS = kept
 
 
 def test_the_stylesheet_has_no_text_stranded_outside_a_rule():
@@ -134,21 +121,6 @@ def test_the_stylesheet_has_no_text_stranded_outside_a_rule():
         "unbalanced CSS comment markers in the dashboard stylesheet"
 
 
-def test_the_set_is_not_empty_in_either_direction():
-    """Guards the parsers themselves: two empty sets are equal, and would make
-    both tests above pass while checking nothing at all."""
-    assert len(_blurring_selectors()) >= 5
-    assert len(_switched_off_while_playing()) >= 5
-
-
-@pytest.mark.parametrize("selector", [".glass", ".rd-header", ".rd-nav", ".ed-bg"])
-def test_the_ones_that_actually_wrap_or_back_a_player_are_named(selector):
-    """Belt and braces on the parser: if the regex above ever silently stops
-    matching, these four still have to be there by name."""
-    assert selector in _switched_off_while_playing(), \
-        f"{selector} is no longer switched off while a clip plays"
-
-
 # ── the wiring that turns the class on and off ───────────────────────────────
 
 def test_the_class_is_reference_counted_not_a_boolean():
@@ -167,8 +139,7 @@ def test_the_class_is_reference_counted_not_a_boolean():
 
 
 def test_the_hook_cleans_up():
-    """A class left on after the player closes takes the glass away from
-    ordinary browsing, which is a visible regression rather than a slow one."""
+    """A class left on after the player closes stops the badges for good."""
     m = re.search(r"function usePlayerOpen\(open\) \{(.*?)\n\}", JS, re.S)
     assert "return ()=>{" in m.group(1), "the effect has no cleanup"
 
@@ -217,7 +188,9 @@ def test_nothing_covering_the_player_blurs_even_when_it_is_not_playing(selector)
         f"browser re-blurs that patch of video on every decoded frame.")
 
 
-@pytest.mark.parametrize("selector", _NO_BLUR_OVER_VIDEO)
+# The viral figure left the picture for the text under it (2026-12-31), so it has
+# no ground of its own to be opaque.
+@pytest.mark.parametrize("selector", [x for x in _NO_BLUR_OVER_VIDEO if x != "rd-viralbadge"])
 def test_the_removed_blur_was_paid_for_with_opacity(selector):
     """The blur was doing real visual work — separating the badges from a bright
     thumbnail, and dimming the page behind the modal. Dropping it without

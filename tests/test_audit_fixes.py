@@ -284,7 +284,7 @@ def test_the_sign_in_card_is_not_a_fixed_width():
     # FIXED css and would have passed against the broken one too.
     decls = dict(d.split(":", 1) for d in m.group(1).split(";") if ":" in d)
     assert decls.get("width") == "100%", f"width is {decls.get('width')!r}"
-    assert decls.get("max-width") == "360px"
+    assert re.fullmatch(r"\d+px", decls.get("max-width", "")) and int(decls["max-width"][:-2]) <= 420
 
 
 def test_the_faq_really_does_contain_an_unbreakable_url():

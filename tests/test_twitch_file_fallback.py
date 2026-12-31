@@ -500,7 +500,9 @@ def test_the_card_says_its_link_opens_the_channel_not_a_clip():
     c = _fn("RdClip")
     assert "const recorded = !!clip.file_only && clip.platform !== 'kick';" in c
     assert "recorded ? 'Open the channel on Twitch' : 'Open on ' + outName" in c
-    assert "{recorded ? 'Channel on Twitch' : <>Open on {outName}</>}" in c
+    assert "recorded ? 'Channel on Twitch' : 'Open on ' + outName" in c
+    # Beside Download the link is an icon, so what it opens has to be its name.
+    assert c.count("title={openTitle} aria-label={openTitle}") >= 3
     assert "The clip is a file Highlightz recorded and plays here." in c
 
 

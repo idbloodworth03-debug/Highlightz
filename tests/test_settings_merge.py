@@ -19,7 +19,7 @@ from src.dashboard.aurora_html import DASHBOARD_HTML as H
 
 def test_one_settings_item_and_no_account_item():
     nav = re.search(r"const NAV=\[(.*?)\];", H).group(1)
-    assert "{id:'settings',label:'Settings',icon:'cog'}" in nav
+    assert "{id:'settings',label:'Settings',icon:'cog'" in nav
     assert "'account'" not in nav
     head = re.search(r"const HEAD=\{(.*?)\};", H, re.S).group(1)
     assert "account:[" not in head

@@ -15,15 +15,31 @@ DASHBOARD_HTML = """<!DOCTYPE html>
    typeface, same weight range: nothing about the rendering changes. */
 @font-face{font-family:'Inter';font-style:normal;font-weight:400 800;
   font-display:swap;src:url(/static/fonts/inter-var.woff2) format('woff2')}
+/* The landing page's two other faces, already on the server and in the
+   browser's cache for anyone who came through it. The fallback is the one that
+   page measured, so a title does not jump when Sora lands. */
+@font-face{font-family:'Sora';font-style:normal;font-weight:100 900;font-display:swap;src:url(/static/fonts/sora-var.woff2) format('woff2')}
+@font-face{font-family:'Sora Fallback';font-style:normal;font-weight:100 900;src:local('Arial'),local('Helvetica'),local('Liberation Sans');
+  size-adjust:114.4%;ascent-override:84.8%;descent-override:25.3%;line-gap-override:0%}
+@font-face{font-family:'Plex';font-style:normal;font-weight:400;font-display:swap;src:url(/static/fonts/plexmono-400.woff2) format('woff2')}
+@font-face{font-family:'Plex';font-style:normal;font-weight:600;font-display:swap;src:url(/static/fonts/plexmono-600.woff2) format('woff2')}
 :root {
-  --rd-bg: #0e0b11; --rd-bg-2: #17131c;
-  --panel: rgba(255,255,255,.035); --panel-2: rgba(255,255,255,.055); --panel-hi: rgba(255,255,255,.08);
-  --hair: rgba(255,255,255,.08); --hair-2: rgba(255,255,255,.14);
-  --fg: #f2eaf7; --fg-2: #b9aec4; --fg-3: #9c90a6;
-  --acc: #c489e4; --acc-2: #b86adc;
-  --grad: linear-gradient(135deg,#f943ff 0%,#b86adc 52%,#7c6bff 100%);
-  --grad-soft: linear-gradient(135deg,rgba(249,67,255,.18),rgba(124,107,255,.18));
-  --glow: 0 0 0 1px rgba(196,137,228,.35),0 8px 30px -6px rgba(184,106,220,.45);
+  /* FLAT, AND THE SITE'S OWN COLOURS (owner, 2026-12-31: "a huge ui facelife
+     ... super polished and clean", with the landing page left as it is). The
+     inside now follows the landing page it comes after: its near-black ground,
+     its hairline, its amber for the ONE thing to press on a screen, its Sora
+     for titles and Plex Mono for small print. Three quiet steps of the same
+     ink make every surface; there is no glass, no glow and no gradient. The
+     purple is for what is selected or live, and follows the platform. */
+  --rd-bg: #0a0a0c; --rd-bg-2: #141217;
+  --panel: rgba(242,234,247,.032); --panel-2: rgba(242,234,247,.06); --panel-hi: rgba(242,234,247,.1);
+  --well: rgba(0,0,0,.28);
+  --hair: rgba(242,234,247,.085); --hair-2: rgba(242,234,247,.17); --line: var(--hair);
+  --fg: #f2eaf7; --fg-1: #f2eaf7; --fg-2: #b9aec4; --fg-3: #9c90a6;
+  --acc: #c489e4; --acc-2: #b86adc; --acc-soft: rgba(196,137,228,.13); --acc-line: rgba(196,137,228,.45);
+  --cta: #f7a745; --cta-hi: #ffb964; --cta-ink: #0a0a0c;
+  /* Kept by name: a progress fill, and the soft ground of a selected thing. */
+  --grad: var(--acc); --grad-soft: var(--acc-soft);
   --live: #2ee08a; --live-soft: rgba(46,224,138,.14);
   --pending: #ffc25c; --pending-soft: rgba(255,194,92,.14);
   /* The highlight identity — the crowd-suggested cards. Purple by the
@@ -32,25 +48,29 @@ DASHBOARD_HTML = """<!DOCTYPE html>
      must be visibly unlike the viral badge (orange-to-pink) and the crowd
      -clipped badge (green-to-teal) sitting next to it. */
   --sug: #c489e4; --sug-deep: #b86adc;
-  --danger: #ff5a78; --danger-soft: rgba(255,90,120,.14);
-  --r-sm:10px; --r-md:14px; --r-lg:18px; --r-xl:24px; --r-pill:999px;
+  --danger: #ff5a78; --danger-soft: rgba(255,90,120,.12); --bad: var(--danger); --ok: var(--live);
+  /* FOUR CORNERS: a tag, a control, a card, something that floats. There were
+     over thirty different ones. */
+  --r-sm:4px; --r-md:6px; --r-lg:8px; --r-xl:12px; --r-pill:999px;
   --font:'Inter',system-ui,-apple-system,sans-serif;
-  --shadow-1:0 1px 2px rgba(0,0,0,.4); --shadow-2:0 10px 30px -10px rgba(0,0,0,.6);
-  --shadow-card:0 18px 40px -16px rgba(0,0,0,.65);
+  --head:'Sora','Sora Fallback',system-ui,sans-serif;
+  --mono:'Plex',ui-monospace,SFMono-Regular,Menlo,monospace;
+  /* A shadow says "this floats over the page" and nothing else does. */
+  --shadow-pop:0 24px 64px -16px rgba(0,0,0,.8);
   /* SPACING SCALE. Every margin, padding and gap in this file now resolves to
      one of these. 779 values across the four styled surfaces were off any
      scale before this; nothing gets an arbitrary number again. */
   --s-1:4px; --s-2:8px; --s-3:12px; --s-4:16px; --s-5:24px;
   --s-6:32px; --s-7:48px; --s-8:64px; --s-9:96px; --s-10:128px;
-  /* TYPE SCALE. Seven steps, no fractional pixels — a fractional size never
+  /* TYPE SCALE. Nine steps (12 13 14 16 18 20 24 32 44), no fractional pixels — a fractional size never
      lands on a device pixel, which is most of why the product read as
      slightly-off everywhere. */
-  --t-caption:12px; --t-small:14px; --t-body:16px; --t-h3:17px;
-  --t-h2:24px; --t-h1:30px; --t-display:44px;
+  --t-caption:12px; --t-label:13px; --t-small:14px; --t-body:16px; --t-h3:18px;
+  --t-h2:24px; --t-h1:32px; --t-display:44px;
   --measure:68ch;
   /* MOTION. One curve, matching the marketing site's, and three durations.
      --dur-event is reserved for the score wall trigger and nothing else. */
-  --ease:cubic-bezier(.16,1,.3,1);
+  --ease:cubic-bezier(.16,1,.3,1); --ease-spring:cubic-bezier(.3,1.2,.4,1);
   --dur-fast:150ms; --dur-slow:400ms; --dur-event:900ms;
 }
 /* ══ FIRST RUN ════════════════════════════════════════════════════════════
@@ -75,18 +95,18 @@ DASHBOARD_HTML = """<!DOCTYPE html>
   background:var(--rd-bg)}
 .fr-in{width:100%;max-width:520px;text-align:center}
 .fr-mark{height:32px;margin-bottom:var(--s-6);opacity:.9}
-.fr h1{font-size:var(--t-h1);font-weight:800;letter-spacing:-.025em;
+.fr h1{font-size:32px;font-weight:600;letter-spacing:-.04em;
   line-height:1.15;margin-bottom:var(--s-3)}
 .fr-sub{font-size:var(--t-small);color:var(--fg-2);line-height:1.6;
   margin-bottom:var(--s-6)}
 .fr-row{display:flex;gap:var(--s-2);align-items:stretch}
-.fr-row .rd-input{flex:1;font-size:var(--t-body);padding:var(--s-3) var(--s-4)}
+.fr-row .rd-input{flex:1;height:48px;font-size:var(--t-body);padding:0 var(--s-4)}
 .fr-note{margin-top:var(--s-4);font-size:var(--t-caption);color:var(--fg-3);
   letter-spacing:.02em}
 .fr-err{margin-top:var(--s-3);font-size:var(--t-small);color:var(--danger)}
 /* The streamer's way past "add a channel": to the Promote screen. */
 .fr-alt{all:unset;box-sizing:border-box;cursor:pointer;margin-top:var(--s-6);display:inline-flex;align-items:center;gap:8px;
-  padding:8px 16px;border-radius:99px;border:1px solid var(--hair);font-size:var(--t-small);font-weight:700;color:var(--fg-2)}
+  padding:8px 16px;border-radius:var(--r-md);border:1px solid var(--hair);font-size:var(--t-small);font-weight:500;color:var(--fg-2)}
 .fr-alt:hover{color:var(--fg);border-color:var(--hair-2)}
 .fr-alt:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 /* The clipper's way past it, to Campaigns, sits close under the streamer's,
@@ -94,38 +114,40 @@ DASHBOARD_HTML = """<!DOCTYPE html>
 .fr-alt + .fr-alt{margin-top:var(--s-3)}
 @media(max-width:520px){
   .fr-row{flex-direction:column}
+  .fr-row .rd-input{flex:none}
+  .fr-row .rd-btn{min-height:48px;justify-content:center}
 }
 /* ══ THE FIRST CLIP, PUSHED (owner, 2026-12-16: "build all of them including
    the free vod scan"). A platform switch on the first screen, one-tap live
    channels under it and on the empty Clip Review, the channel's score against
    its clip line while a new user waits, and the one free VOD scan. ══ */
 .lp{margin-top:var(--s-6);text-align:left}
-.lp-h{font-size:var(--t-caption);font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--fg-3);margin-bottom:var(--s-2)}
+.lp-h{font-size:var(--t-caption);font-weight:600;color:var(--fg-3);margin-bottom:var(--s-2)}
 .lp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s-2)}
 .lp-item{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:var(--s-2);min-width:0;
-  padding:var(--s-2) var(--s-3);border-radius:12px;border:1px solid var(--hair);background:rgba(255,255,255,.03)}
-.lp-item:hover{border-color:var(--hair-2);background:rgba(255,255,255,.06)}
+  padding:var(--s-2) var(--s-3);border-radius:var(--r-md);border:1px solid var(--hair);background:var(--panel)}
+.lp-item:hover{border-color:var(--hair-2);background:var(--panel-2)}
 .lp-item:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .lp-item[disabled]{opacity:.5;cursor:default}
-.lp-dot{width:8px;height:8px;border-radius:50%;background:var(--live);flex-shrink:0;box-shadow:0 0 8px var(--live)}
+.lp-dot{width:8px;height:8px;border-radius:50%;background:var(--live);flex-shrink:0;}
 .lp-txt{flex:1;min-width:0}
-.lp-n{display:block;font-weight:700;font-size:var(--t-small);color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lp-n{display:block;font-weight:600;font-size:var(--t-small);color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lp-g{display:block;font-size:var(--t-caption);color:var(--fg-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.lp-go{font-size:var(--t-caption);font-weight:700;color:var(--acc);flex-shrink:0}
-.lp-pf{font-size:var(--t-caption);font-weight:700;color:var(--fg-3);text-transform:uppercase;letter-spacing:.06em}
+.lp-go{font-size:var(--t-caption);font-weight:600;color:var(--acc);flex-shrink:0}
+.lp-pf{font-size:var(--t-caption);font-weight:600;color:var(--fg-3)}
 .lp-pf.kick{color:#53fc18}
 @media(max-width:520px){ .lp-grid{grid-template-columns:minmax(0,1fr)} }
 .fw{width:100%;max-width:560px;margin:var(--s-5) auto 0;text-align:left;display:flex;flex-direction:column;gap:var(--s-3)}
-.fw-row{padding:var(--s-3) var(--s-4);border-radius:14px;border:1px solid var(--hair);background:rgba(255,255,255,.03)}
+.fw-row{padding:var(--s-3) var(--s-4);border-radius:var(--r-lg);border:1px solid var(--hair);background:var(--panel)}
 .fw-top{display:flex;align-items:center;gap:var(--s-2);font-size:var(--t-small)}
 .fw-top b{color:var(--fg);font-weight:700}
-.fw-st{margin-left:auto;font-size:var(--t-caption);font-weight:700;color:var(--fg-3)}
+.fw-st{margin-left:auto;font-size:var(--t-caption);font-weight:600;color:var(--fg-3)}
 .fw-st.live{color:var(--live)}
-.fw-bar{position:relative;height:8px;margin-top:var(--s-2);border-radius:99px;background:rgba(255,255,255,.06);overflow:hidden}
+.fw-bar{position:relative;height:8px;margin-top:var(--s-2);border-radius:99px;background:var(--panel-2);overflow:hidden}
 .fw-bar i{position:absolute;inset:0;border-radius:99px;background:var(--grad);transform-origin:0 50%;transition:transform var(--dur-slow) ease}
 .fw-bar em{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--fg);opacity:.8}
 .fw-note{margin-top:var(--s-2);font-size:var(--t-caption);color:var(--fg-3);line-height:1.5}
-.fw-box{padding:var(--s-4);border-radius:14px;border:1px solid rgba(247,167,69,.35);background:rgba(247,167,69,.06);font-size:var(--t-small);color:var(--fg-2);line-height:1.6}
+.fw-box{padding:var(--s-4);border-radius:var(--r-lg);border:1px solid rgba(247,167,69,.35);background:rgba(247,167,69,.06);font-size:var(--t-small);color:var(--fg-2);line-height:1.6}
 .fw-box b{color:var(--fg)}
 .fw-acts{display:flex;flex-wrap:wrap;gap:var(--s-2);margin-top:var(--s-3)}
 .fw-err{margin-top:var(--s-2);font-size:var(--t-small);color:var(--danger)}
@@ -145,7 +167,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
 .wake-chip{display:inline-flex;align-items:center;gap:var(--s-2);
   padding:var(--s-1) var(--s-3);border-radius:var(--r-pill);
   border:1px solid var(--hair-2);font-size:var(--t-caption);font-weight:600;
-  letter-spacing:.06em;text-transform:uppercase;color:var(--acc);
+  color:var(--acc);
   opacity:0;transform:translate3d(0,8px,0);
   transition:opacity var(--dur-slow) var(--ease),transform var(--dur-slow) var(--ease)}
 .wake.b1 .wake-chip{opacity:1;transform:none}
@@ -153,20 +175,18 @@ DASHBOARD_HTML = """<!DOCTYPE html>
   padding:var(--s-5);opacity:0;transform:translate3d(0,12px,0);
   transition:opacity var(--dur-slow) var(--ease),transform var(--dur-slow) var(--ease)}
 .wake.b2 .wake-frame{opacity:1;transform:none}
-.wake-score{font-size:var(--t-display);font-weight:800;letter-spacing:-.03em;
+.wake-score{font-size:var(--t-display);font-weight:700;letter-spacing:-.03em;
   font-variant-numeric:tabular-nums;line-height:1;min-width:3ch;display:inline-block}
 .wake-rule{height:1px;background:var(--acc);margin:var(--s-4) 0;
   transform:scaleX(0);transform-origin:left center;
   transition:transform var(--dur-slow) var(--ease)}
 .wake.b2 .wake-rule{transform:scaleX(1)}
-.wake-lab{font-size:var(--t-caption);letter-spacing:.14em;text-transform:uppercase;
-  color:var(--fg-3)}
+.wake-lab{font-size:var(--t-small);color:var(--fg-3)}
 .wake-status{margin-top:var(--s-4);font-size:var(--t-small);color:var(--fg-2);
   opacity:0;transition:opacity var(--dur-slow) var(--ease)}
 .wake.b3 .wake-status{opacity:1}
 .wake{cursor:pointer}
-.wake-skip{margin-top:var(--s-4);font-size:var(--t-caption);color:var(--fg-3);letter-spacing:.06em;
-  text-transform:uppercase;opacity:0;transition:opacity var(--dur-slow) var(--ease)}
+.wake-skip{margin-top:var(--s-4);font-size:var(--t-caption);color:var(--fg-3);opacity:0;transition:opacity var(--dur-slow) var(--ease)}
 .wake.b1 .wake-skip{opacity:1}
 
 /* ══ THE RETURNING HEADER ═════════════════════════════════════════════════
@@ -175,7 +195,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
    is close — not a row of panels each holding a number. ══ */
 .today{display:flex;align-items:flex-end;gap:var(--s-5);flex-wrap:wrap;
   padding:var(--s-5) 0 var(--s-6)}
-.today-n{font-size:var(--t-display);font-weight:800;letter-spacing:-.03em;
+.today-n{font-size:var(--t-display);font-weight:700;letter-spacing:-.03em;
   line-height:.9;font-variant-numeric:tabular-nums;color:var(--fg)}
 .today-k{font-size:var(--t-body);color:var(--fg-2);margin-bottom:4px}
 .today-act{margin-left:auto}
@@ -211,7 +231,11 @@ DASHBOARD_HTML = """<!DOCTYPE html>
 .rd-btn:focus-visible,.rd-navitem:focus-visible,.rd-menu-btn:focus-visible,
 .rd-dir:focus-visible,.rd-input:focus-visible,.rd-filter:focus-visible,
 .rd-user-chip:focus-visible,.plat-sw-btn:focus-visible{
-  outline:2px solid var(--acc);outline-offset:2px;border-radius:var(--r-sm)}
+  outline:2px solid var(--acc);outline-offset:2px}
+/* Again by where it sits: a control written with all:unset (the switches, the
+   tabs, the calendar's arrows) drops the ring above, which is as weak as it. */
+:is(.rd-app,.fr,.ed-bg,.rd-ann-bg,.rd-modal-bg,.wk-pick) :is(a,button,summary,[tabindex="0"]):focus-visible{
+  outline:2px solid var(--acc);outline-offset:2px}
 /* Inside the nav rail the items are flush to the edge, so the ring needs to
    sit inside the box rather than outside it or the left half is clipped. */
 .rd-nav .rd-navitem:focus-visible{outline-offset:-2px}
@@ -223,17 +247,29 @@ DASHBOARD_HTML = """<!DOCTYPE html>
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%}
-body{font-family:var(--font);color:var(--fg);background:var(--rd-bg);-webkit-font-smoothing:antialiased;overflow:hidden}
+body{font-family:var(--font);font-size:14px;line-height:1.5;color:var(--fg);background:var(--rd-bg);-webkit-font-smoothing:antialiased;overflow:hidden}
 button{font-family:inherit;cursor:pointer}
-::selection{background:rgba(196,137,228,.3)}
+::selection{background:var(--acc-line)}
+/* TITLES AND FIGURES IN SORA, the landing page's own voice; everything read in
+   passing stays in Inter. One list, so a new title joins it by name. */
+.rd-header .htitle,.rd-toolbar-count,.rd-detail-head h2,.rd-metric .v,.rd-chart-head .big,.rd-section-title h2,
+.rd-card h3,.rd-card2 h3,.apx-hero-tx h2,.apx-card h3,.apx-step b,.apx-empty b,.cmp-top h2,.cmp-main h2,.cmp-title{font-family:var(--head)}
+.cmp-sec h3,.cmp-big,.cmp-count-n,.rch h3,.pm-card-h b,.pm-sec-h h3,
+.pm-res-stats b,.pm-bill-total b,.apt-stats b,.edp-count b,.tut-title,.tut-h,.fr h1,.wake-score,.wake-chip{font-family:var(--head)}
+.rd-modal-head h3,.rd-ann h3,.rd-onb h3,.rv h3,.ed-head h3,.sc-cal-head h3,
+.wk-pick h4,.sc-dr-head b,.rd-grid-empty .big,.sr-tile .v,.rd-crash h3,.today-n{font-family:var(--head)}
+/* Sora's equal-width 1 has a slab foot and reads as another font, so its
+   figures keep their own widths; the ones that tick sit right-aligned. */
+/* Small print that is a measurement or a time, in the landing page's mono. */
+.rd-dur,.wk-gut,.rd-hours,.ed-clock,.rd-more .rd-sig,.rd-weight .wv,.cmp-n{font-family:var(--mono);letter-spacing:-.01em}
 /* grid-template-rows is NOT optional here. Without it the single row is
    implicit and `auto`, which sizes to the frame's max-content — so a tall
    screen made the frame taller than the 100vh app and the bottom fell off the
    window (measured: a 1000px frame in a 975px viewport, and 790 in 700).
    minmax(0,1fr) pins the row to the app's own height and lets the flex column
    inside do the scrolling, which is what it is there for. */
-.rd-app{position:relative;height:100vh;display:grid;grid-template-columns:104px 1fr;
-  grid-template-rows:minmax(0,1fr);isolation:isolate}
+.rd-app{position:relative;height:100vh;display:grid;grid-template-columns:216px minmax(0,1fr);
+  grid-template-rows:minmax(0,1fr);isolation:isolate;background:var(--rd-bg)}
 /* A COLUMN, NOT A ROW TEMPLATE, and that is the whole fix.
    This was `grid-template-rows:68px 1fr` with THREE children: the header, the
    trial banner, and the screen. A two-row template gives row 2 — the banner —
@@ -258,89 +294,77 @@ button{font-family:inherit;cursor:pointer}
 .rd-frame > .rd-screen{flex:1 1 auto}
 /* The header's 68px used to come from the row template, so it needs its own
    height now — otherwise it collapses to its content. */
-.rd-header{height:68px}
+.rd-header{height:56px}
 .rd-screen{min-height:0;overflow:hidden;display:flex;flex-direction:column}
-.rd-app::before{content:'';position:fixed;inset:0;z-index:-2;
-  background:radial-gradient(900px 480px at 18% -8%,rgba(184,106,220,.20),transparent 60%),
-    radial-gradient(760px 420px at 92% 6%,rgba(249,67,255,.13),transparent 55%),
-    radial-gradient(700px 600px at 60% 110%,rgba(124,107,255,.12),transparent 60%),var(--rd-bg)}
-.rd-app::after{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;
-  background:radial-gradient(120% 120% at 50% 0%,transparent 60%,rgba(0,0,0,.55))}
-.glass{background:var(--panel);border:1px solid var(--hair);-webkit-backdrop-filter:blur(22px) saturate(140%);backdrop-filter:blur(22px) saturate(140%)}
-.rd-header{display:flex;align-items:center;gap:16px;padding:0 24px;border-bottom:1px solid var(--hair);
-  background:rgba(10,10,14,.55);-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px);z-index:5}
-/* Hardcoded to the Highlightz brand purple (the --acc default), not var(--acc)
-   itself: .kick-theme reassigns --acc to Kick's brand green, and this badge
-   is a fixed brand mark that must stay purple on both platforms, the same
-   way the --live green it replaced was constant across platforms. */
-.rd-live{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:#c489e4;
-  background:rgba(196,137,228,.14);padding:4px 12px;border-radius:var(--r-pill);border:1px solid rgba(196,137,228,.35)}
-.rd-live .dot{width:7px;height:7px;border-radius:50%;background:#c489e4;animation:ping 2s infinite}
-@keyframes ping{0%{box-shadow:0 0 0 0 rgba(196,137,228,.5)}70%{box-shadow:0 0 0 7px rgba(196,137,228,0)}100%{box-shadow:0 0 0 0 rgba(196,137,228,0)}}
-@keyframes spin{to{transform:rotate(360deg)}}
+.glass{background:var(--panel);border:1px solid var(--hair)}
+.rd-header{display:flex;align-items:center;gap:12px;padding:0 24px;border-bottom:1px solid var(--hair);
+  background:var(--rd-bg);z-index:5}
 .rd-search{flex:1;max-width:420px;position:relative}
-.rd-search input{width:100%;background:rgba(255,255,255,.04);border:1px solid var(--hair);border-radius:var(--r-pill);
+.rd-search input{width:100%;background:var(--panel);border:1px solid var(--hair);border-radius:var(--r-pill);
   color:var(--fg);font-size:12px;padding:8px 12px 8px 32px;outline:none;transition:var(--dur-fast)}
 .rd-search input::placeholder{color:var(--fg-3)}
-.rd-search input:focus{border-color:rgba(196,137,228,.5);background:rgba(255,255,255,.06);box-shadow:0 0 0 4px rgba(184,106,220,.12)}
+.rd-search input:focus{border-color:var(--acc-line);background:var(--panel-2);}
 .rd-search .si{position:absolute;left:13px;top:50%;transform:translateY(-50%);color:var(--fg-3)}
 .rd-header .spacer{flex:1}
-.rd-iconbtn{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;
-  background:rgba(255,255,255,.04);border:1px solid var(--hair);color:var(--fg-2);transition:var(--dur-fast)}
-.rd-iconbtn:hover{color:var(--fg);background:rgba(255,255,255,.08)}
-.rd-avatar{width:38px;height:38px;border-radius:50%;background:var(--grad);display:grid;place-items:center;
-  font-weight:700;font-size:14px;color:#14021c;border:none;box-shadow:var(--glow)}
-.rd-user-chip{display:flex;align-items:center;gap:8px;padding:4px 12px 4px 4px;border-radius:999px;
-  background:rgba(255,255,255,.05);border:1px solid var(--hair)}
-.rd-user-chip img{width:32px;height:32px;border-radius:50%;object-fit:cover}
-.rd-user-chip .uc-init{width:32px;height:32px;border-radius:50%;background:var(--grad);display:grid;
-  place-items:center;font-weight:700;font-size:12px;color:#14021c}
-.rd-user-chip .uc-name{font-size:12px;font-weight:600;color:var(--fg-2)}
-.rd-body{display:grid;grid-template-columns:322px 1fr;gap:16px;padding:16px 24px;overflow:hidden;min-height:0}
+.rd-iconbtn{width:32px;height:32px;border-radius:var(--r-md);display:grid;place-items:center;
+  background:transparent;border:1px solid transparent;color:var(--fg-2);transition:background var(--dur-fast),color var(--dur-fast)}
+.rd-iconbtn:hover{color:var(--fg);background:var(--panel-2)}
+.rd-user-chip{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:8px;min-height:40px;padding:4px 8px;border-radius:var(--r-md);transition:background var(--dur-fast)}
+.rd-user-chip:hover{background:var(--panel-2)}
+.rd-user-chip img{width:28px;height:28px;border-radius:50%;object-fit:cover;flex-shrink:0}
+.rd-user-chip .uc-init{width:28px;height:28px;border-radius:50%;background:var(--panel-hi);display:grid;flex-shrink:0;
+  place-items:center;font-weight:600;font-size:12px;color:var(--fg)}
+.rd-user-chip .uc-name{min-width:0;display:flex;flex-direction:column;font-size:13px;font-weight:600;line-height:1.3;color:var(--fg)}
+.rd-user-chip .uc-name b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rd-user-chip .uc-name small{font-size:12px;font-weight:400;color:var(--fg-3)}
+.rd-body{display:grid;grid-template-columns:322px 1fr;gap:16px;padding:24px;overflow:hidden;min-height:0}
 .rd-col{min-height:0;display:flex;flex-direction:column;gap:16px}
 /* Clip Review has no side rail any more — adding streams moved to Live
    Streams — so the grid takes the full width instead of leaving a gap. */
 .rd-body-full{grid-template-columns:1fr}
-.rd-streampick{cursor:pointer;border-radius:15px;transition:var(--dur-fast)}
-.rd-streampick.on{box-shadow:0 0 0 1px var(--acc-2)}
-.rd-rail{border-radius:var(--r-lg);padding:16px;display:flex;flex-direction:column;gap:16px;overflow:hidden}
+.rd-streampick{cursor:pointer;border-radius:var(--r-md);transition:background var(--dur-fast)}
+.rd-streampick.on{background:var(--panel-2)}
+.rd-rail{border-radius:var(--r-lg);padding:16px;display:flex;flex-direction:column;gap:12px;overflow:hidden}
 .rd-rail-head{display:flex;align-items:center;justify-content:space-between}
-.rd-eyebrow{font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--fg-3)}
-.rd-count{font-size:12px;font-weight:600;color:var(--fg-2);background:rgba(255,255,255,.05);padding:4px 8px;border-radius:var(--r-pill)}
-.rd-addrow{display:flex;gap:8px}
+.rd-eyebrow{font-size:14px;font-weight:600;color:var(--fg)}
+.rd-count{font-size:13px;color:var(--fg-3);font-variant-numeric:tabular-nums}
+.rd-addrow{display:flex;gap:8px;flex-direction:column}
+.rd-addgo{display:flex;gap:8px}
+.rd-addgo .rd-select{flex:1;min-width:0}
+.rd-addgo .rd-btn{min-height:40px}
 .rd-suggwrap{position:relative;flex:1;min-width:0;display:flex}
 .rd-suggwrap .rd-input{width:100%}
-.rd-sugg{position:absolute;top:calc(100% + 6px);left:0;z-index:60;background:#101016;
-  border:1px solid var(--hair-2);border-radius:12px;box-shadow:0 14px 36px rgba(0,0,0,.55);
+.rd-sugg{position:absolute;top:calc(100% + 4px);left:0;z-index:60;background:var(--rd-bg-2);
+  border:1px solid var(--hair-2);border-radius:var(--r-lg);box-shadow:var(--shadow-pop);
   max-height:320px;overflow-y:auto;overflow-x:hidden;padding:4px;
   /* Wider than the input on purpose: names + LIVE + viewers/game must fit on
      one line with no horizontal scrolling. Caps to the viewport on phones. */
   width:340px;max-width:calc(100vw - 44px)}
-.rd-sugglabel{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--fg-3);padding:8px 8px 4px}
-.rd-suggitem{display:flex;align-items:center;gap:8px;padding:8px 8px;border-radius:8px;cursor:pointer;font-size:12px;color:var(--fg)}
-.rd-suggitem:hover{background:rgba(255,255,255,.06)}
+.rd-sugglabel{font-size:12px;font-weight:600;color:var(--fg-3);padding:8px 8px 4px}
+.rd-suggitem{display:flex;align-items:center;gap:8px;padding:8px;border-radius:var(--r-sm);cursor:pointer;font-size:14px;color:var(--fg)}
+.rd-suggitem:hover{background:var(--panel-2)}
 .rd-suggitem .meta2{color:var(--fg-3);font-size:12px;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.rd-sugglive{font-size:12px;font-weight:800;letter-spacing:.05em;color:#fff;background:#e91916;border-radius:4px;padding:4px 4px;flex-shrink:0}
+.rd-sugglive{font-size:12px;font-weight:600;letter-spacing:.04em;color:var(--live);background:var(--live-soft);border-radius:var(--r-sm);padding:0 4px;flex-shrink:0}
 .rd-suggempty{padding:12px 8px;font-size:12px;color:var(--fg-3)}
 /* The label row carries the "Clear all" action, so it stops being padding-only
    and becomes a flex row. Same padding as before so nothing shifts. */
 .rd-sugglabelrow{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 8px 4px}
 .rd-sugglabelrow .rd-sugglabel{padding:0}
-.rd-suggclear{background:none;border:0;cursor:pointer;font:inherit;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--fg-3);padding:4px 4px;border-radius:5px}
-.rd-suggclear:hover{color:var(--fg);background:rgba(255,255,255,.07)}
+.rd-suggclear{background:none;border:0;cursor:pointer;font:inherit;font-size:12px;font-weight:600;color:var(--fg-3);padding:4px 4px;border-radius:var(--r-sm)}
+.rd-suggclear:hover{color:var(--fg);background:var(--panel-2)}
 /* Per-row dismiss. Hidden until the row is hovered so eight of these do not
    read as a column of buttons, but kept focusable for keyboard users. */
-.rd-suggx{margin-left:auto;flex-shrink:0;background:none;border:0;cursor:pointer;color:var(--fg-3);opacity:0;padding:4px;border-radius:5px;display:flex;align-items:center}
+.rd-suggx{margin-left:auto;flex-shrink:0;background:none;border:0;cursor:pointer;color:var(--fg-3);opacity:0;padding:4px;border-radius:var(--r-sm);display:flex;align-items:center}
 .rd-suggitem:hover .rd-suggx{opacity:1}
 .rd-suggx:focus{opacity:1}
-.rd-suggx:hover{color:var(--fg);background:rgba(255,255,255,.1)}
-.rd-input{flex:1;min-width:0;background:rgba(255,255,255,.04);border:1px solid var(--hair);border-radius:var(--r-md);
-  color:var(--fg);font-size:12px;padding:12px 12px;outline:none;transition:var(--dur-fast)}
+.rd-suggx:hover{color:var(--fg);background:var(--panel-hi)}
+.rd-input{flex:1;min-width:0;height:40px;background:var(--panel);border:1px solid var(--hair);border-radius:var(--r-md);
+  color:var(--fg);font:inherit;font-size:14px;padding:0 12px;outline:none;transition:border-color var(--dur-fast),background var(--dur-fast)}
 .rd-input::placeholder{color:var(--fg-3)}
-.rd-input:focus{border-color:rgba(196,137,228,.5);box-shadow:0 0 0 4px rgba(184,106,220,.1)}
-.rd-select{background:rgba(255,255,255,.04);border:1px solid var(--hair);border-radius:var(--r-md);
-  color:var(--fg);font-size:12px;padding:0 8px;outline:none;cursor:pointer}
-.rd-select option{background:#15151c}
+.rd-input:focus{border-color:var(--acc);background:var(--panel-2)}
+.rd-select{height:40px;background-color:var(--panel);border:1px solid var(--hair);border-radius:var(--r-md);
+  color:var(--fg);font:inherit;font-size:14px;padding:0 32px 0 12px;outline:none;cursor:pointer}
+.rd-select option{background:var(--rd-bg-2)}
 /* The account language picker (LanguagePicker): in the editor's Captions
    panel and the Auto Edit tab. A label and a select on one line. */
 .lang-pick{margin:8px 0}
@@ -348,57 +372,51 @@ button{font-family:inherit;cursor:pointer}
 .lang-pick .rd-select{flex:1;min-width:0;max-width:260px;height:32px}
 /* Settings tab (2026-09-16): one row per monitored channel with its preset
    and sensitivity dial, and a collapsible reference card. */
-.rd-chan-row{display:grid;grid-template-columns:minmax(120px,1fr) 160px minmax(200px,1.4fr);gap:16px;align-items:center;
-  padding:12px 0;border-top:1px solid var(--hair)}
-.rd-chan-row:first-of-type{border-top:0}
+.rd-chan-row{display:grid;grid-template-columns:minmax(120px,1fr) 200px minmax(200px,1.2fr);gap:24px;align-items:center;
+  padding:16px 0;border-top:1px solid var(--hair)}
 .rd-chan-name{min-width:0;display:flex;flex-direction:column;gap:4px}
-.rd-chan-name b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.rd-chan-name span{font-size:12px;color:var(--fg-3)}
+.rd-chan-name b{font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rd-chan-name span{font-size:13px;color:var(--fg-3);text-transform:capitalize}
 .rd-chan-ctl{display:flex;flex-direction:column;gap:4px;min-width:0}
-.rd-chan-ctl>span{font-size:12px;color:var(--fg-3)}
+.rd-chan-ctl>span{font-size:13px;color:var(--fg-3)}
 .rd-chan-ctl .rd-select{width:100%}
-.rd-chan-sens input[type=range]{width:100%;margin:8px 0 0;accent-color:var(--acc)}
+.rd-chan-sens input[type=range]{width:100%;margin:0}
 .rd-chan-ends{display:flex;justify-content:space-between;font-size:12px;color:var(--fg-3)}
 .rd-chan-ends i{font-style:normal}
 @media(max-width:760px){.rd-chan-row{grid-template-columns:1fr;gap:8px}}
 .rd-details summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px}
 .rd-details summary::-webkit-details-marker{display:none}
-.rd-details summary::after{content:'›';margin-left:auto;color:var(--fg-3);font-size:17px;transition:transform var(--dur-fast)}
+.rd-details summary::after{content:'›';margin-left:auto;color:var(--fg-3);font-size:16px;transition:transform var(--dur-fast)}
 .rd-details[open] summary::after{transform:rotate(90deg)}
-.rd-btn{border:none;border-radius:var(--r-md);padding:12px 16px;font-size:12px;font-weight:600;
-  display:inline-flex;align-items:center;justify-content:center;gap:8px;color:#fff;
-  background:rgba(255,255,255,.06);border:1px solid var(--hair);transition:var(--dur-fast);white-space:nowrap}
-.rd-btn:hover{background:rgba(255,255,255,.1)}
+.rd-btn{border:1px solid var(--hair);border-radius:var(--r-md);min-height:36px;padding:8px 16px;font-size:14px;font-weight:600;line-height:1.2;
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;color:var(--fg);
+  background:var(--panel-2);transition:background var(--dur-fast),border-color var(--dur-fast),color var(--dur-fast);white-space:nowrap}
+.rd-btn:hover{background:var(--panel-hi);border-color:var(--hair-2)}
 /* A SWITCHED-OFF BUTTON LOOKS SWITCHED OFF. There was no rule for it at all:
    a disabled .rd-btn kept its full colour and its pointer, so it read as a
    live button that did nothing when pressed (owner, 2026-11-19: "the post
    button is literally doing nothing when I press it"). */
 .rd-btn:disabled{opacity:.5;cursor:default}
 a.rd-btn{text-decoration:none}
-.kick-theme{--acc:#53fc18;--acc-2:#39b515;--grad:linear-gradient(135deg,#53fc18 0%,#39b515 100%);--grad-soft:linear-gradient(135deg,rgba(83,252,24,.14),rgba(57,181,21,.10));--glow:0 0 0 1px rgba(83,252,24,.3),0 8px 30px -6px rgba(57,181,21,.4)}
-.kick-theme .rd-btn.grad{box-shadow:0 6px 18px -6px rgba(83,252,24,.5)}
-.kick-theme .rd-filter.active{box-shadow:0 4px 14px -4px rgba(83,252,24,.5)}
-.kick-theme .rd-navitem.active::before{background:rgba(83,252,24,.1)}
-.kick-theme .rd-navitem.active .ic{color:#53fc18}
+/* A button that is only an icon is a square. */
+.rd-btn.ico{padding:0;width:32px;min-width:32px;flex:0 0 auto}
+.rd-btn svg{flex-shrink:0}
+.kick-theme{--acc:#53fc18;--acc-2:#39b515;--acc-soft:rgba(83,252,24,.12);--acc-line:rgba(83,252,24,.42)}
 /* The YouTube side (2026-12-23), offered only while the admin's switch says
    so. Same five rules as Kick's, in YouTube's red. */
-.yt-theme{--acc:#ff5a52;--acc-2:#e0352b;--grad:linear-gradient(135deg,#ff5a52 0%,#e0352b 100%);--grad-soft:linear-gradient(135deg,rgba(255,90,82,.14),rgba(224,53,43,.10));--glow:0 0 0 1px rgba(255,90,82,.3),0 8px 30px -6px rgba(224,53,43,.4)}
-.yt-theme .rd-btn.grad{box-shadow:0 6px 18px -6px rgba(255,90,82,.5)}
-.yt-theme .rd-filter.active{box-shadow:0 4px 14px -4px rgba(255,90,82,.5)}
-.yt-theme .rd-navitem.active::before{background:rgba(255,90,82,.1)}
-.yt-theme .rd-navitem.active .ic{color:#ff5a52}
-.rd-btn.grad{background:var(--grad);border:none;color:#fff;box-shadow:0 6px 18px -6px rgba(184,106,220,.6)}
-.rd-btn.grad:hover{filter:brightness(1.08);box-shadow:0 8px 24px -6px rgba(184,106,220,.75)}
-.rd-btn.live{background:var(--live);color:#052012;border:none}
-.rd-btn.live:hover{filter:brightness(1.08)}
-.rd-btn.danger{background:var(--danger-soft);color:var(--danger);border:1px solid rgba(255,90,120,.3)}
-.rd-btn.danger:hover{background:rgba(255,90,120,.22)}
-.rd-btn.ghost-force{background:rgba(255,138,76,.14);color:#f7a745;border:1px solid rgba(255,138,76,.3)}
-.rd-btn.ghost-force:hover{background:rgba(255,138,76,.24)}
-.rd-btn.sm{padding:8px 12px;font-size:12px;border-radius:10px}
+.yt-theme{--acc:#ff5a52;--acc-2:#e0352b;--acc-soft:rgba(255,90,82,.13);--acc-line:rgba(255,90,82,.45)}
+.rd-btn.grad{background:var(--cta);border-color:transparent;color:var(--cta-ink)}
+.rd-btn.grad:hover{background:var(--cta-hi)}
+.rd-btn.live{background:var(--live-soft);color:var(--live);border-color:transparent}
+.rd-btn.live:hover{background:var(--live);color:#052012}
+.rd-btn.danger{background:transparent;color:var(--fg-2);border-color:var(--hair)}
+.rd-btn.danger:hover{background:var(--danger-soft);color:var(--danger);border-color:transparent}
+.rd-btn.ghost-force{background:var(--panel-2);color:var(--fg)}
+.rd-btn.ghost-force svg{color:var(--cta)}
+.rd-btn.sm{min-height:32px;padding:4px 12px;font-size:13px}
 /* The holiday sale (SaleStrip, SaleLine), only while it runs. */
 .hz-salestrip{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin:0 0 16px;padding:12px 16px;
-  border-radius:var(--r-md);background:linear-gradient(135deg,rgba(193,39,45,.24),rgba(184,106,220,.16));
+  border-radius:var(--r-md);background:var(--panel);
   border:1px solid rgba(255,227,163,.35);font-size:12px;line-height:1.5}
 .hz-salestrip-t{flex:1 1 240px;min-width:0}
 .hz-salestrip-code{letter-spacing:.08em;color:#ffe3a3}
@@ -408,26 +426,31 @@ a.rd-btn{text-decoration:none}
 .hz-was{opacity:.75;text-decoration:line-through;text-decoration-color:#ffe3a3}
 .pn-line{margin-top:8px;font-size:12px;line-height:1.5;color:var(--fg-2)}
 .pn-line b{color:var(--fg)}
-.rd-streams{display:flex;flex-direction:column;gap:8px;overflow-y:auto;padding-right:4px;min-height:0}
-.rd-stream{border-radius:var(--r-md);padding:12px;background:rgba(255,255,255,.025);border:1px solid var(--hair);transition:var(--dur-fast)}
-.rd-stream:hover{border-color:var(--hair-2);background:rgba(255,255,255,.045)}
-.rd-stream-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.rd-streams{display:flex;flex-direction:column;gap:4px;overflow-y:auto;margin:0 -8px;min-height:0}
+.rd-stream{border-radius:var(--r-md);padding:12px 8px;transition:background var(--dur-fast)}
+.rd-stream:hover{background:var(--panel)}
+.rd-stream-top{display:flex;align-items:center;justify-content:space-between;gap:8px;position:relative}
 .rd-stream-top>div:first-child{min-width:0;flex:1;overflow:hidden}
-.rd-stream .nm{font-size:14px;font-weight:700;letter-spacing:-.01em;display:flex;align-items:center;gap:8px;overflow:hidden}
-.rd-stream .nm .plat{width:6px;height:6px;border-radius:50%;flex-shrink:0;background:var(--acc);box-shadow:0 0 8px var(--acc)}
-.rd-stream .mt{font-size:12px;color:var(--fg-2);margin-top:4px;display:flex;gap:4px;align-items:center;flex-wrap:wrap}
-.rd-chip{font-size:12px;font-weight:600;padding:4px 8px;border-radius:var(--r-pill);background:rgba(255,255,255,.06);color:var(--fg-2);text-transform:capitalize}
+.rd-stream .nm{font-size:14px;font-weight:600;display:flex;align-items:center;gap:8px;overflow:hidden}
+.rd-stream .nm .plat{width:8px;height:8px;border-radius:50%;flex-shrink:0;background:var(--fg-3)}
+.rd-stream .mt{font-size:13px;color:var(--fg-3);margin:0 0 0 16px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.rd-chip{font-size:12px;font-weight:500;line-height:20px;padding:0 8px;border-radius:var(--r-sm);background:var(--panel-2);color:var(--fg-2);text-transform:capitalize}
+.rd-stream-val{font-family:var(--head);font-size:18px;font-weight:600;letter-spacing:-.03em}
+/* What you can do to a channel appears when you point at it, where its score
+   was; on a phone, where nothing points, both are there. */
+@media(hover:hover){
+  .rd-stream .rd-stream-actions{position:absolute;right:0;top:0;bottom:0;opacity:0;pointer-events:none}
+  .rd-stream:hover .rd-stream-actions,.rd-stream:focus-within .rd-stream-actions{opacity:1;pointer-events:auto}
+  .rd-stream:hover .rd-stream-val,.rd-stream:focus-within .rd-stream-val{opacity:0}
+}
+.rd-stream-note{margin-top:8px;font-size:12px;color:var(--danger)}
 .rd-stream-actions{display:flex;gap:4px;align-items:center;flex-shrink:0}
-.rd-x{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;background:transparent;border:none;color:var(--fg-3);transition:var(--dur-fast)}
+.rd-x{width:32px;height:32px;border-radius:var(--r-md);display:grid;place-items:center;background:transparent;border:none;color:var(--fg-3);transition:background var(--dur-fast),color var(--dur-fast)}
 .rd-x:hover{color:var(--danger);background:var(--danger-soft)}
-.rd-score{margin-top:12px}
-.rd-score-top{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:8px}
-.rd-score-top .lbl{font-size:12px;color:var(--fg-2);font-weight:500}
-.rd-score-top .val{font-size:17px;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1}
-.rd-track{height:8px;border-radius:var(--r-pill);background:rgba(255,255,255,.07);overflow:hidden;position:relative}
+.rd-score{margin-top:8px}
+.rd-track{height:4px;border-radius:var(--r-pill);background:var(--panel-hi);position:relative}
 .rd-fill{height:100%;border-radius:var(--r-pill);transition:background .6s;position:relative}
-.rd-fill::after{content:'';position:absolute;right:0;top:0;bottom:0;width:14px;background:rgba(255,255,255,.5);filter:blur(5px);opacity:.7}
-.rd-thr{position:absolute;top:-2px;bottom:-2px;width:2px;background:rgba(255,255,255,.65);box-shadow:0 0 5px rgba(255,255,255,.45);border-radius:1px;pointer-events:none}
+.rd-thr{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--fg-2);border-radius:1px;pointer-events:none}
 /* A sweep across the whole track, not a fill animation, because the percentage
    can legitimately sit still for minutes: the audio decode reports every 30s of
    decoded audio, and a bar that has not moved since the last update is
@@ -446,21 +469,15 @@ a.rd-btn{text-decoration:none}
   .rd-livedot{animation:none;opacity:.9}
 }
 .rd-sigs{display:flex;gap:4px;margin-top:8px;flex-wrap:wrap}
-.rd-sig{font-size:12px;padding:4px 8px;border-radius:6px;background:rgba(255,255,255,.05);color:var(--fg-2);font-variant-numeric:tabular-nums}
+.rd-sig{font-size:12px;line-height:20px;padding:0 8px;border-radius:var(--r-sm);background:var(--panel-2);color:var(--fg-2);font-variant-numeric:tabular-nums}
 /* Training studio sliders */
 .tr-dim-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px}
 .tr-dim-label{font-size:14px;font-weight:700}
 .tr-dim-hint{font-size:12px;font-weight:500;color:var(--fg-3);margin-left:8px}
-.tr-dim-val{font-size:17px;font-weight:800;color:var(--acc);font-variant-numeric:tabular-nums;min-width:26px;text-align:right}
-.tr-slider{width:100%;height:6px;-webkit-appearance:none;appearance:none;background:rgba(255,255,255,.09);border-radius:99px;outline:none;cursor:pointer}
-.tr-slider::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:18px;height:18px;border-radius:50%;background:linear-gradient(135deg,#f943ff,#b86adc);box-shadow:0 0 10px rgba(184,106,220,.6);cursor:pointer}
-.tr-slider::-moz-range-thumb{width:18px;height:18px;border:none;border-radius:50%;background:linear-gradient(135deg,#f943ff,#b86adc);box-shadow:0 0 10px rgba(184,106,220,.6);cursor:pointer}
-.rd-profile{margin-top:12px;padding:12px;border-radius:var(--r-md);background:rgba(0,0,0,.25);border:1px solid var(--hair)}
-.rd-pgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px}
-.rd-pcell .k{font-size:12px;color:var(--fg-3);text-transform:uppercase;letter-spacing:.06em;font-weight:600}
-.rd-pcell .v{font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:4px}
+.tr-dim-val{font-size:16px;font-weight:700;color:var(--acc);font-variant-numeric:tabular-nums;min-width:26px;text-align:right}
+.tr-slider{width:100%;outline:none}
 .rd-learn{margin-top:8px;font-size:12px;font-weight:600;display:flex;align-items:center;gap:4px}
-.rd-learnbar{flex:1;height:4px;border-radius:var(--r-pill);background:rgba(255,255,255,.08);overflow:hidden}
+.rd-learnbar{flex:1;height:4px;border-radius:var(--r-pill);background:var(--panel-hi);overflow:hidden}
 .rd-learnbar>div{height:100%;background:var(--grad);border-radius:var(--r-pill);transition:transform var(--dur-slow) var(--ease)}
 /* CALIBRATION. The engine suppresses every trigger until the profile has
    `calibration_target` velocity samples (60, one every 3s, so about three
@@ -474,20 +491,16 @@ a.rd-btn{text-decoration:none}
 /* The banner. Tinted from the accent so it carries the platform's colour on
    both Twitch and Kick, and bordered so it reads as its own block rather
    than as a caption on the score below it. */
-.rd-calbox{margin-top:12px;padding:12px;border-radius:12px;background:var(--grad-soft);
-  border:1px solid var(--hair-2)}
-@supports (color:color-mix(in srgb,#000 50%,#fff)){
-  .rd-calbox{border-color:color-mix(in srgb,var(--acc) 28%,transparent)}
-}
+.rd-calbox{margin-top:12px;padding:12px;border-radius:var(--r-md);background:var(--panel)}
 .rd-calbox .rd-cal{margin-top:0}
 .rd-calbox .rd-cal-note{margin-top:8px}
 .rd-cal{margin-top:8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;
-  font-size:12px;font-weight:700;color:var(--acc)}
+  font-size:12px;font-weight:600;color:var(--acc)}
 .rd-cal .dot{width:8px;height:8px;border-radius:var(--r-pill);background:var(--acc);
   flex-shrink:0;animation:calPulse 1.4s ease-in-out infinite}
 @keyframes calPulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.3;transform:scale(.65)}}
-.rd-calbar{position:relative;flex:1;min-width:96px;height:8px;border-radius:var(--r-pill);
-  background:rgba(255,255,255,.08);overflow:hidden}
+.rd-calbar{position:relative;flex:1;min-width:96px;height:4px;border-radius:var(--r-pill);
+  background:var(--panel-hi);overflow:hidden}
 /* scaleX, not width: width is not a composited property, so animating it
    relayouts the card every frame. The learn bar beside it already does this
    and test_nothing_transitions_a_layout_property enforces it. */
@@ -499,26 +512,19 @@ a.rd-btn{text-decoration:none}
   animation:calSweep 1.6s linear infinite}
 @keyframes calSweep{from{transform:translateX(-110%)}to{transform:translateX(330%)}}
 .rd-cal-n{color:var(--fg-3);font-weight:600;flex-shrink:0}
-.rd-cal-note{margin-top:4px;font-size:12px;font-weight:500;color:var(--fg-3);line-height:1.5}
-/* THE BORDER FOLLOWS THE THEME, which a hardcoded rgba did not. .kick-theme
-   overrides --acc and --grad-soft, so on Kick the first version of this chip
-   was green text on a green wash inside a Twitch-purple outline. The plain
-   hairline is the fallback for browsers without color-mix; the @supports
-   below tints it from whichever accent is in force. */
-.rd-chip.cal{background:var(--grad-soft);color:var(--acc);border:1px solid var(--hair-2)}
-@supports (color:color-mix(in srgb,#000 50%,#fff)){
-  .rd-chip.cal{border-color:color-mix(in srgb,var(--acc) 35%,transparent)}
-}
+.rd-cal-note{margin-top:4px;font-size:13px;color:var(--fg-3);line-height:1.5}
+/* By token, so it follows the platform: Kick's green, YouTube's red. */
+.rd-chip.cal{color:var(--acc);background:var(--acc-soft)}
 @media(prefers-reduced-motion:reduce){
   /* The bar still fills; only the two loops stop. Someone who asked for less
      motion still needs to see that this is in progress. */
   .rd-cal .dot,.rd-calbar::after{animation:none}
 }
-.rd-empty{text-align:center;color:var(--fg-3);font-size:12px;padding:32px 12px;line-height:1.6}
+.rd-empty{text-align:center;color:var(--fg-3);font-size:14px;padding:32px 12px;line-height:1.6}
 .rd-empty .ic{color:var(--fg-3);display:flex;justify-content:center;margin-bottom:8px}
 .rd-main{min-height:0;display:flex;flex-direction:column;gap:16px;overflow:hidden}
-.rd-toolbar{display:flex;align-items:center;gap:12px}
-.rd-toolbar h2{font-size:17px;font-weight:700;letter-spacing:-.02em}
+.rd-toolbar{display:flex;align-items:center;gap:12px;min-height:32px}
+.rd-toolbar h2{font-size:18px;font-weight:700;letter-spacing:-.02em}
 /* The title line now carries the count itself, because the screen name is
    already in the page header two inches above and saying it twice cost a whole
    row. Sized up from 12px accordingly: it is the first thing on the line. */
@@ -527,13 +533,12 @@ a.rd-btn{text-decoration:none}
    in a row of controls, the same size as the sort labels beside it. At
    --t-h2 it is the first thing the eye lands on and the rest of the toolbar
    reads as what it is: the controls for the thing the number counts.
-   tabular-nums and a fixed min-width so 9 becoming 10 cannot shift the
-   controls to its right. */
-.rd-toolbar-count{font-size:var(--t-h2);font-weight:800;color:var(--fg);
-  letter-spacing:-.025em;line-height:1;font-variant-numeric:tabular-nums;
-  min-width:5ch;margin-right:var(--s-2)}
+   A fixed min-width so 9 becoming 10 cannot shift the controls to its
+   right. */
+.rd-toolbar-count{font-size:var(--t-h2);font-weight:600;color:var(--fg);
+  letter-spacing:-.03em;line-height:1;min-width:6ch;margin-right:var(--s-2)}
 @media(max-width:700px){ .rd-toolbar-count{font-size:var(--t-h3)} }
-.rd-toolbar-meta{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--fg-3);
+.rd-toolbar-meta{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--fg-3);
   font-variant-numeric:tabular-nums}
 .rd-toolbar-meta svg{color:var(--live)}
 /* The last few of the weekly library allowance. Amber rather than red: they
@@ -544,17 +549,17 @@ a.rd-btn{text-decoration:none}
 .rd-toolbar-meta.warn svg{color:var(--pending)}
 /* Free's watching hours (WatchHoursMeter): under "Monitored streams". */
 .rd-wh{display:flex;flex-direction:column;gap:var(--s-2);padding:var(--s-3);border-radius:var(--r-md);
-  border:1px solid var(--hair);background:rgba(255,255,255,.03);font-size:12px;color:var(--fg-2)}
+  border:1px solid var(--hair);background:var(--panel);font-size:12px;color:var(--fg-2)}
 .rd-wh.out{border-color:var(--pending);background:rgba(255,184,77,.08)}
 .rd-wh-top{display:flex;align-items:center;justify-content:space-between;gap:var(--s-2);flex-wrap:wrap}
 .rd-wh-top b{color:var(--fg)}
-.rd-wh-bar{height:4px;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden}
+.rd-wh-bar{height:4px;border-radius:999px;background:var(--panel-hi);overflow:hidden}
 .rd-wh-bar i{display:block;height:100%;background:var(--grad)}
 .rd-wh.out .rd-wh-bar i{background:var(--pending)}
 .rd-wh-sub{color:var(--fg-3);line-height:1.4}
 .rd-packs{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:var(--s-2)}
 .rd-pack{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:var(--s-1);
-  padding:var(--s-3);border-radius:var(--r-md);border:1px solid var(--hair);background:rgba(255,255,255,.04);text-align:center}
+  padding:var(--s-3);border-radius:var(--r-md);border:1px solid var(--hair);background:var(--panel);text-align:center}
 .rd-pack:hover{border-color:var(--acc)}
 .rd-pack b{font-size:18px;color:var(--fg)}
 .rd-pack span{font-size:12px;color:var(--fg-3)}
@@ -564,17 +569,23 @@ a.rd-btn{text-decoration:none}
    what gives way (the header block for max-width:700px). */
 .rd-hours{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;gap:var(--s-1);
   font-size:12px;font-weight:600;color:var(--fg);white-space:nowrap;flex-shrink:0;
-  padding:var(--s-1) var(--s-3);border-radius:var(--r-pill);border:1px solid var(--hair);background:rgba(255,255,255,.04)}
+  min-height:32px;padding:var(--s-1) var(--s-3);border-radius:var(--r-md);border:1px solid var(--hair)}
 .rd-hours:hover{border-color:var(--acc)}
 .rd-hours:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .rd-hours.out{color:var(--pending);border-color:var(--pending);background:rgba(255,184,77,.08)}
 .rd-hours-s{display:none}
 /* The end of Free (FreeEndBar): one line under the header on every screen. */
+/* Trial, payment and news bars: one shape. */
+.rd-strip{display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;padding:8px 24px;background:var(--panel);border-bottom:1px solid var(--hair);font-size:13px;font-weight:600;color:var(--fg)}
+.rd-strip > span > span{font-weight:400;color:var(--fg-2)}
+.rd-strip .rd-btn{margin-left:auto}
+.rd-strip.warn{background:var(--pending-soft);color:var(--pending)}
+@media(max-width:700px){.rd-strip{padding:8px 16px}}
 .rd-freebar{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s-2);padding:var(--s-2) var(--s-5);
   background:var(--pending-soft);border-bottom:1px solid var(--pending-soft);font-size:12px;font-weight:600;color:var(--pending)}
 .rd-freebar-rest{color:var(--fg-2);font-weight:500}
 .rd-freebar-go{margin-left:auto;color:#000;background:var(--pending);text-decoration:none;
-  padding:var(--s-1) var(--s-3);border-radius:var(--s-2);font-weight:700;white-space:nowrap}
+  padding:var(--s-1) var(--s-3);border-radius:var(--r-md);font-weight:700;white-space:nowrap}
 @media(max-width:700px){.rd-freebar{padding:var(--s-2) var(--s-4)}}
 @media(max-width:700px){
   .rd-hours{padding:var(--s-1) var(--s-2)}
@@ -585,15 +596,15 @@ a.rd-btn{text-decoration:none}
    title line, never a row of its own: nothing may be added above the first
    clip on this screen (tests/test_dashboard_density.py). "off" is the one
    that asks for a press, so it is the one drawn in the accent. */
-.rd-apchip{display:inline-flex;align-items:center;gap:var(--s-1);font:inherit;font-size:12px;font-weight:600;
-  line-height:1;padding:var(--s-2) var(--s-3);border-radius:999px;cursor:pointer;white-space:nowrap;
-  border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:var(--fg-2)}
+.rd-apchip{display:inline-flex;align-items:center;gap:var(--s-1);font:inherit;font-size:13px;font-weight:500;
+  line-height:16px;padding:4px 8px;border-radius:var(--r-sm);cursor:pointer;white-space:nowrap;
+  border:1px solid var(--hair);background:transparent;color:var(--fg-2)}
 .rd-apchip svg{color:var(--acc)}
-.rd-apchip:hover{border-color:var(--acc);color:var(--fg)}
-.rd-apchip.on{border-color:rgba(46,224,138,.4);background:var(--live-soft);color:var(--fg)}
+.rd-apchip:hover{border-color:var(--hair-2);color:var(--fg)}
+.rd-apchip.on{border-color:transparent;background:var(--live-soft);color:var(--live)}
 .rd-apchip.on svg{color:var(--live)}
-.rd-apchip.off{border-color:var(--acc);background:var(--grad-soft);color:var(--fg)}
-.rd-apstrip{margin:var(--s-3) 0 0;padding:var(--s-3) var(--s-4);border-radius:12px;
+.rd-apchip.off{color:var(--fg-2)}
+.rd-apstrip{margin:var(--s-3) 0 0;padding:var(--s-3) var(--s-4);border-radius:var(--r-md);
   border:1px solid rgba(255,255,255,.12);background:var(--grad-soft)}
 .rd-apstrip .sc-sub{flex:1;min-width:220px;color:var(--fg-2)}
 .rd-apstrip .sc-sub b{color:var(--fg)}
@@ -608,53 +619,50 @@ a.rd-btn{text-decoration:none}
    share the seam. Two separate pills invited people to read the arrow as
    unrelated to the menu beside it. */
 .rd-sortwrap .rd-menu-btn{border-top-right-radius:0;border-bottom-right-radius:0;border-right-color:transparent}
-.rd-dir{display:inline-flex;align-items:center;gap:4px;font:inherit;font-size:12px;font-weight:600;
-  color:var(--fg-2);background:rgba(255,255,255,.04);border:1px solid var(--hair);
+.rd-dir{display:inline-flex;align-items:center;gap:4px;font:inherit;font-size:13px;font-weight:500;min-height:32px;
+  color:var(--fg-2);background:transparent;border:1px solid var(--hair);
   border-top-left-radius:0;border-bottom-left-radius:0;
   border-top-right-radius:var(--r-md);border-bottom-right-radius:var(--r-md);
-  padding:8px 12px;cursor:pointer;transition:var(--dur-fast);white-space:nowrap}
-.rd-dir:hover{color:var(--fg);background:rgba(255,255,255,.07);border-color:var(--hair-2)}
+  padding:4px 12px;cursor:pointer;transition:background var(--dur-fast),border-color var(--dur-fast);white-space:nowrap}
+.rd-dir:hover{color:var(--fg);background:var(--panel-2);border-color:var(--hair-2)}
 
 /* ── RdMenu ── a dropdown that obeys this stylesheet, unlike <select>. */
 .rd-menu{position:relative}
-.rd-menu-btn{display:inline-flex;align-items:center;gap:8px;font:inherit;font-size:12px;font-weight:600;
-  color:var(--fg-2);background:rgba(255,255,255,.04);border:1px solid var(--hair);
-  border-radius:var(--r-md);padding:8px 12px;cursor:pointer;transition:var(--dur-fast);white-space:nowrap}
-.rd-menu-btn:hover{color:var(--fg);background:rgba(255,255,255,.07);border-color:var(--hair-2)}
-.rd-menu-btn.open{color:var(--fg);border-color:var(--acc);background:rgba(184,106,220,.10)}
-.rd-menu-lbl{color:var(--fg-3);font-weight:600}
-.rd-menu-val{color:var(--fg);font-weight:700;max-width:15ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rd-menu-btn{display:inline-flex;align-items:center;gap:8px;font:inherit;font-size:13px;font-weight:500;min-height:32px;
+  color:var(--fg-2);background:transparent;border:1px solid var(--hair);
+  border-radius:var(--r-md);padding:4px 12px;cursor:pointer;transition:background var(--dur-fast),border-color var(--dur-fast);white-space:nowrap}
+.rd-menu-btn:hover{color:var(--fg);background:var(--panel-2);border-color:var(--hair-2)}
+.rd-menu-btn.open{color:var(--fg);border-color:var(--hair-2);background:var(--panel-2)}
+.rd-menu-lbl{color:var(--fg-3);font-weight:500}
+.rd-menu-val{color:var(--fg);font-weight:600;max-width:15ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rd-menu-caret{display:flex;color:var(--fg-3);transition:transform var(--dur-fast)}
 .rd-menu-caret.open{transform:rotate(180deg)}
-.rd-menu-pop{position:absolute;top:calc(100% + 6px);left:0;z-index:60;min-width:100%;
-  max-height:290px;overflow-y:auto;padding:4px;border-radius:12px;
-  background:#15151f;border:1px solid var(--hair-2);
-  box-shadow:0 18px 40px -12px rgba(0,0,0,.7);display:flex;flex-direction:column;gap:4px}
+.rd-menu-pop{position:absolute;top:calc(100% + 4px);left:0;z-index:60;min-width:100%;
+  max-height:290px;overflow-y:auto;padding:4px;border-radius:var(--r-lg);
+  background:var(--rd-bg-2);border:1px solid var(--hair-2);box-shadow:var(--shadow-pop);display:flex;flex-direction:column;gap:4px}
 .rd-menu-pop.right{left:auto;right:0}
-.rd-menu-item{display:flex;align-items:center;gap:8px;width:100%;text-align:left;
-  font:inherit;font-size:12px;font-weight:600;color:var(--fg-2);background:none;border:0;
-  padding:8px 8px;border-radius:8px;cursor:pointer;transition:var(--dur-fast)}
-.rd-menu-item:hover{background:rgba(255,255,255,.06);color:var(--fg)}
-.rd-menu-item.on{color:var(--acc);background:rgba(184,106,220,.12)}
+.rd-menu-item{display:flex;align-items:center;gap:8px;width:100%;min-height:32px;text-align:left;font:inherit;font-size:13px;font-weight:500;color:var(--fg-2);background:none;border:0;
+  padding:4px 8px;border-radius:var(--r-sm);cursor:pointer}
+.rd-menu-item:hover{background:var(--panel-2);color:var(--fg)}
+.rd-menu-item.on{color:var(--fg);background:var(--panel-2)}
 .rd-menu-item-l{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rd-menu-item-s{font-size:12px;color:var(--fg-3);font-weight:500}
 .rd-menu-tick{display:flex;flex-shrink:0}
-.cull-panel{position:absolute;top:calc(100% + 8px);right:0;z-index:40;width:260px;padding:16px;border-radius:12px;display:flex;flex-direction:column;gap:8px}
+.cull-panel{position:absolute;top:calc(100% + 8px);right:0;z-index:40;width:280px;padding:16px;border-radius:var(--r-xl);display:flex;flex-direction:column;gap:8px;background:var(--rd-bg-2);border-color:var(--hair-2);box-shadow:var(--shadow-pop)}
 .cull-row{display:flex;justify-content:space-between;align-items:baseline}
 .cull-lbl{font-size:12px;color:var(--fg-2);font-weight:600}
-.cull-val{font-size:24px;font-weight:800;font-variant-numeric:tabular-nums}
+.cull-val{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums}
 .cull-slider{width:100%;accent-color:var(--acc);cursor:pointer}
-.cull-preview{display:flex;justify-content:space-between;font-size:12px;font-weight:700}
-.plat-switch{position:relative;display:flex;gap:0;background:rgba(255,255,255,.06);border:1px solid var(--hair);border-radius:99px;padding:4px;user-select:none}
-.plat-sw-pill{position:absolute;top:3px;bottom:3px;left:3px;width:calc(50% - 3px);border-radius:99px;pointer-events:none;transition:transform var(--dur-slow) var(--ease-spring),background var(--dur-slow) ease,box-shadow var(--dur-slow) ease}
-.plat-sw-pill.kick{transform:translateX(100%);background:#53fc18;box-shadow:0 2px 14px -3px rgba(83,252,24,.7)}
-.plat-sw-pill.twitch{transform:translateX(0);background:#9146ff;box-shadow:0 2px 14px -3px rgba(145,70,255,.7)}
+.cull-preview{display:flex;justify-content:space-between;font-size:12px;font-weight:600}
+.plat-switch{position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--panel);border:1px solid var(--hair);border-radius:var(--r-md);padding:4px;user-select:none}
+.plat-sw-pill{position:absolute;top:4px;bottom:4px;left:4px;width:calc(50% - 4px);border-radius:var(--r-sm);pointer-events:none;transition:transform var(--dur-slow) var(--ease-spring),background var(--dur-slow) ease}
+.plat-sw-pill.kick{transform:translateX(100%);background:#53fc18}
+.plat-sw-pill.twitch{transform:translateX(0);background:#9146ff}
 /* Three sides when YouTube is offered: the pill is a third wide and its
    third stop is YouTube's. */
-.plat-switch.three .plat-sw-pill{width:calc((100% - 6px) / 3)}
-.plat-sw-pill.youtube{transform:translateX(200%);background:#ff5a52;box-shadow:0 2px 14px -3px rgba(255,90,82,.7)}
-.plat-sw-btn{position:relative;z-index:1;flex:1;border:none;border-radius:99px;padding:8px 16px;font-size:12px;font-weight:700;cursor:pointer;background:transparent;transition:color var(--dur-slow) ease,transform var(--dur-fast) ease;-webkit-tap-highlight-color:transparent}
-.plat-sw-btn:active{transform:scale(.93)}
+.plat-switch.three .plat-sw-pill{width:calc((100% - 8px) / 3)}
+.plat-sw-pill.youtube{transform:translateX(200%);background:#ff5a52}
+.plat-sw-btn{position:relative;z-index:1;flex:1;border:none;border-radius:var(--r-sm);padding:4px 12px;min-height:24px;font-size:13px;font-weight:600;cursor:pointer;background:transparent;transition:color var(--dur-slow) ease;-webkit-tap-highlight-color:transparent}
 .plat-sw-btn.sw-on-twitch{color:#fff}.plat-sw-btn.sw-on-youtube{color:#fff}.plat-sw-btn.sw-on-kick{color:#0a0a0e}.plat-sw-btn.sw-off{color:var(--fg-2)}
 /* ── Platform-switch sweep ─────────────────────────────────────────────────
    A skewed band in the target platform's colour crosses the whole app in
@@ -672,20 +680,18 @@ a.rd-btn{text-decoration:none}
 @keyframes plat-band{0%{transform:translateX(-135%) skewX(-14deg)}36%,64%{transform:translateX(0) skewX(-14deg)}100%{transform:translateX(135%) skewX(-14deg)}}
 .plat-wipe-word{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
   animation:plat-word 800ms ease-in-out both}
-.plat-wipe-k{font-size:12px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;opacity:.85}
-.plat-wipe-word b{font-size:44px;font-weight:800;letter-spacing:-.03em;line-height:1}
+.plat-wipe-k{font-size:14px;font-weight:600;opacity:.85}
+.plat-wipe-word b{font-size:44px;font-weight:700;letter-spacing:-.03em;line-height:1}
 .plat-wipe-twitch .plat-wipe-word{color:#fff}
 .plat-wipe-kick .plat-wipe-word{color:#0a0a0e}
 @keyframes plat-word{0%,22%{opacity:0;transform:translateY(16px)}34%,66%{opacity:1;transform:none}78%,100%{opacity:0;transform:translateY(-16px)}}
 .rd-screen.plat-in{animation:plat-in var(--dur-slow) var(--ease) both}
 @keyframes plat-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.plat-wipe{display:none}.rd-screen.plat-in{animation:none}}
-.rd-filters{display:flex;gap:4px;background:rgba(255,255,255,.04);padding:4px;border-radius:var(--r-pill);border:1px solid var(--hair)}
-.rd-filter{border:none;background:transparent;color:var(--fg-2);font-size:12px;font-weight:600;
-  display:inline-flex;align-items:center;gap:8px;
-  padding:8px 12px;border-radius:var(--r-pill);transition:var(--dur-fast)}
+.rd-filters{display:inline-flex;gap:4px;padding:4px;border-radius:var(--r-md);background:var(--panel);border:1px solid var(--hair)}
+.rd-filter{border:none;background:transparent;font:inherit;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;gap:8px;min-height:32px;padding:4px 12px;border-radius:var(--r-sm);font-size:13px;font-weight:600;color:var(--fg-2);transition:background var(--dur-fast),color var(--dur-fast)}
 .rd-filter:hover{color:var(--fg)}
-.rd-filter.active{color:#fff;background:var(--grad);box-shadow:0 4px 14px -4px rgba(184,106,220,.6)}
+.rd-filter.active{color:var(--fg);background:var(--panel-hi)}
 /* .rd-filter-n (the count badge on a chip) was removed with Clip Review's
    status chips — Review is pending-only now, so All/Pending/Approved was one
    live chip and two that selected nothing. The chip styles above stay: the
@@ -697,60 +703,60 @@ a.rd-btn{text-decoration:none}
    plain grids with the same columns. */
 .rd-sects{flex:1;overflow-y:auto;padding-right:4px;min-height:0;
   display:flex;flex-direction:column;gap:24px}
-.rd-sect-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));
+.rd-sect-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));
   gap:16px;align-items:stretch}
-.rd-sect-h{display:flex;align-items:center;gap:8px;margin-bottom:12px;
-  padding-bottom:8px;border-bottom:1px solid var(--hair)}
-.rd-sect-t{font-size:12px;font-weight:700;letter-spacing:.12em;
-  text-transform:uppercase;color:var(--fg-3)}
+.rd-sect-h{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.rd-sect-t{font-family:var(--head);font-size:16px;font-weight:600;letter-spacing:-.02em;color:var(--fg)}
 /* Same pill as .rd-count, down to the padding: it is the same idea (a count
    beside a label) and two near-identical pills read as a mistake. */
-.rd-sect-n{font-size:12px;font-weight:600;color:var(--fg-2);
-  background:rgba(255,255,255,.05);padding:4px 8px;border-radius:var(--r-pill)}
+.rd-sect-n{font-size:13px;color:var(--fg-3)}
 /* In a section header the picker sits right; in the toolbar it already does. */
 .rd-sortwrap.compact{margin-left:auto}
-.rd-grid{flex:1;overflow-y:auto;padding-right:4px;display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:16px;align-content:start;align-items:stretch;min-height:0}
+.rd-grid{flex:1;overflow-y:auto;padding-right:4px;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;align-content:start;align-items:stretch;min-height:0;
+  /* Rows are as tall as their cards. Left to itself the grid shares out its own
+     height, and a card that clips its corners can be squeezed to nothing. */
+  grid-auto-rows:max-content}
 /* min-height, not height. The thumbnail is 16:9 of the COLUMN width, so a card in
    a wide column is taller than one in a narrow column — a fixed 360px fits at the
    310px grid minimum and clips the action row (the "Open on Twitch" button) once
    columns get wider. The grid still stretches every card in a row to the tallest,
    so rows stay level. */
-.rd-clip{border-radius:var(--r-lg);overflow:hidden;background:var(--panel);border:1px solid var(--hair);transition:transform var(--dur-slow) var(--ease),border-color var(--dur-slow),box-shadow var(--dur-slow);display:flex;flex-direction:column;min-height:360px}
-.rd-clip:hover{transform:translateY(-4px);border-color:rgba(196,137,228,.35);box-shadow:var(--shadow-card)}
+.rd-clip{position:relative;border-radius:var(--r-lg);overflow:hidden;background:var(--panel);border:1px solid var(--hair);transition:border-color var(--dur-fast),background var(--dur-fast);display:flex;flex-direction:column}
+.rd-clip:hover{border-color:var(--hair-2);background:var(--panel-2)}
 /* aspect-ratio, not the height:0 + padding-bottom:56.25% hack. Percentage padding
    resolves to ZERO while a grid row is being intrinsically sized, so the row came
    out shorter than the card it had to hold and the thumbnail pushed the buttons
    out through the bottom edge. aspect-ratio is counted during intrinsic sizing,
    which is what makes min-height above actually reach the content. */
-.rd-media{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden}
+.rd-media{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;flex-shrink:0}
 .rd-thumb{position:absolute;inset:0}
 .rd-thumb::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,transparent 40%,rgba(0,0,0,.55))}
-.rd-media::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,transparent 40%,rgba(0,0,0,.55));pointer-events:none;z-index:1}
+.rd-media::after{content:none}
 .rd-play{position:absolute;inset:0;display:grid;place-items:center;z-index:2}
-.rd-play .ring{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;padding-left:4px;
-  background:rgba(20,12,30,.4);border:1.5px solid rgba(255,255,255,.85);color:#fff;backdrop-filter:blur(4px);transition:transform var(--dur-fast),background var(--dur-fast)}
-.rd-clip:hover .rd-play .ring{transform:scale(1.08);background:var(--grad);border-color:transparent;box-shadow:var(--glow)}
+.rd-play .ring{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;padding-left:4px;
+  background:rgba(10,10,12,.72);color:#fff;opacity:0;transition:opacity var(--dur-fast)}
+.rd-clip:hover .rd-play .ring{opacity:1}
 /* Both badges overlay the clip player, so a backdrop-filter on them means the
    browser re-blurs that patch of video on every decoded frame. They also sit
    one-per-card in the review grid, each its own blur layer, which is what made
    scrolling a full queue heavy. An opaque background gives the same contrast
    over a bright thumbnail for none of the per-frame cost. */
-.rd-scorebadge{position:absolute;top:10px;right:10px;z-index:2;display:inline-flex;align-items:center;gap:4px;
-  font-size:12px;font-weight:700;padding:4px 8px;border-radius:var(--r-pill);color:#fff;
-  background:rgba(10,8,14,.82);border:1px solid rgba(255,255,255,.16);font-variant-numeric:tabular-nums}
+/* Nothing hovers on a phone, so the play mark is always there. */
+@media(hover:none){.rd-play .ring{opacity:1}}
+/* ONE CHIP ON THE PICTURE: what this clip is (its score, or "Highlight"). The
+   rest of what we know about it is a line of text underneath. There were up to
+   four, in four colours, over the part of the clip you are trying to see. */
+.rd-scorebadge{position:absolute;top:8px;left:8px;z-index:2;display:inline-flex;align-items:center;gap:4px;
+  font-size:12px;font-weight:600;line-height:16px;padding:4px 8px;border-radius:var(--r-sm);color:#fff;background:rgba(10,10,12,.86);font-variant-numeric:tabular-nums}
 .rd-scorebadge .pip{width:6px;height:6px;border-radius:50%}
-.rd-viralbadge{position:absolute;top:10px;left:10px;z-index:2;display:inline-flex;align-items:center;gap:4px;
-  font-size:12px;font-weight:800;padding:4px 8px;border-radius:var(--r-pill);color:#fff;
-  background:rgba(10,8,14,.82);border:1px solid rgba(255,255,255,.16);font-variant-numeric:tabular-nums}
-.rd-viralbadge.hot{background:linear-gradient(135deg,#f7a745,#f943ff);border-color:transparent;box-shadow:0 3px 14px -3px rgba(247,167,69,.65)}
-.rd-viralbadge.warm{color:#ffc25c;border-color:rgba(255,194,92,.35)}
+.rd-viralbadge{display:inline-flex;align-items:center;font-size:13px;color:var(--fg-2);font-variant-numeric:tabular-nums}
+.rd-viralbadge.hot{color:var(--cta)}
+.rd-viralbadge.warm{color:var(--fg)}
 /* HIGH INTEREST. Highlightz measured an unusual spike of audience activity at
    this timestamp — used by both the crowd suggester and the VOD scanner, which
    are the same finding arrived at two ways. Sits under the virality badge so
    both are readable. */
-.rd-clippedbadge{position:absolute;top:38px;left:10px;z-index:2;display:inline-flex;align-items:center;gap:4px;
-  font-size:12px;font-weight:800;letter-spacing:.02em;padding:4px 8px;border-radius:99px;color:#0b0b12;
-  background:linear-gradient(135deg,#3ee08a,#2ee0c8);box-shadow:0 3px 12px -3px rgba(62,224,138,.6)}
+.rd-clippedbadge{display:inline-flex;align-items:center;gap:4px;font-size:13px;color:var(--live)}
 /* ── Crowd suggestions ────────────────────────────────────────────────────
    A moment VIEWERS clipped, surfaced without consulting our score. It has to
    look unlike everything else in the grid, because it means something else:
@@ -790,156 +796,122 @@ a.rd-btn{text-decoration:none}
        static glow + badge pulse         60.0 fps   p95 16.8ms    0% dropped
    The card still reads as glowing and alive; it just stopped repainting
    a 310x323 region twenty times over on every frame to do it. */
-.rd-clip.suggested{position:relative;border-color:rgba(196,137,228,.7);
-  box-shadow:0 0 0 1px rgba(196,137,228,.3),0 4px 14px -6px rgba(184,106,220,.45)}
-.rd-clip.suggested:hover{border-color:rgba(196,137,228,.95);
-  box-shadow:0 0 0 1px rgba(196,137,228,.45),0 8px 22px -8px rgba(184,106,220,.6)}
-.rd-sugbadge{position:absolute;top:10px;right:10px;z-index:2;display:inline-flex;align-items:center;gap:4px;
-  font-size:12px;font-weight:800;letter-spacing:.02em;padding:4px 8px;border-radius:var(--r-pill);
-  color:#221129;background:linear-gradient(135deg,var(--sug),var(--sug-deep));
-  animation:sugpulse 2.6s ease-in-out infinite}
-/* The pulse, on the badge and nothing else. ~90x26px of repaint per card
-   instead of the whole card, which is the entire difference between 23% of
-   frames dropped and none. */
-@keyframes sugpulse{
-  0%,100%{box-shadow:0 3px 10px -3px rgba(184,106,220,.5)}
-  50%{box-shadow:0 3px 20px -2px rgba(184,106,220,.95)}
-}
-/* A player is open: stop animating. Same reasoning as the blur rules below —
-   anything repainting on a timer competes with video decode. */
-body.hz-player .rd-sugbadge{animation:none;box-shadow:0 3px 14px -3px rgba(184,106,220,.7)}
-@media(prefers-reduced-motion:reduce){
-  .rd-sugbadge{animation:none;box-shadow:0 3px 14px -3px rgba(184,106,220,.7)}
-}
-/* .rd-sugby (a chip naming the viewer whose clip this is) was removed. The
-   queue now describes what HIGHLIGHTZ did — it detected the moment from a
-   spike in audience interest — rather than crediting individual clippers,
-   which read as though the product had outsourced the work. The name is no
-   longer stored either: once nothing displayed it, `suggested_by` was a third
-   party's identity kept for no reason, so the field is gone from the record. */
-/* Amber, matching the weekly-allowance warning: not an error and not a
-   verdict on the clip, just a fact that changes what you can do with it. Sits
-   bottom-right so it never collides with the score or suggested badge. */
-.rd-apbadge{position:absolute;left:10px;bottom:10px;z-index:2;display:inline-flex;align-items:center;gap:4px;
-  font-size:12px;font-weight:700;letter-spacing:.02em;padding:4px 8px;border-radius:7px;
-  color:#fff;background:rgba(124,107,255,.92)}
-.rd-apbadge.failed{background:rgba(255,138,76,.92);color:#0a0a0a}
-.rd-apbadge.rendering{background:rgba(196,137,228,.92);color:#0a0a0a}
-.rd-apbadge.waiting_file{background:rgba(255,255,255,.18)}
+.rd-clip.suggested{border-color:var(--acc-line)}
+.rd-clip.suggested:hover{border-color:var(--acc)}
+.rd-sugbadge{position:absolute;top:8px;left:8px;z-index:2;display:inline-flex;align-items:center;gap:4px;
+  font-size:12px;font-weight:600;line-height:16px;padding:4px 8px;border-radius:var(--r-sm);color:#221129;background:var(--sug)}
+.rd-apbadge{position:absolute;left:8px;bottom:8px;z-index:2;display:inline-flex;align-items:center;gap:4px;
+  font-size:12px;font-weight:600;line-height:16px;padding:4px 8px;border-radius:var(--r-sm);
+  color:#fff;background:rgba(10,10,12,.86)}
+.rd-apbadge.failed{color:var(--danger)}
+.rd-apbadge.rendering{color:var(--acc)}
+.rd-apbadge.waiting_file{color:var(--fg-2)}
 .ap{margin-top:12px;padding:16px}
-.ap.on{border-color:rgba(184,106,220,.35)}
+.ap.on{border-color:var(--acc-line)}
 .ap-head{display:flex;align-items:center;gap:12px}
 .ap-title{flex:1;min-width:0;display:flex;align-items:center;gap:12px}
 .ap-title h3{margin:0}
 .ap-title .desc{font-size:12px;color:var(--fg-3)}
-.ap-switch{all:unset;box-sizing:border-box;cursor:pointer;width:48px;height:28px;border-radius:99px;background:rgba(255,255,255,.12);
+.ap-switch{all:unset;box-sizing:border-box;cursor:pointer;width:40px;height:24px;border-radius:99px;background:var(--panel-hi);
   border:1px solid var(--hair-2);position:relative;flex-shrink:0;transition:background var(--dur-fast)}
-.ap-switch i{position:absolute;top:2px;left:2px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform var(--dur-fast)}
-.ap-switch.on{background:var(--grad);border-color:transparent}
-.ap-switch.on i{transform:translateX(20px)}
+.ap-switch i{position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:var(--fg);transition:transform var(--dur-fast)}
+.ap-switch.on{background:var(--acc);border-color:transparent}
+.ap-switch.on i{transform:translateX(16px);background:var(--rd-bg)}
 .ap-switch:disabled{opacity:.6;cursor:default}
 .ap-body{margin-top:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
 .ap-grp{display:flex;flex-direction:column;gap:8px;min-width:0}
-.ap-grp label{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--fg-3)}
+.ap-grp label{font-size:12px;font-weight:600;color:var(--fg-3)}
 .ap-row{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--fg-3)}
 .ap-row .ed-in{width:auto;flex:0 1 160px}
 .ap-toggles{flex-direction:row;flex-wrap:wrap;align-items:center;grid-column:1/-1}
 .apx{max-width:1080px;margin:0 auto;padding:8px 0 48px;display:flex;flex-direction:column;gap:24px}
-.apx .hint{font-size:12px;color:var(--fg-3);line-height:1.5}
+.apx .hint{font-size:13px;color:var(--fg-3);line-height:1.5}
 .apx.apx-embed{max-width:none;margin:0;padding:0;scroll-margin-top:16px}
 .apx-more{display:flex;flex-direction:column;gap:24px}
-.apx-tabs{display:inline-flex;gap:4px;padding:4px;border-radius:99px;background:rgba(255,255,255,.05);border:1px solid var(--hair);align-self:flex-start}
-.apx-tabs button{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:8px;padding:8px 16px;border-radius:99px;font-size:14px;font-weight:700;color:var(--fg-3)}
+.apx-tabs{display:inline-flex;gap:4px;padding:4px;border-radius:var(--r-md);background:var(--panel);border:1px solid var(--hair);align-self:flex-start}
+.apx-tabs button{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;gap:8px;min-height:32px;padding:4px 12px;border-radius:var(--r-sm);font-size:13px;font-weight:600;color:var(--fg-2);transition:background var(--dur-fast),color var(--dur-fast)}
 .apx-tabs button:hover{color:var(--fg)}
-.apx-tabs button.on{background:var(--grad-soft);color:#fff;box-shadow:inset 0 0 0 1px rgba(196,137,228,.4)}
+.apx-tabs button.on{background:var(--panel-hi);color:var(--fg)}
 /* On a phone a row of four pills (the Campaigns filter) is wider than the
    screen; it scrolls inside its own pill instead of panning the page. */
 @media(max-width:700px){.apx-tabs{max-width:100%;overflow-x:auto;scrollbar-width:none}.apx-tabs::-webkit-scrollbar{display:none}.apx-tabs button{flex-shrink:0;white-space:nowrap}}
-.apx-hero{padding:24px;border-radius:24px;border:1px solid var(--hair);display:flex;flex-direction:column;gap:24px;
-  background:linear-gradient(135deg,rgba(184,106,220,.12),rgba(255,255,255,.03))}
-.apx-hero.on{border-color:rgba(184,106,220,.5)}
+.apx-hero{padding:24px;border-radius:var(--r-lg);border:1px solid var(--hair);display:flex;flex-direction:column;gap:24px;background:var(--panel)}
 .apx-hero-top{display:flex;align-items:center;gap:16px}
-.apx-ico{width:48px;height:48px;border-radius:16px;display:grid;place-items:center;background:var(--grad);color:#14021c;flex-shrink:0}
 .apx-hero-tx{flex:1;min-width:0}
-.apx-hero-tx h2{margin:0;font-size:24px;font-weight:800;letter-spacing:-.02em;display:flex;align-items:center;gap:12px}
+.apx-hero-tx h2{margin:0;font-size:20px;font-weight:600;letter-spacing:-.03em;display:flex;align-items:center;gap:12px}
 .apx-hero-tx p{margin:4px 0 0;font-size:14px;color:var(--fg-2);line-height:1.5}
-.apx-pill{font-size:12px;font-weight:700;letter-spacing:.04em;padding:4px 12px;border-radius:99px;background:rgba(255,255,255,.08);color:var(--fg-3)}
-.apx-pill.on{background:rgba(74,222,128,.14);color:var(--live)}
-.apx-pill.work{background:var(--grad-soft);color:#fff}
-.apx-flow{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;align-items:center;gap:12px}
-.apx-step{display:flex;flex-direction:column;gap:4px;padding:16px;border-radius:16px;background:rgba(0,0,0,.22);border:1px solid var(--hair);text-align:center}
-.apx-step b{font-size:30px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1}
-.apx-step span{font-size:12px;font-weight:600;color:var(--fg-3)}
-.apx-step.work b{color:var(--acc)}
-.apx-step.done b{color:var(--live)}
+.apx-pill{font-family:var(--font);font-size:12px;font-weight:600;line-height:20px;letter-spacing:0;padding:0 8px;border-radius:var(--r-sm);background:var(--panel-hi);color:var(--fg-2)}
+.apx-pill.on{background:var(--live-soft);color:var(--live)}
+.apx-pill.work{background:var(--acc-soft);color:var(--acc)}
+.apx-flow{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;align-items:center;gap:24px;padding:16px 0;border-top:1px solid var(--hair);border-bottom:1px solid var(--hair)}
+.apx-step{display:flex;flex-direction:column;gap:4px}
+.apx-step b{font-size:24px;font-weight:600;letter-spacing:-.03em;line-height:1.2}
+.apx-step span{font-size:13px;color:var(--fg-3)}
 .apx-arrow{color:var(--fg-3);display:grid;place-items:center}
 .apx-arrow svg{transform:rotate(-90deg)}
-.apx-fail{font-size:14px;color:var(--danger);background:var(--danger-soft);border-radius:12px;padding:12px 16px}
+.apx-fail{font-size:14px;color:var(--danger);background:var(--danger-soft);border-radius:var(--r-md);padding:12px 16px}
 .apx-fail{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .apx-fail > span{flex:1;min-width:200px}
 /* ── The Marketplace: Campaigns and Promote, one tab ── */
-.mk-tabs{align-self:flex-start;display:inline-flex;gap:4px;padding:4px;border-radius:14px;
-  background:rgba(255,255,255,.04);border:1px solid var(--hair)}
-.mk-tabs button{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:8px;padding:8px 16px;
-  border-radius:10px;font-size:14px;font-weight:700;color:var(--fg-2);transition:background var(--dur-fast),color var(--dur-fast)}
+.mk-tabs{align-self:flex-start;display:inline-flex;gap:4px;padding:4px;border-radius:var(--r-md);background:var(--panel);border:1px solid var(--hair)}
+.mk-tabs button{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;gap:8px;min-height:32px;padding:4px 12px;border-radius:var(--r-sm);font-size:13px;font-weight:600;color:var(--fg-2);transition:background var(--dur-fast),color var(--dur-fast)}
 .mk-tabs button:hover{color:var(--fg)}
-.mk-tabs button.on{background:var(--grad);color:#fff}
+.mk-tabs button.on{background:var(--panel-hi);color:var(--fg)}
 .mk-tabs button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 @media(max-width:520px){ .mk-tabs{align-self:stretch} .mk-tabs button{flex:1;justify-content:center;padding:8px 12px} .mk-long{display:none} }
 .cmp{max-width:1180px;margin:0 auto;padding:8px 0 48px;display:flex;flex-direction:column;gap:24px}
 .cmp-top{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap}
-.cmp-top h2{margin:0;font-size:24px;font-weight:800;letter-spacing:-.02em}
+.cmp-top h2{margin:0;font-size:24px;font-weight:600;letter-spacing:-.03em}
 .cmp-muted{margin:4px 0 0;font-size:14px;color:var(--fg-3);line-height:1.5}
 .cmp-n{margin-left:4px;font-size:12px;opacity:.7}
 .cmp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
-.cmp-card{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;border-radius:16px;overflow:hidden;
-  border:1px solid var(--hair);background:rgba(255,255,255,.03);transition:border-color var(--dur-fast),transform var(--dur-fast)}
-.cmp-card:hover{border-color:rgba(184,106,220,.5);transform:translateY(-2px)}
+.cmp-card{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;border-radius:var(--r-lg);overflow:hidden;
+  border:1px solid var(--hair);background:var(--panel);transition:border-color var(--dur-fast),background var(--dur-fast)}
+.cmp-card:hover{border-color:var(--hair-2);background:var(--panel-2)}
 .cmp-card:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-.cmp-img{position:relative;aspect-ratio:16/9;background:var(--grad-soft);display:grid;place-items:center;color:var(--acc)}
+.cmp-img{position:relative;aspect-ratio:16/9;background:var(--panel-2);display:grid;place-items:center;color:var(--fg-3)}
 .cmp-img img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.cmp-img .cmp-status{position:absolute;top:12px;left:12px}
-.cmp-img .cmp-status.draft{left:auto;right:12px}
+.cmp-img .cmp-status{position:absolute;top:8px;left:8px;background:rgba(10,10,12,.86)}
+.cmp-img .cmp-status.draft{left:auto;right:8px}
 /* HIGHLIGHTZ'S OWN CAMPAIGNS POP (owner, 2026-12-08: "Make the highlightz
    campaign shiny and pop more"), above Reach's: the Highlight purple, a
    gradient edge and a glow that hold still, and the shimmer and twinkle on
    the badge only, as on the VOD scan's Highlight rows (animate the badge,
    never the whole card). */
-.cmp-card.hz{border-color:rgba(196,137,228,.7);
-  background:linear-gradient(160deg,rgba(184,106,220,.2),rgba(124,107,255,.06) 45%,rgba(255,255,255,.03));
-  box-shadow:0 0 0 1px rgba(196,137,228,.35),0 16px 40px -16px rgba(184,106,220,.85),inset 0 1px 0 rgba(255,255,255,.08)}
-.cmp-card.hz:hover{border-color:rgba(241,212,255,.9);box-shadow:0 0 0 1px rgba(241,212,255,.5),0 20px 48px -14px rgba(184,106,220,.95)}
-.cmp-card.hz .cmp-pool{background:linear-gradient(110deg,#f1d4ff,var(--sug) 60%);-webkit-background-clip:text;background-clip:text;color:transparent}
-.cmp-hz-badge{position:absolute;left:12px;bottom:12px;display:inline-flex;align-items:center;gap:4px;padding:4px 12px;
-  border-radius:var(--r-pill);font-size:12px;font-weight:800;letter-spacing:.02em;color:#221129;
+.cmp-card.hz{border-color:var(--acc-line)}
+.cmp-card.hz:hover{border-color:var(--acc)}
+.cmp-hz-badge{position:absolute;left:8px;bottom:8px;display:inline-flex;align-items:center;gap:4px;padding:4px 8px;
+  border-radius:var(--r-sm);font-size:12px;font-weight:600;line-height:16px;letter-spacing:.02em;color:#221129;
   background:linear-gradient(110deg,var(--sug-deep) 0%,var(--sug) 35%,#fbe9ff 50%,var(--sug) 65%,var(--sug-deep) 100%);
-  background-size:250% 100%;animation:hlShimmer 2.6s linear infinite;box-shadow:0 0 14px -2px rgba(196,137,228,.9)}
+  background-size:250% 100%;animation:hlShimmer 2.6s linear infinite;}
 .cmp-hz-badge::before,.cmp-hz-badge::after{content:'';position:absolute;width:4px;height:4px;border-radius:50%;
-  background:#fff;box-shadow:0 0 6px 2px rgba(255,255,255,.9);animation:hlTwinkle 1.8s ease-in-out infinite}
+  background:#fff;animation:hlTwinkle 1.8s ease-in-out infinite}
 .cmp-hz-badge::before{top:-4px;right:8px}
 .cmp-hz-badge::after{bottom:-4px;left:12px;animation-delay:.9s}
 @media(prefers-reduced-motion:reduce){
   .cmp-hz-badge{animation:none;background-position:50% 0}
   .cmp-hz-badge::before,.cmp-hz-badge::after{animation:none;opacity:.8}
 }
-.cmp-status{font-size:12px;font-weight:700;letter-spacing:.04em;padding:4px 12px;border-radius:99px;background:rgba(0,0,0,.55);color:var(--fg-2)}
-.cmp-status.live{background:rgba(46,224,138,.18);color:var(--live)}
-.cmp-status.upcoming{background:var(--grad-soft);color:#fff}
+.cmp-status{font-size:12px;font-weight:600;line-height:16px;padding:4px 8px;border-radius:var(--r-sm);background:var(--panel-hi);color:var(--fg-2)}
+.cmp-status.live{background:var(--live-soft);color:var(--live)}
+.cmp-status.upcoming{background:var(--acc-soft);color:var(--acc)}
 .cmp-status.counting{background:var(--pending-soft);color:var(--pending)}
 .cmp-status.draft{background:rgba(255,190,90,.16);color:var(--fg)}
+/* On a picture the badge needs its own dark ground, whatever its colour. */
+.cmp-img .cmp-status.live,.cmp-img .cmp-status.upcoming,.cmp-img .cmp-status.counting,.cmp-img .cmp-status.draft{background:rgba(10,10,12,.88)}
 .cmp-body{display:flex;flex-direction:column;gap:8px;padding:16px}
-.cmp-title{font-size:16px;font-weight:800;letter-spacing:-.01em}
+.cmp-title{font-size:16px;font-weight:600;letter-spacing:-.02em}
 .cmp-sum{font-size:14px;color:var(--fg-2);line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.cmp-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--fg-3);font-weight:600}
-.cmp-pool{font-size:16px;font-weight:800;color:var(--live)}
+.cmp-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--fg-3)}
+.cmp-pool{font-size:16px;font-weight:600;color:var(--fg)}
 .cmp-dot{width:4px;height:4px;border-radius:50%;background:var(--fg-3)}
 .cmp-streamers{display:flex;gap:8px;flex-wrap:wrap}
-.cmp-chip{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;padding:4px 12px;border-radius:99px;
-  background:rgba(255,255,255,.06);border:1px solid var(--hair);color:var(--fg);text-decoration:none}
+.cmp-chip{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:500;padding:4px 8px;border-radius:var(--r-sm);
+  background:var(--panel-2);color:var(--fg-2);text-decoration:none}
 .cmp-chip small{font-size:12px;color:var(--fg-3);font-weight:600}
 /* Reach's campaigns, under ours: text cards that open Reach in a new tab. */
 .rch{display:flex;flex-direction:column;gap:16px;padding-top:24px;border-top:1px solid var(--hair)}
-.rch h3{margin:0;font-size:20px;font-weight:800;letter-spacing:-.02em}
+.rch h3{margin:0;font-size:20px;font-weight:600;letter-spacing:-.03em}
 .rch .cmp-muted a{color:var(--acc)}
 .rch-when{font-size:12px;color:var(--fg-3);font-weight:600}
 .rch-note{margin:-8px 0 0;font-size:12px;color:var(--fg-3)}
@@ -951,35 +923,34 @@ body.hz-player .rd-sugbadge{animation:none;box-shadow:0 3px 14px -3px rgba(184,1
 .rch-title:hover{text-decoration:underline}
 .rch-acts{margin-top:auto;padding-top:4px;display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px}
 .rch-plat{font-size:12px;font-weight:600;opacity:.75}
-.rch-watching{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;color:var(--live)}
+.rch-watching{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;color:var(--live)}
 .rch-watching:hover{text-decoration:underline}
 .rch-watching:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:4px}
-.rch-on{font-size:12px;font-weight:700;color:var(--fg-3);letter-spacing:.04em}
+.rch-on{font-size:12px;font-weight:600;color:var(--fg-3);letter-spacing:.04em}
 .rch-day{color:var(--fg-2);letter-spacing:0}
 .rch-img{text-decoration:none}
-.rch-img .cmp-status.live{background:rgba(10,8,14,.78)}
-.rch-go{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;color:var(--acc);text-decoration:none}
+.rch-go{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;color:var(--acc);text-decoration:none}
 .cmp-chip.tag{color:var(--acc)}
 .cmp-streamers.big .cmp-chip{font-size:14px;padding:8px 16px}
 a.cmp-chip:hover{border-color:var(--hair-2)}
 .cmp-page{max-width:1180px;margin:0 auto;padding:8px 0 48px;display:flex;flex-direction:column;gap:24px}
 .cmp-back{align-self:flex-start;display:inline-flex;gap:8px;align-items:center}
-.cmp-hero{border-radius:24px;overflow:hidden;aspect-ratio:21/9;background:var(--grad-soft);border:1px solid var(--hair)}
+.cmp-hero{border-radius:var(--r-lg);overflow:hidden;aspect-ratio:3/1;max-height:320px;background:var(--panel-2);border:1px solid var(--hair)}
 .cmp-hero img{width:100%;height:100%;object-fit:cover;display:block}
 .cmp-hero-ph{width:100%;height:100%;display:grid;place-items:center;color:var(--acc)}
 .cmp-cols{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:24px;align-items:start}
 .cmp-main{display:flex;flex-direction:column;gap:16px;min-width:0}
-.cmp-main h2{margin:0;font-size:30px;font-weight:800;letter-spacing:-.02em;line-height:1.15}
+.cmp-main h2{margin:0;font-size:32px;font-weight:700;letter-spacing:-.02em;line-height:1.15}
 .cmp-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .cmp-when{font-size:14px;color:var(--fg-2);font-weight:600}
 .cmp-lede{margin:0;font-size:16px;color:var(--fg-2);line-height:1.6}
 .cmp-dates{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.cmp-dates div{display:flex;flex-direction:column;gap:4px;padding:16px;border-radius:16px;border:1px solid var(--hair);background:rgba(255,255,255,.03)}
-.cmp-dates span,.cmp-k{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--fg-3)}
+.cmp-dates div{display:flex;flex-direction:column;gap:4px;padding:16px;border-radius:var(--r-lg);border:1px solid var(--hair)}
+.cmp-dates span,.cmp-k{font-size:12px;font-weight:600;color:var(--fg-3)}
 .cmp-dates b{font-size:16px}
 .cmp-dates .wide{grid-column:1/-1}
 .cmp-dates small{font-size:12px;color:var(--fg-3)}
-.cmp-join{display:flex;align-items:center;gap:16px;padding:24px;border-radius:24px;border:1px solid rgba(196,137,228,.4);background:var(--grad-soft)}
+.cmp-join{display:flex;align-items:center;gap:16px;padding:24px;border-radius:var(--r-lg);border:1px solid var(--hair-2);background:var(--panel)}
 .cmp-join-tx{display:flex;flex-direction:column;gap:4px;flex:1;min-width:0}
 .cmp-join-tx b{font-size:16px}
 .cmp-join-tx span{font-size:14px;color:var(--fg-2);line-height:1.5}
@@ -989,7 +960,7 @@ a.cmp-chip:hover{border-color:var(--hair-2)}
 .cmp-join .rd-btn{flex-shrink:0;display:inline-flex;gap:8px;align-items:center;justify-content:center}
 .cmp-status.joined{background:transparent;border:1px solid var(--hair-2);color:var(--fg-2)}
 .cmp-mine{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
-.cmp-mine li{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px;border-radius:12px;border:1px solid var(--hair);background:rgba(255,255,255,.03)}
+.cmp-mine li{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px;border-radius:var(--r-md);border:1px solid var(--hair);background:var(--panel)}
 .cmp-mine-l{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1 1 180px}
 .cmp-mine-l a{display:block;color:var(--fg);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cmp-mine-l small{font-size:12px;color:var(--fg-3)}
@@ -1001,8 +972,8 @@ a.cmp-chip:hover{border-color:var(--hair-2)}
 .cmp-add-row .ed-in{flex:1 1 240px;min-width:0}
 .cmp-add small{font-size:12px;color:var(--fg-3);line-height:1.5}
 .cmp-add small.bad{color:var(--danger)}
-.cmp-count{display:flex;align-items:center;gap:16px;padding:24px;border-radius:24px;border:1px solid var(--hair);background:rgba(255,255,255,.03)}
-.cmp-count-n{font-size:44px;font-weight:800;letter-spacing:-.03em;line-height:1;color:var(--acc);font-variant-numeric:tabular-nums;
+.cmp-count{display:flex;align-items:center;gap:16px;padding:24px;border-radius:var(--r-lg);border:1px solid var(--hair);background:var(--panel)}
+.cmp-count-n{font-size:44px;font-weight:700;letter-spacing:-.03em;line-height:1;color:var(--acc);font-variant-numeric:tabular-nums;
   animation:cmp-bump var(--dur-slow) var(--ease)}
 .cmp-count-tx{display:flex;flex-direction:column;gap:4px;min-width:0}
 .cmp-count-tx span:last-child{font-size:14px;color:var(--fg-2);line-height:1.5}
@@ -1011,167 +982,164 @@ a.cmp-chip:hover{border-color:var(--hair-2)}
 .cmp-joined{color:var(--acc);font-weight:700}
 @media (max-width:560px){.cmp-join{flex-direction:column;align-items:stretch}}
 .cmp-sec{display:flex;flex-direction:column;gap:12px;padding-top:16px;border-top:1px solid var(--hair)}
-.cmp-sec h3{margin:0;font-size:16px;font-weight:800;display:block}
+.cmp-sec h3{margin:0;font-size:16px;font-weight:700;display:block}
 .cmp-rules,.cmp-pre{white-space:pre-wrap;overflow-wrap:anywhere}
-.cmp-rules{font-size:14px;line-height:1.7;color:var(--fg-2);padding:24px;border-radius:16px;border:1px solid var(--hair);background:rgba(0,0,0,.2)}
-.cmp-rule-key{margin:0;font-size:14px;line-height:1.6;color:var(--fg-2);padding:16px 24px;border-radius:16px;border:1px solid rgba(196,137,228,.4);background:var(--grad-soft)}
+.cmp-rules{font-size:14px;line-height:1.7;color:var(--fg-2);padding:24px;border-radius:var(--r-lg);border:1px solid var(--hair);background:rgba(0,0,0,.2)}
+.cmp-rule-key{margin:0;font-size:14px;line-height:1.6;color:var(--fg-2);padding:16px 24px;border-radius:var(--r-lg);border:1px solid var(--acc-line);background:var(--grad-soft)}
 .cmp-rule-key b{color:var(--fg)}
 .cmp-side{display:flex;flex-direction:column;gap:16px;position:sticky;top:0}
-.cmp-box{display:flex;flex-direction:column;gap:12px;padding:24px;border-radius:24px;border:1px solid var(--hair);background:rgba(255,255,255,.03)}
+.cmp-box{display:flex;flex-direction:column;gap:12px;padding:24px;border-radius:var(--r-lg);border:1px solid var(--hair);background:var(--panel)}
 .cmp-box p{margin:0;font-size:14px;line-height:1.5}
 .cmp-box .rd-btn{justify-content:center;display:inline-flex;gap:8px;align-items:center}
-.cmp-big{font-size:44px;font-weight:800;letter-spacing:-.03em;line-height:1;color:var(--live)}
-.cmp-split{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
-.cmp-split li{display:flex;justify-content:space-between;font-size:14px;padding:8px 12px;border-radius:12px;background:rgba(255,255,255,.04)}
+.cmp-big{font-size:44px;font-weight:600;letter-spacing:-.04em;line-height:1;color:var(--fg)}
+.cmp-split{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.cmp-split li{display:flex;justify-content:space-between;font-size:14px;padding:8px 0;border-top:1px solid var(--hair)}
 .cmp-split li span{color:var(--fg-2)}
-.cmp-banner{display:flex;align-items:center;gap:12px;margin:0 0 16px;padding:12px 16px;border-radius:12px;font-size:14px;
-  background:var(--grad-soft);border:1px solid rgba(196,137,228,.4);color:var(--fg)}
+.cmp-banner{display:flex;align-items:center;gap:12px;margin:0 0 16px;padding:12px 16px;border-radius:var(--r-md);font-size:14px;
+  background:var(--grad-soft);border:1px solid var(--acc-line);color:var(--fg)}
 .cmp-banner > span{flex:1;min-width:0}
-.pn-camp{display:flex;flex-direction:column;gap:8px;padding:12px 16px;border-radius:12px;border:1px solid rgba(196,137,228,.35);background:var(--grad-soft)}
+.pn-camp{display:flex;flex-direction:column;gap:8px;padding:12px 16px;border-radius:var(--r-md);border:1px solid var(--acc-line);background:var(--grad-soft)}
 .pn-camp .rd-select{width:100%}
 .pn-req{display:flex;gap:8px;flex-wrap:wrap}
-.pn-req span{font-size:12px;font-weight:700;padding:4px 8px;border-radius:99px;background:rgba(46,224,138,.14);color:var(--live)}
+.pn-req span{font-size:12px;font-weight:600;padding:4px 8px;border-radius:99px;background:rgba(46,224,138,.14);color:var(--live)}
 .pn-req span.miss{background:var(--danger-soft);color:var(--danger)}
 /* The leaderboard, the winners and a winner's own prize. */
 .cmp-board-sub{margin:0;font-size:14px;color:var(--fg-2);line-height:1.5}
 .cmp-rows{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
 .cmp-row{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px 12px;
-  border-radius:12px;background:rgba(255,255,255,.03);border:1px solid transparent;font-size:14px}
-.cmp-row.you{background:var(--grad-soft);border-color:rgba(196,137,228,.4)}
-.cmp-rank{font-weight:800;color:var(--fg-3);text-align:center;font-variant-numeric:tabular-nums}
+  border-radius:var(--r-md);border:1px solid transparent;font-size:14px}
+.cmp-row.you{background:var(--acc-soft)}
+.cmp-rank{font-weight:700;color:var(--fg-3);text-align:center;font-variant-numeric:tabular-nums}
 .cmp-row.top .cmp-rank{color:var(--live)}
 .cmp-who{display:flex;flex-direction:column;min-width:0}
 .cmp-who b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cmp-who small{font-size:12px;color:var(--fg-3)}
-.cmp-you{font-style:normal;font-size:12px;font-weight:700;color:var(--acc);margin-left:8px}
-.cmp-score{font-weight:800;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cmp-you{font-style:normal;font-size:12px;font-weight:600;color:var(--acc);margin-left:8px}
+.cmp-score{font-weight:700;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .cmp-score small{display:block;font-size:12px;font-weight:600;color:var(--fg-3)}
 .cmp-gap{text-align:center;font-size:12px;color:var(--fg-3);letter-spacing:.2em}
-.cmp-paid{font-size:12px;font-weight:700;padding:4px 8px;border-radius:99px;background:var(--live-soft);color:var(--live);margin-left:8px}
-.cmp-box.cmp-prize{border-color:rgba(46,224,138,.45);background:linear-gradient(180deg,rgba(46,224,138,.1),rgba(255,255,255,.03))}
+.cmp-paid{font-size:12px;font-weight:600;padding:4px 8px;border-radius:99px;background:var(--live-soft);color:var(--live);margin-left:8px}
+.cmp-box.cmp-prize{border-color:rgba(46,224,138,.45)}
 .cmp-pay{display:flex;flex-direction:column;gap:8px}
 .cmp-pay small{font-size:12px;color:var(--fg-3);line-height:1.5}
 .cmp-pay small.bad{color:var(--danger)}
-.cmp-won{color:var(--live);font-weight:800}
+.cmp-won{color:var(--live);font-weight:700}
 /* One column on a phone: the side boxes follow the page, except a winner's
    prize, which goes first (it asks them where to send the money). */
 @media (max-width:900px){.cmp-cols{grid-template-columns:1fr}.cmp-side{display:contents}.cmp-prize{order:-1}.cmp-main h2{font-size:24px}.cmp-hero{aspect-ratio:16/9}}
 /* ── Promote: streamers ask for (and pay for) campaigns ── */
 .pm{max-width:1180px;margin:0 auto;padding:8px 0 48px;display:flex;flex-direction:column;gap:24px}
-.pm-fee{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;border-radius:12px;font-size:14px;line-height:1.5;
-  color:var(--fg-2);background:rgba(255,255,255,.03);border:1px solid var(--hair)}
+.pm-fee{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;border-radius:var(--r-md);font-size:14px;line-height:1.5;
+  color:var(--fg-2);background:var(--panel);border:1px solid var(--hair)}
 .pm-fee > span{flex:1;min-width:220px}
 .pm-fee b{color:var(--fg)}
 .pm-fee a{color:var(--acc);text-decoration:none;font-weight:700;white-space:nowrap}
 .pm-list{display:flex;flex-direction:column;gap:16px}
-.pm-card{border-radius:20px;border:1px solid var(--hair);background:rgba(255,255,255,.03);padding:24px;display:flex;flex-direction:column;gap:16px}
+.pm-card{border-radius:var(--r-lg);border:1px solid var(--hair);background:var(--panel);padding:24px;display:flex;flex-direction:column;gap:16px}
 .pm-card.approved{border-color:rgba(46,224,138,.4)}
 .pm-card.changes_requested{border-color:rgba(255,194,92,.45)}
 .pm-card.declined,.pm-card.cancelled{opacity:.72}
 .pm-card-top{display:flex;gap:16px;align-items:flex-start}
-.pm-pic{width:64px;height:64px;border-radius:14px;overflow:hidden;flex-shrink:0;display:grid;place-items:center;background:var(--grad-soft);color:var(--acc)}
+.pm-pic{width:64px;height:64px;border-radius:var(--r-lg);overflow:hidden;flex-shrink:0;display:grid;place-items:center;background:var(--grad-soft);color:var(--acc)}
 .pm-pic img{width:100%;height:100%;object-fit:cover;display:block}
 .pm-card-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
 .pm-card-h{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.pm-card-h b{font-size:17px;font-weight:800;letter-spacing:-.01em;overflow-wrap:anywhere}
+.pm-card-h b{font-size:18px;font-weight:700;letter-spacing:-.01em;overflow-wrap:anywhere}
 .pm-card-sub{font-size:13px;color:var(--fg-3);line-height:1.5}
 .pm-card-money{text-align:right;display:flex;flex-direction:column;gap:4px;flex-shrink:0}
-.pm-card-money b{font-size:20px;font-weight:800;color:var(--live);font-variant-numeric:tabular-nums}
+.pm-card-money b{font-size:20px;font-weight:700;color:var(--live);font-variant-numeric:tabular-nums}
 .pm-card-money span{font-size:12px;color:var(--fg-3)}
-.pm-pill{font-size:12px;font-weight:700;letter-spacing:.02em;padding:4px 12px;border-radius:99px;background:rgba(255,255,255,.08);color:var(--fg-2);white-space:nowrap}
-.pm-pill.work{background:var(--grad-soft);color:#fff}
+.pm-pill{font-size:12px;font-weight:600;line-height:20px;padding:0 8px;border-radius:var(--r-sm);background:var(--panel-hi);color:var(--fg-2);white-space:nowrap}
+.pm-pill.work{background:var(--acc-soft);color:var(--acc)}
 .pm-pill.warn{background:var(--pending-soft);color:var(--pending)}
 .pm-pill.ok{background:var(--live-soft);color:var(--live)}
-.pm-pill.off{background:rgba(255,255,255,.06);color:var(--fg-3)}
+.pm-pill.off{background:var(--panel-2);color:var(--fg-3)}
 .pm-msg{margin:0;font-size:14px;color:var(--fg-2);line-height:1.55}
 .pm-msg b{color:var(--fg)}
-.pm-note{display:flex;flex-direction:column;gap:4px;padding:12px 16px;border-radius:12px;font-size:14px;line-height:1.5;
-  background:rgba(255,255,255,.04);border-left:3px solid var(--acc)}
-.pm-note.warn{border-left-color:var(--pending);background:var(--pending-soft)}
-.pm-note.off{border-left-color:var(--fg-3)}
-.pm-note.ok{border-left-color:var(--live)}
-.pm-note b{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--fg-3)}
+.pm-note{display:flex;flex-direction:column;gap:4px;padding:12px 16px;border-radius:var(--r-md);font-size:14px;line-height:1.5;background:var(--panel)}
+.pm-note.warn{background:var(--pending-soft)}
+.pm-note.ok{background:var(--live-soft)}
+.pm-note b{font-size:12px;color:var(--fg-3)}
 .pm-note span{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--fg)}
 .pm-card-act{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .pm-track{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-.pm-track div{display:flex;flex-direction:column;gap:8px;font-size:12px;font-weight:700;color:var(--fg-3)}
-.pm-track i{height:4px;border-radius:4px;background:rgba(255,255,255,.08)}
+.pm-track div{display:flex;flex-direction:column;gap:8px;font-size:12px;font-weight:600;color:var(--fg-3)}
+.pm-track i{height:4px;border-radius:4px;background:var(--panel-hi)}
 .pm-track .done i{background:var(--live)}
 .pm-track .now i{background:var(--grad)}
 .pm-track .now.warn i{background:var(--pending)}
 .pm-track .done,.pm-track .now{color:var(--fg)}
 .pm-det{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;padding-top:16px;border-top:1px solid var(--hair)}
 .pm-det > div{display:flex;flex-direction:column;gap:4px;min-width:0}
-.pm-det > div > span{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--fg-3)}
+.pm-det > div > span{font-size:12px;font-weight:600;color:var(--fg-3)}
 .pm-det p{margin:0;font-size:14px;color:var(--fg-2);line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
 .pm-det .wide{grid-column:1/-1}
 /* A published request's results: entries, views, the best clips, winners. */
-.pm-res{display:flex;flex-direction:column;gap:12px;padding:16px;border-radius:16px;border:1px solid var(--hair);background:rgba(0,0,0,.2)}
+.pm-res{display:flex;flex-direction:column;gap:12px;padding:16px;border-radius:var(--r-lg);border:1px solid var(--hair);background:rgba(0,0,0,.2)}
 .pm-res-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .pm-res-stats div{display:flex;flex-direction:column;gap:4px;min-width:0}
-.pm-res-stats b{font-size:24px;font-weight:800;font-variant-numeric:tabular-nums}
-.pm-res-stats span,.pm-res-k{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--fg-3)}
+.pm-res-stats b{font-size:24px;font-weight:700}
+.pm-res-stats span,.pm-res-k{font-size:12px;font-weight:600;color:var(--fg-3)}
 .pm-res ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
-.pm-res li{display:flex;gap:8px;align-items:baseline;font-size:14px;padding:8px 12px;border-radius:12px;background:rgba(255,255,255,.04);min-width:0}
+.pm-res li{display:flex;gap:8px;align-items:baseline;font-size:14px;padding:8px 12px;border-radius:var(--r-md);background:var(--panel);min-width:0}
 .pm-res li a{color:var(--fg);font-weight:700;text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pm-res li a:hover{color:var(--acc)}
 .pm-res li small{font-size:12px;color:var(--fg-3);white-space:nowrap}
 .pm-res li > b{margin-left:auto;font-variant-numeric:tabular-nums;white-space:nowrap}
 .pm-empty{display:flex;flex-direction:column;gap:24px}
 .pm-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
-.pm-steps > div{padding:16px;border-radius:16px;border:1px solid var(--hair);background:rgba(0,0,0,.2);display:flex;flex-direction:column;gap:4px}
+.pm-steps > div{padding:16px;border-radius:var(--r-lg);border:1px solid var(--hair);background:rgba(0,0,0,.2);display:flex;flex-direction:column;gap:4px}
 .pm-steps b{font-size:14px}
 .pm-steps span{font-size:13px;color:var(--fg-3);line-height:1.5}
-.pm-steps i{font-style:normal;font-size:12px;font-weight:800;color:var(--acc)}
+.pm-steps i{font-style:normal;font-size:12px;font-weight:600;color:var(--acc)}
 /* The request form: numbered sections, and the bill beside them. */
 .pm-form{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:24px;align-items:start}
 .pm-secs{display:flex;flex-direction:column;gap:16px;min-width:0}
-.pm-sec{padding:24px;border-radius:20px;border:1px solid var(--hair);background:rgba(255,255,255,.03);display:flex;flex-direction:column;gap:16px;min-width:0}
+.pm-sec{padding:24px;border-radius:var(--r-lg);border:1px solid var(--hair);background:var(--panel);display:flex;flex-direction:column;gap:16px;min-width:0}
 .pm-sec-h{display:flex;gap:12px;align-items:flex-start}
-.pm-sec-h h3{margin:0;font-size:16px;font-weight:800;line-height:32px}
+.pm-sec-h h3{margin:0;font-size:16px;font-weight:700;line-height:32px}
 .pm-sec-h p{margin:0;font-size:13px;color:var(--fg-3);line-height:1.5}
 .pm-f{display:flex;flex-direction:column;gap:8px;min-width:0}
-.pm-f > label,.pm-lab{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--fg-3)}
+.pm-f > label,.pm-lab{font-size:12px;font-weight:600;color:var(--fg-3)}
 .pm-f small{font-size:12px;color:var(--fg-3);line-height:1.5}
 .pm-f small.bad{color:var(--danger)}
 .pm-f small.good{color:var(--live)}
 .pm-f textarea.ed-in{resize:vertical;line-height:1.5}
 .pm-two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 .pm-chan{display:grid;grid-template-columns:120px minmax(0,1fr) 40px;gap:8px;align-items:center}
-.pm-x{all:unset;box-sizing:border-box;cursor:pointer;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;color:var(--fg-3);border:1px solid var(--hair)}
+.pm-x{all:unset;box-sizing:border-box;cursor:pointer;width:40px;height:40px;border-radius:var(--r-md);display:grid;place-items:center;color:var(--fg-3);border:1px solid var(--hair)}
 .pm-x:hover{color:var(--fg);border-color:var(--hair-2)}
 .pm-x:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .pm-places{display:flex;flex-direction:column;gap:8px}
 .pm-place{display:grid;grid-template-columns:64px minmax(0,1fr) 40px;gap:8px;align-items:center}
-.pm-place > span{font-size:13px;font-weight:700;color:var(--fg-2)}
+.pm-place > span{font-size:13px;font-weight:600;color:var(--fg-2)}
 .pm-money{position:relative;display:block}
 .pm-money > i{position:absolute;left:12px;top:50%;transform:translateY(-50%);font-style:normal;font-size:14px;color:var(--fg-3);pointer-events:none}
 .pm-money > input.ed-in{padding-left:24px;font-variant-numeric:tabular-nums}
-.pm-money.big > i{font-size:22px;left:14px}
-.pm-money.big > input.ed-in{font-size:24px;font-weight:800;padding:12px 16px 12px 32px}
+.pm-money.big > i{font-size:20px;left:14px}
+.pm-money.big > input.ed-in{font-size:24px;font-weight:700;padding:12px 16px 12px 32px}
 .pm-chips{display:flex;gap:8px;flex-wrap:wrap}
-.pm-chipbtn{all:unset;box-sizing:border-box;cursor:pointer;font-size:12px;font-weight:700;padding:8px 12px;border-radius:99px;border:1px solid var(--hair);color:var(--fg-2)}
+.pm-chipbtn{all:unset;box-sizing:border-box;cursor:pointer;font-size:13px;font-weight:500;min-height:32px;display:inline-flex;align-items:center;padding:4px 12px;border-radius:var(--r-md);border:1px solid var(--hair);color:var(--fg-2)}
 .pm-chipbtn:hover{border-color:var(--hair-2);color:var(--fg)}
-.pm-chipbtn.on{background:var(--grad-soft);border-color:rgba(196,137,228,.4);color:#fff}
+.pm-chipbtn.on{background:var(--acc-soft);border-color:var(--acc-line);color:var(--fg)}
 .pm-chipbtn:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .pm-checks{display:flex;gap:8px;flex-wrap:wrap}
-.pm-check{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--fg);padding:8px 12px;border-radius:12px;border:1px solid var(--hair);cursor:pointer}
-.pm-check.on{border-color:rgba(196,137,228,.45);background:var(--grad-soft)}
+.pm-check{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--fg);padding:8px 12px;border-radius:var(--r-md);border:1px solid var(--hair);cursor:pointer}
+.pm-check.on{border-color:var(--acc-line);background:var(--grad-soft)}
 .pm-check input{accent-color:var(--acc);margin:0}
 .pm-agree{display:flex;gap:12px;align-items:flex-start;font-size:14px;line-height:1.55;color:var(--fg-2);cursor:pointer}
 .pm-agree input{margin-top:4px;accent-color:var(--acc);flex-shrink:0}
 .pm-agree a{color:var(--acc)}
-.pm-bill{position:sticky;top:0;display:flex;flex-direction:column;gap:12px;padding:24px;border-radius:20px;border:1px solid rgba(196,137,228,.35);
-  background:linear-gradient(135deg,rgba(184,106,220,.12),rgba(255,255,255,.03))}
+.pm-bill{position:sticky;top:0;display:flex;flex-direction:column;gap:12px;padding:24px;border-radius:var(--r-lg);border:1px solid var(--hair-2);background:var(--panel)}
 .pm-bill-row{display:flex;justify-content:space-between;gap:12px;font-size:14px;color:var(--fg-2)}
 .pm-bill-row b{color:var(--fg);font-variant-numeric:tabular-nums;white-space:nowrap}
-.pm-bill-total{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding-top:12px;border-top:1px solid var(--hair);font-weight:800}
-.pm-bill-total b{font-size:28px;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.pm-bill-total{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding-top:12px;border-top:1px solid var(--hair);font-weight:700}
+.pm-bill-total b{font-size:24px;letter-spacing:-.02em}
 .pm-bill .rd-btn{width:100%}
-.pm-err{font-size:14px;color:var(--danger);background:var(--danger-soft);border-radius:12px;padding:12px 16px;line-height:1.5}
-.pm-lock{font-size:14px;color:var(--fg);background:var(--pending-soft);border-radius:12px;padding:12px 16px;line-height:1.5}
+.pm-err{font-size:14px;color:var(--danger);background:var(--danger-soft);border-radius:var(--r-md);padding:12px 16px;line-height:1.5}
+.pm-lock{font-size:14px;color:var(--fg);background:var(--pending-soft);border-radius:var(--r-md);padding:12px 16px;line-height:1.5}
 .pm-picrow{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
-.pm-picbox{width:176px;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:var(--grad-soft);display:grid;place-items:center;color:var(--acc);flex-shrink:0}
+.pm-picbox{width:176px;aspect-ratio:16/9;border-radius:var(--r-md);overflow:hidden;background:var(--grad-soft);display:grid;place-items:center;color:var(--acc);flex-shrink:0}
 .pm-picbox img{width:100%;height:100%;object-fit:cover;display:block}
 .pm-filebtn{position:relative;overflow:hidden;cursor:pointer}
 .pm-filebtn input{position:absolute;inset:0;opacity:0;cursor:pointer}
@@ -1180,89 +1148,89 @@ a.cmp-chip:hover{border-color:var(--hair-2)}
   .pm-card-money{text-align:left;width:100%;flex-direction:row;align-items:baseline;gap:8px}.pm-chan{grid-template-columns:92px minmax(0,1fr) 40px}
   .pm-sec{padding:16px}.pm-track{gap:4px}}
 @media (max-width:420px){.pm-steps{grid-template-columns:1fr}}
-.apx-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.apx-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .apx-cols{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:24px;align-items:start}
-.apx-card{padding:24px;border-radius:24px;border:1px solid var(--hair);background:rgba(255,255,255,.03)}
-.apx-card h3{margin:0 0 16px;font-size:16px;font-weight:800;letter-spacing:-.01em;display:block}
+.apx-card{padding:24px;border-radius:var(--r-lg);border:1px solid var(--hair);background:var(--panel)}
+.apx-card h3{margin:0 0 16px;font-size:18px;font-weight:600;letter-spacing:-.02em;display:block}
 .apx-card-h{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
 .apx-card-h h3{margin-bottom:16px}
 .apx-sec{display:flex;gap:16px;padding:24px 0;border-top:1px solid var(--hair)}
 .apx-sec:first-of-type{border-top:0;padding-top:0}
 .apx-sec:last-child{padding-bottom:0}
-.apx-n{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;flex-shrink:0;font-size:14px;font-weight:800;
-  background:var(--grad-soft);border:1px solid rgba(196,137,228,.4)}
+.apx-n{width:24px;height:24px;margin-top:4px;border-radius:var(--r-sm);display:grid;place-items:center;flex-shrink:0;font-size:13px;font-weight:600;background:var(--panel-hi)}
 .apx-sb{flex:1;min-width:0;display:flex;flex-direction:column;gap:12px}
 .apx-sb h4{margin:0;font-size:14px;font-weight:700;line-height:32px}
 .apx-opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
-.apx-opt{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:4px;padding:12px 16px;border-radius:12px;
-  border:1px solid var(--hair);background:rgba(255,255,255,.03)}
+.apx-opt{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:4px;padding:12px 16px;border-radius:var(--r-md);
+  border:1px solid var(--hair);background:var(--panel)}
 .apx-opt:hover{border-color:var(--hair-2)}
-.apx-opt.on{border-color:rgba(184,106,220,.55);background:var(--grad-soft)}
+.apx-opt.on{border-color:var(--acc-line);background:var(--acc-soft)}
 .apx-opt b{font-size:14px}
 .apx-opt span{font-size:12px;color:var(--fg-3);line-height:1.4}
 .apx-tags{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.apx-prev-l{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--fg-3)}
-.apx-prev{font-size:14px;line-height:1.5;padding:12px 16px;border-radius:12px;background:rgba(0,0,0,.25);border:1px dashed var(--hair-2);color:var(--fg-2);word-break:break-word}
+.apx-prev-l{font-size:12px;font-weight:600;color:var(--fg-3)}
+.apx-prev{font-size:14px;line-height:1.5;padding:12px 16px;border-radius:var(--r-md);background:rgba(0,0,0,.25);border:1px dashed var(--hair-2);color:var(--fg-2);word-break:break-word}
 .apt-row em.note{color:var(--fg-3)}
 .apx-empty{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;padding:32px 16px;color:var(--fg-3);font-size:14px;line-height:1.5}
 .apx-empty b{color:var(--fg);font-size:16px}
 .apt-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px;margin-top:16px}
-.apt-stats div{display:flex;flex-direction:column;gap:4px;padding:12px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid var(--hair)}
-.apt-stats b{font-size:24px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.apt-stats div{display:flex;flex-direction:column;gap:4px;padding:12px;border-radius:var(--r-md);background:var(--panel);border:1px solid var(--hair)}
+.apt-stats b{font-size:24px;font-weight:700;letter-spacing:-.02em}
 .apt-stats span{font-size:12px;color:var(--fg-3)}
 .apt-stats .bad b{color:var(--danger)}
-.apt-bar{height:8px;border-radius:99px;background:rgba(255,255,255,.08);margin-top:12px;overflow:hidden}
+.apt-bar{height:4px;border-radius:99px;background:var(--panel-hi);overflow:hidden}
 .apt-bar i{display:block;height:100%;width:100%;background:var(--grad);border-radius:99px;transform-origin:left;transition:transform var(--dur-fast)}
 .apt-list{display:flex;flex-direction:column;margin-top:12px}
 .apt-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 0;border-top:1px solid var(--hair)}
 .apt-row:first-child{border-top:0}
 .apt-row b{flex:1;min-width:160px;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .apt-row em{flex-basis:100%;font-style:normal;font-size:12px;color:var(--danger)}
-.apt-pill{font-size:12px;font-weight:700;padding:4px 12px;border-radius:99px;background:rgba(255,255,255,.08);color:var(--fg-2);flex-shrink:0}
+.apt-pill{font-size:12px;font-weight:600;line-height:20px;padding:0 8px;border-radius:var(--r-sm);background:var(--panel-hi);color:var(--fg-2);flex-shrink:0}
 .apt-pill.rendering{background:var(--grad-soft);color:var(--fg)}
 .apt-pill.scheduled,.apt-pill.edited{background:rgba(74,222,128,.14);color:var(--live)}
 .apt-pill.failed{background:var(--danger-soft);color:var(--danger)}
-.apt-pill.skipped{background:rgba(255,255,255,.06);color:var(--fg-3)}
+.apt-pill.skipped{background:var(--panel-2);color:var(--fg-3)}
 .apt-act{display:flex;align-items:center;gap:8px;flex-shrink:0;margin-left:auto}
-.apt-x{all:unset;box-sizing:border-box;cursor:pointer;width:32px;height:32px;border-radius:8px;display:grid;place-items:center;color:var(--fg-3);flex-shrink:0}
+.apt-x{all:unset;box-sizing:border-box;cursor:pointer;width:32px;height:32px;border-radius:var(--r-sm);display:grid;place-items:center;color:var(--fg-3);flex-shrink:0}
 .apt-x:hover{background:var(--danger-soft);color:var(--danger)}
 .apt-x:disabled{opacity:.4;cursor:default}
-.apx-confirm{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px 16px;border-radius:12px;background:var(--danger-soft);font-size:14px}
+.apx-confirm{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px 16px;border-radius:var(--r-md);background:var(--danger-soft);font-size:14px}
 .apt-tpls{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:16px}
-.apt-tpl{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:8px;padding:16px;border-radius:16px;
-  border:1px solid var(--hair);background:rgba(255,255,255,.03)}
+.apt-tpl{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:8px;padding:16px;border-radius:var(--r-lg);
+  border:1px solid var(--hair);background:var(--panel)}
 .apt-tpl:hover{border-color:var(--hair-2)}
-.apt-tpl.on{border-color:rgba(184,106,220,.55);background:var(--grad-soft)}
+.apt-tpl.on{border-color:var(--acc-line);background:var(--acc-soft)}
 .apt-tpl b{font-size:14px;display:flex;align-items:center;gap:8px}
-.apt-tpl b small{font-size:12px;font-weight:700;color:var(--acc);letter-spacing:.04em;text-transform:uppercase}
+.apt-tpl b small{font-size:12px;font-weight:600;color:var(--acc);}
 .apt-tpl > span:last-child{font-size:12px;color:var(--fg-3);line-height:1.5}
-.apt-prev{position:relative;width:48px;height:84px;border-radius:8px;overflow:hidden;background:linear-gradient(160deg,#3a2a52,#15101f);border:1px solid var(--hair)}
+.apt-prev{position:relative;width:48px;height:84px;border-radius:var(--r-sm);overflow:hidden;background:linear-gradient(160deg,#3a2a52,#15101f);border:1px solid var(--hair)}
 .apt-prev i{position:absolute;left:0;right:0;top:50%;height:27px;transform:translateY(-50%);background:linear-gradient(120deg,#e9a3ff,#7c6bff)}
 .apt-prev.fill i{top:0;bottom:0;height:auto;transform:none}
-.rd-agebadge{position:absolute;right:10px;bottom:10px;z-index:2;display:inline-flex;align-items:center;gap:4px;
-  font-size:12px;font-weight:700;letter-spacing:.02em;padding:4px 8px;border-radius:7px;
-  color:#0a0a0a;background:rgba(250,204,21,.92)}
-.rd-dur{position:absolute;left:10px;bottom:10px;z-index:2;font-size:12px;font-weight:600;color:#fff;
-  background:rgba(10,8,14,.6);padding:4px 8px;border-radius:7px;font-variant-numeric:tabular-nums}
-.rd-clip-body{padding:12px;flex:1;display:flex;flex-direction:column}
-.rd-clip-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.rd-clip-ch{font-size:14px;font-weight:700;letter-spacing:-.01em;display:flex;align-items:center;gap:8px}
-.rd-clip-ch .av{width:22px;height:22px;border-radius:7px;background:var(--grad);display:grid;place-items:center;font-size:12px;font-weight:800;color:#1a0322}
-.rd-status{font-size:12px;font-weight:600;padding:4px 8px;border-radius:var(--r-pill);display:inline-flex;align-items:center;gap:4px;text-transform:capitalize}
+.rd-agebadge{position:absolute;right:8px;top:8px;z-index:2;display:inline-flex;align-items:center;gap:4px;
+  font-size:12px;font-weight:600;line-height:16px;padding:4px 8px;border-radius:var(--r-sm);
+  color:var(--pending);background:rgba(10,10,12,.86)}
+.rd-dur{position:absolute;right:8px;bottom:8px;z-index:2;font-size:12px;line-height:16px;color:#fff;
+  background:rgba(10,10,12,.86);padding:4px 8px;border-radius:var(--r-sm);font-variant-numeric:tabular-nums}
+.rd-clip-body{padding:12px 16px 16px;flex:1;display:flex;flex-direction:column;gap:4px}
+.rd-status{font-size:12px;font-weight:600;line-height:16px;padding:4px 8px;border-radius:var(--r-sm);display:inline-flex;align-items:center;gap:4px;text-transform:capitalize}
 .rd-status.pending{background:var(--pending-soft);color:var(--pending)}
 .rd-status.approved{background:var(--live-soft);color:var(--live)}
 .rd-status.rejected{background:var(--danger-soft);color:var(--danger)}
-.rd-clip-title{font-size:12px;color:var(--fg);margin-top:8px;font-weight:500;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.rd-clip-meta{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;overflow:hidden;max-height:48px}
-.rd-tag{font-size:12px;color:var(--fg-2);background:rgba(255,255,255,.05);padding:4px 8px;border-radius:var(--r-pill)}
+.rd-clip-title{font-size:16px;color:var(--fg);font-weight:600;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.rd-clip-meta{display:flex;align-items:center;font-size:13px;color:var(--fg-3);white-space:nowrap;overflow:hidden;min-width:0}
+.rd-clip-meta > *{overflow:hidden;text-overflow:ellipsis}
+.rd-clip-meta > * + *::before{content:'·';margin:0 8px;color:var(--fg-3)}
+.rd-clip-meta .ch{color:var(--fg-2);font-weight:500;flex-shrink:0;max-width:50%}
+.rd-clip-meta .tm{flex-shrink:0;overflow:visible}
+.rd-clip-more{display:flex;align-items:center;flex-wrap:wrap;gap:0 12px}
+.rd-tag{font-size:12px;color:var(--fg-2);background:var(--panel-2);padding:4px 8px;border-radius:var(--r-sm)}
 /* "Preparing" wears the button's shape so the row does not reflow when it
    becomes the real download, but it is visibly not pressable. */
 .rd-dl-wait{opacity:.6}
 /* The explanation that stands in for a download button. Quiet — it is an
    answer, not an error, and the clip itself is fine. */
-.rd-dl-note{margin-top:8px;padding:12px;border-radius:10px;font-size:12px;
-  line-height:1.5;color:var(--fg-2);background:rgba(255,255,255,.03);
-  border:1px solid var(--hair)}
+.rd-dl-note{margin-top:12px;font-size:13px;
+  line-height:1.5;color:var(--fg-3)}
 .rd-dl-note b{color:var(--fg)}
 .rd-clip-actions{display:flex;gap:8px;margin-top:auto;padding-top:12px;flex-wrap:wrap}
 /* `flex:1 1 auto`, NOT `flex:1`. The shorthand `flex:1` means `1 1 0%` — a
@@ -1277,114 +1245,126 @@ a.cmp-chip:hover{border-color:var(--hair-2)}
    have a real width to be too wide with. At a zero basis nothing is ever too
    wide, so the wrap never fired and clipping was the only outcome. */
 .rd-clip-actions .rd-btn{flex:1 1 auto}
+.rd-clip-util{display:flex;align-items:center;gap:4px;flex:1 0 100%;margin:0 -8px}
+.rd-clip-util .rd-btn{flex:0 0 auto;background:transparent;border-color:transparent;color:var(--fg-2);font-weight:500;padding:4px 8px}
+.rd-clip-util .rd-btn:hover{background:var(--panel-2);color:var(--fg)}
+.rd-clip-util .rd-btn.ico{padding:0}
+.rd-clip-util > :first-child:not(.ico){margin-right:auto}
+.rd-clip-actions .rd-btn.ico{flex:0 0 32px}
 .rd-resolved{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--fg-2);padding:4px 0;flex-wrap:wrap}
 .rd-grid-empty{grid-column:1/-1;text-align:center;padding:64px 0;color:var(--fg-3)}
 .rd-grid-empty .ic{display:flex;justify-content:center;margin-bottom:16px;color:var(--fg-3)}
-.rd-grid-empty .big{font-size:17px;font-weight:700;color:var(--fg);margin-bottom:8px;letter-spacing:-.01em}
+.rd-grid-empty .big{font-size:20px;font-weight:600;color:var(--fg);margin-bottom:8px;letter-spacing:-.02em}
 /* A <button> now, not an <a> — it switches route inside the SPA rather than
    navigating away. font:inherit and the background reset are what stop a
    button inheriting the browser's chrome instead of this style. */
-.rd-emptylink{display:inline-block;margin-top:16px;font-size:12px;font-weight:600;color:var(--acc);
-  padding:8px 16px;border-radius:9px;border:1px solid var(--hair-2);transition:var(--dur-fast);
+.rd-emptylink{display:inline-block;margin-top:16px;font-size:14px;font-weight:600;color:var(--acc);
+  padding:8px 16px;border-radius:var(--r-md);border:1px solid var(--hair-2);transition:background var(--dur-fast);
   font-family:inherit;background:none;cursor:pointer}
-.rd-emptylink:hover{background:rgba(255,255,255,.05);border-color:var(--acc);color:var(--fg)}
+.rd-emptylink:hover{background:var(--panel-2);color:var(--fg)}
 .rd-toast{position:fixed;bottom:26px;left:50%;transform:translate(-50%,90px);opacity:0;
-  display:inline-flex;align-items:center;gap:8px;padding:12px 16px;border-radius:var(--r-pill);
-  background:rgba(18,14,24,.85);border:1px solid rgba(196,137,228,.35);color:var(--fg);font-size:12px;font-weight:500;
-  -webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);box-shadow:0 16px 40px -12px rgba(0,0,0,.7);z-index:50;transition:transform var(--dur-fast) var(--ease),opacity var(--dur-fast) var(--ease),background var(--dur-fast) var(--ease),border-color var(--dur-fast) var(--ease),color var(--dur-fast) var(--ease)}
+  display:inline-flex;align-items:center;gap:8px;padding:8px 16px;border-radius:var(--r-md);
+  background:var(--rd-bg-2);border:1px solid var(--acc-line);color:var(--fg);font-size:14px;font-weight:500;
+  box-shadow:var(--shadow-pop);z-index:50;transition:transform var(--dur-fast) var(--ease),opacity var(--dur-fast) var(--ease),background var(--dur-fast) var(--ease),border-color var(--dur-fast) var(--ease),color var(--dur-fast) var(--ease)}
 .rd-toast.show{transform:translate(-50%,0);opacity:1}
 .rd-undo{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:80;
-  display:flex;align-items:center;gap:12px;padding:12px 12px;border-radius:12px;
-  background:rgba(18,18,24,.96);border:1px solid var(--hair-2);
-  box-shadow:0 10px 34px rgba(0,0,0,.5);font-size:12px;color:var(--fg);
-  -webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
+  display:flex;align-items:center;gap:12px;padding:12px 12px;border-radius:var(--r-lg);
+  background:var(--rd-bg-2);border:1px solid var(--hair-2);
+  box-shadow:var(--shadow-pop);font-size:14px;color:var(--fg);
+  }
 .rd-undo .ico{display:flex;color:var(--fg-3)}
 .rd-undo .msg{font-weight:600}
-.rd-undo .act{background:rgba(184,106,220,.18);border:1px solid var(--acc);color:var(--acc);
-  font-weight:700;font-size:12px;padding:4px 12px;border-radius:8px;cursor:pointer}
-.rd-undo .act:hover{background:rgba(184,106,220,.3);color:var(--fg)}
+.rd-undo .act{background:transparent;border:1px solid var(--hair-2);color:var(--fg);
+  font-weight:600;font-size:13px;padding:4px 12px;border-radius:var(--r-md);cursor:pointer}
+.rd-undo .act:hover{background:var(--panel-hi)}
 .rd-undo .left{font-size:12px;color:var(--fg-3);font-variant-numeric:tabular-nums;min-width:26px}
 .rd-undo .x{background:none;border:none;color:var(--fg-3);cursor:pointer;font-size:14px;line-height:1;padding:0 4px}
 .rd-undo .x:hover{color:var(--fg)}
 @media(max-width:600px){.rd-undo{left:12px;right:12px;transform:none;justify-content:center}}
-.rd-toast .ico{width:24px;height:24px;border-radius:50%;background:var(--grad);display:grid;place-items:center;color:#fff}
+.rd-toast .ico{display:grid;place-items:center;color:var(--live)}
 ::-webkit-scrollbar{width:8px;height:8px}
 ::-webkit-scrollbar-track{background:transparent}
-::-webkit-scrollbar-thumb{background:rgba(255,255,255,.1);border-radius:99px;border:2px solid transparent;background-clip:padding-box}
+::-webkit-scrollbar-thumb{background:var(--panel-hi);border-radius:99px;border:2px solid transparent;background-clip:padding-box}
 ::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.18);background-clip:padding-box}
-.rd-nav{display:flex;flex-direction:column;align-items:center;gap:4px;padding:16px 0;
-  border-right:1px solid var(--hair);background:rgba(10,10,14,.5);
-  -webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px);z-index:6}
-.rd-nav .logo{margin-bottom:16px;display:flex}
+.rd-nav{display:flex;flex-direction:column;gap:4px;padding:16px 12px 12px;min-height:0;overflow-y:auto;scrollbar-width:none;
+  border-right:1px solid var(--hair);background:var(--rd-bg);z-index:6}
+.rd-nav .logo{display:flex;align-items:center;gap:8px;height:24px;margin:0 8px 24px;font-family:var(--mono);font-size:14px;font-weight:600;letter-spacing:.12em;color:var(--fg)}
 /* The mark is a transparent PNG cropped to its own ink, so `height` is now the
    height of the GLYPH — under the old plated JPEG the same 44px was mostly
    empty background with a ~19px mark floating in it. Sizes here and everywhere
    else were re-picked against the visible mark, not carried over. */
-.rd-nav .logo img{height:34px;filter:drop-shadow(0 0 12px rgba(196,137,228,.45))}
-.rd-navitem{width:88px;height:64px;border-radius:16px;display:flex;flex-direction:column;
-  align-items:center;justify-content:center;gap:4px;background:transparent;border:none;
-  color:var(--fg-3);font-size:12px;font-weight:600;letter-spacing:.01em;transition:var(--dur-fast);position:relative}
-.rd-navitem:hover{color:var(--fg-2);background:rgba(255,255,255,.05)}
+.rd-nav .logo img{height:24px;width:auto}
+.rd-navitem{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:12px;min-height:36px;padding:4px 8px;border-radius:var(--r-md);
+  color:var(--fg-2);font-size:14px;font-weight:500;transition:background var(--dur-fast),color var(--dur-fast)}
+.rd-navitem:hover{color:var(--fg);background:var(--panel)}
 /* Closed off on Kick. The button is really `disabled`; this only makes that
    legible — and the not-allowed cursor plus killed hover stops it reading as
    an unresponsive app. */
-.rd-navitem.blocked{opacity:.32;cursor:not-allowed;filter:saturate(.4)}
+.rd-navitem.blocked{opacity:.4;cursor:not-allowed}
 .rd-navitem.blocked:hover{color:var(--fg-3);background:transparent}
-.rd-navitem.active{color:#fff}
-.rd-navitem.active::before{content:'';position:absolute;inset:0;border-radius:16px;
-  background:var(--grad-soft);border:1px solid rgba(196,137,228,.3)}
+.rd-navitem.active{color:var(--fg);background:var(--panel-2)}
 .rd-navitem.active .ic{color:var(--acc)}
-.rd-navitem .ic,.rd-navitem span{position:relative;z-index:1}
-.rd-nav .sp{flex:1}
+.rd-navitem .ic,.rd-navitem span{min-width:0}
+.rd-navitem .ic{display:grid;place-items:center;width:20px;height:20px;flex-shrink:0;color:var(--fg-3)}
+.rd-navitem:hover .ic{color:var(--fg-2)}
+.rd-nav .gap{height:1px;margin:8px;background:var(--hair);flex-shrink:0}
+/* Whose account this is, at the foot of the sidebar: it opens Settings, and
+   signing out sits beside it. */
+.rd-me{display:flex;align-items:center;gap:4px;margin-top:8px;padding-top:12px;border-top:1px solid var(--hair)}
+.rd-me .rd-user-chip{flex:1;min-width:0}
+.rd-nav .sp{flex:1;min-height:16px}
 /* Drawer affordances exist only at the mobile breakpoint (see @media below). */
 .rd-menubtn,.rd-navscrim{display:none}
-.rd-nav .navbadge{position:absolute;top:7px;right:9px;min-width:16px;height:16px;padding:0 4px;
-  border-radius:99px;background:var(--grad);color:#fff;font-size:12px;font-weight:800;display:grid;place-items:center;z-index:2}
-.rd-header .htitle{font-size:17px;font-weight:700;letter-spacing:-.02em}
-.rd-header .hsub{font-size:12px;color:var(--fg-3);margin-top:4px}
-.rd-scroll{flex:1;overflow-y:auto;min-height:0;padding:16px 24px}
+.rd-nav .navbadge{margin-left:auto;order:3;min-width:20px;height:20px;padding:0 4px;border-radius:var(--r-sm);background:var(--panel-hi);color:var(--fg);
+  font-size:12px;font-weight:600;line-height:20px;text-align:center;font-variant-numeric:tabular-nums}
+.rd-header .htitle{font-size:16px;font-weight:600;letter-spacing:-.02em;line-height:1.3;white-space:nowrap}
+.rd-hd-t{display:flex;align-items:baseline;gap:12px;min-width:0}
+@media(max-width:1240px){.rd-header .hsub{display:none}}
+.rd-header .hsub{font-size:13px;color:var(--fg-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rd-scroll{flex:1;overflow-y:auto;min-height:0;padding:24px}
 .rd-section-title{display:flex;align-items:center;gap:12px;margin-bottom:16px}
 /* The Clip Review header rows, reused on a screen whose container has no flex
    gap of its own. Same two rows, same order, so the two clip screens read the
    same way. */
 .rd-cliphead{display:flex;flex-direction:column;gap:12px;margin-bottom:16px}
-.rd-section-title h2{font-size:17px;font-weight:800;letter-spacing:-.025em}
+.rd-section-title h2{font-size:18px;font-weight:700;letter-spacing:-.025em}
 .rd-section-title .cnt{font-size:12px;color:var(--fg-3)}
 /* 322px matches the old Clip Review rail: the add-stream box moved here and
    the search input needs the same room, otherwise the placeholder truncates
    next to the preset dropdown. */
-.rd-streams-layout{display:grid;grid-template-columns:322px 1fr;gap:16px;flex:1;min-height:0;padding:16px 24px}
+.rd-streams-layout{display:grid;grid-template-columns:320px minmax(0,1fr);gap:24px;flex:1;min-height:0;padding:24px}
 /* Search above preset — side by side leaves the input too narrow to read. */
-.rd-addrow{flex-direction:column}
 .rd-chanlist{display:flex;flex-direction:column;gap:8px;overflow-y:auto;min-height:0;padding-right:4px}
 .rd-chanlist .rd-eyebrow{padding:4px 4px 4px}
-.rd-chan{text-align:left;padding:12px;border-radius:15px;background:rgba(255,255,255,.025);
+.rd-chan{text-align:left;padding:12px;border-radius:var(--r-lg);background:var(--panel);
   border:1px solid var(--hair);transition:var(--dur-fast);display:flex;align-items:center;gap:12px;width:100%}
-.rd-chan:hover{background:rgba(255,255,255,.05)}
-.rd-chan.active{background:var(--grad-soft);border-color:rgba(196,137,228,.32)}
-.rd-chan .av{width:38px;height:38px;border-radius:12px;background:var(--grad);display:grid;place-items:center;
-  font-weight:800;color:#1a0322;font-size:12px;flex-shrink:0}
+.rd-chan:hover{background:var(--panel-2)}
+.rd-chan.active{background:var(--grad-soft);border-color:var(--acc-line)}
+.rd-chan .av{width:38px;height:38px;border-radius:var(--r-md);background:var(--grad);display:grid;place-items:center;
+  font-weight:600;color:#1a0322;font-size:12px;flex-shrink:0}
 .rd-chan .nm{font-weight:700;font-size:14px;letter-spacing:-.01em}
 .rd-chan .mt{font-size:12px;color:var(--fg-2);margin-top:4px}
-.rd-chan .mini{margin-left:auto;font-size:16px;font-weight:800;font-variant-numeric:tabular-nums}
-.rd-detail{display:flex;flex-direction:column;gap:16px;overflow-y:auto;min-height:0;padding-right:4px}
+.rd-chan .mini{margin-left:auto;font-size:16px;font-weight:700;font-variant-numeric:tabular-nums}
+.rd-detail{display:flex;flex-direction:column;gap:24px;overflow-y:auto;min-height:0;padding-right:4px}
+/* This column scrolls, so nothing in it is squeezed to fit. */
+.rd-detail > *{flex-shrink:0}
 .rd-detail-head{display:flex;align-items:center;gap:16px}
-.rd-detail-head .av{width:54px;height:54px;border-radius:16px;background:var(--grad);display:grid;place-items:center;
-  font-weight:800;color:#1a0322;font-size:17px;box-shadow:var(--glow)}
-.rd-detail-head h2{font-size:24px;font-weight:800;letter-spacing:-.025em}
-.rd-detail-head .mt{font-size:12px;color:var(--fg-2);margin-top:4px;display:flex;gap:8px;align-items:center}
+.rd-detail-head .av{width:40px;height:40px;border-radius:var(--r-md);background:var(--panel-hi);display:grid;place-items:center;
+  font-family:var(--head);font-weight:600;color:var(--fg);font-size:14px}
+.rd-detail-head h2{font-size:24px;font-weight:600;letter-spacing:-.03em;line-height:1.2}
+.rd-detail-head .mt{font-size:13px;color:var(--fg-2);margin-top:4px;display:flex;gap:8px;align-items:center}
 .rd-detail-head .sp{flex:1}
-.rd-card2{border-radius:18px;padding:16px}
-.rd-chart-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px}
-.rd-chart-head .lbl{font-size:12px;font-weight:600;color:var(--fg-2)}
-.rd-chart-head .big{font-size:30px;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.rd-card2{border-radius:var(--r-lg);padding:24px}
+.rd-chart-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px}
+.rd-chart-head .lbl{font-size:14px;font-weight:600;color:var(--fg)}
+.rd-chart-head .big{font-size:32px;font-weight:600;letter-spacing:-.04em;line-height:1}
 .rd-chart{width:100%;height:180px;display:block;overflow:visible}
 /* Chart furniture (2026-09-16): axis labels, the bar pill, clip markers, the
    pulsing live head. The pulse is an ambient loop, so it keeps its own
    duration rather than a token. */
-.rd-chart-t{font-family:var(--mono);font-size:12px;fill:var(--fg-3);opacity:.8}
-.rd-chart-t.hot{fill:#ffb347;opacity:1;font-weight:700}
-.rd-chart-t.clip{fill:var(--fg);opacity:.9;font-weight:700;font-size:12px}
+.rd-chart-t{font-family:var(--mono);font-size:12px;fill:var(--fg-3)}
+.rd-chart-t.hot{fill:var(--cta);opacity:1}
+.rd-chart-t.clip{fill:var(--fg);font-size:12px}
 .rd-chart-pulse{transform-box:fill-box;transform-origin:center;animation:rd-pulse 1800ms ease-out infinite}
 @keyframes rd-pulse{0%{transform:scale(1);opacity:.9}100%{transform:scale(3.2);opacity:0}}
 /* flex-shrink:0 is load-bearing: .rd-detail is a flex column with a fixed
@@ -1393,34 +1373,54 @@ a.cmp-chip:hover{border-color:var(--hair-2)}
    2026-09-16, "You broke it"). overflow:hidden only clips the pulse ring. */
 .rd-chart-card{position:relative;overflow:hidden;flex-shrink:0}
 .rd-chart-head>div{display:flex;flex-direction:column;gap:4px}
-.rd-chart-state{font-size:12px;color:var(--fg-3)}
-.rd-chart-state.hot{color:#ffb347;font-weight:700}
+.rd-chart-state{font-size:13px;color:var(--fg-3)}
+.rd-chart-state.hot{color:var(--cta);font-weight:600}
 @media(prefers-reduced-motion:reduce){.rd-chart-pulse{animation:none}}
-.rd-metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
-.rd-metric{border-radius:15px;padding:16px}
-.rd-metric .k{font-size:12px;color:var(--fg-2);font-weight:500}
-.rd-metric .v{font-size:24px;font-weight:800;letter-spacing:-.03em;margin-top:8px;font-variant-numeric:tabular-nums}
-.rd-weight{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.rd-metrics{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--hair);border-radius:var(--r-lg);background:var(--panel);overflow:hidden}
+.rd-metric{padding:16px 24px;border-left:1px solid var(--hair)}
+.rd-metric:first-child{border-left:0}
+/* One strip of figures, not four boxes. */
+.rd-metric.glass{background:#0f0e11;border:0}
+.rd-metric .k{font-size:13px;color:var(--fg-3)}
+.rd-metric .v{font-size:24px;font-weight:600;letter-spacing:-.03em;margin-top:4px}
+.rd-card2 h3{font-size:16px;font-weight:600;letter-spacing:-.02em}
+.rd-card2 > h3{margin-bottom:16px}
+.rd-readout{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:0 32px;margin-top:12px}
+.rd-readout > div{display:flex;justify-content:space-between;gap:16px;padding:8px 0;border-top:1px solid var(--hair);font-size:14px}
+.rd-readout span{color:var(--fg-3)}
+.rd-readout b{font-weight:500;text-align:right}
+/* A plain table: a name, then its figures lined up under each other. */
+.rd-tablewrap{overflow-x:auto;margin:0 -8px}
+.rd-table{width:100%;border-collapse:collapse;font-size:14px;white-space:nowrap}
+.rd-table th{padding:8px;text-align:right;font-size:13px;font-weight:500;color:var(--fg-3);border-bottom:1px solid var(--hair)}
+.rd-table td{padding:12px 8px;text-align:right;color:var(--fg-2);border-bottom:1px solid var(--hair);font-variant-numeric:tabular-nums}
+.rd-table tr:last-child td{border-bottom:0}
+.rd-table th:first-child,.rd-table td:first-child{text-align:left}
+.rd-table td:first-child{color:var(--fg);font-weight:600}
+.rd-weight{display:flex;align-items:center;gap:16px;margin-bottom:12px}
 .rd-weight:last-child{margin-bottom:0}
-.rd-weight .wl{width:130px;font-size:12px;color:var(--fg-2)}
-.rd-weight .wt{flex:1;height:8px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden}
-.rd-weight .wf{height:100%;border-radius:99px;background:var(--grad);transition:transform var(--dur-slow) var(--ease)}
-.rd-weight .wv{width:46px;text-align:right;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
-.rd-settings{max-width:900px;margin:0 auto;display:flex;flex-direction:column;gap:16px;width:100%}
+.rd-weight .wl{width:112px;font-size:14px;color:var(--fg-2)}
+.rd-weight .wt{flex:1;height:4px;border-radius:99px;background:var(--panel-hi);overflow:hidden}
+.rd-weight .wf{display:block;height:100%;border-radius:99px;background:var(--acc)}
+.rd-weight .wv{width:48px;text-align:right;font-size:13px;color:var(--fg-2);font-variant-numeric:tabular-nums}
+.rd-settings{max-width:960px;margin:0 auto;display:flex;flex-direction:column;gap:24px;width:100%}
 /* VOD Scanner, sized up (2026-09-16): a wider column, 16px copy, and an
    input and button big enough to be the point of the screen. */
-.rd-vod{max-width:1100px;gap:24px}
+.rd-vod{max-width:960px}
 .rd-vod .rd-section-title h2{font-size:24px}
 .rd-vod .rd-section-title .cnt{font-size:14px}
-.rd-vod .rd-card{padding:32px}
-.rd-vod .rd-card h3{font-size:17px}
-.rd-vod .rd-card h3 .si{width:36px;height:36px}
-.rd-vod .rd-card .desc{font-size:14px;margin-left:48px;margin-bottom:24px}
-.rd-vod .rd-input{font-size:16px;padding:16px 16px;border-radius:14px}
-.rd-vod .rd-select{font-size:14px;height:48px;padding:0 16px}
-.rd-vod .rd-btn.grad{font-size:14px;padding:16px 24px;border-radius:14px}
-.rd-vod .rd-btn.sm{font-size:14px;padding:8px 16px}
-.rd-vod .rd-eyebrow{font-size:12px}
+.rd-vod .rd-card{padding:24px}
+.rd-vod .rd-card h3{font-size:18px}
+.rd-vod .rd-card .desc{font-size:14px;margin-bottom:16px}
+.rd-vod .vod-line{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.rd-vod .vod-line .rd-input{flex:1 1 320px}
+.rd-vod .vod-line .rd-btn{min-height:48px;padding:8px 24px}
+.rd-vod .vod-how{margin-top:16px;font-size:14px;line-height:1.6;color:var(--fg-3)}
+.rd-vod .vod-how summary{font-weight:600;color:var(--fg-2);cursor:pointer}
+.rd-vod .vod-how p{margin-top:8px}
+.rd-vod .rd-input{font-size:16px;height:48px;padding:0 16px}
+.rd-vod .rd-select{font-size:14px;height:48px}
+.rd-vod .rd-btn.grad{font-size:14px;min-height:48px;padding:8px 24px}
 .rd-vod .rd-grid-empty .big{font-size:24px}
 .rd-vod .rd-grid-empty{font-size:16px}
 /* Pick a past stream (2026-12-18): a streamer's past broadcasts, one row each,
@@ -1429,18 +1429,22 @@ a.cmp-chip:hover{border-color:var(--hair-2)}
 .rd-vod .vod-find .rd-input{flex:1 1 240px;min-width:0}
 .rd-vod .vod-find .vod-who{flex:1 1 240px}
 .rd-vod .vod-findcard{position:relative;z-index:5}
-.vod-chatnote{display:flex;gap:8px;align-items:flex-start;padding:12px 16px;margin-bottom:12px;border-radius:10px;
-  background:rgba(255,190,80,.08);border:1px solid rgba(255,190,80,.25);color:var(--pending);font-size:14px;line-height:1.5}
+.vod-chatnote{display:flex;gap:8px;align-items:flex-start;padding:12px 16px;margin-bottom:12px;border-radius:var(--r-md);
+  background:var(--pending-soft);color:var(--pending);font-size:14px;line-height:1.5}
 .vod-chatnote svg{flex-shrink:0;margin-top:4px}
-.rd-suggitem.on{background:rgba(255,255,255,.06)}
-.rd-vod .vod-pf{display:flex;gap:4px}
+.rd-suggitem.on{background:var(--panel-2)}
+.rd-vod .vod-pf{display:inline-flex;gap:4px;padding:4px;border-radius:var(--r-md);background:var(--panel);border:1px solid var(--hair)}
+.rd-vod .vod-pf button{all:unset;box-sizing:border-box;cursor:pointer;min-height:40px;padding:4px 16px;font-size:14px;display:inline-flex;align-items:center;border-radius:var(--r-sm);font-weight:600;color:var(--fg-2)}
+.rd-vod .vod-pf button[aria-pressed=true]{background:var(--panel-hi);color:var(--fg)}
+.rd-vod .vod-pf button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .rd-vod .vod-mine{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}
-.rd-vod .vod-list{display:flex;flex-direction:column;gap:8px;margin-top:16px}
-.rd-vod .vod-pick{display:flex;align-items:center;gap:12px;padding:8px;border-radius:12px;border:1px solid var(--hair)}
-.rd-vod .vod-pick img,.rd-vod .vod-pick .vod-ph{width:128px;height:72px;border-radius:8px;object-fit:cover;flex-shrink:0;background:var(--grad-soft);display:grid;place-items:center;color:var(--acc)}
+.rd-vod .vod-list{display:flex;flex-direction:column;margin-top:24px}
+.rd-vod .vod-list > .rd-eyebrow{padding-bottom:12px}
+.rd-vod .vod-pick{display:flex;align-items:center;gap:16px;padding:12px 0;border-top:1px solid var(--hair)}
+.rd-vod .vod-pick img,.rd-vod .vod-pick .vod-ph{width:128px;height:72px;border-radius:var(--r-sm);object-fit:cover;flex-shrink:0;background:var(--grad-soft);display:grid;place-items:center;color:var(--acc)}
 .rd-vod .vod-pick-txt{flex:1;min-width:0}
-.rd-vod .vod-pick-txt .t{font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.rd-vod .vod-pick-txt .m{font-size:12px;color:var(--fg-3);margin-top:4px}
+.rd-vod .vod-pick-txt .t{font-weight:600;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rd-vod .vod-pick-txt .m{font-size:13px;color:var(--fg-3);margin-top:4px}
 @media (max-width:560px){
   .rd-vod .vod-pick{display:grid;grid-template-columns:96px minmax(0,1fr);gap:8px 12px}
   .rd-vod .vod-pick img,.rd-vod .vod-pick .vod-ph{width:96px;height:54px}
@@ -1455,43 +1459,43 @@ a.cmp-chip:hover{border-color:var(--hair-2)}
    screenshots follow the column so they grow with it. */
 .rd-tut{max-width:1320px;margin:0 auto;width:100%;display:grid;grid-template-columns:208px minmax(0,1fr);gap:48px;align-items:start}
 .tut-toc{position:sticky;top:0;display:flex;flex-direction:column;gap:4px;padding-top:4px}
-.tut-toc-k{font-size:12px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--fg-3);padding:0 12px 8px}
-.tut-toc-l{text-align:left;background:none;border:0;cursor:pointer;font:inherit;font-size:14px;color:var(--fg-2);padding:8px 12px;border-radius:8px;border-left:2px solid transparent}
-.tut-toc-l:hover{color:var(--fg);background:rgba(255,255,255,.04)}
-.tut-toc-l.on{color:var(--acc);border-left-color:var(--acc);background:rgba(184,106,220,.10);font-weight:600}
+.tut-toc-k{font-size:12px;font-weight:600;color:var(--fg-3);padding:0 12px 8px}
+.tut-toc-l{text-align:left;background:none;border:0;cursor:pointer;font:inherit;font-size:14px;color:var(--fg-3);padding:8px 12px;border-radius:var(--r-md)}
+.tut-toc-l:hover{color:var(--fg)}
+.tut-toc-l.on{color:var(--fg);background:var(--panel-2);font-weight:500}
 .tut-toc-out{margin-top:12px;font-size:14px;color:var(--fg-3);text-decoration:none;padding:8px 12px}
 .tut-toc-out:hover{color:var(--acc)}
 .tut-main{min-width:0;display:flex;flex-direction:column;gap:32px;padding-bottom:64px;overflow-wrap:anywhere}
 /* scroll-margin so a jumped-to heading is not welded to the top edge */
 .tut-sec{scroll-margin-top:12px;min-width:0}
-.tut-title{font-size:30px;font-weight:800;letter-spacing:-.025em;margin-bottom:8px}
+.tut-title{font-size:32px;font-weight:600;letter-spacing:-.04em;line-height:1.2;margin-bottom:12px}
 .tut-lead{font-size:16px;color:var(--fg-2);line-height:1.6;max-width:70ch}
-.tut-h{font-size:24px;font-weight:800;letter-spacing:-.02em;margin-bottom:8px;display:flex;align-items:center;gap:12px}
-.tut-plan{font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--acc);background:rgba(184,106,220,.16);padding:4px 8px;border-radius:999px}
+.tut-h{font-size:24px;font-weight:600;letter-spacing:-.03em;margin-bottom:8px;display:flex;align-items:center;gap:12px}
+.tut-plan{font-family:var(--font);font-size:12px;font-weight:600;line-height:20px;letter-spacing:0;color:var(--fg-2);background:var(--panel-hi);padding:0 8px;border-radius:var(--r-sm)}
 .tut-body{font-size:16px;color:var(--fg-2);line-height:1.7;max-width:70ch}
 .tut-body b,.tut-steps b,.tut-note b,.tut-tip b{color:var(--fg);font-weight:700}
 .tut-steps{margin:12px 0 0;padding-left:24px;display:flex;flex-direction:column;gap:12px;font-size:16px;color:var(--fg-2);line-height:1.6;max-width:70ch}
 .tut-note{margin-top:12px;font-size:14px;color:var(--fg-3);line-height:1.6;max-width:70ch}
 .tut-fig{margin:16px 0 0}
-.tut-media{width:100%;height:auto;border-radius:12px;border:1px solid var(--hair);display:block;background:rgba(255,255,255,.02)}
+.tut-media{width:100%;height:auto;border-radius:var(--r-md);border:1px solid var(--hair);display:block;background:var(--panel)}
 .tut-cap{margin-top:8px;font-size:14px;color:var(--fg-3);line-height:1.5}
-.tut-ph{margin-top:16px;border:1px dashed var(--hair);border-radius:12px;padding:24px 24px;display:flex;flex-direction:column;gap:4px;background:rgba(255,255,255,.02)}
-.tut-ph-k{font-size:12px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--fg-3)}
+.tut-ph{margin-top:16px;border:1px dashed var(--hair);border-radius:var(--r-md);padding:24px 24px;display:flex;flex-direction:column;gap:4px;background:var(--panel)}
+.tut-ph-k{font-size:12px;font-weight:600;color:var(--fg-3)}
 .tut-ph-a{font-size:14px;color:var(--fg-2);line-height:1.6}
-.tut-tip{margin-top:12px;border-left:2px solid var(--acc);background:rgba(184,106,220,.07);border-radius:0 10px 10px 0;padding:12px 16px}
-.tut-tip-k{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--acc)}
+.tut-tip{margin-top:16px;background:var(--panel);border-radius:var(--r-md);padding:16px}
+.tut-tip-k{font-size:14px;font-weight:600;color:var(--fg)}
 .tut-tip p{margin-top:4px;font-size:16px;color:var(--fg-2);line-height:1.6}
-.tut-tablewrap{margin-top:12px;overflow-x:auto;border:1px solid var(--hair);border-radius:12px}
+.tut-tablewrap{margin-top:12px;overflow-x:auto;border:1px solid var(--hair);border-radius:var(--r-md)}
 .tut-table{width:100%;border-collapse:collapse;font-size:16px;min-width:460px}
 .tut-table th,.tut-table td{padding:12px 12px;text-align:left;border-bottom:1px solid var(--hair)}
-.tut-table thead th{font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--fg-3);font-weight:700}
+.tut-table thead th{font-size:12px;color:var(--fg-3);font-weight:600}
 .tut-table tbody th{font-weight:600;color:var(--fg-2)}
 .tut-table tbody tr:last-child th,.tut-table tbody tr:last-child td{border-bottom:0}
 .tut-faq{margin-top:12px;border-top:1px solid var(--hair)}
 .tut-q{border-bottom:1px solid var(--hair)}
 .tut-q-h{width:100%;display:flex;align-items:center;justify-content:space-between;gap:16px;background:none;border:0;cursor:pointer;font:inherit;font-size:16px;font-weight:600;color:var(--fg);text-align:left;padding:16px 4px}
 .tut-q-h:hover{color:var(--acc)}
-.tut-q-c{color:var(--fg-3);font-size:17px;flex-shrink:0}
+.tut-q-c{color:var(--fg-3);font-size:16px;flex-shrink:0}
 .tut-q.on .tut-q-c{color:var(--acc)}
 .tut-q-a{padding:0 4px 16px;font-size:16px;color:var(--fg-2);line-height:1.7;max-width:74ch}
 .tut-q-a b{color:var(--fg)}
@@ -1502,40 +1506,45 @@ a.cmp-chip:hover{border-color:var(--hair-2)}
   .rd-tut{grid-template-columns:1fr;gap:16px}
   .tut-toc{position:static;flex-direction:row;overflow-x:auto;gap:4px;padding-bottom:4px}
   .tut-toc-k{display:none}
-  .tut-toc-l{white-space:nowrap;border-left:0;border-bottom:2px solid transparent;border-radius:8px 8px 0 0}
+  .tut-toc-l{white-space:nowrap;border-left:0;border-bottom:2px solid transparent;border-radius:var(--r-sm) var(--r-sm) 0 0}
   .tut-toc-l.on{border-left:0;border-bottom-color:var(--acc)}
   .tut-toc-out{margin-top:0;white-space:nowrap}
-  .tut-title{font-size:17px}
+  .tut-title{font-size:18px}
 }
-.rd-card{border-radius:18px;padding:24px}
-.rd-card h3{font-size:14px;font-weight:700;display:flex;align-items:center;gap:8px;letter-spacing:-.01em}
-.rd-card h3 .si{width:30px;height:30px;border-radius:9px;background:var(--grad-soft);color:var(--acc);display:grid;place-items:center}
-.rd-card .desc{font-size:12px;color:var(--fg-3);margin:4px 0 16px 32px}
+.rd-card{border-radius:var(--r-lg);padding:24px}
+.rd-card h3{font-size:18px;font-weight:600;display:flex;align-items:center;gap:8px;letter-spacing:-.02em}
+.rd-card .desc{font-size:14px;color:var(--fg-3);margin:4px 0 16px}
 /* ── Clip Editor ── */
-.rd-drop{border:2px dashed var(--hair);border-radius:16px;padding:32px 16px;text-align:center;
-  cursor:pointer;transition:border-color var(--dur-fast),background var(--dur-fast);background:rgba(255,255,255,.015)}
-.rd-drop:hover{border-color:var(--acc-2);background:rgba(184,106,220,.05)}
-.rd-drop.over{border-color:var(--acc);background:rgba(184,106,220,.11)}
+.rd-drop{border:2px dashed var(--hair);border-radius:var(--r-lg);padding:32px 16px;text-align:center;
+  cursor:pointer;transition:border-color var(--dur-fast),background var(--dur-fast);background:var(--panel)}
+.rd-drop:hover{border-color:var(--acc-2);background:var(--acc-soft)}
+.rd-drop.over{border-color:var(--acc);background:var(--acc-soft)}
 .rd-drop .di{color:var(--acc);margin-bottom:8px}
 .rd-drop .dt{font-size:14px;font-weight:700;margin-bottom:4px}
-.rd-drop .ds{font-size:12px;color:var(--fg-3)}
-.rd-quota{height:7px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden;margin:8px 0 4px}
+.rd-drop .ds{font-size:13px;color:var(--fg-3)}
+.rd-quota{height:7px;border-radius:99px;background:var(--panel-2);overflow:hidden;margin:8px 0 4px}
 .rd-quota i{display:block;height:100%;border-radius:99px;background:var(--grad);transition:transform var(--dur-slow) var(--ease)}
 .rd-quota-full i{background:linear-gradient(135deg,#ff5a78,#f7a745)}
-.rd-up{border-radius:14px;border:1px solid var(--hair);background:rgba(255,255,255,.02);overflow:hidden;
-  display:flex;flex-direction:column}
+.rd-up{border-radius:var(--r-lg);border:1px solid var(--hair);background:var(--panel);overflow:hidden;
+  display:flex;flex-direction:column;transition:border-color var(--dur-fast)}
 .rd-up video{width:100%;aspect-ratio:16/9;background:#000;display:block;object-fit:contain}
+.rd-up:hover{border-color:var(--hair-2)}
+.rd-vid{position:relative;background:#000}
+.rd-vid-play{all:unset;position:absolute;inset:0;display:grid;place-items:center;cursor:pointer}
+.rd-vid-play span{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;padding-left:4px;background:rgba(10,10,12,.72);color:#fff}
+.rd-vid-play:hover span{background:rgba(10,10,12,.92)}
+.rd-vid-play:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
 .rd-up .ub{padding:12px 12px;display:flex;align-items:center;gap:8px}
-.rd-up .un{font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.rd-up .un{font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
 .rd-up .um{font-size:12px;color:var(--fg-3);margin-top:4px}
 /* The Clip Library's Edited shelf (owner, 2026-11-21): the same card as the
    Clip Editor's list, with where the edit was posted on it. */
-.rd-recent-h{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px}
-.rd-recent-n{color:var(--pending);background:var(--pending-soft);border-radius:99px;padding:4px 8px;
-  font-size:12px;font-weight:700;letter-spacing:0;text-transform:none}
+.rd-recent-h{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;font-family:var(--head);font-size:16px;letter-spacing:-.02em}
+.rd-recent-n{color:var(--fg-2);background:var(--panel-2);border-radius:var(--r-sm);padding:0 8px;
+  font-family:var(--font);font-size:12px;font-weight:500;line-height:20px;letter-spacing:0}
 .rd-recent-h .rd-btn{margin-left:auto;text-transform:none;letter-spacing:0}
 .rd-edits{margin:0 0 24px}
-.rd-edits-h{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:var(--fg)}
+.rd-edits-h{display:flex;align-items:center;gap:8px;font-family:var(--head);font-size:16px;font-weight:600;letter-spacing:-.02em;color:var(--fg)}
 .rd-edits-h .n{color:var(--fg-3);font-weight:600}
 .rd-edits-h .rd-btn{margin-left:auto}
 .rd-edit .um{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
@@ -1546,27 +1555,23 @@ a.cmp-chip:hover{border-color:var(--hair-2)}
    (--sug), a static glow on the row, and the shimmer and twinkle on the
    small badge only (the rule above .rd-clip.suggested: animate the badge,
    never the whole card). */
-.vod-row{display:flex;align-items:center;gap:12px;padding:8px 12px;border-radius:12px;
-  background:rgba(255,255,255,.03);border:1px solid var(--hair)}
-.vod-row.vod-hl{position:relative;border-color:rgba(196,137,228,.75);
-  background:linear-gradient(100deg,rgba(184,106,220,.22),rgba(124,107,255,.08) 55%,rgba(255,255,255,.03));
-  box-shadow:0 0 0 1px rgba(196,137,228,.3),0 0 24px -6px rgba(184,106,220,.7),inset 0 0 20px -10px rgba(249,67,255,.5)}
-.vod-sc{min-width:44px;height:44px;border-radius:12px;display:grid;place-items:center;
-  font-weight:800;font-size:14px;flex-shrink:0;font-variant-numeric:tabular-nums}
-.vod-sc.hl{color:#221129;background:linear-gradient(135deg,#f1d4ff,var(--sug) 45%,var(--sug-deep));
-  box-shadow:0 0 16px -2px rgba(196,137,228,.85)}
+.vod-row{display:flex;align-items:center;gap:16px;padding:12px 0;border-top:1px solid var(--hair)}
+.vod-row.vod-hl{position:relative}
+.vod-sc{min-width:40px;height:32px;border-radius:var(--r-sm);display:grid;place-items:center;
+  font-family:var(--head);font-weight:600;font-size:14px;flex-shrink:0;font-variant-numeric:tabular-nums}
+.vod-sc.hl{color:#221129;background:var(--sug)}
 .vod-hl-badge{position:relative;display:inline-flex;align-items:center;gap:4px;padding:4px 8px;
-  border-radius:var(--r-pill);font-size:12px;font-weight:800;letter-spacing:.02em;color:#221129;
+  border-radius:var(--r-sm);font-size:12px;font-weight:600;letter-spacing:.02em;color:#221129;
   background:linear-gradient(110deg,var(--sug-deep) 0%,var(--sug) 35%,#fbe9ff 50%,var(--sug) 65%,var(--sug-deep) 100%);
   background-size:250% 100%;animation:hlShimmer 2.6s linear infinite;
-  box-shadow:0 0 14px -2px rgba(196,137,228,.9)}
+  }
 .vod-hl-badge::before,.vod-hl-badge::after{content:'';position:absolute;width:4px;height:4px;border-radius:50%;
-  background:#fff;box-shadow:0 0 6px 2px rgba(255,255,255,.9);animation:hlTwinkle 1.8s ease-in-out infinite}
+  background:#fff;animation:hlTwinkle 1.8s ease-in-out infinite}
 .vod-hl-badge::before{top:-4px;right:8px}
 .vod-hl-badge::after{bottom:-4px;left:12px;animation-delay:.9s}
 @keyframes hlShimmer{from{background-position:100% 0}to{background-position:-150% 0}}
 @keyframes hlTwinkle{0%,100%{opacity:0;transform:scale(.4)}50%{opacity:1;transform:scale(1)}}
-.vod-hl-btn{border-color:rgba(196,137,228,.6);color:#f1d4ff}
+.vod-hl-btn{border-color:var(--acc-line)}
 body.hz-player .vod-hl-badge,body.hz-player .vod-hl-badge::before,body.hz-player .vod-hl-badge::after{animation:none}
 @media(prefers-reduced-motion:reduce){
   .vod-hl-badge{animation:none;background-position:50% 0}
@@ -1584,7 +1589,7 @@ body.hz-player .vod-hl-badge,body.hz-player .vod-hl-badge::before,body.hz-player
 .edp-tag.wait{background:var(--pending-soft);color:var(--pending)}
 .rd-edit .ub .rd-btn{flex-shrink:0}
 /* Twitch clip import cards */
-.rd-tw{border-radius:14px;border:1px solid var(--hair);background:rgba(255,255,255,.02);
+.rd-tw{border-radius:var(--r-lg);border:1px solid var(--hair);background:var(--panel);
   overflow:hidden;display:flex;flex-direction:column}
 .rd-tw iframe{width:100%;aspect-ratio:16/9;border:none;display:block;background:#000}
 .rd-tw .tw-thumb{position:relative;display:block;width:100%;aspect-ratio:16/9;padding:0;border:none;
@@ -1594,27 +1599,28 @@ body.hz-player .vod-hl-badge,body.hz-player .vod-hl-badge::before,body.hz-player
 .rd-tw .tw-noimg{width:100%;height:100%;display:grid;place-items:center;color:var(--fg-3)}
 .rd-tw .tw-play{position:absolute;inset:0;margin:auto;width:40px;height:40px;border-radius:50%;
   display:grid;place-items:center;background:rgba(0,0,0,.55);color:#fff;
-  -webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);transition:var(--dur-fast)}
+  transition:var(--dur-fast)}
 .rd-tw .tw-thumb:hover .tw-play{background:var(--acc-2);transform:scale(1.08)}
-.rd-tw .tw-dur{position:absolute;right:7px;bottom:7px;font-size:12px;font-weight:700;color:#fff;
-  background:rgba(0,0,0,.7);padding:4px 4px;border-radius:6px}
+.rd-tw .tw-dur{position:absolute;right:7px;bottom:7px;font-size:12px;font-weight:600;color:#fff;
+  background:rgba(0,0,0,.7);padding:4px 4px;border-radius:var(--r-sm)}
 .rd-tw .tw-meta{padding:8px 12px;display:flex;flex-direction:column;gap:4px;min-width:0}
 .rd-tw .tw-title{font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rd-tw .tw-sub{font-size:12px;color:var(--fg-3)}
 .rd-tw .tw-link{font-size:12px;color:var(--acc);font-weight:600;margin-top:4px}
 .rd-tw .tw-link:hover{text-decoration:underline}
 /* ── Editor ── */
-.tw-box{width:min(900px,100%);border-radius:18px;padding:16px}
-.tw-frame{position:relative;width:100%;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#000}
+.tw-box{width:min(900px,100%);border-radius:var(--r-lg);padding:16px}
+.tw-frame{position:relative;width:100%;aspect-ratio:16/9;border-radius:var(--r-md);overflow:hidden;background:#000}
 .tw-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:none}
 /* Announcement: above the editor (200) and every other layer, because the
    one job of this surface is to be impossible to miss. */
-.rd-ann-bg{position:fixed;inset:0;z-index:300;background:rgba(5,4,8,.82);display:grid;place-items:center;padding:24px}
-.rd-ann{width:min(520px,100%);padding:24px;border-radius:20px;display:flex;flex-direction:column;gap:12px}
-.rd-ann-k{display:inline-flex;align-items:center;gap:8px;font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--acc)}
-.rd-ann h3{margin:0;font-size:20px;font-weight:800;letter-spacing:-.01em}
+.rd-ann-bg{position:fixed;inset:0;z-index:300;background:rgba(5,5,7,.86);display:grid;place-items:center;padding:24px}
+.rd-ann{width:min(520px,100%);padding:24px;border-radius:var(--r-xl);display:flex;flex-direction:column;gap:12px;background:var(--rd-bg-2);border-color:var(--hair-2);box-shadow:var(--shadow-pop)}
+.rd-ann-k{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:500;color:var(--fg-3)}
+.rd-ann h3{margin:0;font-size:20px;font-weight:600;letter-spacing:-.03em;line-height:1.3}
 .rd-ann-body{white-space:pre-wrap;font-size:14px;line-height:1.6;color:var(--fg-2);max-height:50vh;overflow:auto}
 .rd-ann .rd-btn{align-self:flex-end}
+.rd-ann-acts{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:4px}
 /* The notifications bell, left of the account chip, and its panel. The panel
    hangs from the HEADER (position:relative here), not from the bell, so on a
    phone it can span the screen edge to edge instead of overflowing it. It
@@ -1623,29 +1629,27 @@ body.hz-player .vod-hl-badge,body.hz-player .vod-hl-badge::before,body.hz-player
 .rd-header{position:relative}
 .rd-inbox{display:flex;flex-shrink:0}
 .rd-bell{position:relative}
-.rd-bell.on{color:var(--fg);background:rgba(255,255,255,.1)}
-.rd-bell-n{position:absolute;top:-4px;right:-4px;min-width:17px;height:17px;padding:0 4px;border-radius:99px;
-  background:var(--grad);color:#fff;font-size:10px;font-weight:800;line-height:17px;text-align:center;
-  box-shadow:0 0 0 2px var(--rd-bg)}
+.rd-bell.on{color:var(--fg);background:var(--panel-hi)}
+.rd-bell-n{position:absolute;top:0;right:0;min-width:16px;height:16px;padding:0 4px;border-radius:99px;
+  background:var(--cta);color:var(--cta-ink);font-size:12px;font-weight:600;line-height:16px;text-align:center}
 /* OPAQUE, not .97: checked in Chromium at phone width, a near-opaque fill
    hanging out of the header let the screen underneath read through it at
    roughly a fifth of its brightness ("Waiting for clips" across the offer). */
 .rd-inbox-panel{position:absolute;top:calc(100% + 8px);right:24px;width:min(380px,calc(100vw - 24px));
-  max-height:min(70vh,560px);display:flex;flex-direction:column;border-radius:16px;overflow:hidden;
-  background:#100e16;border:1px solid var(--hair);box-shadow:0 24px 60px -18px rgba(0,0,0,.8)}
+  max-height:min(70vh,560px);display:flex;flex-direction:column;border-radius:var(--r-xl);overflow:hidden;
+  background:var(--rd-bg-2);border:1px solid var(--hair-2);box-shadow:var(--shadow-pop);z-index:50}
 .rd-inbox-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 16px;
   border-bottom:1px solid var(--hair);font-size:14px}
-.rd-inbox-x{display:grid;place-items:center;width:28px;height:28px;border-radius:8px;background:none;border:none;color:var(--fg-3)}
-.rd-inbox-x:hover{color:var(--fg);background:rgba(255,255,255,.06)}
+.rd-inbox-x{display:grid;place-items:center;width:28px;height:28px;border-radius:var(--r-sm);background:none;border:none;color:var(--fg-3)}
+.rd-inbox-x:hover{color:var(--fg);background:var(--panel-2)}
 .rd-inbox-list{list-style:none;overflow-y:auto;min-height:0}
 .rd-inbox-item{display:flex;flex-direction:column;gap:8px;padding:12px 16px;border-bottom:1px solid var(--hair)}
 .rd-inbox-item:last-child{border-bottom:none}
-.rd-inbox-item.fresh{background:rgba(196,137,228,.08);background:color-mix(in srgb,var(--acc) 9%,transparent)}
-.rd-inbox-k{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:10px;letter-spacing:.12em;
-  text-transform:uppercase;color:var(--acc)}
-.rd-inbox-new{padding:0 4px;border-radius:99px;background:var(--grad);color:#fff;letter-spacing:.06em}
-.rd-inbox-when{margin-left:auto;color:var(--fg-3);letter-spacing:.04em;text-transform:none}
-.rd-inbox-t{font-size:14px;font-weight:700;color:var(--fg);overflow-wrap:anywhere}
+.rd-inbox-item.fresh{background:var(--acc-soft);background:color-mix(in srgb,var(--acc) 9%,transparent)}
+.rd-inbox-k{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:500;color:var(--fg-3)}
+.rd-inbox-new{padding:0 8px;border-radius:var(--r-sm);background:var(--acc-soft);color:var(--acc)}
+.rd-inbox-when{margin-left:auto;color:var(--fg-3)}
+.rd-inbox-t{font-size:14px;font-weight:600;color:var(--fg);overflow-wrap:anywhere}
 .rd-inbox-b{white-space:pre-wrap;font-size:13px;line-height:1.55;color:var(--fg-2);overflow-wrap:anywhere}
 .rd-inbox-cta{align-self:flex-start;text-decoration:none;padding:8px 16px;font-size:12px}
 .rd-inbox-empty{padding:24px 16px;text-align:center;font-size:13px;line-height:1.55;color:var(--fg-3)}
@@ -1654,36 +1658,34 @@ body.hz-player .vod-hl-badge,body.hz-player .vod-hl-badge::before,body.hz-player
 }
 /* Onboarding: the two questions, asked once after Twitch is attached. Shares
    the announcement backdrop so it lands in front of everything. */
-.rd-onb{width:min(620px,100%);padding:24px;border-radius:20px;display:flex;flex-direction:column;gap:12px}
-.rd-onb h3{margin:0;font-size:22px;font-weight:800;letter-spacing:-.02em}
+.rd-onb{width:min(620px,100%);padding:24px;border-radius:var(--r-xl);display:flex;flex-direction:column;gap:12px;background:var(--rd-bg-2);border-color:var(--hair-2);box-shadow:var(--shadow-pop)}
+.rd-onb h3{margin:0;font-size:20px;font-weight:600;letter-spacing:-.03em;line-height:1.3}
 .rd-onb .sub{font-size:14px;line-height:1.55;color:var(--fg-2)}
+.rd-onb:focus{outline:none}
 .rd-onb-cards{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:4px}
-.rd-onb-card{text-align:left;padding:16px;border-radius:16px;cursor:pointer;
-  background:rgba(255,255,255,.04);border:1px solid var(--line);color:inherit;
-  display:flex;flex-direction:column;gap:4px;
-  transition:border-color var(--dur-fast) var(--ease),background var(--dur-fast) var(--ease)}
-.rd-onb-card:hover{background:rgba(255,255,255,.07)}
+.rd-onb-card{text-align:left;padding:16px;border-radius:var(--r-lg);cursor:pointer;
+  background:var(--panel);border:1px solid var(--hair);color:inherit;
+  display:flex;flex-direction:column;gap:4px;transition:border-color var(--dur-fast),background var(--dur-fast)}
+.rd-onb-card:hover{background:var(--panel-2)}
 /* The selected state has to READ. A 1px border swap and a 12% tint did not:
    rendered in the harness, the chosen card was nearly indistinguishable from
    the other one, on the single most important choice in the flow. The ring
    doubles the edge without moving the layout (a 2px border would reflow the
    text by a pixel), and the title takes the accent as a second signal. */
-.rd-onb-card.on{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 18%,transparent);
-  box-shadow:0 0 0 1px var(--acc)}
+.rd-onb-card.on{border-color:var(--acc);background:var(--acc-soft)}
 .rd-onb-card.on .t{color:var(--acc)}
-.rd-onb-card .t{font-size:15px;font-weight:700}
+.rd-onb-card .t{font-size:16px;font-weight:600}
 .rd-onb-card .d{font-size:13px;line-height:1.5;color:var(--fg-2)}
 .rd-onb-goals{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
-.rd-onb-goal{padding:8px 16px;border-radius:999px;cursor:pointer;font-size:13px;font-weight:600;
-  background:rgba(255,255,255,.04);border:1px solid var(--line);color:inherit;
+.rd-onb-goal{padding:8px 16px;border-radius:var(--r-md);cursor:pointer;font-size:13px;font-weight:600;
+  background:var(--panel);border:1px solid var(--line);color:inherit;
   transition:border-color var(--dur-fast) var(--ease),background var(--dur-fast) var(--ease)}
-.rd-onb-goal:hover{background:rgba(255,255,255,.08)}
-.rd-onb-goal.on{border-color:var(--acc);color:var(--acc);
-  background:color-mix(in srgb,var(--acc) 20%,transparent);box-shadow:0 0 0 1px var(--acc)}
+.rd-onb-goal:hover{background:var(--panel-hi)}
+.rd-onb-goal.on{border-color:var(--acc);background:var(--acc-soft);color:var(--fg)}
 .rd-onb-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:4px}
-.rd-onb-step{font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--fg-3)}
+.rd-onb-step{font-size:13px;color:var(--fg-3)}
 .rd-onb-err{font-size:13px;color:var(--bad)}
-.rd-onb-pre{margin:0;padding:16px;border-radius:12px;background:rgba(0,0,0,.35);
+.rd-onb-pre{margin:0;padding:16px;border-radius:var(--r-md);background:rgba(0,0,0,.35);
   border:1px solid var(--line);font-family:var(--mono);font-size:13px;line-height:1.6;
   color:var(--fg-2);overflow:auto;max-height:40vh}
 @media (max-width:620px){.rd-onb-cards{grid-template-columns:1fr}}
@@ -1694,33 +1696,31 @@ body.hz-player .vod-hl-badge,body.hz-player .vod-hl-badge::before,body.hz-player
 .rd-fu-more label{font-size:13px;font-weight:600;color:var(--fg-2)}
 .rd-fu-more .rd-input{flex:none;font-size:16px;padding:12px 16px}
 .ed-bg{position:fixed;inset:0;z-index:200;background:rgba(4,4,8,.86);display:flex;
-  align-items:center;justify-content:center;padding:16px;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+  align-items:center;justify-content:center;padding:16px;}
 /* The editor is a flex column so the side panel can scroll on its own while
    the stage, transport and timeline stay put — the old single scrolling box
    pushed the export button below the fold on every laptop. */
 /* A grid: header across the top, main | side in the middle, and the export
    footer as its OWN row under the side column. It is never inside a
    scroller, so it can never cover a control on a phone. */
-.ed{width:min(1220px,100%);max-height:94vh;display:grid;grid-template-columns:minmax(0,1fr) 340px;
-  grid-template-rows:auto minmax(0,1fr) auto;border-radius:20px;
-  background:var(--rd-bg-2);border:1px solid var(--hair);outline:none;overflow:hidden}
-/* Solid, not glass: the late @supports .glass rule paints a near-transparent
-   gradient, and through it the library page bled into the editor on a phone. */
+.ed{width:min(1240px,100%);max-height:94vh;display:grid;grid-template-columns:minmax(0,1fr) 376px;
+  grid-template-rows:auto minmax(0,1fr) auto;border-radius:var(--r-xl);
+  background:var(--rd-bg-2);border:1px solid var(--hair-2);outline:none;overflow:hidden;box-shadow:var(--shadow-pop)}
+/* Solid: the shared .glass is a tint, and the page would show through it. */
 .ed.glass{background:var(--rd-bg-2)}
-.ed-head{grid-column:1/-1;display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--hair);flex-shrink:0}
-.ed-ico{color:var(--acc);display:flex}
-.ed-title{flex:1;min-width:0}
-.ed-head h3{font-size:16px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ed-head{grid-column:1/-1;display:flex;align-items:center;gap:12px;padding:12px 16px 12px 24px;border-bottom:1px solid var(--hair);flex-shrink:0}
+.ed-title{flex:1;min-width:0;display:flex;align-items:baseline;gap:12px}
+.ed-head h3{font-size:16px;font-weight:600;letter-spacing:-.02em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ed-sub{font-size:12px;color:var(--fg-3);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ed-x{width:32px;height:32px;border-radius:var(--r-sm);border:1px solid var(--hair);background:rgba(255,255,255,.05);
+.ed-x{width:32px;height:32px;border-radius:var(--r-sm);border:1px solid var(--hair);background:var(--panel-2);
   color:var(--fg-2);display:grid;place-items:center;cursor:pointer;flex-shrink:0;transition:background var(--dur-fast),color var(--dur-fast)}
-.ed-x:hover{background:rgba(255,255,255,.1);color:#fff}
+.ed-x:hover{background:var(--panel-hi);color:#fff}
 .ed-x:disabled{opacity:.4;cursor:default}
 .ed-body{display:contents}
-.ed-main{grid-column:1;grid-row:2/4;display:flex;flex-direction:column;gap:8px;padding:16px;min-width:0;min-height:0;overflow:auto}
+.ed-main{grid-column:1;grid-row:2/4;display:flex;flex-direction:column;gap:16px;padding:24px;min-width:0;min-height:0;overflow:auto;background:var(--rd-bg)}
 /* The stage is the framing control: drag pans, wheel and pinch zoom.
    touch-action:none so a finger on the picture moves the picture, not the page. */
-.ed-stage{position:relative;background:#000;border-radius:14px;overflow:hidden;display:block;
+.ed-stage{position:relative;background:#000;border-radius:var(--r-lg);overflow:hidden;display:block;
   height:min(52vh,620px);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;flex-shrink:0;
   margin:0 auto;max-width:100%}
 .ed-stage:active{cursor:grabbing}
@@ -1746,32 +1746,32 @@ body.hz-player .vod-hl-badge,body.hz-player .vod-hl-badge::before,body.hz-player
 .ed-hint.on{animation:none;color:#fff}
 @keyframes edfade{0%,70%{opacity:1}100%{opacity:0}}
 .ed-transport{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.ed-play{width:40px;height:40px;border-radius:50%;border:none;background:var(--grad);color:#fff;display:grid;place-items:center;
-  cursor:pointer;flex-shrink:0;box-shadow:0 6px 18px -6px rgba(184,106,220,.6);padding:0}
+.ed-play{width:40px;height:40px;border-radius:50%;border:none;background:var(--fg);color:var(--rd-bg);display:grid;place-items:center;
+  cursor:pointer;flex-shrink:0;padding:0}
 .ed-play:disabled{opacity:.4;cursor:default;box-shadow:none}
-.ed-pause{width:12px;height:14px;border-left:4px solid #fff;border-right:4px solid #fff;display:block}
-.ed-step{width:32px;height:32px;border-radius:var(--r-sm);border:1px solid var(--hair);background:rgba(255,255,255,.05);
-  color:var(--fg-2);font-size:17px;line-height:1;cursor:pointer;padding:0;transition:background var(--dur-fast),color var(--dur-fast)}
-.ed-step:hover{background:rgba(255,255,255,.1);color:#fff}
+.ed-pause{width:12px;height:14px;border-left:4px solid var(--rd-bg);border-right:4px solid var(--rd-bg);display:block}
+.ed-step{width:32px;height:32px;border-radius:var(--r-sm);border:1px solid var(--hair);background:var(--panel-2);
+  color:var(--fg-2);font-size:18px;line-height:1;cursor:pointer;padding:0;transition:background var(--dur-fast),color var(--dur-fast)}
+.ed-step:hover{background:var(--panel-hi);color:#fff}
 .ed-step:disabled{opacity:.4;cursor:default}
 .ed-clock{font-size:14px;font-variant-numeric:tabular-nums;margin-left:4px}
-.ed-clock b{font-weight:700}
+.ed-clock b{font-weight:600}
 .ed-clock .dim{color:var(--fg-3)}
 .ed-dl{display:inline-flex;align-items:center;gap:8px;font-size:12px;color:var(--fg-3);font-variant-numeric:tabular-nums;white-space:nowrap}
 .ed-dl i{width:8px;height:8px;border-radius:50%;background:var(--acc);animation:edpulse 1.2s ease-in-out infinite}
 @keyframes edpulse{50%{opacity:.3}}
 .ed-cut{margin-left:auto;display:flex;gap:4px}
-.ed-mark{padding:8px 12px;border-radius:var(--r-sm);border:1px solid var(--hair);background:rgba(255,255,255,.05);color:var(--fg-2);
+.ed-mark{padding:8px 12px;border-radius:var(--r-sm);border:1px solid var(--hair);background:var(--panel-2);color:var(--fg-2);
   font-size:12px;font-weight:600;cursor:pointer;transition:background var(--dur-fast),color var(--dur-fast)}
-.ed-mark:hover{background:rgba(255,255,255,.1);color:#fff}
+.ed-mark:hover{background:var(--panel-hi);color:#fff}
 .ed-mark:disabled{opacity:.4;cursor:default}
 /* The timeline: a filmstrip with the cut lit and the rest dimmed, two handles
    and a playhead. Handles are 24px wide for a thumb; the visible bar is 12. */
-.ed-tl{position:relative;height:52px;border-radius:12px;overflow:hidden;background:rgba(255,255,255,.04);border:1px solid var(--hair);
+.ed-tl{position:relative;height:52px;border-radius:var(--r-md);overflow:hidden;background:var(--panel);border:1px solid var(--hair);
   touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer;flex-shrink:0}
 .ed-tl.off{pointer-events:none;opacity:.6}
 .ed-film{position:absolute;inset:0;display:grid;grid-template-columns:repeat(16,1fr)}
-.ed-film img,.ed-film span{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none;background:rgba(255,255,255,.03)}
+.ed-film img,.ed-film span{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none;background:var(--panel)}
 .ed-dim{position:absolute;top:0;bottom:0;background:rgba(4,4,8,.72);pointer-events:none}
 .ed-dim.l{left:0}
 .ed-dim.r{right:0}
@@ -1786,8 +1786,8 @@ body.hz-player .vod-hl-badge,body.hz-player .vod-hl-badge::before,body.hz-player
 .ed-hd.l{margin-left:0;place-items:center start}
 .ed-hd.r{margin-left:-24px;place-items:center end}
 .ed-hd i{position:relative;display:block;width:12px;height:100%;background:var(--acc);box-shadow:0 0 0 1px rgba(0,0,0,.5)}
-.ed-hd.l i{border-radius:8px 4px 4px 8px}
-.ed-hd.r i{border-radius:4px 8px 8px 4px}
+.ed-hd.l i{border-radius:var(--r-sm) 4px 4px var(--r-sm)}
+.ed-hd.r i{border-radius:4px var(--r-sm) var(--r-sm) 4px}
 .ed-hd i::after{content:'';position:absolute;top:50%;left:50%;width:2px;height:16px;transform:translate(-50%,-50%);background:rgba(0,0,0,.55);border-radius:1px}
 /* THREE THINGS, THREE LOOKS (owner, 2026-12-08: "make it easier to
    distinguish whether you are trimming the clip, moving the hook, or moving
@@ -1797,6 +1797,8 @@ body.hz-player .vod-hl-badge,body.hz-player .vod-hl-badge::before,body.hz-player
    them. The line over the rows names each, and while dragging says what is
    moving and to where. Presses are sorted by row and distance in EdTimeline,
    never by which element is on top, so nothing here takes pointer events. */
+/* The transport and the strips together, in one panel under the picture. */
+.ed-strip{display:flex;flex-direction:column;gap:12px;padding:16px;border-radius:var(--r-lg);border:1px solid var(--hair);background:var(--panel)}
 .ed-tlw{display:flex;flex-direction:column;gap:8px;flex-shrink:0}
 .ed-tlw.off{pointer-events:none;opacity:.6}
 .ed-say{display:flex;align-items:center;gap:16px;min-height:20px;font-size:12px;color:var(--fg-3);flex-wrap:wrap}
@@ -1804,7 +1806,7 @@ body.hz-player .vod-hl-badge,body.hz-player .vod-hl-badge::before,body.hz-player
 .ed-say .lg i{display:inline-block;flex:none}
 .ed-say .lg.trim i{width:4px;height:14px;border-radius:2px;background:var(--acc)}
 .ed-say .lg.hook i{width:16px;height:10px;border-radius:3px;background:#f943ff}
-.ed-say .lg.head i{width:2px;height:14px;background:#fff;box-shadow:0 0 4px #fff}
+.ed-say .lg.head i{width:2px;height:14px;background:#fff;box-shadow:var(--shadow-pop)}
 .ed-say .now{display:none;align-items:center;gap:8px;font-weight:700;color:#fff;font-variant-numeric:tabular-nums}
 .ed-say .now i{display:inline-block;width:8px;height:8px;border-radius:50%;background:#fff}
 .ed-say[data-mode] .lg{display:none}
@@ -1813,80 +1815,72 @@ body.hz-player .vod-hl-badge,body.hz-player .vod-hl-badge::before,body.hz-player
 .ed-say[data-mode="hook"] .now i{background:#f943ff}
 .ed-rows{position:relative;display:flex;flex-direction:column;gap:8px;padding-top:12px;
   touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}
-.ed-hrow{position:relative;height:28px;border-radius:8px;border:1px dashed rgba(249,67,255,.45);
-  background:rgba(249,67,255,.06)}
+.ed-hrow{position:relative;height:28px;border-radius:var(--r-sm);border:1px dashed rgba(249,67,255,.45);
+  background:rgba(249,67,255,.07)}
 .ed-hrow-hint{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
   font-size:12px;font-weight:600;color:rgba(249,67,255,.9);pointer-events:none;white-space:nowrap;overflow:hidden}
 .ed-ph{position:absolute;top:0;bottom:0;width:16px;margin-left:-8px;z-index:3;pointer-events:none}
-.ed-ph b{position:absolute;left:7px;top:12px;bottom:0;width:2px;background:#fff;box-shadow:0 0 6px #fff}
-.ed-ph u{position:absolute;left:2px;top:0;width:12px;height:12px;border-radius:50%;background:#fff;
-  box-shadow:0 0 0 2px rgba(0,0,0,.5),0 0 8px rgba(255,255,255,.6)}
+.ed-ph b{position:absolute;left:7px;top:12px;bottom:0;width:2px;background:#fff;box-shadow:var(--shadow-pop)}
+.ed-ph u{position:absolute;left:2px;top:0;width:12px;height:12px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px rgba(0,0,0,.5)}
 /* THE HOOK, on the strip (owner, 2026-09-24; back for every style 2026-12-08).
    A pink box over the thumbnails: drag it onto the moment, drag its right
    edge for the length. Under the trim handles and the playhead (z-index 1),
    so a hook that sits on the in-point never hides the handle. */
-.ed-hook{position:absolute;top:0;bottom:0;z-index:1;box-sizing:border-box;border-radius:8px;
-  border:2px solid #f943ff;background:linear-gradient(90deg,rgba(249,67,255,.55),rgba(124,107,255,.55));
-  box-shadow:0 0 0 1px rgba(0,0,0,.45),0 0 18px rgba(249,67,255,.6);pointer-events:none}
+.ed-hook{position:absolute;top:0;bottom:0;z-index:1;box-sizing:border-box;border-radius:var(--r-sm);
+  border:2px solid #f943ff;background:rgba(249,67,255,.3);pointer-events:none}
 .ed-hook:active{cursor:grabbing}
-.ed-hook b{position:absolute;top:50%;left:8px;transform:translateY(-50%);font-size:12px;font-weight:800;letter-spacing:.06em;line-height:1.5;
-  padding:0 8px;border-radius:999px;background:var(--grad);color:#fff;pointer-events:none;white-space:nowrap}
+.ed-hook b{position:absolute;top:50%;left:8px;transform:translateY(-50%);font-size:12px;font-weight:600;line-height:1.5;
+  padding:0 8px;border-radius:var(--r-sm);background:#f943ff;color:#1b0020;pointer-events:none;white-space:nowrap}
 .ed-hook i{position:absolute;top:0;bottom:0;right:-4px;width:12px;cursor:ew-resize;display:grid;place-items:center}
 .ed-hook i::after{content:'';width:4px;height:24px;border-radius:2px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.5)}
 .ed-choice{display:grid;gap:8px}
-.ed-ch{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;padding:12px;border-radius:12px;
-  border:1px solid var(--hair);background:rgba(255,255,255,.04);color:var(--fg-2);cursor:pointer}
+.ed-ch{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;padding:12px;border-radius:var(--r-md);
+  border:1px solid var(--hair);background:var(--panel);color:var(--fg-2);cursor:pointer}
 .ed-ch b{font-size:14px;color:#fff}
 .ed-ch span{font-size:12px;line-height:1.4}
-.ed-ch.on{background:var(--grad-soft);border-color:rgba(249,67,255,.6);box-shadow:0 0 0 1px rgba(249,67,255,.25)}
+.ed-ch.on{background:var(--grad-soft);border-color:var(--acc-line);}
 .ed-ch:disabled{opacity:.5;cursor:default}
 .ed-steps{display:grid;gap:8px;margin-top:12px}
 .ed-stepl{display:flex;gap:8px;align-items:flex-start;font-size:12px;line-height:1.5;color:var(--fg-2)}
-.ed-stepl .n{flex:none;width:20px;height:20px;border-radius:50%;background:var(--grad);color:#fff;font-weight:800;
+.ed-stepl .n{flex:none;width:20px;height:20px;border-radius:50%;background:var(--panel-hi);color:var(--fg);font-weight:600;
   display:grid;place-items:center;font-size:12px}
 .ed-stepl b{color:#fff}
 .ed-tlinfo{display:flex;justify-content:space-between;font-size:12px;color:var(--fg-2);font-variant-numeric:tabular-nums}
 .ed-tlinfo i{font-style:normal;color:var(--fg-3);margin-right:4px}
-.ed-tlinfo .mid{font-weight:700;color:#fff}
+.ed-tlinfo .mid{font-weight:600;color:var(--fg)}
 .ed-side{grid-column:2;grid-row:2;display:flex;flex-direction:column;min-height:0;border-left:1px solid var(--hair)}
-.ed-tpls{padding:16px 16px 0;display:flex;flex-direction:column;gap:8px;flex-shrink:0}
-.ed-sec-t{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--fg-3);
-  display:flex;align-items:center;gap:8px;padding:16px 16px 0}
-.ed-tpls .ed-sec-t{padding:0}
-.ed-sec-t b{width:20px;height:20px;border-radius:50%;background:var(--grad-soft);border:1px solid rgba(196,137,228,.4);
-  color:#fff;font-size:12px;display:grid;place-items:center;letter-spacing:0}
+.ed-tpls{padding:24px 24px 0;display:flex;flex-direction:column;gap:12px;flex-shrink:0}
+.ed-sec-t{font-size:14px;font-weight:600;color:var(--fg);
+  display:flex;align-items:center;gap:8px;padding:24px 24px 0}
+.ed-tpls .ed-sec-t,.ed-quick .ed-sec-t{padding:0}
+.ed-sec-t b{width:20px;height:20px;border-radius:50%;background:var(--panel-hi);
+  color:var(--fg);font-size:12px;display:grid;place-items:center;letter-spacing:0}
 /* Five cards, two to a row, the fifth across the bottom: big enough to
    read and hit, with the diagram beside the name rather than stacked. */
 .ed-tpl-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.ed-tpl{display:flex;flex-direction:row;align-items:center;gap:12px;padding:8px 12px;border-radius:12px;
-  border:1px solid var(--hair);background:rgba(255,255,255,.04);color:var(--fg-2);cursor:pointer;min-width:0;text-align:left;
+.ed-tpl{display:flex;flex-direction:row;align-items:center;gap:12px;padding:8px 12px;border-radius:var(--r-md);
+  border:1px solid var(--hair);background:transparent;color:var(--fg-2);cursor:pointer;min-width:0;text-align:left;
   transition:background var(--dur-fast),border-color var(--dur-fast),color var(--dur-fast)}
 .ed-tpl:last-child{grid-column:1/-1}
-.ed-tpl:hover{background:rgba(255,255,255,.08);color:#fff}
-.ed-tpl.on{background:var(--grad-soft);border-color:rgba(196,137,228,.6);color:#fff;box-shadow:0 0 0 1px rgba(196,137,228,.25)}
+.ed-tpl:hover{background:var(--panel-2);color:var(--fg)}
+.ed-tpl.on{background:var(--acc-soft);border-color:var(--acc-line);color:var(--fg)}
 .ed-tpl:disabled{opacity:.5;cursor:default}
-.ed-tpl-n{font-size:14px;font-weight:700;line-height:1.2;min-width:0;overflow-wrap:anywhere}
+.ed-tpl-n{font-size:14px;font-weight:600;line-height:1.2;min-width:0;overflow-wrap:anywhere}
 /* AUTO EDIT, featured (owner, 2026-09-24: "can we make the auto edit stand
-   out more"). Its own full-width card above the grid, in the brand gradient
-   the Export button wears, with a sparkle, a NEW tag and one line saying
-   what it does — it is the one style that is a finished edit, not a preset. */
-.ed-tpl-feat{width:100%;margin-bottom:8px;padding:12px;gap:12px;color:#fff;
-  background:var(--grad-soft);border-color:rgba(249,67,255,.55);
-  box-shadow:0 0 0 1px rgba(249,67,255,.18),0 8px 24px -10px rgba(184,106,220,.7)}
-.ed-tpl-feat:hover{background:linear-gradient(135deg,rgba(249,67,255,.28),rgba(124,107,255,.28));color:#fff}
-.ed-tpl-feat.on{background:var(--grad);border-color:transparent;box-shadow:0 8px 24px -8px rgba(184,106,220,.9)}
-.ed-feat-ic{width:36px;height:36px;border-radius:12px;background:var(--grad);display:grid;place-items:center;
-  color:#fff;flex-shrink:0;box-shadow:0 4px 12px -4px rgba(249,67,255,.7)}
-.ed-tpl-feat.on .ed-feat-ic{background:rgba(255,255,255,.22);box-shadow:none}
+   out more"). Its own full-width card above the grid, in the accent, with a
+   sparkle, a New tag and one line saying what it does: it is the one style
+   that is a finished edit, not a preset. */
+.ed-tpl-feat{width:100%;padding:12px 16px;gap:12px;align-items:flex-start;color:var(--fg);background:var(--acc-soft);border-color:var(--acc-line)}
+.ed-tpl-feat:hover{background:var(--acc-soft);border-color:var(--acc);color:var(--fg)}
+.ed-tpl-feat.on{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.ed-feat-ic{color:var(--acc);flex-shrink:0;display:flex;padding-top:4px}
 .ed-feat-tx{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0}
 .ed-feat-tx .ed-tpl-n{display:flex;align-items:center;gap:8px;font-size:16px}
-.ed-feat-new{font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;line-height:1.5;
-  padding:0 8px;border-radius:999px;background:#fff;color:#b33ed1}
-.ed-feat-d{font-size:12px;font-weight:500;line-height:1.4;color:rgba(255,255,255,.72)}
-.ed-tpl-feat.on .ed-feat-d{color:rgba(255,255,255,.92)}
+.ed-feat-new{font-size:12px;font-weight:600;line-height:1.5;padding:0 8px;border-radius:var(--r-sm);background:var(--acc);color:#14021c}
+.ed-feat-d{font-size:13px;line-height:1.4;color:var(--fg-2)}
 /* Tiny 9:16 diagrams of each layout, drawn in CSS so they are the same
    colours as the rest of the panel. i = the main picture, b = the accent. */
-.ed-tpl-ic{position:relative;width:20px;height:34px;border-radius:4px;background:rgba(255,255,255,.08);overflow:hidden;flex-shrink:0}
+.ed-tpl-ic{position:relative;width:20px;height:32px;border-radius:4px;background:var(--panel-hi);overflow:hidden;flex-shrink:0}
 .ed-tpl-ic i,.ed-tpl-ic b{position:absolute;display:block;border-radius:2px;background:rgba(255,255,255,.55)}
 .ed-tpl-ic.camgame i{left:0;right:0;top:0;height:40%;background:rgba(255,255,255,.55)}
 .ed-tpl-ic.camgame b{left:0;right:0;top:44%;height:32%;background:rgba(255,255,255,.3)}
@@ -1905,135 +1899,102 @@ body.hz-player .vod-hl-badge,body.hz-player .vod-hl-badge::before,body.hz-player
 /* The side column scrolls as one: style cards, the Title and Captions
    boxes, then "More options" and (when open) the accordion under it. */
 .ed-side{overflow-y:auto}
-.ed-quick{padding:16px 16px 0;display:flex;flex-direction:column;gap:8px;flex-shrink:0}
+.ed-side::after{content:'';flex:0 0 24px}
+.ed-quick{padding:24px 24px 0;display:flex;flex-direction:column;gap:12px;flex-shrink:0}
 .ed-seg-sm button{padding:8px 8px;font-size:12px;min-width:48px;text-transform:capitalize}
 .ed-wide{flex:1;justify-content:center;display:inline-flex;align-items:center}
-.ed-more{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:12px;margin:16px 16px 0;padding:12px 16px;
-  border:1px solid var(--hair);border-radius:12px;background:rgba(255,255,255,.03);cursor:pointer;flex-shrink:0}
-.ed-more:hover{background:rgba(255,255,255,.05)}
-.ed-more.open{border-color:rgba(196,137,228,.4)}
+.ed-more{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:12px;margin:24px 24px 0;padding:12px 16px;
+  border:1px solid var(--hair);border-radius:var(--r-md);cursor:pointer;flex-shrink:0}
+.ed-more:hover{background:var(--panel-2)}
+.ed-more.open{border-color:var(--hair-2)}
 .ed-more.open .ed-sec-c{transform:rotate(90deg)}
 .ed-more:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-.ed-panel{padding:8px 16px 16px;display:flex;flex-direction:column;gap:8px;flex-shrink:0}
-.ed-sec{border:1px solid var(--hair);border-radius:12px;background:rgba(255,255,255,.03);overflow:hidden;flex-shrink:0}
-.ed-sec.open{border-color:rgba(196,137,228,.4);background:rgba(255,255,255,.04)}
+.ed-panel{padding:8px 24px 24px;display:flex;flex-direction:column;gap:8px;flex-shrink:0}
+.ed-sec{border:1px solid var(--hair);border-radius:var(--r-md);overflow:hidden;flex-shrink:0}
+.ed-sec.open{border-color:var(--hair-2);background:var(--panel)}
 .ed-sec-h{all:unset;box-sizing:border-box;width:100%;display:flex;align-items:center;gap:12px;padding:12px 16px;cursor:pointer;
   transition:background var(--dur-fast)}
-.ed-sec-h:hover{background:rgba(255,255,255,.04)}
-.ed-sec-l{font-size:14px;font-weight:700;color:var(--fg);flex-shrink:0;min-width:64px}
+.ed-sec-h:hover{background:var(--panel)}
+.ed-sec-l{font-size:14px;font-weight:600;color:var(--fg);flex-shrink:0;min-width:64px}
 .ed-sec-s{flex:1;min-width:0;font-size:12px;color:var(--fg-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right}
-.ed-sec.open .ed-sec-s{color:var(--acc)}
+.ed-sec.open .ed-sec-s{color:var(--fg-2)}
 .ed-sec-c{color:var(--fg-3);font-size:16px;line-height:1;transition:transform var(--dur-fast)}
 .ed-sec.open .ed-sec-c{transform:rotate(90deg)}
 .ed-sec-b{padding:4px 16px 16px;display:flex;flex-direction:column;gap:16px;border-top:1px solid var(--hair)}
-.ed-foot{grid-column:2;grid-row:3;padding:16px;border-top:1px solid var(--hair);border-left:1px solid var(--hair);display:flex;flex-direction:column;gap:8px;flex-shrink:0;background:rgba(14,11,17,.6)}
-.ed-export{width:100%;padding:16px 16px;font-size:16px;border-radius:12px}
+.ed-foot{grid-column:2;grid-row:3;padding:16px 24px;border-top:1px solid var(--hair);border-left:1px solid var(--hair);display:flex;flex-direction:column;gap:8px;flex-shrink:0;background:var(--rd-bg-2)}
+.ed-export{width:100%;min-height:48px;padding:12px 16px;font-size:16px;border-radius:var(--r-md)}
 .ed-grp{display:flex;flex-direction:column;gap:8px}
-.ed-grp label{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--fg-3);margin-top:8px}
+.ed-grp label{font-size:12px;font-weight:600;color:var(--fg-3);margin-top:8px}
 .ed-grp label:first-child{margin-top:8px}
 .ed-row{display:flex;align-items:center;gap:8px}
 .ed-row input[type=range]{flex:1;accent-color:var(--acc);cursor:pointer;min-width:0}
 .ed-num{font-size:12px;color:var(--fg-3);font-variant-numeric:tabular-nums;min-width:44px;text-align:right}
-.ed-in{width:100%;background:rgba(255,255,255,.05);border:1px solid var(--hair);border-radius:12px;
-  padding:12px 12px;color:var(--fg);font-size:14px;font-family:inherit}
-.ed-in:focus{outline:none;border-color:var(--acc-2)}
+.ed-in{width:100%;background-color:var(--panel);border:1px solid var(--hair);border-radius:var(--r-md);
+  padding:8px 12px;min-height:40px;color:var(--fg);font-size:14px;font-family:inherit}
+.ed-in:focus{outline:none;border-color:var(--acc)}
 /* A native <select> paints its popup with the OS scheme: on a light-scheme
    page that is a white list, and .ed-in's light text on it was unreadable
    (owner, 2026-09-16: "the drop downs are white and you cant read the
    words"). Tell the browser the control is dark and give every option the
    dashboard's own surface and ink. */
-select.ed-in,select.rd-select{color-scheme:dark}
+select.ed-in,select.rd-select{color-scheme:dark;-webkit-appearance:none;appearance:none;padding-right:32px;
+  background-image:linear-gradient(45deg,transparent 50%,var(--fg-3) 50%),linear-gradient(135deg,var(--fg-3) 50%,transparent 50%);
+  background-size:5px 5px;background-repeat:no-repeat;background-position:calc(100% - 17px) 55%,calc(100% - 12px) 55%}
+select.ed-in:hover,select.rd-select:hover{border-color:var(--hair-2)}
+input[type=datetime-local]{color-scheme:dark}
+/* Every slider in the app, one look: a hairline and a plain knob. */
+.rd-app input[type=range],.ed input[type=range]{-webkit-appearance:none;appearance:none;height:16px;background:linear-gradient(var(--hair-2),var(--hair-2)) center/100% 2px no-repeat;cursor:pointer}
+.rd-app input[type=range]::-webkit-slider-thumb,.ed input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:16px;height:16px;border-radius:50%;background:var(--fg);border:4px solid var(--rd-bg-2);box-shadow:0 0 0 1px var(--acc)}
+.rd-app input[type=range]::-moz-range-thumb,.ed input[type=range]::-moz-range-thumb{width:8px;height:8px;border-radius:50%;background:var(--fg);border:4px solid var(--rd-bg-2);box-shadow:0 0 0 1px var(--acc)}
+.rd-app input[type=checkbox],.ed input[type=checkbox]{accent-color:var(--acc);width:16px;height:16px}
 .ed-in option,.rd-select option{background:#15151c;color:var(--fg)}
 .ed-seg{display:flex;gap:4px;flex-wrap:wrap}
-.ed-seg button{flex:1;min-width:64px;padding:12px 8px;border-radius:12px;font-size:14px;font-weight:700;
-  background:rgba(255,255,255,.05);border:1px solid var(--hair);color:var(--fg-3);cursor:pointer;transition:var(--dur-fast)}
-.ed-seg button.on{background:var(--grad-soft);border-color:rgba(196,137,228,.4);color:#fff}
+.ed-seg button{flex:1;min-width:64px;min-height:36px;padding:8px;border-radius:var(--r-md);font-size:13px;font-weight:600;
+  background:var(--panel);border:1px solid var(--hair);color:var(--fg-2);cursor:pointer;transition:background var(--dur-fast),border-color var(--dur-fast)}
+.ed-seg button.on{background:var(--acc-soft);border-color:var(--acc-line);color:var(--fg)}
 .ed-seg small{display:block;font-size:12px;font-weight:500;color:var(--fg-3)}
 .ed-seg button.on small{color:rgba(255,255,255,.75)}
-.ed-prog{height:6px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}
+.ed-prog{height:6px;border-radius:99px;background:var(--panel-hi);overflow:hidden}
 .ed-prog i{display:block;height:100%;width:100%;transform-origin:left;transform:scaleX(0);background:var(--grad);border-radius:99px;transition:transform var(--dur-fast) linear}
 .ed-note{font-size:12px;color:var(--fg-3);line-height:1.5}
-/* THE EDITING WINDOW, restyled to match Autopilot (2026-09-29). Layout and
-   look only: every control, id and behaviour is the same. A calmer shell, a
-   header with a real title block, the transport + filmstrip together in one
-   strip, and a side panel whose sections all start at the same edge (the
-   Style heading sat 16px left of Title and Captions before). */
-.ed{width:min(1240px,100%);grid-template-columns:minmax(0,1fr) 380px;border-radius:24px;
-  background:linear-gradient(180deg,rgba(184,106,220,.07),rgba(184,106,220,0) 260px),var(--rd-bg-2);
-  box-shadow:0 32px 96px -32px rgba(0,0,0,.9)}
-.ed.glass{background:linear-gradient(180deg,rgba(184,106,220,.07),rgba(184,106,220,0) 260px),var(--rd-bg-2)}
-.ed-head{gap:16px;padding:16px 24px}
-.ed-ico{width:40px;height:40px;border-radius:12px;align-items:center;justify-content:center;background:var(--grad);color:#14021c;flex-shrink:0}
-.ed-head h3{font-size:16px;font-weight:800;letter-spacing:-.01em}
-.ed-sub{margin-top:4px}
-.ed-x{width:40px;height:40px;border-radius:12px}
-.ed-main{gap:16px;padding:24px}
-.ed-stage{border-radius:16px;border:1px solid var(--hair);box-shadow:0 16px 48px -24px rgba(0,0,0,.8)}
-.ed-strip{display:flex;flex-direction:column;gap:12px;padding:16px;border-radius:16px;border:1px solid var(--hair);background:rgba(255,255,255,.03)}
-.ed-side{background:rgba(255,255,255,.015)}
-.ed-side::after{content:'';flex:0 0 24px}
-.ed-tpls,.ed-quick{padding:24px 24px 0;gap:12px}
-.ed-quick .ed-sec-t,.ed-tpls .ed-sec-t{padding:0}
-.ed-sec-t{padding:24px 24px 0}
-.ed-tpl-row{gap:12px}
-.ed-tpl{padding:12px 16px;border-radius:16px}
-.ed-tpl-ic{width:24px;height:40px;border-radius:6px}
-.ed-tpl-feat{padding:16px;margin-bottom:0}
-.ed-more{margin:24px 24px 0;border-radius:16px}
-.ed-panel{padding:12px 24px 24px;gap:12px}
-.ed-sec{border-radius:16px}
-.ed-foot{padding:24px;gap:12px;background:rgba(14,11,17,.72)}
-.ed-export{padding:16px 24px;font-size:16px;border-radius:16px}
-@media(max-width:860px){
-  .ed{border-radius:16px}
-  .ed-head{padding:12px 16px}
-  .ed-main{padding:16px}
-  .ed-tpls,.ed-quick{padding:16px 16px 0}
-  .ed-sec-t{padding:16px 16px 0}
-  .ed-more{margin:16px 16px 0}
-  .ed-panel{padding:12px 16px 16px}
-  .ed-foot{padding:16px}
-}
 .ed-note.ok{color:var(--acc)}
 /* ── Simpler editor (owner, 2026-12-18) ── The preview is the output's own
    shape on the panel, not a black box; the app-buttons overlay sits on it;
    caption looks are tiles; Export is the one gradient button. */
-.ed-main{background:radial-gradient(ellipse at 50% 30%,rgba(184,106,220,.06),transparent 70%)}
 .ed-safe{position:absolute;inset:0;pointer-events:none}
 .ed-safe i{position:absolute;display:block;background:rgba(255,77,109,.2);border:1px dashed rgba(255,140,160,.75)}
 .ed-safe i.t{left:0;right:0;top:0;height:8%;border-top:0;border-left:0;border-right:0}
 .ed-safe i.r{right:0;top:40%;bottom:16%;width:14%;border-right:0}
 .ed-safe i.b{left:0;right:0;bottom:0;height:16%;border-bottom:0;border-left:0;border-right:0}
-.ed-safe span{position:absolute;left:8px;bottom:8px;font-size:12px;font-weight:700;color:#fff;
+.ed-safe span{position:absolute;left:8px;bottom:8px;font-size:12px;font-weight:600;color:#fff;
   padding:4px 8px;border-radius:999px;background:rgba(255,77,109,.85)}
 .ed-mark.on{background:rgba(255,77,109,.16);border-color:rgba(255,140,160,.6);color:#fff}
-.ed-saved{margin-left:auto;display:inline-flex;align-items:center;gap:8px;text-transform:none;letter-spacing:0;font-weight:600;
-  color:var(--fg-2)}
-.ed-saved button{all:unset;cursor:pointer;color:var(--acc);font-weight:700}
+.ed-saved{margin-left:auto;display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:500;color:var(--fg-3)}
+.ed-saved button{all:unset;cursor:pointer;color:var(--acc);font-weight:600}
 .ed-saved button:hover{text-decoration:underline}
-.ed-side .rd-btn.on{background:var(--grad-soft);border-color:rgba(196,137,228,.5);color:#fff}
+.ed-side .rd-btn.on{background:var(--acc-soft);border-color:var(--acc-line);color:var(--fg)}
 .ed-looks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-.ed-look{display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:4px;border-radius:12px;cursor:pointer;
-  border:1px solid var(--hair);background:rgba(255,255,255,.04);color:var(--fg-2);min-width:0}
-.ed-look:hover{background:rgba(255,255,255,.08);color:#fff}
-.ed-look.on{border-color:rgba(196,137,228,.7);background:var(--grad-soft);color:#fff}
+.ed-look{display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:4px;border-radius:var(--r-md);cursor:pointer;
+  border:1px solid var(--hair);background:transparent;color:var(--fg-2);min-width:0}
+.ed-look:hover{background:var(--panel-hi);color:#fff}
+.ed-look.on{border-color:var(--acc);background:var(--acc-soft);color:var(--fg)}
 .ed-look:disabled{opacity:.5;cursor:default}
-.ed-look-s{display:flex;align-items:center;justify-content:center;gap:4px;height:40px;border-radius:8px;
-  background:linear-gradient(135deg,#2b2140,#16121f);font:800 12px/1 Inter,system-ui,sans-serif;color:#fff;overflow:hidden}
-.ed-look-s em{font-style:normal;font-weight:800;line-height:1}
-.ed-look.bold .ed-look-s{font-size:15px;text-shadow:0 0 2px #000,0 0 2px #000,0 0 2px #000}
+.ed-look-s{display:flex;align-items:center;justify-content:center;gap:4px;height:40px;border-radius:var(--r-sm);
+  background:#24242a;font:800 12px/1 Inter,system-ui,sans-serif;color:#fff;overflow:hidden}
+.ed-look-s em{font-style:normal;font-weight:700;line-height:1}
+.ed-look.bold .ed-look-s{font-size:16px;text-shadow:0 0 2px #000,0 0 2px #000,0 0 2px #000}
 .ed-look.bold .ed-look-s em,.ed-look.boxed .ed-look-s em,.ed-look.big .ed-look-s em{color:#F7A745}
 .ed-look.boxed .ed-look-s em,.ed-look.big .ed-look-s em{background:#000;padding:4px 8px;border-radius:4px}
 .ed-look.boxed .ed-look-s{font-size:13px}
-.ed-look.clean .ed-look-s{font-weight:700;font-size:13px;text-shadow:0 0 2px #000}
+.ed-look.clean .ed-look-s{font-weight:600;font-size:13px;text-shadow:0 0 2px #000}
 .ed-look.big .ed-look-s{font-size:18px}
-.ed-look-n{font-size:12px;font-weight:700;text-align:center}
+.ed-look-n{font-size:12px;font-weight:600;text-align:center}
 .ed-fix{display:flex;flex-direction:column;gap:8px;max-height:280px;overflow:auto;padding-right:4px}
 .ed-fix-r{display:flex;align-items:center;gap:8px}
 .ed-fix-r span{flex:none;width:44px;font-size:12px;color:var(--fg-3);font-variant-numeric:tabular-nums}
 .ed-fix-r .ed-in{padding:8px 12px;font-size:16px}
 @media(min-width:861px){.ed-fix-r .ed-in{font-size:14px}}
-.ed-note kbd{font-family:inherit;font-size:12px;padding:0 4px;border-radius:4px;border:1px solid var(--hair-2);background:rgba(255,255,255,.06);color:var(--fg-2);margin:0 4px 0 0}
+.ed-note kbd{font-family:inherit;font-size:12px;padding:0 4px;border-radius:4px;border:1px solid var(--hair-2);background:var(--panel-2);color:var(--fg-2);margin:0 4px 0 0}
 /* Phone: the editor is the whole screen. Stage on top, then the transport
    and strip, then the tabs; the export button sticks to the bottom so it is
    never below a fold. */
@@ -2045,61 +2006,71 @@ select.ed-in,select.rd-select{color-scheme:dark}
   .ed-stage{height:min(42vh,420px)}
   .ed-side{grid-column:auto;grid-row:auto;border-left:none;border-top:1px solid var(--hair);min-height:0;flex:1 0 auto}
   .ed-panel{overflow:visible;padding-bottom:32px}
-  .ed-foot{grid-column:1;grid-row:3;border-left:none;background:rgba(14,11,17,.96)}
+  .ed-foot{grid-column:1;grid-row:3;border-left:none;padding:12px 16px}
   .ed-cut{margin-left:0;width:100%}
   .ed-cut .ed-mark{flex:1}
   .ed-tpl-n{font-size:14px}
-  .ed-tpls{padding:12px 12px 0}
-  .ed-panel{padding:8px 12px 32px}
+  .ed-head{padding:8px 8px 8px 16px}
+  .ed-tpls,.ed-quick{padding:24px 16px 0}
+  .ed-more{margin:24px 16px 0}
+  .ed-panel{padding:8px 16px 32px}
 }
 .pub-row{display:flex;align-items:center;gap:8px;margin-top:8px}
 .pub-row .rd-btn{flex-shrink:0;min-width:104px;justify-content:center}
 .pub-ok{font-size:12px;color:var(--acc)}
 .pub-warn{font-size:12px;color:#f7a745;line-height:1.4}
 .q-row{display:flex;align-items:center;gap:8px;padding:8px 12px;margin-bottom:4px;
-  border-radius:12px;background:rgba(255,255,255,.03);border:1px solid var(--hair)}
-.q-row.due{border-color:rgba(184,106,220,.5);background:var(--grad-soft)}
+  border-radius:var(--r-md);background:var(--panel);border:1px solid var(--hair)}
+.q-row.due{border-color:var(--acc-line);background:var(--grad-soft)}
 .q-row.missed{border-color:rgba(255,138,76,.35)}
-.q-when{flex-shrink:0;min-width:74px;font-size:12px;font-weight:700;color:var(--acc)}
+.q-when{flex-shrink:0;min-width:74px;font-size:12px;font-weight:600;color:var(--acc)}
 .q-row.missed .q-when{color:#f7a745}
 .q-mid{flex:1;min-width:0}
 .q-name{font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .q-sub{font-size:12px;color:var(--fg-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* ── Scheduler: account chips, inbox tray, month calendar, day list, drawer ── */
+/* What to press on the left, where it goes on the right, one line under both. */
+.sc-bar{display:flex;align-items:center;flex-wrap:wrap;gap:12px 16px}
+.sc-accts{display:contents}
+.sc-accts .sc-top-row{margin-left:auto}
+.sc-accts .sc-hint,.sc-accts .sc-setup{flex:1 0 100%;margin:0}
+.sc-autorow{display:flex;gap:16px;margin-top:16px;flex-wrap:wrap}
+.sc-ap{display:flex;align-items:center;gap:16px;padding:12px 16px;border-radius:var(--r-lg);border:1px solid var(--hair);background:var(--panel);font-size:14px;color:var(--fg-2)}
+.sc-ap b{color:var(--fg)}
 .sc-top-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.sc-acct{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border-radius:99px;
-  border:1px solid var(--hair);background:rgba(255,255,255,.03);font-size:12px;font-weight:600;
+.sc-acct{display:inline-flex;align-items:center;gap:8px;min-height:32px;padding:4px 12px;border-radius:var(--r-md);
+  border:1px solid var(--hair);background:transparent;font-size:13px;font-weight:500;
   color:var(--fg-2);text-decoration:none;transition:border-color var(--dur-fast),background var(--dur-fast)}
-a.sc-acct:hover{border-color:var(--hair-2);background:rgba(255,255,255,.06);color:var(--fg)}
-.sc-acct.on{border-color:rgba(184,106,220,.45);color:var(--fg);background:var(--grad-soft)}
-.sc-acct.err{border-color:rgba(255,138,76,.5);color:#f7a745}
+a.sc-acct:hover{border-color:var(--hair-2);background:var(--panel-2);color:var(--fg)}
+.sc-acct.on{color:var(--fg)}
+.sc-acct.err{border-color:var(--pending);color:var(--pending)}
 .sc-acct.off{opacity:.5}
 .sc-acct .dot{width:8px;height:8px;border-radius:99px;background:var(--fg-3);flex-shrink:0}
-.sc-acct.on .dot{background:#5ce0a8}
+.sc-acct.on .dot{background:var(--live)}
 .sc-acct.err .dot{background:#f7a745}
 .sc-acct button{all:unset;cursor:pointer;color:var(--fg-3);display:inline-flex;margin-left:4px}
 .sc-acct button:hover{color:var(--fg)}
-.sc-hint{font-size:12px;color:var(--fg-3);margin:8px 0 0}
+.sc-hint{font-size:13px;line-height:1.5;color:var(--fg-3);margin:8px 0 0}
 /* Admin posting-setup card: the callback URL and .env keys per platform. */
-.sc-setup{margin:12px 0 0;border:1px solid rgba(255,138,76,.28);background:rgba(255,138,76,.06);border-radius:12px;padding:8px 12px;font-size:12px;color:var(--fg-2)}
+.sc-setup{margin:12px 0 0;border:1px solid rgba(255,138,76,.28);background:rgba(255,138,76,.06);border-radius:var(--r-md);padding:8px 12px;font-size:12px;color:var(--fg-2)}
 .sc-setup summary{cursor:pointer;font-weight:700;color:var(--pending);list-style:none}
 .sc-setup summary::-webkit-details-marker{display:none}
 .sc-setup-row{display:flex;flex-direction:column;gap:4px;padding:12px 0 0;border-top:1px solid var(--hair);margin-top:12px}
 .sc-setup-row b{color:var(--fg)}
-.sc-setup-row code{font-family:monospace;font-size:12px;background:rgba(255,255,255,.06);padding:0 4px;border-radius:4px;word-break:break-all;margin-right:4px}
+.sc-setup-row code{font-family:monospace;font-size:12px;background:var(--panel-2);padding:0 4px;border-radius:4px;word-break:break-all;margin-right:4px}
 .sc-setup-row .rd-btn{margin-left:8px;padding:4px 8px}
 .sc-setup-note{margin-top:12px;color:var(--fg-3)}
-.sc-sub{font-size:12px;color:var(--fg-3);line-height:1.5}
+.sc-sub{font-size:13px;color:var(--fg-3);line-height:1.5}
 .sc-sub a{color:var(--acc)}
-.sc-inbox{margin-top:12px;padding:12px 16px}
-.sc-inbox-head{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:var(--fg-2);margin-bottom:8px;flex-wrap:wrap}
-.sc-inbox-head .sc-sub{font-weight:500}
+.sc-inbox{margin-top:16px;padding:16px}
+.sc-inbox-head{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;color:var(--fg);margin-bottom:12px;flex-wrap:wrap}
+.sc-inbox-head .sc-sub{font-weight:400}
 .sc-tray{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
-.sc-tile{flex:0 0 auto;width:168px;padding:8px 12px;border-radius:12px;background:rgba(255,255,255,.04);
-  border:1px solid var(--hair);cursor:grab;display:flex;flex-direction:column;gap:4px;transition:border-color var(--dur-fast)}
-.sc-tile:hover{border-color:rgba(184,106,220,.45)}
+.sc-tile{flex:0 0 auto;width:200px;padding:8px 12px;border-radius:var(--r-md);background:var(--panel-2);
+  border:1px solid transparent;cursor:grab;display:flex;flex-direction:column;transition:border-color var(--dur-fast)}
+.sc-tile:hover{border-color:var(--hair-2)}
 .sc-tile:active{cursor:grabbing}
-.sc-tile b{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sc-tile b{font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sc-tile span{font-size:12px;color:var(--fg-3)}
 /* FLAT, NOT GLASS. --panel is rgba(255,255,255,.035), so a .glass card is
    almost entirely transparent and .rd-app's three background radials shine
@@ -2108,26 +2079,25 @@ a.sc-acct:hover{border-color:var(--hair-2);background:rgba(255,255,255,.06);colo
    is what the owner saw (2026-09-19). A grid of times is a data surface and
    wants one flat colour behind it, so this card opts out: a solid background
    and no backdrop blur, which the opaque fill made pointless work anyway. */
-.sc-cal{margin-top:12px;padding:16px;background:var(--rd-bg-2);
-  -webkit-backdrop-filter:none;backdrop-filter:none}
+.sc-cal{margin-top:16px;padding:16px;background:var(--panel)}
 .sc-cal-head{display:flex;align-items:center;gap:8px;margin-bottom:12px}
-.sc-cal-head h3{flex:1;font-size:16px;font-weight:800;letter-spacing:-.02em;margin:0}
-.sc-cal-nav{all:unset;box-sizing:border-box;cursor:pointer;width:32px;height:32px;border-radius:10px;display:grid;
+.sc-cal-head h3{flex:1;font-size:18px;font-weight:600;letter-spacing:-.02em;margin:0}
+.sc-cal-nav{all:unset;box-sizing:border-box;cursor:pointer;width:32px;height:32px;border-radius:var(--r-md);display:grid;
   place-items:center;border:1px solid var(--hair);color:var(--fg-2);font-size:16px;line-height:1}
-.sc-cal-nav:hover{background:rgba(255,255,255,.06);color:var(--fg)}
+.sc-cal-nav:hover{background:var(--panel-2);color:var(--fg)}
 /* The week grid. One column per day, one row per 30 minutes, and the row
    heights are fixed (WK_SLOT_PX in the script must match .wk-cell height) so
    the body can be scrolled to a slot by arithmetic instead of measuring. */
 .wk-dow{display:grid;grid-template-columns:64px repeat(7,minmax(0,1fr));border-bottom:1px solid var(--hair-2)}
 .wk-dh{display:flex;flex-direction:column;align-items:center;padding:8px 0}
-.wk-dh b{font-size:12px;font-weight:700;color:var(--fg-3);text-transform:uppercase;letter-spacing:.06em}
-.wk-dh i{font-size:16px;font-weight:800;font-style:normal;color:var(--fg-2);line-height:1.3}
+.wk-dh b{font-size:12px;font-weight:500;color:var(--fg-3)}
+.wk-dh i{font-family:var(--head);font-size:16px;font-weight:600;font-style:normal;color:var(--fg);line-height:1.3}
 .wk-dh.is-today i{color:var(--acc)}
 .wk-dh.is-today b{color:var(--acc)}
 /* padding-top is not decoration: .wk-gut is shifted up 8px so each label
    sits ON its gridline, and without room above, the midnight label is
    shifted outside the scroll box and clipped in half. */
-.wk-body{max-height:520px;overflow:auto;padding-top:8px}
+.wk-body{max-height:600px;overflow:auto;padding-top:8px}
 .wk-row{display:grid;grid-template-columns:64px repeat(7,minmax(0,1fr))}
 .wk-gut{font-size:12px;color:var(--fg-3);text-align:right;padding-right:8px;white-space:nowrap;
   transform:translateY(-8px)}
@@ -2137,25 +2107,25 @@ a.sc-acct:hover{border-color:var(--hair-2);background:rgba(255,255,255,.06);colo
 .wk-cell{height:28px;position:relative;cursor:pointer;min-width:0;
   border-top:1px solid var(--hair);border-left:1px solid var(--hair)}
 .wk-row.half .wk-cell{border-top-color:rgba(255,255,255,.03)}
-.wk-cell:hover{background:rgba(255,255,255,.05)}
-.wk-cell.is-today{background:rgba(184,106,220,.05)}
-.wk-cell.is-today:hover{background:rgba(184,106,220,.12)}
-.wk-cell.is-over{background:rgba(184,106,220,.22)}
+.wk-cell:hover{background:var(--panel-2)}
+.wk-cell.is-today{background:var(--panel)}
+.wk-cell.is-today:hover{background:var(--panel-2)}
+.wk-cell.is-over{background:var(--acc-soft)}
 /* The affordance for the whole point of the grid: every empty slot is a
    place a clip can go, and nothing else on the card says so. */
 .wk-cell.free:hover::after{content:'+';position:absolute;left:0;right:0;top:0;bottom:0;
-  display:grid;place-items:center;font-size:14px;font-weight:800;color:var(--acc);opacity:.7}
-.wk-cell .sc-chip{position:absolute;left:4px;right:4px;top:2px;bottom:2px;border-radius:8px}
-.wk-n{position:absolute;right:4px;bottom:2px;font-size:12px;font-weight:800;color:var(--fg-3)}
-.sc-chip{display:flex;align-items:center;gap:4px;padding:4px 8px;border-radius:8px;font-size:12px;line-height:1.2;
-  background:rgba(255,255,255,.06);border:1px solid transparent;min-width:0;cursor:pointer;transition:background var(--dur-fast)}
-.sc-chip:hover{background:rgba(255,255,255,.1)}
-.sc-chip i{width:8px;height:8px;border-radius:99px;flex-shrink:0;background:var(--acc)}
-.sc-chip.posted i{background:#5ce0a8}
+  display:grid;place-items:center;font-size:14px;font-weight:600;color:var(--acc);opacity:.7}
+.wk-cell .sc-chip{position:absolute;left:2px;right:2px;top:2px;bottom:2px;border-radius:var(--r-sm)}
+.wk-n{position:absolute;right:4px;bottom:2px;font-size:12px;font-weight:600;color:var(--fg-3)}
+.sc-chip{display:flex;align-items:center;gap:8px;padding:4px 8px;border-radius:var(--r-sm);font-size:12px;line-height:1.2;
+  background:var(--panel-hi);border:1px solid transparent;min-width:0;cursor:pointer;transition:background var(--dur-fast)}
+.sc-chip:hover{background:var(--hair-2)}
+.sc-chip i{width:6px;height:6px;border-radius:99px;flex-shrink:0;background:var(--acc)}
+.sc-chip.posted i{background:var(--live)}
 .sc-chip.posted{opacity:.75}
 .sc-chip.failed i,.sc-chip.missed i,.sc-chip.setup i{background:#f7a745}
 .sc-chip.posting i{animation:scPulse 1s infinite}
-.sc-chip.due{border-color:rgba(184,106,220,.5)}
+.sc-chip.due{border-color:var(--acc-line)}
 @keyframes scPulse{0%,100%{opacity:1}50%{opacity:.25}}
 .sc-chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sc-chip .t{color:var(--fg-3);flex-shrink:0}
@@ -2175,98 +2145,94 @@ a.sc-acct:hover{border-color:var(--hair-2);background:rgba(255,255,255,.06);colo
    collision logic for nothing. */
 .wk-pick-bg{position:fixed;inset:0;z-index:150;background:rgba(4,4,8,.72)}
 .wk-pick{position:fixed;z-index:151;left:50%;top:50%;transform:translate(-50%,-50%);
-  width:min(420px,92vw);max-height:80vh;overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding:16px;
-  border-radius:16px;border:1px solid var(--hair-2);background:rgba(16,14,22,.97);
-  box-shadow:0 24px 64px -24px rgba(0,0,0,.8)}
+  width:min(440px,92vw);max-height:86vh;overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding:24px;
+  border-radius:var(--r-xl);border:1px solid var(--hair-2);background:var(--rd-bg-2);box-shadow:var(--shadow-pop)}
 .wk-pick.wide{width:min(560px,94vw)}
-.tt-box{display:flex;flex-direction:column;gap:12px;padding:16px;border-radius:12px;border:1px solid var(--hair);background:rgba(255,255,255,.03)}
+.tt-box{display:flex;flex-direction:column;gap:12px;padding:16px;border-radius:var(--r-md);border:1px solid var(--hair);background:var(--panel)}
 .tt-who{display:flex;align-items:center;gap:12px;font-size:14px}
 .tt-who img{width:32px;height:32px;border-radius:50%;object-fit:cover}
 .tt-who b{font-weight:700}
-.tt-vid{width:100%;max-height:200px;background:#000;border-radius:8px;display:block}
+.tt-vid{width:100%;max-height:200px;background:#000;border-radius:var(--r-sm);display:block}
 .tt-f{display:flex;flex-direction:column;gap:8px}
-.tt-l{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--fg-3)}
+.tt-l{font-size:14px;font-weight:500;color:var(--fg)}
 .tt-chk{display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer}
 .tt-chk.off{opacity:.5;cursor:default}
 .tt-chk small{font-size:12px;color:var(--fg-3)}
-.tt-decl{font-size:12px;line-height:1.5;color:var(--fg-2)}
+.tt-decl{font-size:13px;line-height:1.5;color:var(--fg-3)}
 .tt-decl a{color:var(--acc)}
-.wk-pick h4{font-size:16px;font-weight:800;letter-spacing:-.02em;margin:0}
-.wk-pick .when{font-size:13px;color:var(--acc);font-weight:700}
+.wk-pick h4{font-size:20px;font-weight:600;letter-spacing:-.02em;margin:0}
+.wk-pick .when{font-size:13px;color:var(--acc);font-weight:600}
 .wk-pick-list{overflow:auto;display:flex;flex-direction:column;gap:4px}
 .wk-pick-row{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:8px;
-  padding:8px;border-radius:12px;border:1px solid var(--hair);min-width:0}
-.wk-pick-row:hover{background:rgba(255,255,255,.06);border-color:var(--acc)}
-.wk-pick-row b{flex:1;min-width:0;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  padding:12px 8px;border-radius:var(--r-md);min-width:0}
+.wk-pick-row:hover{background:var(--panel-2)}
+.wk-pick-row b{flex:1;min-width:0;font-size:14px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wk-pick-row span{font-size:12px;color:var(--fg-3);flex-shrink:0}
 .wk-pick-empty{font-size:13px;color:var(--fg-3);line-height:1.5}
 .wk-pick-sub{font-size:13px;color:var(--fg-3);line-height:1.5}
 /* The way in for a clip that never went through the editor. Above the tray
    rather than inside it: the tray hides itself when empty, and an empty
    queue is exactly when this button is needed. */
-.sc-addrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}
+.sc-addrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .sc-addrow .sc-sub{font-size:13px;color:var(--fg-3)}
 /* The Scheduler's own switch (owner, 2026-12-28): whether edited clips arrive
    here by themselves. One row: what it is and what it is doing, then the
    switch, which keeps its size on a phone while the words wrap. */
-.sc-auto{display:flex;align-items:center;gap:16px;margin-top:12px;padding:12px 16px;border-radius:12px;
-  border:1px solid var(--hair);background:rgba(255,255,255,.02)}
-.sc-auto.on{border-color:rgba(196,137,228,.35);background:var(--grad-soft)}
-.sc-auto-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
-.sc-auto-tx b{font-size:14px;color:var(--fg)}
-.sc-auto-tx span{font-size:13px;color:var(--fg-2);line-height:1.5}
+.sc-auto{flex:1;min-width:280px;display:flex;align-items:center;gap:16px;padding:12px 16px;border-radius:var(--r-lg);
+  border:1px solid var(--hair);background:var(--panel)}
+.sc-auto-tx{flex:1;min-width:0;display:flex;flex-direction:column}
+.sc-auto-tx b{font-size:14px;font-weight:600;color:var(--fg)}
+.sc-auto-tx span{font-size:13px;color:var(--fg-3);line-height:1.5}
 .sc-auto .ap-switch{flex:0 0 auto}
-.apx-note{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:14px;color:var(--fg-2);
-  background:rgba(255,255,255,.04);border:1px solid var(--hair);border-radius:12px;padding:12px 16px}
+.apx-note{display:flex;align-items:center;gap:12px 24px;flex-wrap:wrap;font-size:14px;color:var(--fg-3)}
 .apx-note > span{flex:1;min-width:200px}
-.sc-state{font-size:12px;font-weight:800;color:var(--acc);flex-shrink:0}
+.sc-state{font-size:13px;font-weight:600;color:var(--fg-2);flex-shrink:0}
 .sc-state.failed,.sc-state.missed,.sc-state.setup{color:#f7a745}
-.sc-state.posted{color:#5ce0a8}
+.sc-state.posted{color:var(--live)}
 /* No backdrop blur on the scrim: the drawer holds a playing <video>, and a live
    blur layer beside a decoding video drops frames (test_player_smoothness). */
 .sc-drawer-bg{position:fixed;inset:0;z-index:150;background:rgba(4,4,8,.72)}
-.sc-drawer{position:fixed;top:0;right:0;bottom:0;z-index:151;width:min(460px,100%);display:flex;flex-direction:column;
-  background:rgba(16,14,22,.97);border-left:1px solid var(--hair-2);box-shadow:-24px 0 64px -24px rgba(0,0,0,.8);
-  animation:scSlide .2s ease-out}
+.sc-drawer{position:fixed;top:0;right:0;bottom:0;z-index:151;width:min(480px,100%);display:flex;flex-direction:column;
+  background:var(--rd-bg-2);border-left:1px solid var(--hair-2);box-shadow:var(--shadow-pop);
+  animation:scSlide var(--dur-fast) ease-out}
 @keyframes scSlide{from{transform:translateX(24px);opacity:0}to{transform:none;opacity:1}}
-.sc-dr-head{display:flex;align-items:center;gap:8px;padding:16px;border-bottom:1px solid var(--hair)}
-.sc-dr-head b{flex:1;min-width:0;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.sc-dr-body{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:12px}
+.sc-dr-head{display:flex;align-items:center;gap:12px;padding:16px 24px;border-bottom:1px solid var(--hair)}
+.sc-dr-head b{flex:1;min-width:0;font-size:16px;font-weight:600;letter-spacing:-.02em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sc-dr-body{flex:1;overflow:auto;padding:24px;display:flex;flex-direction:column;gap:12px}
 /* Nothing in here gives way: a tall panel scrolls, it does not squash the caption. */
 .sc-dr-body > *{flex-shrink:0}
-.sc-dr-body video{width:100%;max-height:280px;border-radius:12px;background:#000;object-fit:contain}
-.sc-dr-foot{padding:12px 16px;border-top:1px solid var(--hair);display:flex;gap:8px;flex-wrap:wrap}
+.sc-dr-body video{width:100%;max-height:280px;border-radius:var(--r-lg);background:#000;object-fit:contain}
+.sc-dr-foot{padding:16px 24px;border-top:1px solid var(--hair);display:flex;gap:8px;flex-wrap:wrap}
 .sc-dr-foot a{text-decoration:none}
-.sc-lbl{font-size:12px;font-weight:700;color:var(--fg-3);text-transform:uppercase;letter-spacing:.06em}
+.sc-lbl{font-size:14px;font-weight:500;color:var(--fg);margin-top:4px}
 .sc-pchips{display:flex;gap:8px;flex-wrap:wrap}
-.sc-pchip{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border-radius:99px;border:1px solid var(--hair);
-  background:rgba(255,255,255,.03);font-size:12px;font-weight:600;cursor:pointer;color:var(--fg-2);transition:border-color var(--dur-fast),background var(--dur-fast)}
+.sc-pchip{display:inline-flex;align-items:center;gap:8px;min-height:32px;padding:4px 12px;border-radius:var(--r-md);border:1px solid var(--hair);
+  background:transparent;font-size:13px;font-weight:500;cursor:pointer;color:var(--fg-2);transition:border-color var(--dur-fast),background var(--dur-fast)}
 .sc-pchip:hover{border-color:var(--hair-2)}
-.sc-pchip.on{border-color:rgba(184,106,220,.55);background:var(--grad-soft);color:var(--fg)}
-.sc-pchip small{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--acc)}
+.sc-pchip.on{border-color:var(--acc-line);background:var(--acc-soft);color:var(--fg)}
+.sc-pchip small{font-size:12px;font-weight:500;color:var(--fg-3)}
 .sc-pchip:disabled{opacity:.5;cursor:default}
-.sc-res{display:flex;flex-direction:column;gap:4px;font-size:12px}
+.sc-res{display:flex;flex-direction:column;gap:8px;font-size:13px}
 .sc-res div{display:flex;gap:8px;align-items:flex-start}
 .sc-res b{width:72px;flex-shrink:0}
 .sc-res a{color:var(--acc)}
 .sc-note{color:var(--fg-3)}
 .sr-tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 @media(max-width:620px){.sr-tiles{grid-template-columns:repeat(2,1fr)}}
-.sr-tile{background:rgba(255,255,255,.04);border:1px solid var(--hair);
-  border-radius:12px;padding:12px;text-align:center}
-.sr-tile .k{font-size:12px;color:var(--fg-3);text-transform:uppercase;letter-spacing:.05em}
-.sr-tile .v{font-size:24px;font-weight:800;letter-spacing:-.02em;margin-top:4px}
+.sr-tile{background:var(--panel);border-radius:var(--r-md);padding:12px}
+.sr-tile .k{font-size:12px;color:var(--fg-3);}
+.sr-tile .v{font-size:24px;font-weight:700;letter-spacing:-.02em;margin-top:4px}
 .sr-list{margin-top:8px;display:flex;flex-direction:column;gap:8px}
 .sr-row{display:flex;align-items:center;gap:12px}
 .sr-when{flex-shrink:0;width:104px;font-size:12px;color:var(--fg-3)}
-.sr-bar{flex:1;height:8px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden}
+.sr-bar{flex:1;height:8px;border-radius:99px;background:var(--panel-2);overflow:hidden}
 .sr-bar i{display:block;height:100%;background:var(--grad);border-radius:99px}
 .sr-nums{flex-shrink:0;font-size:12px;color:var(--fg-2)}
 .rd-lost{display:flex;align-items:center;gap:12px;padding:12px 16px;margin-bottom:12px;
-  border-radius:14px;background:rgba(255,138,76,.09);border:1px solid rgba(255,138,76,.3)}
+  border-radius:var(--r-lg);background:var(--panel);border:1px solid var(--hair);border-left:2px solid var(--pending)}
 .rd-lost .ic{flex-shrink:0;color:#f7a745;display:grid;place-items:center}
-.rd-lost .tx{flex:1;min-width:0;font-size:12px;line-height:1.5;color:var(--fg-2)}
-.rd-lost .tx b{color:#f7a745}
+.rd-lost .tx{flex:1;min-width:0;font-size:14px;line-height:1.5;color:var(--fg-2)}
+.rd-lost .tx b{color:var(--fg)}
 .rd-lost-x{flex-shrink:0;background:none;border:0;color:var(--fg-3);font-size:24px;
   line-height:1;cursor:pointer;padding:0 4px;transition:color var(--dur-fast)}
 .rd-lost-x:hover{color:var(--fg-1)}
@@ -2274,80 +2240,78 @@ a.sc-acct:hover{border-color:var(--hair-2);background:rgba(255,255,255,.06);colo
    is a different KIND of problem: the amber one is a limit the user can act on
    by upgrading or clearing, this one is a wall on the broadcaster's side that
    they cannot act on at all. Same shape so the X reads as the same control. */
-.rd-refused{background:rgba(255,122,138,.08);border-color:rgba(255,122,138,.32)}
+.rd-refused{border-left-color:var(--danger)}
 .rd-refused .ic,.rd-refused .tx b{color:#ff7a8a}
 @media(max-width:640px){.rd-lost{flex-direction:column;align-items:flex-start}}
-.rv{max-width:460px;width:100%;padding:24px 24px;border-radius:20px;
-  display:flex;flex-direction:column;gap:12px}
-.rv h3{font-size:17px;font-weight:800;margin:0}
-.rv-sub{font-size:12px;color:var(--fg-3);margin:0;line-height:1.5}
+.rv{max-width:480px;width:100%;padding:24px;border-radius:var(--r-xl);
+  display:flex;flex-direction:column;gap:12px;background:var(--rd-bg-2);border-color:var(--hair-2);box-shadow:var(--shadow-pop)}
+.rv h3{font-size:20px;font-weight:600;letter-spacing:-.03em;line-height:1.3;margin:0}
+.rv-sub{font-size:14px;color:var(--fg-2);margin:0;line-height:1.5}
 .rv-stars{display:flex;gap:4px;margin:4px 0}
-.rv-star{background:none;border:0;cursor:pointer;font-size:30px;line-height:1;
+.rv-star{background:none;border:0;cursor:pointer;font-size:32px;line-height:1;
   padding:0 4px;color:rgba(255,255,255,.2);transition:color var(--dur-fast)}
-.rv-star.on{color:#ffc25c}
-.rv-quote{margin:0;padding:var(--s-3);border-radius:var(--s-3);border:1px solid var(--hair);
-  background:rgba(255,255,255,.03);font-size:14px;line-height:1.5;color:var(--fg);white-space:pre-wrap}
+.rv-star.on{color:var(--cta)}
+.rv-quote{margin:0;padding:var(--s-3);border-radius:var(--r-md);border:1px solid var(--hair);
+  background:var(--panel);font-size:14px;line-height:1.5;color:var(--fg);white-space:pre-wrap}
 .rv-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px}
 .rv-actions .rd-btn.grad{flex:1 1 120px;justify-content:center}
 .rv-done{display:flex;flex-direction:column;align-items:center;gap:8px;
   padding:24px 0;color:var(--acc);text-align:center}
-.ed-warn{font-size:12px;color:#f7a745;background:rgba(255,138,76,.1);
-  border:1px solid rgba(255,138,76,.28);border-radius:10px;padding:8px 8px;line-height:1.4}
+.ed-warn{font-size:13px;color:var(--pending);background:var(--pending-soft);
+  border-radius:var(--r-md);padding:8px 12px;line-height:1.5}
 .rd-how{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 @media(max-width:760px){.rd-how{grid-template-columns:1fr}}
-.rd-step{display:flex;gap:12px;align-items:flex-start;padding:12px 16px;border-radius:14px;
-  background:rgba(255,255,255,.025);border:1px solid var(--hair)}
-.rd-step .sn{flex-shrink:0;width:22px;height:22px;border-radius:7px;display:grid;place-items:center;
-  background:var(--grad-soft);color:var(--acc);font-size:12px;font-weight:800}
-.rd-step .st{font-size:12px;font-weight:700;display:flex;align-items:center;gap:4px;margin-bottom:4px}
-.rd-step .sb{font-size:12px;color:var(--fg-3);line-height:1.5}
+.rd-step{display:flex;gap:12px;align-items:flex-start;padding:16px;border-radius:var(--r-lg);background:var(--panel)}
+.rd-step .sn{flex-shrink:0;width:24px;height:24px;border-radius:var(--r-sm);display:grid;place-items:center;
+  background:var(--panel-hi);color:var(--fg);font-size:13px;font-weight:600}
+.rd-step .st{font-size:14px;font-weight:600;display:flex;align-items:center;gap:8px;margin-bottom:4px}
+.rd-step .st svg{display:none}
+.rd-step .sb{font-size:13px;color:var(--fg-3);line-height:1.5}
 /* Clip Editor page, restyled to match Autopilot (2026-09-29): a centred column,
    a toolbar instead of a repeated heading, a real drop target, cards with a
    hover, and storage as its own strip. Same class names as before. */
-.rd-settings.edp{max-width:1080px;gap:24px;padding-bottom:48px}
-.edp-bar{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:0;padding:16px 24px;border-radius:24px;
-  border:1px solid var(--hair);background:linear-gradient(135deg,rgba(184,106,220,.10),rgba(255,255,255,.03))}
+.rd-settings.edp{max-width:1120px;gap:24px;padding-bottom:48px}
+.edp-bar{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
 .edp-count{display:flex;align-items:center;gap:12px;min-width:0}
-.edp-ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;flex-shrink:0;background:var(--grad);color:#14021c}
-.edp-count b{display:block;font-size:16px;font-weight:800;letter-spacing:-.01em}
-.edp-count > div > span{display:block;font-size:12px;color:var(--fg-3);margin-top:4px}
-.edp-tag{display:inline-block;margin-left:8px;padding:4px 8px;border-radius:99px;font-size:12px;font-weight:700;letter-spacing:.02em;
-  background:var(--grad-soft);color:var(--fg)}
-.edp-ql{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
-.edp .rd-drop{padding:48px 24px;border-radius:24px;border:1px dashed rgba(196,137,228,.45);
-  background:linear-gradient(180deg,rgba(184,106,220,.06),rgba(255,255,255,.015))}
-.edp .rd-drop .di{width:64px;height:64px;border-radius:50%;margin:0 auto 16px;display:grid;place-items:center;
-  background:var(--grad-soft);border:1px solid rgba(196,137,228,.4)}
-.edp .rd-drop .dt{font-size:16px;font-weight:800;letter-spacing:-.01em}
+.edp-count b{display:block;font-size:24px;font-weight:600;letter-spacing:-.03em;line-height:1.2}
+.edp-count > div > span{display:block;font-size:14px;color:var(--fg-3);margin-top:4px}
+.edp-tag{display:inline-block;margin-left:8px;padding:0 8px;border-radius:var(--r-sm);font-size:12px;font-weight:500;line-height:20px;
+  background:var(--panel-2);color:var(--fg-2)}
+.edp-ql{font-size:12px;font-weight:600;}
+.edp .rd-drop{padding:48px 24px;border-radius:var(--r-lg);border:1px dashed var(--hair-2);background:transparent}
+.edp .rd-drop:hover{background:var(--panel)}
+.edp .rd-drop .di{width:48px;height:48px;border-radius:var(--r-lg);margin:0 auto 16px;display:grid;place-items:center;
+  background:var(--panel-2);color:var(--fg-2)}
+.edp .rd-drop .dt{font-size:16px;font-weight:600}
 .edp .rd-drop .ds{margin-top:4px}
 .edp .rd-lib-grid{margin-top:0;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
-.edp .rd-up{border-radius:16px;transition:border-color var(--dur-fast),transform var(--dur-fast)}
-.edp .rd-up:hover{border-color:rgba(196,137,228,.45);transform:translateY(-2px)}
+.edp .rd-up{border-radius:var(--r-lg)}
+.edp .rd-up:hover{border-color:var(--hair-2)}
 .edp .rd-up .ub{padding:16px}
 .edp .rd-up .un{font-size:14px}
-.edp .rd-lib-foot{margin-top:0;padding:12px 24px;border-radius:16px;border:1px solid var(--hair);background:rgba(255,255,255,.03)}
+.edp .rd-lib-foot{margin-top:0;padding:0}
 .edp .rd-lib-foot .rd-quota{max-width:none}
-.edp .rd-lib-admin{margin-bottom:0;border-radius:12px}
+.edp .rd-lib-admin{margin-bottom:0;border-radius:var(--r-md)}
 .edp .rd-howbox{margin-bottom:0}
-.edp .rd-step{border-radius:16px;padding:16px}
+.edp .rd-step{border-radius:var(--r-lg);padding:16px}
 /* Clip Editor library: a header with two buttons, a drop strip, the clips. */
 .rd-lib-head{flex-wrap:wrap}
 .rd-lib-actions{margin-left:auto;display:flex;gap:8px;align-items:center}
 .rd-lib-actions .rd-btn{display:inline-flex;align-items:center}
-.rd-btn.on{background:rgba(184,106,220,.16);color:var(--acc)}
+.rd-btn.on{background:var(--acc-soft);border-color:var(--acc-line);color:var(--fg)}
 .rd-lib-admin{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--pending);
-  padding:8px 12px;border-radius:10px;border:1px solid rgba(255,138,76,.28);background:rgba(255,138,76,.08);
+  padding:8px 12px;border-radius:var(--r-md);border:1px solid rgba(255,138,76,.28);background:rgba(255,138,76,.08);
   margin-bottom:16px}
 .rd-lib-admin code{font-family:monospace}
 .rd-howbox{position:relative;margin-bottom:16px}
 .rd-howbox-x{position:absolute;top:8px;right:8px;padding:4px 8px}
 .rd-howbox .rd-step:last-child{padding-right:48px}
 .rd-drop.slim{display:flex;align-items:center;justify-content:center;gap:12px;padding:12px 16px;
-  border-radius:12px;text-align:left}
-.edp .rd-drop.slim{padding:16px 24px;border-radius:16px}
+  border-radius:var(--r-md);text-align:left}
+.edp .rd-drop.slim{padding:16px 24px;border-radius:var(--r-lg)}
 .edp .rd-drop.slim .di{width:auto;height:auto;margin:0;border:0;background:none}
 .rd-drop.slim .di{margin:0;display:flex}
-.rd-drop.slim .dt{margin:0;font-size:12px}
+.rd-drop.slim .dt{margin:0;font-size:14px;font-weight:500}
 .rd-drop.slim .ds{margin:0}
 @media(max-width:760px){.rd-drop.slim{flex-wrap:wrap;gap:4px}.rd-drop.slim .di{display:none}}
 .rd-lib-prog{margin-top:12px}
@@ -2356,25 +2320,25 @@ a.sc-acct:hover{border-color:var(--hair-2);background:rgba(255,255,255,.06);colo
 .rd-lib-foot .rd-quota{flex:1;margin:0;max-width:240px}
 .rd-picks{display:flex;gap:8px;flex-wrap:wrap}
 .rd-pick{display:inline-flex;align-items:center;gap:8px;max-width:220px;padding:8px 12px;
-  border-radius:99px;background:rgba(255,255,255,.05);border:1px solid var(--hair);
+  border-radius:99px;background:var(--panel-2);border:1px solid var(--hair);
   color:var(--fg-2);font-size:12px;font-weight:600;cursor:pointer;transition:var(--dur-fast)}
-.rd-pick:hover{background:var(--grad-soft);border-color:rgba(196,137,228,.4);color:#fff}
+.rd-pick:hover{background:var(--grad-soft);border-color:var(--acc-line);color:#fff}
 .rd-pick span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rd-uprow{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--hair)}
 .rd-uprow:last-child{border-bottom:none}
-.rd-uprow .pb{flex:1;height:6px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden}
+.rd-uprow .pb{flex:1;height:6px;border-radius:99px;background:var(--panel-2);overflow:hidden}
 .rd-uprow .pb i{display:block;height:100%;background:var(--grad);border-radius:99px;transition:transform var(--dur-slow) var(--ease)}
 .rd-preset-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
-.rd-preset{border-radius:14px;padding:16px;border:1px solid var(--hair);background:rgba(255,255,255,.02)}
-.rd-preset .pn{font-weight:700;font-size:14px;text-transform:capitalize;display:flex;align-items:center;justify-content:space-between}
-.rd-preset .pn .badge2{font-size:12px;font-weight:700;color:var(--acc);background:var(--grad-soft);padding:4px 8px;border-radius:99px}
+.rd-preset{border-radius:var(--r-md);padding:16px;background:var(--panel)}
+.rd-preset .pn{font-weight:600;font-size:14px;display:flex;align-items:center;justify-content:space-between}
+.rd-preset .pn .badge2{font-size:12px;font-weight:500;color:var(--fg-2);background:var(--panel-2);padding:0 8px;line-height:20px;border-radius:var(--r-sm)}
 .rd-preset .pr{display:flex;justify-content:space-between;font-size:12px;color:var(--fg-2);margin-top:8px}
 .rd-preset .pr b{color:var(--fg);font-weight:700;font-variant-numeric:tabular-nums}
-.rd-field{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid var(--hair)}
-.rd-field:last-child{border-bottom:none;padding-bottom:0}
-.rd-field:first-of-type{padding-top:0}
-.rd-field .fl{font-size:12px;font-weight:500}
-.rd-field .fd{font-size:12px;color:var(--fg-3);margin-top:4px}
+.rd-field{display:flex;align-items:center;justify-content:space-between;gap:16px 24px;padding:16px 0;border-top:1px solid var(--hair)}
+.rd-field:last-child{padding-bottom:0}
+.rd-flabel{font-size:14px;font-weight:500;margin-bottom:8px}
+.rd-field .fl{font-size:14px;font-weight:500}
+.rd-field .fd{font-size:13px;line-height:1.5;color:var(--fg-3);margin-top:4px}
 /* NO backdrop-filter here, deliberately. This element covers the whole
    viewport, so a blur on it makes the browser re-blur everything behind it on
    every frame ANYTHING behind changes — and the nav logo (rdLogoGlow), the
@@ -2384,92 +2348,57 @@ a.sc-acct:hover{border-color:var(--hair-2);background:rgba(255,255,255,.06);colo
    which is exactly the shape of the bug that was reported.
    Measured on the real CSS: 50ms median frame with the blur, 16.7ms without.
    The dim is carried by a more opaque background instead. */
-.rd-modal-bg{position:fixed;inset:0;background:rgba(5,4,8,.88);
+.rd-modal-bg{position:fixed;inset:0;background:rgba(5,5,7,.86);
   z-index:60;display:grid;place-items:center;padding:32px}
-.rd-modal{width:min(900px,100%);max-height:90vh;border-radius:22px;overflow:hidden;display:flex;flex-direction:column;
-  box-shadow:var(--shadow-card);background:rgba(16,14,22,.9);border:1px solid var(--hair-2)}
+.rd-modal{width:min(960px,100%);max-height:90vh;border-radius:var(--r-xl);overflow:hidden;display:flex;flex-direction:column;
+  box-shadow:var(--shadow-pop);background:var(--rd-bg-2);border:1px solid var(--hair-2)}
 .rd-modal-media{position:relative;width:100%;padding-bottom:46%;flex-shrink:0}
 .rd-modal-media .thumb{position:absolute;inset:0}
 .rd-modal-media .thumb::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,transparent 50%,rgba(0,0,0,.6))}
 
-/* ── While a clip player is open, the page stops maintaining blur layers ─────
-   The rule above stripped the blur from the four things that sit ON or OVER
-   the player, and that was only half of it: the page BEHIND a player is still
-   being composited, and every backdrop-filter still on it is still being
-   maintained, frame after frame, while the video decodes. Fullscreen is smooth
-   because the browser stops painting the page underneath entirely — which is
-   why the same clip judders windowed and does not in fullscreen, the second
-   time that symptom has been reported.
-
-   The modal scrim is 88% opaque and the editor scrim 86%, so none of this blur
-   is meaningfully VISIBLE while a player is up. Dropping it costs nothing to
-   look at and gives the frame budget back. It is scoped to
-   `body.hz-player` — present only while a player is on screen — so ordinary
-   browsing keeps the glass exactly as it was.
-
-   MEASURED on the real page, canvas repainting every frame in the real modal,
-   two passes each:
-       nothing changed   45.6 fps   p95 33.4ms   29% of frames dropped
-       nav blur off      58.3 fps   p95 16.8ms    2%
-       header blur off   59.1 fps   p95 16.8ms    1%
-       stat cards off    59.6 fps   p95 16.8ms    0%
-       all of them off   59.6 fps   p95 16.8ms    0%
-   Note what that says: removing ANY of them is most of the win, which is why
-   picking a single culprit would have been the wrong reading. The page cannot
-   afford to keep several blur layers alive next to a decoding video, so while
-   one is playing it keeps none.
-
-   ONE ENTRY PER BLURRING SELECTOR IN THIS STYLESHEET, and a test asserts that
-   set equality rather than checking a hand-picked list. The last fix listed
-   four selectors by hand and the test froze that list, so the five it had not
-   thought of were never covered and the bug came back on every other screen.
-   Add a backdrop-filter anywhere and that test fails until you have decided
-   whether it may stay alive next to a decoding video. */
-body.hz-player .glass,          /* every panel: cards, stat tiles, .tw-box    */
-body.hz-player .rd-header,
-body.hz-player .rd-nav,
-body.hz-player .rd-navscrim,
-body.hz-player .rd-toast,
-body.hz-player .rd-undo,
-/* One per card, so this is 40 blur layers on a full queue and 200 on a Pro
-   one. At 40 clips the measurement above already reached 0% dropped without
-   touching them, so they are not what was breaking playback — they are here
-   because a page that has stopped keeping blur layers should not keep forty of
-   them, and behind an 88%-opaque scrim not one is visible. */
-body.hz-player .rd-play .ring,
-body.hz-player .rd-tw .tw-play,
-/* .ed-bg WRAPS the editor/import player rather than sitting behind it, which is
-   the worse case: an ancestor blur re-rasterises the subtree it contains. */
-body.hz-player .ed-bg{-webkit-backdrop-filter:none;backdrop-filter:none}
-.rd-modal-close{position:absolute;top:14px;right:14px;width:36px;height:36px;border-radius:50%;border:none;
-  /* Sits ON the player, so a blur here re-blurs that patch of video every
-     frame it decodes. Opaque background instead — same look, no per-frame work. */
-  background:rgba(10,8,14,.86);color:#fff;display:grid;place-items:center;z-index:2}
-.rd-modal-close:hover{background:rgba(10,8,14,.85)}
+/* NO backdrop-filter ANYWHERE IN THIS STYLESHEET (2026-12-31). Panels are flat
+   now, so there is nothing to blur, and a test holds it at none: a page that
+   keeps blur layers alive next to a decoding video drops frames windowed and
+   is smooth only in fullscreen (45.6 fps with them, 59.6 without, measured on
+   the real page). `body.hz-player` is still set while a player is on screen;
+   it stops the Highlight badges animating behind it. */
+.rd-modal-close{position:absolute;top:12px;right:12px;width:32px;height:32px;border-radius:var(--r-md);border:none;
+  background:rgba(10,10,12,.86);color:#fff;display:grid;place-items:center;z-index:2}
+.rd-modal-close:hover{background:#0a0a0c}
 .rd-modal-play{position:absolute;inset:0;display:grid;place-items:center}
-.rd-modal-play .ring{width:76px;height:76px;border-radius:50%;display:grid;place-items:center;padding-left:4px;background:var(--grad);color:#fff;box-shadow:var(--glow)}
-.rd-modal-body{padding:16px 24px;overflow-y:auto}
+.rd-modal-play .ring{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;padding-left:4px;background:rgba(10,10,12,.8);color:#fff}
+.rd-mnote{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 12px;padding:8px 16px;font-size:13px;text-align:center;background:var(--panel);border-bottom:1px solid var(--hair)}
+.rd-modal-body{padding:24px;overflow-y:auto}
 .rd-modal-head{display:flex;align-items:center;gap:12px}
-.rd-modal-head .av{width:40px;height:40px;border-radius:12px;background:var(--grad);display:grid;place-items:center;font-weight:800;color:#1a0322}
-.rd-modal-head h3{font-size:17px;font-weight:700;letter-spacing:-.02em}
-.rd-modal-head .mt{font-size:12px;color:var(--fg-2);margin-top:4px}
-.rd-modal-grid{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:16px}
-.rd-sigbar{margin-bottom:12px}
-.rd-sigbar .sh{display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px}
+.rd-modal-head h3{font-size:20px;font-weight:600;letter-spacing:-.02em;line-height:1.3}
+.rd-modal-head .mt{font-size:14px;color:var(--fg-3);margin-top:4px}
+.rd-modal-grid{display:grid;grid-template-columns:1fr 1fr;gap:32px;margin-top:24px}
+.rd-sigbar{margin-bottom:16px}
+.rd-sigbar .sh{display:flex;justify-content:space-between;font-size:14px;margin-bottom:8px}
 .rd-sigbar .sh .sk{color:var(--fg-2)}
 .rd-sigbar .sh .sv{font-weight:700;font-variant-numeric:tabular-nums}
-.rd-sigbar .st{height:7px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden}
+.rd-sigbar .st{height:4px;border-radius:99px;background:var(--panel-hi);overflow:hidden}
 .rd-sigbar .sf{height:100%;border-radius:99px;background:var(--grad)}
-.rd-modal-actions{display:flex;gap:8px;margin-top:8px}
-.rd-modal-actions .rd-btn{flex:1}
-.rd-meta-row{display:flex;justify-content:space-between;font-size:12px;padding:8px 0;border-bottom:1px solid var(--hair)}
+.rd-modal-actions{display:flex;gap:8px;flex-shrink:0}
+.rd-modal-actions .rd-btn{min-width:112px}
+.rd-meta-row{display:flex;justify-content:space-between;gap:16px;font-size:14px;padding:8px 0;border-bottom:1px solid var(--hair)}
 .rd-meta-row:last-child{border-bottom:none}
-.rd-meta-row .mk{color:var(--fg-2)}
-.rd-meta-row .mv{font-weight:600}
+.rd-meta-row .mk{color:var(--fg-3)}
+.rd-meta-row .mv{font-weight:500}
+@media(min-width:701px) and (max-width:1080px){
+  .rd-app{grid-template-columns:64px minmax(0,1fr)}
+  .rd-nav{align-items:stretch}
+  .rd-nav .logo{margin:0 8px 24px}
+  .rd-nav .logo b,.rd-navitem .tx,.rd-me .uc-name{display:none}
+  .rd-navitem{justify-content:center;position:relative}
+  .rd-nav .navbadge{position:absolute;top:0;right:0;min-width:16px;height:16px;line-height:16px;font-size:12px;box-shadow:0 0 0 2px var(--rd-bg)}
+  .rd-me{flex-direction:column}
+  .rd-me .rd-user-chip{padding:4px}
+}
 @media(max-width:900px){
-  .apx-cols{grid-template-columns:minmax(0,1fr)}.apx-hero-tx h2{font-size:20px}.apx-flow{gap:8px}.apx-step{padding:12px 8px}
+  .apx-cols{grid-template-columns:minmax(0,1fr)}.apx-flow{gap:12px;align-items:start}
   .rd-body{grid-template-columns:1fr;grid-template-rows:auto 1fr}
-  .rd-col{max-height:300px}
+  .rd-col{max-height:480px}
   /* Stacked, so it is now TALLER than the window rather than two columns that
      each scroll on their own. Without a scroller of its own the bottom of this
      screen was simply unreachable between 701px and 900px wide — the band
@@ -2477,9 +2406,16 @@ body.hz-player .ed-bg{-webkit-backdrop-filter:none;backdrop-filter:none}
      had ever been checked at. Measured before the frame fix and after it: the
      last control sat 7802px down a 900px window either way, so this is its own
      bug rather than a consequence of that one. */
-  .rd-streams-layout{grid-template-columns:1fr;overflow-y:auto}
+  .rd-streams-layout{grid-template-columns:1fr;grid-auto-rows:max-content;overflow-y:auto}
   .rd-metrics{grid-template-columns:repeat(2,1fr)}
+  .rd-metric:nth-child(odd){border-left:0}
+  .rd-metric:nth-child(n+3){border-top:1px solid var(--hair)}
   .rd-modal-grid{grid-template-columns:1fr}
+}
+@media(max-width:560px){
+  .rd-modal-head{flex-direction:column;align-items:stretch;gap:16px}
+  .rd-modal-head .rd-modal-actions .rd-btn{flex:1;justify-content:center;min-height:44px}
+  .rd-modal-head .rd-status{align-self:flex-start}
 }
 @media(max-width:700px){
   /* Scrollable instead of fixed-height */
@@ -2495,26 +2431,18 @@ body.hz-player .ed-bg{-webkit-backdrop-filter:none;backdrop-filter:none}
      every screen and squeezed 9 tabs into it; the drawer gives the content
      the full viewport and each destination a full-width row. */
   .rd-nav{position:fixed;top:0;bottom:0;left:0;z-index:60;width:268px;max-width:82vw;
-    flex-direction:column;align-items:stretch;gap:4px;padding:16px 12px calc(18px + env(safe-area-inset-bottom));
-    border-right:1px solid var(--hair);border-top:none;overflow-y:auto;
-    background:#0c0c12;
-    transform:translateX(-102%);transition:transform var(--dur-slow) var(--ease);
-    box-shadow:0 0 40px rgba(0,0,0,.6)}
-  .rd-nav.open{transform:translateX(0)}
-  .rd-nav .logo{display:flex;justify-content:center;margin-bottom:12px}
-  .rd-nav .sp{flex:1;display:block;min-height:10px}
-  .rd-navitem{width:auto;height:auto;min-height:48px;flex-direction:row;justify-content:flex-start;
-    align-items:center;gap:12px;padding:0 12px;border-radius:12px;font-size:14px;font-weight:600;text-align:left}
-  /* Badge is first in DOM (absolute on desktop); in the row layout it belongs
-     at the end — order:3 keeps it there instead of shoving the icon/label right. */
-  .rd-navitem .navbadge{position:static;order:3;margin-left:auto}
+    padding:16px 12px calc(16px + env(safe-area-inset-bottom));background:var(--rd-bg);
+    transform:translateX(-102%);transition:transform var(--dur-slow) var(--ease)}
+  .rd-nav.open{transform:translateX(0);box-shadow:var(--shadow-pop)}
+  /* The account row stays in sight however short the screen is. */
+  .rd-me{position:sticky;bottom:-16px;padding-bottom:16px;background:var(--rd-bg)}
+  .rd-navitem{min-height:44px}
   /* Scrim: tap anywhere off the drawer to dismiss. */
   .rd-navscrim{position:fixed;inset:0;z-index:59;background:rgba(0,0,0,.55);
-    opacity:0;pointer-events:none;transition:opacity var(--dur-slow) ease;-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
+    opacity:0;pointer-events:none;transition:opacity var(--dur-slow) ease;}
   .rd-navscrim.open{opacity:1;pointer-events:auto}
-  .rd-menubtn{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;
-    flex-shrink:0;border-radius:11px;background:rgba(255,255,255,.06);border:1px solid var(--hair);
-    color:var(--fg);cursor:pointer}
+  .rd-menubtn{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;
+    flex-shrink:0;border-radius:var(--r-md);background:transparent;border:0;color:var(--fg);cursor:pointer}
 
   /* Page-scroll mode: the frame stops constraining height at all, so the
      screen must not try to fill it. */
@@ -2525,13 +2453,18 @@ body.hz-player .ed-bg{-webkit-backdrop-filter:none;backdrop-filter:none}
   .rd-menubtn{display:inline-flex}
   .rd-header .htitle{font-size:14px}
   .rd-header .hsub{display:none}
-  .rd-header .rd-live{display:none}
 
   /* Review screen */
   .rd-body{grid-template-columns:1fr;padding:12px;gap:12px;overflow:visible}
   .rd-col{max-height:none}
   .rd-main{gap:12px;overflow:visible}
   .rd-toolbar{flex-wrap:wrap;gap:8px}
+  /* The menus say their value, which is enough: with the label and the icon
+     too, each took a line of its own and five stood above the first clip. */
+  .rd-menu-lbl{display:none}
+  .rd-menu-btn > svg{display:none!important}
+  .rd-menu-btn,.rd-dir{padding:4px 8px}
+  .rd-sortwrap{margin-left:0}
   .rd-filters{margin-left:0;width:100%;justify-content:space-between}
   .rd-filter{flex:1;text-align:center;padding:8px 4px}
   .rd-grid{grid-template-columns:1fr;padding-right:0;overflow:visible}
@@ -2541,108 +2474,39 @@ body.hz-player .ed-bg{-webkit-backdrop-filter:none;backdrop-filter:none}
   .rd-streams-layout{grid-template-columns:1fr;padding:12px;gap:12px;overflow:visible}
   .rd-chanlist{overflow-y:visible;max-height:none}
   .rd-detail{overflow-y:visible}
-  .rd-metrics{grid-template-columns:repeat(2,1fr);gap:8px}
+  .rd-metric{padding:12px 16px}
   .rd-weight .wl{width:90px;font-size:12px}
 
   /* Settings */
   .rd-scroll{padding:12px}
   .rd-settings{gap:12px}
   .rd-preset-grid{grid-template-columns:1fr;gap:8px}
-  .rd-card{padding:16px}
+  .rd-card,.rd-card2{padding:16px}
 
   /* Modal: full-screen sheet */
   .rd-modal-bg{padding:0;align-items:flex-end}
-  .rd-modal{width:100%;max-height:92dvh;border-radius:22px 22px 0 0;overflow:hidden}
+  .rd-modal{width:100%;max-height:92dvh;border-radius:var(--r-xl) var(--r-xl) 0 0;overflow:hidden}
   .rd-modal-media{padding-bottom:56.25%}
   .rd-modal-body{flex:1;min-height:0;overflow-y:auto;padding:12px 16px}
   .rd-modal-grid{grid-template-columns:1fr;gap:16px}
   .rd-modal-actions{flex-wrap:wrap}
-
-  /* Header: hide username text, just show avatar on narrow screens */
-  .rd-user-chip .uc-name{display:none}
-  .rd-user-chip{padding:4px;gap:0}
 
   /* Toast: no bottom bar to sit above now. A rounded box, not a pill: a
      pill radius on a message that wraps to several lines drew a circle
      (seen 2026-11-19 with the pause notes). One line still reads as a pill. */
   .rd-toast{bottom:20px;font-size:12px;padding:8px 16px;max-width:90vw;text-align:center;border-radius:var(--r-lg)}
 }
-/* ═══ Aurora v2 — pure-CSS visual layer. Appended last so it wins at equal
-   specificity; NO markup/logic depends on it. Theme-aware: every accent is
-   derived from var(--acc)/var(--acc-2) via color-mix, so the (gated) kick
-   theme keeps working. Wrapped fallbacks degrade to the original look. ═══ */
-.rd-app::before{content:'';position:fixed;inset:0;z-index:-2;
-  background:
-    radial-gradient(1050px 560px at 15% -10%,rgba(184,106,220,.26),transparent 62%),
-    radial-gradient(860px 500px at 94% 2%,rgba(249,67,255,.16),transparent 58%),
-    radial-gradient(940px 720px at 55% 116%,rgba(124,107,255,.16),transparent 62%),
-    var(--rd-bg)}
-.rd-app::after{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;
-  background-image:radial-gradient(rgba(255,255,255,.045) 1px,transparent 1px);
-  background-size:26px 26px;
-  -webkit-mask-image:radial-gradient(1000px 640px at 50% 0%,#000 20%,transparent 78%);
-  mask-image:radial-gradient(1000px 640px at 50% 0%,#000 20%,transparent 78%)}
-@supports (background:linear-gradient(#000,#000) padding-box) and (color:color-mix(in srgb,#000 50%,#fff)){
-  .glass{border-color:transparent;
-    background:linear-gradient(var(--panel),var(--panel)) padding-box,
-      linear-gradient(165deg,color-mix(in srgb,var(--acc-2) 34%,transparent),
-        rgba(255,255,255,.075) 30%,rgba(255,255,255,.06) 66%,
-        color-mix(in srgb,var(--acc) 26%,transparent)) border-box;
-    box-shadow:0 18px 44px -22px rgba(0,0,0,.6)}
-  /* THE CALENDAR OPTS OUT, and it has to be done here rather than only at
-     .sc-cal: this block redefines .glass further down the stylesheet, so an
-     earlier .sc-cal rule loses on source order however opaque it is. What it
-     is opting out of is a gradient BORDER (165deg, magenta through white to
-     purple) plus a fill of --panel at .035 alpha that lets .rd-app's radials
-     through. On a small card that is a rim light; wrapped around a 650px
-     grid of times it is the aura the owner asked to be rid of. */
-  .sc-cal{border-color:var(--hair);background:var(--rd-bg-2);box-shadow:none}
-  .rd-modal{border-color:transparent;
-    background:linear-gradient(rgba(16,14,22,.94),rgba(16,14,22,.94)) padding-box,
-      linear-gradient(165deg,color-mix(in srgb,var(--acc-2) 45%,transparent),
-        rgba(255,255,255,.1) 34%,rgba(255,255,255,.08) 64%,
-        color-mix(in srgb,var(--acc) 34%,transparent)) border-box}
-  .rd-toast{border-color:transparent;
-    background:linear-gradient(rgba(18,14,24,.88),rgba(18,14,24,.88)) padding-box,
-      linear-gradient(120deg,color-mix(in srgb,var(--acc-2) 55%,transparent),
-        rgba(255,255,255,.14),color-mix(in srgb,var(--acc) 45%,transparent)) border-box}
-  .rd-navitem.active::before{border-color:transparent;
-    background:linear-gradient(135deg,color-mix(in srgb,var(--acc-2) 16%,transparent),
-        color-mix(in srgb,var(--acc) 11%,transparent)) padding-box,
-      linear-gradient(150deg,color-mix(in srgb,var(--acc) 55%,transparent),
-        rgba(255,255,255,.1) 45%,color-mix(in srgb,var(--acc-2) 40%,transparent)) border-box}
-}
-.rd-btn.grad{position:relative;overflow:hidden}
-.rd-btn.grad::after{content:'';position:absolute;top:0;left:-80%;width:50%;height:100%;
-  background:linear-gradient(100deg,transparent,rgba(255,255,255,.34),transparent);
-  transform:skewX(-20deg);transition:transform var(--dur-slow) var(--ease)}
-.rd-btn.grad:hover::after{left:135%}
-.rd-clip:hover{box-shadow:0 26px 54px -20px rgba(0,0,0,.72),
-  0 0 44px -16px color-mix(in srgb,var(--acc-2) 55%,transparent)}
-.rd-chan.active,.rd-stream:hover{box-shadow:0 0 30px -14px color-mix(in srgb,var(--acc-2) 45%,transparent)}
-.rd-header{background:linear-gradient(180deg,rgba(12,11,17,.72),rgba(10,10,14,.5))}
-.rd-nav{background:linear-gradient(180deg,rgba(13,12,19,.66),rgba(10,10,14,.44))}
-.rd-navitem.active .ic{filter:drop-shadow(0 0 9px color-mix(in srgb,var(--acc) 75%,transparent))}
-::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--acc-2) 26%,rgba(255,255,255,.08));
-  border-radius:99px;border:2px solid transparent;background-clip:padding-box}
-::-webkit-scrollbar-thumb:hover{background:color-mix(in srgb,var(--acc-2) 44%,rgba(255,255,255,.1));background-clip:padding-box}
+/* THE DECORATION LAYER THAT STOOD HERE IS GONE (2026-12-31): three purple
+   clouds and a dot grid behind every screen, a gradient rim on every panel, a
+   sheen sweeping over the buttons, a glow under the active tab and a pulsing
+   logo. Each was small; together they were the haze that made the product look
+   like a different one from its own landing page. Nothing replaces it. */
 @media(prefers-reduced-motion:no-preference){
-  .rd-nav .logo img{animation:rdLogoGlow 4.5s ease-in-out infinite alternate}
-  @keyframes rdLogoGlow{from{filter:drop-shadow(0 0 9px rgba(196,137,228,.4))}
-    to{filter:drop-shadow(0 0 17px rgba(196,137,228,.75))}}
-  .rd-screen{animation:rdScreenIn var(--dur-slow) var(--ease)}
-  @keyframes rdScreenIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
-  /* REMOVED: a staggered fade-up on the first six clip cards, 400ms with
-     delays out to 250ms. Decoration removed for this phase, and the reason is
-     what the screen is FOR: Clip Review is a work surface where you approve
-     and reject in a run, and the grid re-renders on every decision. The
-     stagger therefore did not play once on arrival — it replayed on every
-     click, so the cards nearest the one you just acted on slid up again while
-     you were reaching for the next. An entrance that repeats is not an
-     entrance, it is a flinch.
-
-     .rd-screen keeps its entrance: a screen is entered once per navigation,
-     which is the case the animation was written for. */
+  /* A screen is entered once per navigation, so it may fade in. Clip cards do
+     not animate in at all: the grid re-renders on every decision, so an
+     entrance there replayed under the cursor on every click. */
+  .rd-screen{animation:rdScreenIn var(--dur-fast) ease-out}
+  @keyframes rdScreenIn{from{opacity:0}to{opacity:1}}
 }
 @media(max-width:700px){
   /* Cull panel: fixed bottom sheet above nav bar so it can't overflow the right edge */
@@ -2666,35 +2530,23 @@ body.hz-player .ed-bg{-webkit-backdrop-filter:none;backdrop-filter:none}
   .rd-header .htitle{font-size:16px}
   .rd-header .hsub{display:none}
   .plat-sw-btn{padding:8px 12px;font-size:12px}
-  .rd-live{font-size:12px;padding:4px 8px}
   .rd-toolbar{flex-wrap:wrap;gap:8px}
-  .rd-addrow{flex-wrap:wrap}
-  .rd-addrow .rd-input{flex:1 1 100%}
-  .rd-addrow .rd-suggwrap{flex:1 1 100%}
-  .rd-addrow .rd-select{flex:1}
   .rd-grid{grid-template-columns:1fr}
   /* The bottom nav is gone (drawer now), so scrolling content keeps only a
      small breathing gap instead of reserving a whole tab bar's height. */
   .rd-body,.rd-scroll,.rd-streams-layout{padding-bottom:16px}
   .rd-detail,.rd-chanlist{padding-bottom:16px}
-  /* Opaque drawer: the aurora layer above gives .rd-nav a translucent
-     gradient, which would let page content read through a panel that now
-     floats OVER the content instead of sitting beside it. */
-  .rd-nav{background:#0c0c12}
   /* First-run welcome card: phone-comfortable padding */
-  .wm-card{padding:24px 16px !important;border-radius:18px !important}
+  .wm-card{padding:24px 16px !important;border-radius:var(--r-lg) !important}
   /* Toolbars: the two filter groups (status + sort) must wrap, not push wide */
   .rd-toolbar>div{flex-wrap:wrap;min-width:0}
   .rd-filters{width:auto;max-width:100%;flex-wrap:wrap}
   .rd-filter{flex:1 1 auto}
   .rd-section-title{flex-wrap:wrap}
-  /* Clip cards: a long channel name must truncate, not shove the status pill out */
-  .rd-clip-head{min-width:0}
-  .rd-clip-ch{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   /* Stream detail header: long channel names wrap; Force clip stays on screen */
   .rd-detail-head{flex-wrap:wrap}
   .rd-detail-head>div{min-width:0}
-  .rd-detail-head h2{font-size:17px;word-break:break-word}
+  .rd-detail-head h2{font-size:18px;word-break:break-word}
 }
 /* THE BELL MADE THE PHONE HEADER ONE BUTTON TOO LONG (2026-10-14). Measured in
    Chromium: with it, the row above wrapped at 360-390px and left the account
@@ -2709,18 +2561,18 @@ body.hz-player .ed-bg{-webkit-backdrop-filter:none;backdrop-filter:none}
   .rd-header .spacer{display:none}
   .rd-header .plat-switch{margin-left:auto}
   .rd-header .plat-sw-btn{padding:8px}
-  .rd-header .rd-bell{width:34px;height:34px}
-  .rd-header>div:not([class]){flex:0 1 auto}
+  .rd-header .rd-bell{width:36px;height:36px}
+  .rd-header>.rd-hd-t{flex:0 1 auto}
   .rd-header .htitle{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .rd-header .rd-menubtn,.rd-header .plat-switch,.rd-header .rd-inbox,.rd-header .rd-user-chip,.rd-header .rd-hours{flex-shrink:0}
+  .rd-header .rd-menubtn,.rd-header .plat-switch,.rd-header .rd-inbox,.rd-header .rd-hours{flex-shrink:0}
 }
 /* A screen that crashed (ErrorBoundary): what happened and a way out, in
    place of a blank page. Tokens from :root, so the whole-app fallback, which
    renders outside .rd-app, looks the same. */
 .rd-crash{max-width:440px;width:calc(100% - 32px);box-sizing:border-box;margin:48px auto;padding:24px;
-  border-radius:14px;background:var(--rd-bg-2);
+  border-radius:var(--r-lg);background:var(--rd-bg-2);
   border:1px solid rgba(255,255,255,.08);color:var(--fg);text-align:center}
-.rd-crash h3{margin:0 0 8px;font-size:17px}
+.rd-crash h3{margin:0 0 8px;font-size:18px}
 .rd-crash p{margin:0 0 16px;color:var(--fg-2);font-size:13px;line-height:1.5}
 .rd-crash-row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
 </style>
@@ -3004,6 +2856,7 @@ const Icon = ({ name, size=16, stroke=2, fill='none', style }) => {
     check: <polyline points="20 6 9 17 4 12"/>,
     x: <><path d="M18 6 6 18"/><path d="m6 6 12 12"/></>,
     menu: <><path d="M3 6h18"/><path d="M3 12h18"/><path d="M3 18h18"/></>,
+    external:<><path d="M14 4h6v6"/><path d="M20 4 11 13"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></>,
     play: <polygon points="6 3 20 12 6 21 6 3" fill="currentColor" stroke="none"/>,
     plus: <><path d="M5 12h14"/><path d="M12 5v14"/></>,
     zap: <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>,
@@ -3223,21 +3076,17 @@ function RdScoreChart({ data, threshold = 0, marks = [] }) {
     <svg ref={svgRef} className={'rd-chart'+(over?' over':'')} viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none">
       <defs>
         <linearGradient id="cg" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="rgba(184,106,220,.42)"/><stop offset="1" stopColor="rgba(184,106,220,0)"/>
-        </linearGradient>
-        <linearGradient id="cl" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0" stopColor="#7c6bff"/><stop offset=".6" stopColor="#c489e4"/><stop offset="1" stopColor="#f943ff"/>
+          <stop offset="0" style={{stopColor:'var(--acc)',stopOpacity:.16}}/><stop offset="1" style={{stopColor:'var(--acc)',stopOpacity:0}}/>
         </linearGradient>
         <linearGradient id="ch" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="rgba(255,138,76,.45)"/><stop offset="1" stopColor="rgba(255,138,76,0)"/>
+          <stop offset="0" stopColor="rgba(247,167,69,.28)"/><stop offset="1" stopColor="rgba(247,167,69,0)"/>
         </linearGradient>
-        <filter id="cglow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4"/></filter>
         {yThr!==null && <clipPath id="cabove"><rect x="0" y="0" width={w} height={Math.max(0, yThr)}/></clipPath>}
       </defs>
       {/* Grid: three faint rules with quiet labels, and the axis line. */}
       {[25,50,75].map(v=><g key={v}>
         <line x1={padL} x2={w-pad} y1={yOf(v)} y2={yOf(v)} stroke="rgba(255,255,255,.05)" strokeWidth="1"/>
-        <text x={padL+4} y={yOf(v)-4} className="rd-chart-t">{v}</text>
+        {(yThr===null || Math.abs(yOf(v)-4-yThr)>16) && <text x={padL+4} y={yOf(v)-4} className="rd-chart-t">{v}</text>}
       </g>)}
       <line x1={padL} x2={w-pad} y1={base} y2={base} stroke="rgba(255,255,255,.10)" strokeWidth="1"/>
       {ticks.map(s=><g key={s}>
@@ -3246,32 +3095,30 @@ function RdScoreChart({ data, threshold = 0, marks = [] }) {
           {s===vals.length-1 ? 'now' : '−'+(vals.length-1-s)+'s'}
         </text>
       </g>)}
-      {/* The area and the line, in the brand gradient. */}
+      {/* The area and the line, in the platform's accent. */}
       <path d={area} fill="url(#cg)"/>
-      <path d={line} fill="none" stroke="url(#cl)" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round"/>
+      <path d={line} fill="none" style={{stroke:'var(--acc)'}} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round"/>
       {/* The channel's bar, and the line turning hot above it. */}
       {yThr!==null && <g>
-        <line x1={padL} x2={w-pad} y1={yThr} y2={yThr} stroke="rgba(255,138,76,.55)" strokeWidth="1" strokeDasharray="4 4"/>
+        <line x1={padL} x2={w-pad} y1={yThr} y2={yThr} stroke="rgba(247,167,69,.6)" strokeWidth="1" strokeDasharray="4 4"/>
         <g clipPath="url(#cabove)">
           <path d={area} fill="url(#ch)"/>
-          <path d={line} fill="none" stroke="#ff8a4c" strokeWidth="6" strokeLinejoin="round" strokeLinecap="round" opacity=".35" filter="url(#cglow)"/>
-          <path d={line} fill="none" stroke="#ffb347" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round"/>
+          <path d={line} fill="none" stroke="#f7a745" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round"/>
         </g>
         {/* The label sits at the left end of the bar, away from the live head. */}
         <g transform={`translate(${padL+4} ${yThr})`}>
-          <rect x="0" y="-10" width="58" height="20" rx="10" fill="rgba(20,2,28,.85)" stroke="rgba(255,138,76,.45)"/>
+          <rect x="0" y="-10" width="58" height="20" rx="4" fill="#0a0a0c" stroke="rgba(247,167,69,.6)"/>
           <text x="29" y="4" className="rd-chart-t hot" textAnchor="middle">bar {Math.round(thr)}</text>
         </g>
       </g>}
       {/* Clip markers. */}
       {markSlots.map((s,i)=><g key={'m'+i}>
         <line x1={xOf(s)} x2={xOf(s)} y1={pad+8} y2={base} stroke="rgba(255,255,255,.22)" strokeWidth="1" strokeDasharray="2 3"/>
-        <rect x={xOf(s)-16} y={pad-2} width="32" height="16" rx="8" fill="rgba(255,255,255,.10)"/>
+        <rect x={xOf(s)-16} y={pad-2} width="32" height="16" rx="4" fill="rgba(242,234,247,.14)"/>
         <text x={xOf(s)} y={pad+10} className="rd-chart-t clip" textAnchor="middle">clip</text>
       </g>)}
       {/* The live head: a soft glow, a pulse ring, the dot. */}
-      <circle cx={last[0]} cy={last[1]} r="12" fill={over?'rgba(255,179,71,.35)':'rgba(196,137,228,.35)'} filter="url(#cglow)"/>
-      <circle className="rd-chart-pulse" cx={last[0]} cy={last[1]} r="5" fill="none" stroke={over?'#ffb347':'#c489e4'} strokeWidth="1.5"/>
+      <circle className="rd-chart-pulse" cx={last[0]} cy={last[1]} r="5" fill="none" style={{stroke:over?'var(--cta)':'var(--acc)'}} strokeWidth="1"/>
       <circle cx={last[0]} cy={last[1]} r="4" fill="#fff"/>
     </svg>
   );
@@ -3329,7 +3176,6 @@ function RdStream({ s, scoreData, profile, onRemove, onForce, ahead }) {
   // and labelled, because the bare word means nothing to a viewer.
   const statusColor = s.status==='live' ? 'var(--live)' : (s.status==='reconnecting'||s.status==='queued') ? 'var(--pending)' : 'var(--fg-2)';
   const statusLabel = s.status==='queued' ? 'waiting for a slot' : s.status==='paused' ? (s.hold==='billing' ? 'paused · payment failed' : s.hold==='plan' ? 'paused · pick a plan' : s.hold==='queue_full' ? 'paused · review queue full' : s.hold==='hours' ? 'paused · out of watching hours' : 'paused · 2 hours away') : s.status;
-  const platColor = s.platform==='kick' ? '#53fc18' : s.platform==='youtube' ? '#ff5a52' : 'var(--acc)';
   // Paused for going quiet (no hold): the person may be right here, with the
   // tab open and untouched (Free pauses after 2 hours without a request), so
   // the card offers the way back instead of waiting for a click elsewhere.
@@ -3346,19 +3192,19 @@ function RdStream({ s, scoreData, profile, onRemove, onForce, ahead }) {
     <div className="rd-stream">
       <div className="rd-stream-top">
         <div>
-          <div className="nm"><span className="plat" style={{background:platColor,boxShadow:`0 0 8px ${platColor}`}}/>{s.channel}</div>
+          <div className="nm"><span className="plat" style={s.status==='live'?{background:'var(--live)'}:undefined}/>{s.channel}</div>
           <div className="mt">
-            <span className="rd-chip" style={s.platform==='kick'?{background:'rgba(83,252,24,.12)',color:'#53fc18',border:'1px solid rgba(83,252,24,.3)'}:s.platform==='youtube'?{background:'rgba(255,90,82,.12)',color:'#ff5a52',border:'1px solid rgba(255,90,82,.3)'}:{}}>{s.platform==='youtube'?'YouTube':s.platform}</span>
-            <span className="rd-chip">{s.preset}</span>
-            <span style={{color:statusColor,fontWeight:600}}
+            <span style={{color:s.status==='live'?'var(--live)':statusColor}}
                   title={s.status==='queued'?('This channel is live. Every monitoring slot on the server is busy, so it starts as soon as one frees up.'+(ahead?'':' Channels on Pro and Studio go first.')):(s.status==='paused'&&s.hold==='queue_full')?'Your review queue is full, so there is no room for another clip. Accept or reject one and it starts again.':''}>{statusLabel}</span>
+            <span>{presetName(s.preset)}</span>
             {calibrating && s.status==='live' &&
               <span className="rd-chip cal" title="Learning this channel's normal before it will clip anything">calibrating</span>}
           </div>
         </div>
+        <span className="rd-stream-val" title="Trigger score right now" style={{color:s.status==='live'?scoreColor(score):'var(--fg-3)'}}>{s.status==='live' ? Math.round(score) : '—'}</span>
         <div className="rd-stream-actions">
-          <button className="rd-btn ghost-force sm" onClick={()=>onForce(s.channel)}><Icon name="zap" size={12}/>Clip</button>
-          <button className="rd-x" onClick={()=>onRemove(s.channel)} title="Remove"><Icon name="x" size={14}/></button>
+          <button className="rd-btn ghost-force sm" title="Clip this channel right now" onClick={e=>{e.stopPropagation();onForce(s.channel)}}><Icon name="zap" size={12}/>Clip</button>
+          <button className="rd-x" onClick={e=>{e.stopPropagation();onRemove(s.channel)}} title="Remove" aria-label={'Stop watching ' + s.channel}><Icon name="x" size={14}/></button>
         </div>
       </div>
       {/* Its own line, under the name: in the top row it squeezed the
@@ -3402,59 +3248,43 @@ function RdStream({ s, scoreData, profile, onRemove, onForce, ahead }) {
           </div>
         </div>}
 
-      <div className="rd-score">
-        <div className="rd-score-top">
-          <span className="lbl">Trigger score</span>
-          <span className="val" style={{color:scoreColor(score)}}>{score.toFixed(1)}</span>
-        </div>
-        <div className="rd-track">
+      {s.status==='live' && <div className="rd-score">
+        <div className="rd-track" title="How close this channel is to a clip">
           <div className="rd-fill" style={{width:score+'%',background:scoreFill(score)}}/>
           {breakdown._threshold!=null&&<div className="rd-thr" style={{left:Math.min(breakdown._threshold,99)+'%'}} title={'Fires at '+breakdown._threshold}/>}
         </div>
-        <div className="rd-sigs" style={{marginTop:4}}>{(()=>{
-          const live = s.status==='live';
-          const chips = [];
-          if (staleSecs===null) chips.push(<span className="rd-sig" key="hb" style={{color:'var(--fg-3)'}}>&#9679; engine — waiting for first update…</span>);
-          else if (staleSecs<=10) chips.push(<span className="rd-sig" key="hb" style={{color:'var(--live)'}}>&#9679; engine live</span>);
-          else if (!live) chips.push(<span className="rd-sig" key="hb" style={{color:'var(--fg-3)'}}>&#9679; engine idle — stream {s.status}</span>);
-          else chips.push(<span className="rd-sig" key="hb" style={{background:'rgba(255,90,120,.14)',color:'var(--danger)'}}>&#9679; engine — no updates for {staleSecs}s</span>);
-          if (breakdown._chat_vps!=null) {
-            const last = breakdown._last_chat_s;
-            const col = last<0 ? 'var(--danger)' : last<30 ? 'var(--live)' : last<120 ? 'var(--pending)' : 'var(--danger)';
-            const fresh = last<0 ? 'no chat received yet' : 'last msg '+(last<=1?'just now':last+'s ago');
-            chips.push(<span className="rd-sig" key="chat" style={{color:col}}>CHAT {breakdown._chat_vps}/s{breakdown._chat_base_vps>0?' (base '+breakdown._chat_base_vps+')':''} &middot; {fresh}</span>);
-          }
-          if (breakdown._threshold!=null) chips.push(<span className="rd-sig" key="thr" style={{color:'var(--fg-2)'}}>fires at {breakdown._threshold}</span>);
-          return chips;
-        })()}</div>
-        <div className="rd-sigs">{Object.entries(breakdown).filter(([k])=>!k.startsWith('_')).map(([k,v])=>{
-          const active=typeof v==='number'&&v>0.05;
-          return <span className="rd-sig" key={k} style={active?{background:'rgba(184,106,220,.18)',color:'var(--fg-1)'}:{}}>{k}: {typeof v==='number'?v.toFixed(2):v}</span>;
-        })}</div>
-        <div className="rd-sigs" style={{marginTop:4}}>{[
-          breakdown._audio_db!=null&&<span className="rd-sig" key="adb" style={{color:breakdown._audio_db>-50?'var(--live)':'var(--fg-3)'}}>AUDIO {breakdown._audio_db}dB peak {breakdown._audio_peak_db}dB (base {breakdown._audio_base_db}dB)</span>,
-          breakdown._viewers!=null&&<span className="rd-sig" key="vc" style={{color:'var(--fg-2)'}}>VIEWERS {breakdown._viewers} (base {breakdown._viewer_base})</span>,
-        ].filter(Boolean)}</div>
-      </div>
-      <div className="rd-profile">
-        <div className="rd-pgrid">
-          <div className="rd-pcell"><div className="k">Threshold</div><div className="v">{p.trigger_threshold?p.trigger_threshold.toFixed(0):'—'}</div></div>
-          <div className="rd-pcell"><div className="k">Velocity</div><div className="v">{p.avg_velocity>0?p.avg_velocity.toFixed(1):'—'}<span style={{fontSize:12,color:'var(--fg-3)',fontWeight:500}}> m/s</span></div></div>
-          <div className="rd-pcell"><div className="k">Clips</div><div className="v">{p.total_clips||0}</div></div>
-          <div className="rd-pcell"><div className="k">Approval</div>
-            <div className="v" style={{color:!p.total_clips?'var(--fg)':p.approval_rate>=0.7?'var(--live)':p.approval_rate>=0.4?'var(--pending)':'var(--danger)'}}>
-              {p.total_clips>0?Math.round(p.approval_rate*100)+'%':'—'}
-            </div>
-          </div>
-        </div>
-        {/* Only the finished state lives down here. While it is happening it
-            is a banner at the TOP of the card — see below the header. */}
-        {!calibrating &&
-          <div className="rd-learn" style={{color:'var(--live)'}}>
-            <Icon name="check" size={12}/>Calibrated · {samples} checks
-          </div>}
-      </div>
+      </div>}
+      {/* Said only when something is wrong: a live channel whose engine has
+          gone quiet looks exactly like a calm chat otherwise. */}
+      {s.status==='live' && staleSecs!==null && staleSecs>10 &&
+        <div className="rd-stream-note">Engine: no updates for {staleSecs}s</div>}
     </div>
+  );
+}
+
+/* WHAT THE ENGINE IS READING, for the channel on screen (2026-12-31). These
+   figures stood on every channel's card as a wall of raw chips
+   ("chat_velocity: 0.42", "AUDIO -24dB peak -9dB"); they are for the curious,
+   so they are in one place, named in words, and folded away. */
+function EngineReadout({ s, scoreData, profile }) {
+  const b = (scoreData && scoreData.breakdown) || {};
+  const p = profile || {};
+  const last = b._last_chat_s;
+  const rows = [
+    ['Fires at', b._threshold != null ? 'a score of ' + b._threshold : ''],
+    ['Chat', b._chat_vps != null ? b._chat_vps + ' messages a second' + (b._chat_base_vps > 0 ? ' (usually ' + b._chat_base_vps + ')' : '') : ''],
+    ['Last message', b._chat_vps != null ? (last < 0 ? 'none yet' : last <= 1 ? 'just now' : last + 's ago') : ''],
+    ['Audio', b._audio_db != null ? b._audio_db + ' dB, peak ' + b._audio_peak_db + ' (usually ' + b._audio_base_db + ')' : ''],
+    ['Viewers', b._viewers != null ? Number(b._viewers).toLocaleString() + ' (usually ' + Number(b._viewer_base || 0).toLocaleString() + ')' : ''],
+  ].concat(Object.entries(b).filter(([k, v]) => !k.startsWith('_') && typeof v === 'number').map(([k, v]) =>
+    [{chat_velocity:'Chat speed', audio:'Loudness', keyword:'Keywords', keywords:'Keywords', sentiment:'Emotion', viewer_spike:'Viewer jump', silence_burst:'Silence, then noise'}[k] || k.replace(/_/g, ' '), Math.round(v * 100) + '%']))
+    .concat([['Learned from', p.velocity_samples ? Number(p.velocity_samples).toLocaleString() + ' checks of this channel' : '']]).filter(([, v]) => v);
+  if (!rows.length) return null;
+  return (
+    <details className="rd-card2 glass rd-details">
+      <summary><h3>Live readout</h3></summary>
+      <div className="rd-readout">{rows.map(([k, v]) => <div key={k}><span>{k}</span><b>{v}</b></div>)}</div>
+    </details>
   );
 }
 
@@ -3547,16 +3377,16 @@ function RdClip({ clip, onApprove, onReject, onDelete, onOpen, onEdit, onPost, l
   // Offered for a FETCHABLE clip too: the editor route fetches the file from
   // Twitch inline when there is none, so Edit stays one click either way.
   const edBtn = ((clip.has_file || clip.fetchable) && onEdit) ? (
-    <button className="rd-btn sm" title="Edit this clip" style={{flex:'0 0 auto'}}
-       onClick={e=>{e.stopPropagation();onEdit(clip)}}><Icon name="sliders" size={13}/></button>
+    <button className="rd-btn sm ico" title="Edit this clip" aria-label="Edit this clip"
+       onClick={e=>{e.stopPropagation();onEdit(clip)}}><Icon name="sliders" size={14}/></button>
   ) : null;
   // Straight to a connected account, no queue first. `onPost` is only passed
   // when the Scheduler is reachable for this account, like onEdit. The hint
   // names no platform: which ones are open differs by account and by day
   // (PUBLIC_PLATFORMS), and it used to promise Instagram to everybody.
   const postBtn = ((clip.has_file || clip.fetchable) && onPost) ? (
-    <button className="rd-btn sm grad" title="Post this clip now"
-       style={{flex:'0 0 auto'}} onClick={e=>{e.stopPropagation();onPost(clip)}}>
+    <button className="rd-btn sm" title="Post this clip now"
+       onClick={e=>{e.stopPropagation();onPost(clip)}}>
       <Icon name="upload" size={13}/>Post</button>
   ) : null;
   return (
@@ -3568,7 +3398,7 @@ function RdClip({ clip, onApprove, onReject, onDelete, onOpen, onEdit, onPost, l
           ? <img key={thumb + '|' + pic} src={hiResThumb(thumb)} loading="lazy" decoding="async" data-orig={hiResThumb(thumb)!==thumb?thumb:''}
               data-local={pic && pic!==thumb ? pic : ''} alt="" onError={e=>thumbFallback(e, clip.channel)} style={{position:'absolute',inset:0,width:'100%',height:'100%',objectFit:'cover'}}/>
           : <div className="rd-thumb" style={{background:thumbFor(clip.channel)}}/>}
-        <div className="rd-play"><span className="ring"><Icon name="play" size={20}/></span></div>
+        <div className="rd-play"><span className="ring"><Icon name="play" size={18}/></span></div>
         {/* BOTH badges say what they are. Every card carried two bare
             percentages — "43% viral" top-left and a naked "47%" top-right —
             the same shape, the same size, one of them unlabelled, and nothing
@@ -3591,29 +3421,10 @@ function RdClip({ clip, onApprove, onReject, onDelete, onOpen, onEdit, onPost, l
             needs no such guard: it is already conditional on > 0. */}
         {sug
           ? <span className="rd-sugbadge" title="Highlightz flagged this from a spike in audience interest, outside the usual scoring.">
-              <Icon name="trending" size={12}/>Highlight
+              Highlight
             </span>
           : <span className="rd-scorebadge" title="Trigger score — what the detector measured at that moment">
               <span className="pip" style={{background:scoreColor(score)}}/>{score}% trigger</span>}
-        {!sug && clip.virality_score>0 && <span className={'rd-viralbadge'+(clip.virality_score>=65?' hot':clip.virality_score>=35?' warm':'')} title="Virality — how shareable this moment looks">
-          <Icon name="trending" size={12}/>{Math.round(clip.virality_score)}% viral
-        </span>}
-        {/* ONE VOCABULARY FOR BOTH DETECTORS. A crowd suggestion and a VOD
-            moment that the audience also reacted to are the same finding —
-            Highlightz measured a spike of interest at this timestamp — so they
-            say the same thing. They used to read "2 viewers clipped it" and
-            "412 clipped it", which credited the audience with the find and
-            made the product look like it had outsourced the work. The strength
-            of the signal is what a reviewer can act on; who supplied it is not,
-            and it is still on the record either way. */}
-        {sug && clip.clipper_count>1 && <span className="rd-clippedbadge" style={{top:10}}
-          title="Highlightz measured unusually high audience interest at this moment">
-          <Icon name="trending" size={11}/>{spikeLabel(clip)}
-        </span>}
-        {clip.viewer_clipped && <span className="rd-clippedbadge"
-          title="Highlightz measured unusually high audience interest at this moment">
-          <Icon name="trending" size={11}/>{spikeLabel(clip)}
-        </span>}
         {/* Visible BEFORE the card is opened, because that is when it changes
             what you do: a gated clip cannot be reviewed inline, and on a plan
             with a weekly keep limit it is worth knowing before you spend a
@@ -3637,34 +3448,47 @@ function RdClip({ clip, onApprove, onReject, onDelete, onOpen, onEdit, onPost, l
         {dur && <span className="rd-dur">{dur}</span>}
       </div>
       <div className="rd-clip-body">
-        <div className="rd-clip-head">
-          <span className="rd-clip-ch"><span className="av">{initials(clip.channel)}</span>{clip.channel}</span>
-          <span className={'rd-status '+clip.status}>{clip.status}</span>
-        </div>
         <div className="rd-clip-title">{title}</div>
         <div className="rd-clip-meta">
-          {time && <span className="rd-tag">{time}</span>}
-          {clip.game && <span className="rd-tag">{clip.game}</span>}
+          <span className="ch">{clip.channel}</span>
+          {clip.game && <span>{clip.game}</span>}
+          {time && <span className="tm">{time}</span>}
         </div>
+        {/* ONE VOCABULARY FOR BOTH DETECTORS. A crowd suggestion and a VOD
+            moment that the audience also reacted to are the same finding —
+            Highlightz measured a spike of interest at this timestamp — so they
+            say the same thing. They used to read "2 viewers clipped it" and
+            "412 clipped it", which credited the audience with the find and
+            made the product look like it had outsourced the work. The strength
+            of the signal is what a reviewer can act on; who supplied it is not,
+            and it is still on the record either way. */}
+        {((!sug && clip.virality_score>0) || (sug && clip.clipper_count>1) || clip.viewer_clipped) && <div className="rd-clip-more">
+          {!sug && clip.virality_score>0 && <span className={'rd-viralbadge'+(clip.virality_score>=65?' hot':clip.virality_score>=35?' warm':'')} title="Virality — how shareable this moment looks">
+            {Math.round(clip.virality_score)}% viral
+          </span>}
+          {((sug && clip.clipper_count>1) || clip.viewer_clipped) && <span className="rd-clippedbadge"
+            title="Highlightz measured unusually high audience interest at this moment">
+            <Icon name="trending" size={13}/>{spikeLabel(clip)}
+          </span>}
+        </div>}
         <div className="rd-clip-actions">
           {clip.status==='pending' ? <>
             {/* Guarded: the library no longer passes these, and an unguarded
                 call on a clip that slipped through would white-screen the app. */}
             <button className="rd-btn live sm" onClick={e=>{e.stopPropagation();onApprove&&onApprove(clip.id)}}><Icon name="check" size={14}/>Approve</button>
             <button className="rd-btn danger sm" onClick={e=>{e.stopPropagation();onReject&&onReject(clip.id)}}><Icon name="x" size={14}/>Reject</button>
-            {outHref && <a href={outHref} target="_blank" rel="noopener" className="rd-btn sm" style={{textDecoration:'none',flex:'0 0 auto'}} title={openTitle} onClick={e=>e.stopPropagation()}><Icon name="play" size={13}/></a>}
-            {dlBtn}
-            {edBtn}
+            <div className="rd-clip-util">{dlBtn}{edBtn}
+              {outHref && <a href={outHref} target="_blank" rel="noopener" className="rd-btn sm ico" title={openTitle} aria-label={openTitle} onClick={e=>e.stopPropagation()}><Icon name="external" size={14}/></a>}</div>
           </> : libraryMode && clip.status==='approved' ? <>
-            {outHref && <a href={outHref} target="_blank" rel="noopener" className="rd-btn grad sm" style={{textDecoration:'none'}} onClick={e=>e.stopPropagation()}><Icon name="play" size={13}/>{recorded ? 'Channel on Twitch' : <>Open on {outName}</>}</a>}
             {dlBtn}
-            {edBtn}
             {postBtn}
-            {onDelete && <button className="rd-btn sm" style={{flex:'0 0 auto',background:'rgba(255,90,120,.1)',color:'var(--danger)',borderColor:'rgba(255,90,120,.2)'}} title="Remove from library" onClick={e=>{e.stopPropagation();onDelete(clip.id)}}><Icon name="trash" size={13}/></button>}
+            {edBtn}
+            {outHref && <a href={outHref} target="_blank" rel="noopener" className={'rd-btn sm'+(dlBtn?' ico':'')} title={openTitle} aria-label={openTitle} onClick={e=>e.stopPropagation()}><Icon name="external" size={14}/>{dlBtn ? null : recorded ? 'Channel on Twitch' : 'Open on ' + outName}</a>}
+            {onDelete && <button className="rd-btn danger sm ico" aria-label="Remove from library" title="Remove from library" onClick={e=>{e.stopPropagation();onDelete(clip.id)}}><Icon name="trash" size={13}/></button>}
           </> : <span className="rd-resolved">
             <Icon name={clip.status==='approved'?'check':'x'} size={14} style={{color:clip.status==='approved'?'var(--live)':'var(--danger)'}}/>
             {clip.status==='approved'?'Approved':'Rejected'}
-            {outHref && <a href={outHref} target="_blank" rel="noopener" className="rd-btn sm" style={{marginLeft:4,textDecoration:'none',flex:'0 0 auto'}} title={openTitle} onClick={e=>e.stopPropagation()}><Icon name="play" size={13}/></a>}
+            {outHref && <a href={outHref} target="_blank" rel="noopener" className="rd-btn sm ico" title={openTitle} aria-label={openTitle} onClick={e=>e.stopPropagation()}><Icon name="external" size={14}/></a>}
             {dlBtn}
             {edBtn}
             {clip.status==='approved' && postBtn}
@@ -3722,11 +3546,8 @@ function parseSecs(str) {
 }
 
 // Marks the page as "a clip player is on screen" for as long as `open` is true.
-// The stylesheet uses body.hz-player to drop every backdrop-filter the page is
-// still maintaining behind the player — see the long note beside that rule for
-// the measurements. Clips judder windowed and are smooth in fullscreen because
-// fullscreen stops the page underneath being painted at all; this is how the
-// windowed case gets the same frame budget.
+// The stylesheet uses body.hz-player to stop every badge animation behind the
+// player, so the page underneath has nothing to repaint while a clip plays.
 //
 // REF-COUNTED, not a boolean. Two players can be up at once (the review modal
 // over the library, the import lightbox over the editor), and a plain
@@ -3797,13 +3618,13 @@ function OnboardingModal({ onDone, preview = false }) {
   useEffect(() => {
     if (preview) return;                 // the admin preview is not a gate
     const el = box.current;
-    if (el) { const f = el.querySelector('button'); if (f) f.focus(); }
+    if (el) el.focus();
     const onKey = e => {
       if (e.key !== 'Tab' || !box.current) return;
       const items = box.current.querySelectorAll('button:not([disabled])');
       if (!items.length) return;
       const first = items[0], last = items[items.length - 1];
-      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      if (e.shiftKey && (document.activeElement === first || document.activeElement === box.current)) { e.preventDefault(); last.focus(); }
       else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
       else if (!box.current.contains(document.activeElement)) { e.preventDefault(); first.focus(); }
     };
@@ -3855,7 +3676,7 @@ function OnboardingModal({ onDone, preview = false }) {
 
   return (
     <div className="rd-ann-bg" role="dialog" aria-modal="true" aria-labelledby="rd-onb-title">
-      <div className="rd-onb glass" ref={box}>
+      <div className="rd-onb glass" ref={box} tabIndex={-1}>
         <div className="rd-ann-k"><Icon name={preview?'sliders':'sparkles'} size={13}/>
           {preview ? 'Preview — nothing is saved' : 'One quick thing'}</div>
         {step === 1 ? <>
@@ -3946,13 +3767,13 @@ function FoundUsModal({ onDone, preview = false }) {
   useEffect(() => {
     if (preview) return;                 // the admin preview is not a gate
     const el = box.current;
-    if (el) { const f = el.querySelector('button'); if (f) f.focus(); }
+    if (el) el.focus();
     const onKey = e => {
       if (e.key !== 'Tab' || !box.current) return;
       const items = box.current.querySelectorAll('button:not([disabled]), input');
       if (!items.length) return;
       const first = items[0], last = items[items.length - 1];
-      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      if (e.shiftKey && (document.activeElement === first || document.activeElement === box.current)) { e.preventDefault(); last.focus(); }
       else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
       else if (!box.current.contains(document.activeElement)) { e.preventDefault(); first.focus(); }
     };
@@ -4000,7 +3821,7 @@ function FoundUsModal({ onDone, preview = false }) {
 
   return (
     <div className="rd-ann-bg" role="dialog" aria-modal="true" aria-labelledby="rd-fu-title">
-      <div className="rd-onb glass" ref={box}>
+      <div className="rd-onb glass" ref={box} tabIndex={-1}>
         <div className="rd-ann-k"><Icon name={preview?'sliders':'sparkles'} size={13}/>
           {preview ? 'Preview: nothing is saved' : 'Quick question'}</div>
         <h3 id="rd-fu-title">Where did you hear about Highlightz?</h3>
@@ -4064,13 +3885,13 @@ function CancelSurveyModal({ due, onDone }) {
 
   useEffect(() => {
     const el = box.current;
-    if (el) { const f = el.querySelector('button'); if (f) f.focus(); }
+    if (el) el.focus();
     const onKey = e => {
       if (e.key !== 'Tab' || !box.current) return;
       const items = box.current.querySelectorAll('button:not([disabled]), input, a');
       if (!items.length) return;
       const first = items[0], last = items[items.length - 1];
-      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      if (e.shiftKey && (document.activeElement === first || document.activeElement === box.current)) { e.preventDefault(); last.focus(); }
       else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
       else if (!box.current.contains(document.activeElement)) { e.preventDefault(); first.focus(); }
     };
@@ -4098,7 +3919,7 @@ function CancelSurveyModal({ due, onDone }) {
 
   return (
     <div className="rd-ann-bg" role="dialog" aria-modal="true" aria-labelledby="rd-cx-title">
-      <div className="rd-onb glass" ref={box}>
+      <div className="rd-onb glass" ref={box} tabIndex={-1}>
         <div className="rd-ann-k"><Icon name="chat" size={13}/>One question</div>
         <h3 id="rd-cx-title">What made you cancel?</h3>
         <div className="sub">{until} One answer before you carry on. It tells us what to fix.</div>
@@ -4148,7 +3969,7 @@ function AnnouncementModal({ a, onSeen, onOpenCampaign }) {
         <h3 id="rd-ann-title">{a.title}</h3>
         <div className="rd-ann-body">{a.body}</div>
         {go
-          ? <div style={{display:'flex',gap:8,flexWrap:'wrap',justifyContent:'center'}}>
+          ? <div className="rd-ann-acts">
               <button className="rd-btn grad" onClick={()=>{ onSeen(a.id); onOpenCampaign(a.campaign_id); }} autoFocus>
                 <Icon name="trophy" size={14}/>See the campaign</button>
               <button className="rd-btn" onClick={()=>onSeen(a.id)}>Got it</button>
@@ -4166,7 +3987,10 @@ function AnnouncementModal({ a, onSeen, onOpenCampaign }) {
 // announcement, behind one if both are waiting.
 // Plan keys to the names on the pricing page. Starter is no longer sold
 // (2026-11-03) but old offers and subscribers can still name it.
-const PLAN_NAME = p => ({starter: 'Starter', pro: 'Pro', studio: 'Studio'})[p] || 'Pro';
+const PRESET_NAMES = {default: 'Default', small: 'Small streamer', fps: 'FPS', moba: 'MOBA', chess: 'Chess / Strategy', casino: 'Casino / Gambling',
+  irl: 'IRL / Outdoor', variety: 'Variety / Just Chatting', sports: 'Sports'};
+const presetName = p => PRESET_NAMES[p] || p;
+const PLAN_NAME = p => ({free: 'Free', basic: 'Basic', starter: 'Starter', pro: 'Pro', studio: 'Studio'})[p] || 'Pro';
 
 function OfferModal({ offer, onDismiss }) {
   const plan = PLAN_NAME(offer.plan);
@@ -4178,7 +4002,7 @@ function OfferModal({ offer, onDismiss }) {
         <h3 id="rd-offer-title">{what} on {plan}</h3>
         <div className="rd-ann-body">Thanks for using Highlightz! Here is a little something from us.
           Code <b>{offer.code}</b> is already applied when you check out.</div>
-        <div style={{display:'flex',gap:8,flexWrap:'wrap',justifyContent:'center'}}>
+        <div className="rd-ann-acts">
           <a className="rd-btn grad" href={'/billing/checkout?plan=' + (offer.plan || 'pro') + '&offer=1'}
             style={{textDecoration:'none'}} autoFocus>Claim it</a>
           <button className="rd-btn" onClick={onDismiss}>Not now</button>
@@ -4492,19 +4316,19 @@ function ClipModal({ clip, onClose, onApprove, onReject, onEdit, onPost, isAdmin
               : <><div className="thumb" style={{background:thumbFor(clip.channel)}}/>{canLinkOut&&<div className="rd-modal-play"><span className="ring"><Icon name="play" size={26}/></span></div>}</>}
           <button className="rd-modal-close" onClick={e=>{e.stopPropagation();onClose();}}><Icon name="x" size={16}/></button>
           {sug
-            ? <span className="rd-sugbadge" style={{top:14,right:60}}><Icon name="trending" size={12}/>Highlight</span>
-            : <span className="rd-scorebadge" style={{top:14,right:60}}><span className="pip" style={{background:scoreColor(score)}}/>{score}% trigger</span>}
+            ? <span className="rd-sugbadge">Highlight</span>
+            : <span className="rd-scorebadge"><span className="pip" style={{background:scoreColor(score)}}/>{score}% trigger</span>}
         </div>
 
         {vodRecut && !fileSrc &&
-          <div style={{padding:'8px 12px',fontSize:12,textAlign:'center',background:'rgba(99,102,241,.10)',borderBottom:'1px solid rgba(255,255,255,.06)'}}>
+          <div className="rd-mnote">
             <span style={{color:'var(--fg-3)'}}><b style={{color:'var(--fg)'}}>Cutting this clip from the VOD.</b> It plays here in a few seconds, no need to refresh.</span>
           </div>}
         {/* Only when the flag actually stops playback: a Twitch clip with no
             local file. A Kick clip is a file Highlightz cut and plays right
             here, mature flag or not — "plays on Twitch" under a Kick clip
             was a real bug report (2026-09-15). */}
-        {!vodRecut && fileOnly && !fileSrc && <div style={{display:'flex',alignItems:'center',justifyContent:'center',flexWrap:'wrap',gap:12,padding:'8px 12px',fontSize:12,background:(clip.file_state === 'pending' || (kick && sug)) ? (kick ? 'rgba(83,252,24,.08)' : 'rgba(99,102,241,.10)') : 'rgba(255,255,255,.05)',borderBottom:'1px solid rgba(255,255,255,.06)'}}>
+        {!vodRecut && fileOnly && !fileSrc && <div className="rd-mnote">
           {/* A Kick Highlight is a viewer's clip that Kick hosts: its video is
               fetched, never cut, so none of the lines below are true of it. */}
           {kick && clip.is_vod_moment && !sug
@@ -4523,7 +4347,7 @@ function ClipModal({ clip, onClose, onApprove, onReject, onEdit, onPost, isAdmin
             ? <span style={{color:'var(--fg-3)'}}><b style={{color:'var(--fg)'}}>No video for this clip.</b> A Kick clip exists only as the file Highlightz recorded, so it is not on Kick either.</span>
             : <span style={{color:'var(--fg-3)'}}><b style={{color:'var(--fg)'}}>No video for this clip.</b> Twitch would not make this clip, so it exists only as the file Highlightz recorded, and it is not on Twitch either.</span>}
         </div>}
-        {gated && !fileOnly && !fileSrc && <div style={{display:'flex',alignItems:'center',justifyContent:'center',gap:12,padding:'8px 12px',fontSize:12,background:'rgba(250,204,21,.10)',borderBottom:'1px solid rgba(250,204,21,.22)'}}>
+        {gated && !fileOnly && !fileSrc && <div className="rd-mnote">
           <span style={{color:'var(--pending)',fontWeight:600,display:'inline-flex',alignItems:'center',gap:4}}>
             <Icon name="zap" size={13}/>Age-restricted on {outName}
           </span>
@@ -4531,32 +4355,36 @@ function ClipModal({ clip, onClose, onApprove, onReject, onEdit, onPost, isAdmin
           {outHref && <a href={outHref} target="_blank" rel="noopener" className="rd-btn sm"
             style={{textDecoration:'none',flexShrink:0}}>Watch on {outName} ↗</a>}
         </div>}
-        {yt && <div style={{display:'flex',alignItems:'center',justifyContent:'center',flexWrap:'wrap',gap:12,padding:'8px 12px',fontSize:12,background:'rgba(255,90,82,.10)',borderBottom:'1px solid rgba(255,255,255,.06)'}}>
+        {yt && <div className="rd-mnote">
           <span style={{color:'var(--fg-3)'}}>{clip.start_seconds >= 0
             ? <><b style={{color:'var(--fg)'}}>A moment in the broadcast, played by YouTube.</b> It starts where chat took off.</>
             : <><b style={{color:'var(--fg)'}}>YouTube did not say where in the broadcast this was.</b> The player opens the broadcast itself.</>}</span>
           {embedSrc && <button className="rd-btn sm" onClick={()=>setPlayerTry(t=>t+1)}>Reload player</button>}
           {outHref && <a href={outHref} target="_blank" rel="noopener" style={{color:'var(--acc)',textDecoration:'none',fontWeight:600}}>Open on YouTube ↗</a>}
         </div>}
-        {embedSrc && !yt && <div style={{display:'flex',alignItems:'center',justifyContent:'center',gap:12,padding:'8px 12px',fontSize:12,background:'rgba(99,102,241,.10)',borderBottom:'1px solid rgba(255,255,255,.06)'}}>
+        {embedSrc && !yt && <div className="rd-mnote">
           <span style={{color:'var(--fg-3)'}}>Player showing an error?</span>
           <button className="rd-btn sm" onClick={()=>setPlayerTry(t=>t+1)}>Reload player</button>
           {twHref && <a href={twHref} target="_blank" rel="noopener" style={{color:'var(--acc)',textDecoration:'none',fontWeight:600}}>Watch on Twitch ↗</a>}
         </div>}
-        {fileSrc && clip.platform === 'kick' && <div style={{display:'flex',alignItems:'center',justifyContent:'center',gap:12,padding:'8px 12px',fontSize:12,background:'rgba(83,252,24,.08)',borderBottom:'1px solid rgba(255,255,255,.06)'}}>
+        {fileSrc && clip.platform === 'kick' && <div className="rd-mnote">
           <span style={{color:'var(--fg-3)'}}>{sug ? 'A viewer clipped this on Kick. It downloads, edits and posts like any clip.' : 'Captured by Highlightz from the live broadcast.'}</span>
           {outHref && <a href={outHref} target="_blank" rel="noopener" style={{color:'#53fc18',textDecoration:'none',fontWeight:600}}>Open channel on Kick ↗</a>}
         </div>}
-        {fileSrc && !kick && clip.file_only && <div style={{display:'flex',alignItems:'center',justifyContent:'center',flexWrap:'wrap',gap:12,padding:'8px 12px',fontSize:12,background:'rgba(99,102,241,.10)',borderBottom:'1px solid rgba(255,255,255,.06)'}}>
+        {fileSrc && !kick && clip.file_only && <div className="rd-mnote">
           <span style={{color:'var(--fg-3)'}}>Twitch would not make this clip, so this is the video Highlightz recorded from the live broadcast. It downloads, edits and posts like any clip.</span>
           {outHref && <a href={outHref} target="_blank" rel="noopener" style={{color:'var(--acc)',textDecoration:'none',fontWeight:600}}>Open channel on Twitch ↗</a>}
         </div>}
 
         <div className="rd-modal-body">
           <div className="rd-modal-head">
-            <span className="av">{initials(clip.channel)}</span>
-            <div style={{flex:1}}><h3>{title}</h3><div className="mt">{clip.channel} · {clip.game||'stream'} · {time}</div></div>
-            <span className={'rd-status '+clip.status}>{clip.status}</span>
+            <div style={{flex:1,minWidth:0}}><h3>{title}</h3><div className="mt">{clip.channel} · {clip.game||'stream'} · {time}</div></div>
+            {clip.status==='pending'
+              ? <div className="rd-modal-actions">
+                  <button className="rd-btn live" onClick={()=>{onApprove(clip.id);onClose()}}><Icon name="check" size={16}/>Approve</button>
+                  <button className="rd-btn danger" onClick={()=>{onReject(clip.id);onClose()}}><Icon name="x" size={16}/>Reject</button>
+                </div>
+              : <span className={'rd-status '+clip.status}>{clip.status}</span>}
           </div>
           <div className="rd-modal-grid">
             <div>
@@ -4567,7 +4395,7 @@ function ClipModal({ clip, onClose, onApprove, onReject, onEdit, onPost, isAdmin
                   The honest panel says what actually put the clip here. */}
               <div className="rd-eyebrow" style={{marginBottom:12}}>{sug?'Why it is here':'Why it fired'}</div>
               {sug
-                ? <div style={{fontSize:12,lineHeight:1.65,color:'var(--fg-2)'}}>
+                ? <div style={{fontSize:14,lineHeight:1.6,color:'var(--fg-2)'}}>
                     {/* WHAT HIGHLIGHTZ DID, not who else was involved. This
                         panel used to name the viewer whose clip it is and end
                         on "Highlightz did not create it" — accurate about the
@@ -4616,7 +4444,7 @@ function ClipModal({ clip, onClose, onApprove, onReject, onEdit, onPost, isAdmin
               {sug && clip.clipper_count>0 && <div className="rd-meta-row"><span className="mk">Audience signal</span>
                 <span className="mv" style={{color:'var(--pending)'}}>{clip.clipper_count>2?'Very strong':clip.clipper_count>1?'Strong':'Detected'}</span></div>}
               {clip.virality_score>0 && <div className="rd-meta-row"><span className="mk">Virality</span><span className="mv">{Math.round(clip.virality_score)}%</span></div>}
-              {twHref && <a href={twHref} target="_blank" rel="noopener" className="rd-btn grad sm" style={{textDecoration:'none',marginTop:12,width:'100%',justifyContent:'center'}}><Icon name="play" size={14}/>Open on Twitch</a>}
+              {twHref && <a href={twHref} target="_blank" rel="noopener" className="rd-btn" style={{marginTop:16,width:'100%'}}><Icon name="external" size={14}/>Open on Twitch</a>}
               {/* The file Highlightz captured. Free plans included — the
                   paywall is on editing and scheduling, not on keeping a clip
                   the product caught for you.
@@ -4653,7 +4481,7 @@ function ClipModal({ clip, onClose, onApprove, onReject, onEdit, onPost, isAdmin
                     seconds. The download starts by itself when it lands.</div>
                 : clip.has_file
                 ? <a href={'/clips/'+clip.id+'/file?download=1'} download
-                    className="rd-btn sm" style={{textDecoration:'none',marginTop:8,width:'100%',justifyContent:'center'}}>
+                    className="rd-btn" style={{marginTop:8,width:'100%'}}>
                   <Icon name="download" size={14}/>Download clip</a>
                 : clip.fetchable
                 ? <>
@@ -4705,18 +4533,14 @@ function ClipModal({ clip, onClose, onApprove, onReject, onEdit, onPost, isAdmin
                   on our disk, so this hands it to the editor without a
                   download and a re-upload. Only rendered when the Editor is
                   reachable for this account — see the onEdit gate in App. */}
-              {(clip.has_file || clip.fetchable) && onEdit && <button className="rd-btn grad sm"
+              {(clip.has_file || clip.fetchable) && onEdit && <button className="rd-btn"
                   style={{marginTop:8,width:'100%',justifyContent:'center'}}
                   onClick={()=>{onEdit(clip);onClose()}}>
                 <Icon name="sliders" size={14}/>Edit clip</button>}
-              {(clip.has_file || clip.fetchable) && onPost && <button className="rd-btn sm"
+              {(clip.has_file || clip.fetchable) && onPost && <button className="rd-btn grad"
                   style={{marginTop:8,width:'100%',justifyContent:'center'}}
                   onClick={()=>{onPost(clip);onClose()}}>
                 <Icon name="upload" size={14}/>Post now</button>}
-              {clip.status==='pending' && <div className="rd-modal-actions">
-                <button className="rd-btn live sm" onClick={()=>{onApprove(clip.id);onClose()}}><Icon name="check" size={14}/>Approve</button>
-                <button className="rd-btn danger sm" onClick={()=>{onReject(clip.id);onClose()}}><Icon name="x" size={14}/>Reject</button>
-              </div>}
               {isAdmin && clip.status==='approved' && clip.platform==='twitch' && onFeature &&
                 <button className="rd-btn sm" style={{marginTop:8,width:'100%',justifyContent:'center',
                     background:featured?'rgba(255,194,92,.14)':'rgba(184,106,220,.14)',
@@ -5033,7 +4857,7 @@ function AddStreamPanel({ streams, scores, profiles, activePlatform, onAdd, onRe
           </div>}
           <div className="rd-addrow">
             <div className="rd-suggwrap">
-              <input className="rd-input" placeholder={onYouTube ? '@name or youtube.com/@name' : 'search a streamer'} value={ch}
+              <input className="rd-input" placeholder={onYouTube ? '@name or youtube.com/@name' : 'Search a streamer'} value={ch}
                 ref={inputRef}
                 onChange={e=>onChInput(e.target.value)}
                 onFocus={()=>{ if(canSugg){ setSuggOpen(true); fetchSugg(ch.trim()); } }}
@@ -5103,7 +4927,8 @@ function AddStreamPanel({ streams, scores, profiles, activePlatform, onAdd, onRe
                 </div>
               )}
             </div>
-            <select className="rd-select" value={preset} onChange={e=>{ presetTouched.current = true; setPreset(e.target.value); }}>
+            <div className="rd-addgo">
+            <select className="rd-select" aria-label="Preset for this channel" value={preset} onChange={e=>{ presetTouched.current = true; setPreset(e.target.value); }}>
               <option value="default">Default</option>
               <option value="small">Small streamer</option>
               <option value="fps">FPS</option>
@@ -5114,12 +4939,9 @@ function AddStreamPanel({ streams, scores, profiles, activePlatform, onAdd, onRe
               <option value="variety">Variety / Just Chatting</option>
               <option value="sports">Sports</option>
             </select>
+            <button className="rd-btn grad" onClick={add}><Icon name="plus" size={15}/>Monitor stream</button>
+            </div>
           </div>
-          <div style={{display:'flex',alignItems:'center',gap:4,marginTop:4,padding:'4px 8px',borderRadius:8,background:'rgba(255,255,255,.04)',border:'1px solid var(--hair)'}}>
-            <span style={{width:7,height:7,borderRadius:'50%',background:'var(--acc)',boxShadow:'0 0 6px var(--acc)',flexShrink:0}}/>
-            <span style={{fontSize:12,fontWeight:600,color:'var(--fg-2)'}}>{platLabel(activePlatform)}</span>
-          </div>
-          <button className="rd-btn grad" onClick={add} style={{marginTop:8}}><Icon name="plus" size={15}/>Monitor stream</button>
         </div>
         <div className="rd-rail glass" style={{flex:1,minHeight:0}}>
           <div className="rd-rail-head">
@@ -5175,8 +4997,7 @@ function ClearQueueButton({ pending, activePlatform = 'twitch' }) {
   if (!armed) {
     return (
       <button className="rd-btn sm" onClick={()=>setArmed(true)}
-        title="Empty the review queue without rejecting anything"
-        style={{background:'rgba(255,255,255,.06)',border:'1px solid var(--hair)',color:'var(--fg-2)'}}>
+        title="Empty the review queue without rejecting anything">
         <Icon name="trash" size={13}/>Clear queue
       </button>
     );
@@ -5186,12 +5007,10 @@ function ClearQueueButton({ pending, activePlatform = 'twitch' }) {
       <span style={{fontSize:12,color:'var(--fg-2)',fontWeight:600}}>
         Clear {pending} clip{pending===1?'':'s'}?
       </span>
-      <button className="rd-btn sm" disabled={busy} onClick={run}
-        style={{background:'rgba(255,90,120,.16)',border:'1px solid rgba(255,90,120,.5)',color:'var(--danger)'}}>
+      <button className="rd-btn sm danger" disabled={busy} onClick={run}>
         {busy ? 'Clearing…' : 'Yes, clear'}
       </button>
-      <button className="rd-btn sm" disabled={busy} onClick={()=>setArmed(false)}
-        style={{background:'rgba(255,255,255,.06)',border:'1px solid var(--hair)',color:'var(--fg-2)'}}>
+      <button className="rd-btn sm" disabled={busy} onClick={()=>setArmed(false)}>
         Cancel
       </button>
     </span>
@@ -5603,7 +5422,7 @@ function ReviewScreen({ streams, scores, clips, onApprove, onReject, onOpen, onE
           <div className="rd-toolbar-acts">
             {clipsArr.length > 0 && (
               <div style={{position:'relative'}}>
-                <button className={'rd-btn sm'+(showCull?' active':'')} onClick={()=>setShowCull(v=>!v)} style={{background:showCull?'rgba(184,106,220,.18)':'rgba(255,255,255,.06)',border:'1px solid',borderColor:showCull?'var(--acc)':'var(--hair)',color:showCull?'var(--acc)':'var(--fg-2)'}}>
+                <button className={'rd-btn sm'+(showCull?' on':'')} aria-expanded={showCull} onClick={()=>setShowCull(v=>!v)}>
                   <Icon name="sparkles" size={13}/>Cull clips
                 </button>
                 {showCull && <CullPanel clips={clips} activePlatform={activePlatform} onDone={()=>setShowCull(false)}/>}
@@ -5625,7 +5444,7 @@ function ReviewScreen({ streams, scores, clips, onApprove, onReject, onOpen, onE
           /* Split mode moves the sort into the section headings. Leaving it
              here too would put two controls on screen for one job, and the
              toolbar one would silently drive only the Highlights half. */
-          hideSort={split}/>
+          hideSort={split || pending === 0}/>
         {/* THE SPLIT VIEW IS NOT INSIDE .rd-grid, and that is load-bearing.
             .rd-grid is `display:grid` with `repeat(auto-fill,minmax(310px,1fr))`
             columns AND its own `overflow-y:auto`. Nesting the sections in it
@@ -5709,23 +5528,15 @@ function ChannelPerformance() {
   },[]);
   if(!stats || !stats.length) return null;
   return (
-    <div className="rd-card glass" style={{marginTop:16}}>
-      <h3><span className="si"><Icon name="trending" size={15}/></span>Channel performance</h3>
+    <div className="rd-card glass">
+      <h3>Channel performance</h3>
       <div className="desc">All time, per channel — including streamers you no longer monitor.</div>
-          {stats.map(r=><div key={r.channel} style={{borderBottom:'1px solid var(--hair)',paddingBottom:16,marginBottom:16}}>
-            <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:12}}>
-              <span style={{fontSize:14,fontWeight:700,color:'var(--acc)'}}>{r.channel}</span>
-              <span style={{fontSize:12,color:'var(--fg-3)'}}>{r.clips_this_week} clips this week</span>
-            </div>
-            <div style={{display:'grid',gridTemplateColumns:'repeat(3,1fr)',gap:8}}>
-              {[['Total clips',r.total_clips,'var(--fg)'],['Approval rate',r.approval_rate+'%',r.approval_rate>=60?'var(--live)':r.approval_rate>=30?'var(--pending)':'var(--danger)'],
-                ['Avg score',r.avg_score,'var(--fg)'],['Avg virality',r.avg_virality,'var(--acc)'],['Pending',r.pending,'var(--pending)'],['Top signal',r.top_signal,'var(--fg)']
-              ].map(([k,v,c])=><div key={k} style={{background:'rgba(255,255,255,.03)',borderRadius:12,padding:'12px 12px'}}>
-                <div style={{fontSize:12,color:'var(--fg-3)',marginBottom:4}}>{k}</div>
-                <div style={{fontSize:17,fontWeight:700,color:c}}>{v}</div>
-              </div>)}
-            </div>
-          </div>)}
+      <div className="rd-tablewrap"><table className="rd-table">
+        <thead><tr>{['Channel','This week','Total clips','Approval rate','Avg score','Avg virality','Pending','Top signal'].map(h=><th key={h} scope="col">{h}</th>)}</tr></thead>
+        <tbody>{stats.map(r=><tr key={r.channel}>
+          <td>{r.channel}</td><td>{r.clips_this_week}</td><td>{r.total_clips}</td><td>{r.approval_rate}%</td><td>{r.avg_score}</td><td>{r.avg_virality}</td><td>{r.pending}</td><td>{r.top_signal}</td>
+        </tr>)}</tbody>
+      </table></div>
     </div>
   );
 }
@@ -5800,7 +5611,7 @@ function StreamsScreen({ streams, scores, profiles, histories, clips, activePlat
           <span className="av">{initials(active.channel)}</span>
           <div>
             <h2>{active.channel}</h2>
-            <div className="mt"><span className="rd-chip">{active.platform}</span><span className="rd-chip">{active.preset}</span>
+            <div className="mt"><span className="rd-chip">{active.platform}</span><span className="rd-chip">{presetName(active.preset)}</span>
               <span style={{color:statusColor,fontWeight:600}}>● {statusLabel}</span></div>
           </div>
           <div className="sp"/>
@@ -5831,7 +5642,7 @@ function StreamsScreen({ streams, scores, profiles, histories, clips, activePlat
           <div className="rd-metric glass"><div className="k">Threshold</div><div className="v">{p.trigger_threshold?p.trigger_threshold.toFixed(0):'—'}</div></div>
           <div className="rd-metric glass"><div className="k">Avg velocity</div><div className="v">{p.avg_velocity>0?p.avg_velocity.toFixed(1):'—'}<span style={{fontSize:12,color:'var(--fg-3)'}}> m/s</span></div></div>
           <div className="rd-metric glass"><div className="k">Approval rate</div>
-            <div className="v" style={{color:p.approval_rate>=.7?'var(--live)':p.approval_rate>=.4?'var(--pending)':'var(--danger)'}}>
+            <div className="v">
               {p.total_clips?Math.round(p.approval_rate*100)+'%':'—'}
             </div>
           </div>
@@ -5841,13 +5652,14 @@ function StreamsScreen({ streams, scores, profiles, histories, clips, activePlat
           <div className="rd-metric glass" title="Clips from this channel you have approved or rejected. Clips still waiting in Clip Review are not counted."><div className="k">Reviewed</div><div className="v">{p.total_clips||0}</div></div>
         </div>
         {Object.keys(sw).length>0 && <div className="rd-card2 glass">
-          <h3 style={{fontSize:14,fontWeight:700,marginBottom:16,display:'flex',alignItems:'center',gap:8}}><Icon name="sliders" size={15} style={{color:'var(--acc)'}}/>Learned signal weights</h3>
+          <h3>What this channel responds to</h3>
           {WK.filter(k=>sw[k]!=null).map(k=>{const v=sw[k]||1;const pct=Math.min(100,(v/2.5)*100);return <div className="rd-weight" key={k}>
             <span className="wl">{signalLabel(k)}</span>
             <span className="wt"><span className="wf" style={{width:pct+'%'}}/></span>
-            <span className="wv" style={{color:v>1.1?'var(--live)':v<0.9?'var(--fg-2)':'var(--fg)'}}>{v.toFixed(2)}x</span>
+            <span className="wv">{v.toFixed(2)}x</span>
           </div>;})}
         </div>}
+        <EngineReadout s={active} scoreData={sd} profile={p}/>
         <div>
           <div className="rd-eyebrow rd-recent-h">
             <span>Recent clips · {active.channel}</span>
@@ -5953,6 +5765,19 @@ function editDeleteAsk(item) {
   if (item) return 'Delete this edited clip? It comes out of your Scheduler too. This cannot be undone.';
   return 'Delete this edited clip? This cannot be undone.';
 }
+// A clip in a list: its first frame with a play mark, and the player only once
+// it is pressed. A grid of open players was a row of black boxes with controls.
+function ClipVideo({ src, name = 'this clip' }) {
+  const [on, setOn] = useState(false);
+  const ref = useRef(null);
+  const play = () => { setOn(true); const v = ref.current; if (v) { try { v.currentTime = 0; } catch (e) {} const p = v.play(); if (p && p.catch) p.catch(()=>{}); } };
+  return (
+    <div className="rd-vid">
+      <video ref={ref} src={src + '#t=0.1'} controls={on} playsInline preload="metadata"/>
+      {!on && <button type="button" className="rd-vid-play" onClick={play} aria-label={'Play ' + name}><span><Icon name="play" size={18}/></span></button>}
+    </div>);
+}
+
 function EditedCard({ up, item, onEdit, onDeleted }) {
   const tags = editStatus(item);
   const [busy, setBusy] = useState(false);
@@ -5975,7 +5800,7 @@ function EditedCard({ up, item, onEdit, onDeleted }) {
   const made = up.created_at ? new Date(up.created_at*1000).toLocaleDateString([], {month:'short', day:'numeric'}) : '';
   return (
     <div className="rd-up rd-edit">
-      <video src={up.url} controls playsInline preload="metadata"/>
+      <ClipVideo src={up.url} name={up.filename}/>
       <div className="ub">
         <div style={{minWidth:0,flex:1}}>
           <div className="un" title={up.filename}>{up.filename}</div>
@@ -5988,10 +5813,10 @@ function EditedCard({ up, item, onEdit, onDeleted }) {
           </div>
         </div>
         {onEdit && <button className="rd-btn sm" onClick={()=>onEdit(up)} title="Open in the Editor">Edit</button>}
-        <a className="rd-btn sm" href={up.url + '?download=1'} title="Download the edited video" aria-label="Download the edited video">
+        <a className="rd-btn sm ico" href={up.url + '?download=1'} title="Download the edited video" aria-label="Download the edited video">
           <Icon name="download" size={13}/>
         </a>
-        <button className="rd-btn danger sm rd-edit-del" onClick={del} disabled={busy || posting}
+        <button className="rd-btn danger sm ico rd-edit-del" onClick={del} disabled={busy || posting}
           title={posting ? 'This clip is being posted right now. Delete it when that has finished.' : 'Delete this edited clip'}
           aria-label="Delete this edited clip">
           <Icon name="trash" size={13}/>
@@ -6012,7 +5837,7 @@ function EditedShelf({ edits, queue = [], onEdit, onDeleted = null }) {
   return (
     <section className="rd-edits" aria-label="Edited clips">
       <div className="rd-edits-h">
-        <Icon name="sliders" size={14}/>Edited <span className="n">{edits.length}</span>
+        Edited <span className="n">{edits.length}</span>
         {edits.length > EDITS_SHOWN &&
           <button className="rd-btn sm" onClick={()=>setAll(v=>!v)}>{all ? 'Show fewer' : 'Show all ' + edits.length}</button>}
       </div>
@@ -6096,8 +5921,7 @@ function LibraryScreen({ clips, onOpen, onDelete, onEdit, onPost, onGoReview, ba
         </span>
         <div className="rd-toolbar-acts">
           {pendingCount>0 && <button className="rd-btn sm" onClick={()=>onGoReview&&onGoReview()}
-            title="Undecided clips live in Clip Review"
-            style={{background:'rgba(250,204,21,.12)',color:'var(--pending)',border:'1px solid rgba(250,204,21,.25)'}}>
+            title="Undecided clips live in Clip Review">
             <Icon name="grid" size={13}/>{pendingCount} waiting in Clip Review
           </button>}
         </div>
@@ -6210,10 +6034,10 @@ function SettingsScreen({ streams, profiles = {}, me = null, activePlatform = 't
     <div className="rd-field" style={{alignItems: 'center'}}>
       <div style={{flex: 1, minWidth: 0}}>
         <div className="fl">{label}</div>
-        {sub && <div style={{fontSize: 12, color: 'var(--fg-3)', marginTop: 4}}>{sub}</div>}
+        {sub && <div className="fd">{sub}</div>}
       </div>
-      <button className={'rd-btn sm' + (on ? ' grad' : '')} disabled={!!saving[k]} onClick={onClick}
-        role="switch" aria-checked={!!on} style={{minWidth: 64}}>{on ? 'On' : 'Off'}</button>
+      <button className={'ap-switch' + (on ? ' on' : '')} disabled={!!saving[k]} onClick={onClick}
+        role="switch" aria-checked={!!on} aria-label={label}><i/></button>
     </div>
   );
 
@@ -6235,7 +6059,7 @@ function SettingsScreen({ streams, profiles = {}, me = null, activePlatform = 't
 
         {/* ── Your channels: the preset and the sensitivity dial, per channel. */}
         <div className="rd-card glass">
-          <h3><span className="si"><Icon name="radio" size={15}/></span>Your {platName} channels</h3>
+          <h3>Your {platName} channels</h3>
           <div className="desc">Each channel learns its own bar. The preset sets the rules it starts from; the dial moves the bar up or down from what it has learned.</div>
           {rows.length === 0
             ? <div className="rd-grid-empty" style={{padding: '24px 0'}}>
@@ -6255,7 +6079,7 @@ function SettingsScreen({ streams, profiles = {}, me = null, activePlatform = 't
                       <span>Preset</span>
                       <select className="rd-select" value={s.preset || 'default'} disabled={busy}
                         onChange={e => patchStream(s.channel, {preset: e.target.value})}>
-                        {PRESETS.map(p => <option key={p.name} value={p.name}>{p.name}</option>)}
+                        {PRESETS.map(p => <option key={p.name} value={p.name}>{presetName(p.name)}</option>)}
                       </select>
                     </label>
                     <label className="rd-chan-ctl rd-chan-sens">
@@ -6272,16 +6096,16 @@ function SettingsScreen({ streams, profiles = {}, me = null, activePlatform = 't
 
         {/* ── Defaults and behaviour: account-wide switches. */}
         <div className="rd-card glass">
-          <h3><span className="si"><Icon name="cog" size={15}/></span>Defaults</h3>
+          <h3>Defaults</h3>
           <div className="desc">How new channels start and where clips go.</div>
           <div className="rd-field" style={{alignItems: 'center'}}>
             <div style={{flex: 1, minWidth: 0}}>
               <div className="fl">Preset for new channels</div>
-              <div style={{fontSize: 12, color: 'var(--fg-3)', marginTop: 4}}>What the add-channel box starts on. You can still pick another each time.</div>
+              <div className="fd">What the add-channel box starts on. You can still pick another each time.</div>
             </div>
             <select className="rd-select" value={prefs.default_preset || 'default'} disabled={!!saving.default_preset}
               onChange={e => putPref({default_preset: e.target.value})}>
-              {PRESETS.map(p => <option key={p.name} value={p.name}>{p.name}</option>)}
+              {PRESETS.map(p => <option key={p.name} value={p.name}>{presetName(p.name)}</option>)}
             </select>
           </div>
           {/* Only for accounts that can use the Clip Editor — the same rule as
@@ -6300,12 +6124,12 @@ function SettingsScreen({ streams, profiles = {}, me = null, activePlatform = 't
 
         {/* ── Language: captions and auto-edit titles (src/language.py). */}
         <div className="rd-card glass">
-          <h3><span className="si"><Icon name="chat" size={15}/></span>Language</h3>
+          <h3>Language</h3>
           <div className="desc">What auto-captions are written in, and the titles on your auto-edits. Pick the language of the streamers you clip.</div>
           <div className="rd-field" style={{alignItems: 'center'}}>
             <div style={{flex: 1, minWidth: 0}}>
               <div className="fl">Captions and titles</div>
-              <div style={{fontSize: 12, color: 'var(--fg-3)', marginTop: 4}}>Clips already captioned in another language are captioned again the next time they are edited.</div>
+              <div className="fd">Clips already captioned in another language are captioned again the next time they are edited.</div>
             </div>
             <select className="rd-select" value={prefs.language || 'en'} disabled={!!saving.language}
               onChange={e => putPref({language: e.target.value})}>
@@ -6316,7 +6140,7 @@ function SettingsScreen({ streams, profiles = {}, me = null, activePlatform = 't
 
         {/* ── Notifications: a browser notification when a clip lands. */}
         <div className="rd-card glass">
-          <h3><span className="si"><Icon name="zap" size={15}/></span>Notifications</h3>
+          <h3>Notifications</h3>
           <div className="desc">A desktop notification the moment a clip lands in your review queue, from any tab where Highlightz is open in the background.</div>
           <Toggle k="notify_clips" label="Notify me when a clip fires"
             sub={notifPerm === 'unsupported' ? 'This browser has no notifications.'
@@ -6327,14 +6151,14 @@ function SettingsScreen({ streams, profiles = {}, me = null, activePlatform = 't
 
         {/* ── The preset descriptions, as reference, folded away. */}
         <details className="rd-card glass rd-details">
-          <summary><h3 style={{margin: 0}}><span className="si"><Icon name="film" size={15}/></span>What each preset does</h3></summary>
+          <summary><h3 style={{margin: 0}}>What each preset does</h3></summary>
           <div className="rd-preset-grid" style={{marginTop: 12}}>
             {PRESETS.map(p=><div className="rd-preset" key={p.name}>
               <div className="pn">
-                <span>{p.name}</span>
+                <span>{presetName(p.name)}</span>
                 {p.name==='default'&&<span className="badge2">base</span>}
               </div>
-              <div className="pr" style={{marginTop:8}}><span style={{color:'var(--fg-2)',fontSize:12,lineHeight:1.5}}>{p.desc}</span></div>
+              <div className="pr" style={{marginTop:8}}><span style={{color:'var(--fg-3)',fontSize:13,lineHeight:1.5}}>{p.desc}</span></div>
             </div>)}
           </div>
         </details>
@@ -6529,7 +6353,9 @@ function TutorialScreen({ doc, onGo }){
   );
 }
 
-const NAV=[{id:'streams',label:'Live Streams',icon:'radio'},{id:'review',label:'Clip Review',icon:'grid'},{id:'library',label:'Clip Library',icon:'film'},{id:'vod',label:'VOD Scanner',icon:'video'},{id:'uploads',label:'Editor',icon:'upload'},{id:'schedule',label:'Scheduler',icon:'clock'},{id:'marketplace',label:'Marketplace',icon:'trophy',marketOnly:true},{id:'training',label:'Training',icon:'sparkles',labelerOnly:true},{id:'landing',label:'Landing Page',icon:'trending',adminOnly:true},{id:'tutorial',label:'Tutorial',icon:'book'},{id:'settings',label:'Settings',icon:'cog'},{id:'feedback',label:'Feedback',icon:'chat'}];
+// Three runs with a hairline between them: catch clips, make and post them,
+// earn; then help and settings at the foot (`foot`).
+const NAV=[{id:'streams',label:'Live Streams',icon:'radio'},{id:'review',label:'Clip Review',icon:'grid'},{id:'library',label:'Clip Library',icon:'film'},{id:'vod',label:'VOD Scanner',icon:'video'},{id:'uploads',label:'Editor',icon:'sliders',gap:true},{id:'schedule',label:'Scheduler',icon:'clock'},{id:'marketplace',label:'Marketplace',icon:'trophy',marketOnly:true,gap:true},{id:'training',label:'Training',icon:'sparkles',labelerOnly:true},{id:'landing',label:'Landing Page',icon:'trending',adminOnly:true},{id:'tutorial',label:'Tutorial',icon:'book',foot:true},{id:'feedback',label:'Feedback',icon:'chat',foot:true},{id:'settings',label:'Settings',icon:'cog',foot:true}];
 // Tabs that close on Kick WHEN `kickOpen` (in the app) is false. Kick
 // monitoring went live on 2026-09-15 (chat + audio + viewers, clips cut from
 // live capture — no Kick-hosted clip, no Highlight clips) as an admin-only
@@ -6678,7 +6504,7 @@ function TrainingScreen() {
             </div>
             {agree && agree.clips_rated_twice > 0 &&
               <div style={{display:'flex',gap:8,flexWrap:'wrap',alignItems:'center'}}>
-                <span className="rd-tag" style={{background:'rgba(184,106,220,.16)',color:'var(--acc)',fontWeight:800,fontSize:12}}>
+                <span className="rd-tag" style={{background:'var(--acc-soft)',color:'var(--acc)',fontWeight:800,fontSize:12}}>
                   {agree.clips_rated_twice} rated twice
                 </span>
                 {agree.agreement!==null && <span className="rd-tag">
@@ -6703,7 +6529,7 @@ function TrainingScreen() {
           <Icon name="sparkles" size={15}/>
           <span style={{flex:1,minWidth:220}}><b style={{color:'var(--fg)'}}>You're scoring blind.</b> The bot's numbers are hidden on purpose — rate what YOU saw, 1 (nothing) to 10 (insane). Your scores get paired with the bot's hidden read to recalibrate the formula.</span>
           {stats && <span style={{display:'flex',gap:4,alignItems:'center',flexWrap:'wrap'}}>
-            <span className="rd-tag" style={{background:'rgba(184,106,220,.16)',color:'var(--acc)',fontWeight:800,fontSize:12}}>{stats.total} trained</span>
+            <span className="rd-tag" style={{background:'var(--acc-soft)',color:'var(--acc)',fontWeight:800,fontSize:12}}>{stats.total} trained</span>
             {Object.entries(stats.by_labeler||{}).sort((a,b)=>b[1]-a[1]).map(([name,n])=>
               <span key={name} className="rd-tag">{name}: {n}</span>)}
           </span>}
@@ -6711,7 +6537,7 @@ function TrainingScreen() {
         {!cur
           ? <div className="rd-card glass" style={{textAlign:'center',padding:'48px 24px'}}>
               <div style={{marginBottom:12,color:'var(--acc)'}}><Icon name="check" size={36}/></div>
-              <h3 style={{fontSize:17,justifyContent:'center'}}>Queue clear</h3>
+              <h3 style={{fontSize:18,justifyContent:'center'}}>Queue clear</h3>
               <div className="desc">{mode==='agreement'
                 ? 'Nothing left that a teammate has rated and you have not. Score some in My queue — every one you do becomes cross-rateable for somebody else.'
                 : 'New clips land here automatically as the bot captures them.'}</div>
@@ -6723,7 +6549,7 @@ function TrainingScreen() {
               </div>
               {embedSrc
                 ? <>
-                    <div style={{position:'relative',paddingBottom:'56.25%',borderRadius:12,overflow:'hidden',background:'#000'}}>
+                    <div style={{position:'relative',paddingBottom:'56.25%',borderRadius:8,overflow:'hidden',background:'#000'}}>
                       <iframe key={playerTry} src={embedSrc+'&_r='+playerTry} style={{position:'absolute',inset:0,width:'100%',height:'100%',border:0}} allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowFullScreen scrolling="no" title="Clip"/>
                     </div>
                     <div style={{display:'flex',alignItems:'center',gap:12,marginTop:8,fontSize:12,color:'var(--fg-3)'}}>
@@ -6797,7 +6623,7 @@ function LandingScreen({ clips, featured, onToggle, onMove, onGrab, onPlace, myU
     ? <img src={c.thumbnail_url} alt="" style={{width:96,height:54,objectFit:'cover',borderRadius:8,flexShrink:0,background:'var(--rd-bg-2)'}}/>
     : <div style={{width:96,height:54,borderRadius:8,flexShrink:0,background:'linear-gradient(135deg,#2a1840,#3a1a4d)'}}/>;
   const row = (c, right)=>(
-    <div key={c.id} style={{display:'flex',alignItems:'center',gap:12,padding:'8px 12px',borderRadius:12,
+    <div key={c.id} style={{display:'flex',alignItems:'center',gap:12,padding:'8px 12px',borderRadius:8,
       background:'rgba(255,255,255,.03)',border:'1px solid var(--hair)',minWidth:0}}>
       {thumb(c)}
       <div style={{minWidth:0,flex:1}}>
@@ -6988,14 +6814,14 @@ function AccountScreen({ me, connections = [], accountsOn = false, embedded = fa
 
         {/* Subscription */}
         <div className="rd-card glass">
-          <h3><span className="si"><Icon name="card" size={15}/></span>Subscription</h3>
+          <h3>Subscription</h3>
           <div className="desc">Your plan and billing.</div>
           <div className="rd-field">
             <div><div className="fl">Plan status</div></div>
             {/* No capitalize: the labels are written with the casing they
                 should have, and title-casing them turns "Trial ended — on
                 Free" into "Trial Ended — On Free". */}
-            <span style={{fontWeight:700,color:subColor}}>{subLabel}</span>
+            <span style={{fontWeight:600,color:subColor}}>{subLabel}</span>
           </div>
           {me.plan_label && <div className="rd-field">
             <div><div className="fl">Membership</div>
@@ -7004,17 +6830,17 @@ function AccountScreen({ me, connections = [], accountsOn = false, embedded = fa
                   as a bug, which is how anyone seeing it would report it. */}
               <div className="fd">{me.plan_limits ? `${me.plan_limits.max_streams} monitored stream${me.plan_limits.max_streams===1?'':'s'} · ${me.plan_limits.max_pending >= 1000000000 ? 'unlimited' : me.plan_limits.max_pending} pending clips · ${me.plan_limits.max_library_week >= 1000000000 ? 'unlimited clips kept' : me.plan_limits.max_library_week + ' clips kept a week'} · ${me.plan_limits.vod ? 'VOD scanner included' : me.vod_scans ? me.vod_scans.limit + ' VOD scans a month' : 'VOD scanner not included'}${me.plan_limits.priority ? ' · front of the line when the server is busy' : ''}${me.plan_limits.keep_files ? ` · clip videos kept ${me.plan_limits.keep_days || 30} days` : ''}${me.plan_limits.no_campaign_fee ? ' · no fee on campaigns you run' : ''}` : ''}</div>
             </div>
-            <span style={{fontWeight:700,color:'var(--acc)'}}>{me.plan_label}</span>
+            <span style={{fontWeight:600}}>{me.plan_label}</span>
           </div>}
           {sub==='active' && (me.plan==='starter' || me.plan==='basic') && <div className="rd-field">
             <div><div className="fl">Upgrade to Pro</div><div className="fd">10 streams, 200 pending clips, and the VOD scanner — {(me.was_prices||{}).pro && <><s className="was-price">{me.was_prices.pro}</s>{' '}</>}{(me.prices||{}).pro || '$25/month'}</div></div>
-            <a href="/billing/change?plan=pro" className="rd-btn grad" style={{textDecoration:'none',display:'inline-flex',gap:8,alignItems:'center'}}>
+            <a href="/billing/change?plan=pro" className="rd-btn grad" style={{textDecoration:'none'}}>
               <Icon name="zap" size={14}/>Upgrade
             </a>
           </div>}
           {sub==='active' && me.plan==='pro' && <div className="rd-field">
             <div><div className="fl">Go Studio</div><div className="fd">30 streams, 1,000 pending clips, front of the line when the server is busy, clip videos kept {(me.plan_limits && me.plan_limits.keep_days) || 30} days, no fee on your campaigns and direct support — {(me.was_prices||{}).studio && <><s className="was-price">{me.was_prices.studio}</s>{' '}</>}{(me.prices||{}).studio || '$250'}</div></div>
-            <a href="/billing/change?plan=studio" className="rd-btn grad" style={{textDecoration:'none',display:'inline-flex',gap:8,alignItems:'center'}}>
+            <a href="/billing/change?plan=studio" className="rd-btn grad" style={{textDecoration:'none'}}>
               <Icon name="zap" size={14}/>Upgrade
             </a>
           </div>}
@@ -7033,7 +6859,7 @@ function AccountScreen({ me, connections = [], accountsOn = false, embedded = fa
           </div>}
           {isTrial && !me.trial_converts && <div className="rd-field">
             <div><div className="fl">Keep your access</div><div className="fd">Subscribe before the trial ends and nothing stops — your clips and streams carry straight over</div></div>
-            <a href="/billing/checkout" className="rd-btn grad" style={{textDecoration:'none',display:'inline-flex',gap:8,alignItems:'center'}}>
+            <a href="/billing/checkout" className="rd-btn grad" style={{textDecoration:'none'}}>
               <Icon name="zap" size={14}/>Subscribe
             </a>
           </div>}
@@ -7056,7 +6882,7 @@ function AccountScreen({ me, connections = [], accountsOn = false, embedded = fa
                 Studio is {(me.was_prices||{}).studio && <><s className="was-price">{me.was_prices.studio}</s>{' '}</>}{(me.prices||{}).studio || '$250'} for 30 streams and the front of the line.
                 <SaleLine me={me}/>
               </div></div>
-            <a href="/billing/paywall" className="rd-btn grad" style={{textDecoration:'none',display:'inline-flex',gap:8,alignItems:'center'}}>
+            <a href="/billing/paywall" className="rd-btn grad" style={{textDecoration:'none'}}>
               <Icon name="zap" size={14}/>See plans
             </a>
           </div>}
@@ -7064,17 +6890,17 @@ function AccountScreen({ me, connections = [], accountsOn = false, embedded = fa
 
         {/* Profile & Connected Platforms */}
         <div className="rd-card glass">
-          <h3><span className="si"><Icon name="user" size={15}/></span>Profile &amp; Platforms</h3>
+          <h3>Profile &amp; Platforms</h3>
           <div className="desc">{accountsOn && postable.length ? 'Your account, the streaming platforms you clip from, and the accounts Highlightz posts to for you.' : 'Your account and connected streaming platforms.'}</div>
 
           {/* Avatar + display name + sign out */}
-          <div style={{display:'flex',alignItems:'center',gap:12,padding:'12px 0 16px',borderBottom:'1px solid rgba(255,255,255,.07)'}}>
+          <div style={{display:'flex',alignItems:'center',gap:12,padding:'12px 0 16px',borderBottom:'1px solid var(--hair)'}}>
             {me.avatar_url
               ? <img src={me.avatar_url} alt={me.username} style={{width:48,height:48,borderRadius:'50%',objectFit:'cover',flexShrink:0}}/>
-              : <span style={{width:48,height:48,borderRadius:'50%',background:'var(--grad)',display:'grid',placeItems:'center',fontWeight:700,color:'#14021c',fontSize:17,flexShrink:0}}>{(me.username||'?')[0].toUpperCase()}</span>}
+              : <span style={{width:48,height:48,borderRadius:'50%',background:'var(--panel-hi)',display:'grid',placeItems:'center',fontWeight:600,color:'var(--fg)',fontSize:18,flexShrink:0}}>{(me.username||'?')[0].toUpperCase()}</span>}
             <div style={{flex:1,minWidth:0}}>
               <div style={{fontWeight:700,fontSize:14,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{me.username||'—'}</div>
-              <div style={{fontSize:12,color:'var(--fg-3)',marginTop:4}}>Signed in with {signedInWith}</div>
+              <div style={{fontSize:13,color:'var(--fg-3)',marginTop:4}}>Signed in with {signedInWith}</div>
             </div>
             <button className="rd-btn sm danger" style={{flexShrink:0}}
               onClick={()=>Promise.all([edCacheClear(), fetch('/logout',{method:'POST'})]).then(()=>{location.href='/login';})}>
@@ -7083,28 +6909,28 @@ function AccountScreen({ me, connections = [], accountsOn = false, embedded = fa
           </div>
 
           {/* Twitch row */}
-          <div style={{display:'flex',alignItems:'center',gap:12,padding:'12px 0',borderBottom:'1px solid rgba(255,255,255,.07)'}}>
-            <span style={{width:32,height:32,borderRadius:8,background:'rgba(145,71,255,.18)',display:'grid',placeItems:'center',flexShrink:0}}>
+          <div style={{display:'flex',alignItems:'center',gap:12,padding:'12px 0',borderBottom:'1px solid var(--hair)'}}>
+            <span style={{width:32,height:32,borderRadius:6,background:'rgba(145,71,255,.18)',display:'grid',placeItems:'center',flexShrink:0}}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="#9146ff"><path d="M11.571 4.714h1.715v5.143H11.57zm4.715 0H18v5.143h-1.714zM6 0L1.714 4.286v15.428h5.143V24l4.286-4.286h3.428L22.286 12V0zm14.571 11.143l-3.428 3.428h-3.429l-3 3v-3H6.857V1.714h13.714z"/></svg>
             </span>
             <div style={{flex:1,minWidth:0}}>
-              <div style={{fontWeight:600,fontSize:12}}>Twitch</div>
+              <div style={{fontWeight:600,fontSize:14}}>Twitch</div>
               {hasTwitch
-                ? <div style={{fontSize:12,color:'var(--fg-3)',marginTop:4}}>@{me.twitch_login}</div>
-                : <div style={{fontSize:12,color:'var(--fg-3)',marginTop:4}}>Not connected</div>}
+                ? <div style={{fontSize:13,color:'var(--fg-3)',marginTop:4}}>@{me.twitch_login}</div>
+                : <div style={{fontSize:13,color:'var(--fg-3)',marginTop:4}}>Not connected</div>}
             </div>
             {hasTwitch
-              ? <span style={{fontSize:12,color:'#9146ff',fontWeight:600,flexShrink:0}}>✓ Connected</span>
+              ? <span style={{fontSize:12,color:'var(--live)',fontWeight:500,flexShrink:0}}>Connected</span>
               : <a href="/auth/twitch?intent=link" className="rd-btn sm" style={{textDecoration:'none',flexShrink:0}}
                   title="Twitch clips are made under your own Twitch login">Connect</a>}
           </div>
-          {!hasTwitch && <div style={{fontSize:12,color:'var(--fg-3)',padding:'8px 0 0'}}>
+          {!hasTwitch && <div style={{fontSize:13,color:'var(--fg-3)',padding:'8px 0 0'}}>
             Connect Twitch to clip Twitch channels: a Twitch clip is made under your own Twitch login.
           </div>}
 
           {/* Kick row */}
-          <div style={{display:'flex',alignItems:'center',gap:12,padding:accountsOn && postable.length ? '12px 0' : '12px 0 4px',borderBottom:accountsOn && postable.length ? '1px solid rgba(255,255,255,.07)' : 'none'}}>
-            <span style={{width:32,height:32,borderRadius:8,background:'rgba(83,252,24,.12)',display:'grid',placeItems:'center',flexShrink:0}}>
+          <div style={{display:'flex',alignItems:'center',gap:12,padding:accountsOn && postable.length ? '12px 0' : '12px 0 4px',borderBottom:accountsOn && postable.length ? '1px solid var(--hair)' : 'none'}}>
+            <span style={{width:32,height:32,borderRadius:6,background:'rgba(83,252,24,.12)',display:'grid',placeItems:'center',flexShrink:0}}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="#53fc18"><path d="M2 2h4v8l6-8h5l-7 9 7 9h-5l-6-8v8H2z"/></svg>
             </span>
             {/* Kick sign-in (2026-09-16): identity only, no Kick token is
@@ -7112,19 +6938,19 @@ function AccountScreen({ me, connections = [], accountsOn = false, embedded = fa
                 So "Connect" here is about signing in with Kick next time,
                 not about unlocking anything. */}
             <div style={{flex:1,minWidth:0}}>
-              <div style={{fontWeight:600,fontSize:12}}>Kick</div>
+              <div style={{fontWeight:600,fontSize:14}}>Kick</div>
               {hasKick
-                ? <div style={{fontSize:12,color:'var(--fg-3)',marginTop:4}}>@{me.kick_slug || me.kick_username}</div>
-                : <div style={{fontSize:12,color:'var(--fg-3)',marginTop:4}}>
+                ? <div style={{fontSize:13,color:'var(--fg-3)',marginTop:4}}>@{me.kick_slug || me.kick_username}</div>
+                : <div style={{fontSize:13,color:'var(--fg-3)',marginTop:4}}>
                     {me.kick_signin ? 'Not connected. Kick channels work either way.' : 'No account needed. Switch to Kick and add a channel.'}
                   </div>}
             </div>
             {hasKick
-              ? <span style={{fontSize:12,color:'#53fc18',fontWeight:600,flexShrink:0}}>✓ Connected</span>
+              ? <span style={{fontSize:12,color:'var(--live)',fontWeight:500,flexShrink:0}}>Connected</span>
               : me.kick_signin
                 ? <a href="/auth/kick?intent=link" className="rd-btn sm" style={{textDecoration:'none',flexShrink:0}}
                     title="Sign in with Kick next time too">Connect</a>
-                : <span style={{fontSize:12,color:'#53fc18',fontWeight:600,flexShrink:0}}>Live</span>}
+                : <span style={{fontSize:12,color:'var(--live)',fontWeight:500,flexShrink:0}}>Live</span>}
           </div>
 
           {/* Posting accounts: where Highlightz uploads finished clips. Same row
@@ -7136,20 +6962,20 @@ function AccountScreen({ me, connections = [], accountsOn = false, embedded = fa
             const bad = c.connected && !!c.last_error;
             return (
               <div key={c.id} style={{display:'flex',alignItems:'center',gap:12,padding:i === postable.length - 1 ? '12px 0 4px' : '12px 0',
-                  borderBottom:i === postable.length - 1 ? 'none' : '1px solid rgba(255,255,255,.07)'}}>
-                <span style={{width:32,height:32,borderRadius:8,background:brand.bg,display:'grid',placeItems:'center',flexShrink:0}}>
+                  borderBottom:i === postable.length - 1 ? 'none' : '1px solid var(--hair)'}}>
+                <span style={{width:32,height:32,borderRadius:6,background:brand.bg,display:'grid',placeItems:'center',flexShrink:0}}>
                   <svg width="16" height="16" viewBox="0 0 24 24" fill={brand.fill} stroke={brand.stroke || 'none'} strokeWidth="2"
                     strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{brand.path}</svg>
                 </span>
                 <div style={{flex:1,minWidth:0}}>
-                  <div style={{fontWeight:600,fontSize:12}}>{c.label}</div>
-                  <div style={{fontSize:12,color:bad ? 'var(--danger)' : 'var(--fg-3)',marginTop:4,overflow:'hidden',textOverflow:'ellipsis'}}>
+                  <div style={{fontWeight:600,fontSize:14}}>{c.label}</div>
+                  <div style={{fontSize:13,color:bad ? 'var(--danger)' : 'var(--fg-3)',marginTop:4,overflow:'hidden',textOverflow:'ellipsis'}}>
                     {!c.connected ? 'Not connected'
                       : bad ? 'Needs reconnecting: ' + c.last_error
                       : (c.account_name && c.account_name !== c.label ? c.account_name : 'Connected')}
                   </div>
                 </div>
-                {c.connected && !bad && <span style={{fontSize:12,color:brand.text,fontWeight:600,flexShrink:0}}>✓ Connected</span>}
+                {c.connected && !bad && <span style={{fontSize:12,color:'var(--live)',fontWeight:500,flexShrink:0}}>Connected</span>}
                 {(bad || !c.connected) &&
                   <a href={'/publish/connect/' + c.id} className={'rd-btn sm' + (bad ? ' grad' : '')}
                     style={{textDecoration:'none',flexShrink:0}}>{bad ? 'Reconnect' : 'Connect'}</a>}
@@ -7164,7 +6990,7 @@ function AccountScreen({ me, connections = [], accountsOn = false, embedded = fa
 
         {/* Legal links */}
         <div className="rd-card glass">
-          <h3><span className="si"><Icon name="database" size={15}/></span>Legal</h3>
+          <h3>Legal</h3>
           <div className="desc">Terms, privacy, and cookie information.</div>
           {[['Terms of Service','/tos'],['Privacy Policy','/privacy'],['Cookie Policy','/cookies']].map(([lbl,href])=>(
             <div key={href} className="rd-field">
@@ -7178,22 +7004,22 @@ function AccountScreen({ me, connections = [], accountsOn = false, embedded = fa
             using it are the best ones to recommend it. A new tab, so the
             dashboard's live socket survives. */}
         <div className="rd-card glass">
-          <h3><span className="si"><Icon name="zap" size={15}/></span>Earn with Highlightz</h3>
+          <h3>Earn with Highlightz</h3>
           <div className="desc">Share your link and earn {((me&&me.affiliate_terms)||{}).pct||30}% of every subscription you bring in, every month for each account’s first {((me&&me.affiliate_terms)||{}).months||12} months.</div>
           <div className="rd-field">
             <div className="fl">Affiliate program</div>
             <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
               <a href="/affiliates" target="_blank" rel="noopener" className="rd-btn sm" style={{textDecoration:'none'}}>How it works ↗</a>
-              <a href="/portal" target="_blank" rel="noopener" className="rd-btn grad sm" style={{textDecoration:'none'}}>Get your link ↗</a>
+              <a href="/portal" target="_blank" rel="noopener" className="rd-btn sm">Get your link ↗</a>
             </div>
           </div>
         </div>
 
         {/* Danger zone */}
-        <div className="rd-card glass" style={{border:'1px solid rgba(255,90,120,.22)'}}>
-          <h3><span className="si" style={{background:'rgba(255,90,120,.14)',color:'var(--danger)'}}><Icon name="trash" size={15}/></span>Danger zone</h3>
+        <div className="rd-card glass">
+          <h3>Danger zone</h3>
           <div className="desc">Permanently delete your account and all data — clips, streams, and settings. This cannot be undone.</div>
-          {isSubscribed && <div style={{fontSize:12,color:'var(--pending)',marginBottom:12,padding:'8px 12px',background:'rgba(255,194,92,.08)',borderRadius:10,border:'1px solid rgba(255,194,92,.2)'}}>
+          {isSubscribed && <div style={{fontSize:12,color:'var(--pending)',marginBottom:12,padding:'8px 12px',background:'var(--pending-soft)',borderRadius:6}}>
             You have an active subscription. Cancel it via <a href="/billing/portal" style={{color:'var(--pending)'}}>Manage billing</a> before deleting your account so you are not charged again.
           </div>}
           {delErr && <div style={{fontSize:12,color:'var(--danger)',marginBottom:8}}>{delErr}</div>}
@@ -7210,7 +7036,7 @@ function AccountScreen({ me, connections = [], accountsOn = false, embedded = fa
               </div>}
         </div>
 
-        <div style={{textAlign:'center',fontSize:12,color:'var(--fg-3)',paddingBottom:24}}>
+        <div style={{textAlign:'center',fontSize:13,color:'var(--fg-3)',paddingBottom:24}}>
           &copy; 2026 ANTI Technology LLC — All rights reserved.
         </div>
       </div>
@@ -7290,11 +7116,11 @@ function FeedbackScreen({ onSeen }) {
     <div className="rd-scroll">
       <div className="rd-settings">
         <div className="rd-card glass">
-          <h3><span className="si"><Icon name="chat" size={15}/></span>Send feedback</h3>
+          <h3>Send feedback</h3>
           <div className="desc">Questions, suggestions, bug reports — we read everything.</div>
           {sent ? (
             <div style={{padding:'24px 0',textAlign:'center'}}>
-              <div style={{fontSize:30,marginBottom:12}}>✓</div>
+              <div style={{fontSize:32,marginBottom:12}}>✓</div>
               <div style={{fontWeight:700,marginBottom:8}}>Thanks for your feedback!</div>
               <div style={{fontSize:12,color:'var(--fg-3)',marginBottom:16}}>We'll review it shortly.</div>
               <button className="rd-btn" onClick={()=>{setSent(false);loadThreads();}}>Send another</button>
@@ -7302,33 +7128,28 @@ function FeedbackScreen({ onSeen }) {
           ) : (
             <>
               <div style={{marginBottom:12}}>
-                <div style={{fontSize:12,fontWeight:600,color:'var(--fg-3)',textTransform:'uppercase',letterSpacing:'.04em',marginBottom:8}}>Category</div>
+                <div className="rd-flabel">Category</div>
                 <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
                   {CATEGORIES.map(c=>(
-                    <button key={c} onClick={()=>setCategory(c)} style={{
-                      padding:'4px 12px',borderRadius:99,fontSize:12,fontWeight:600,cursor:'pointer',border:'1px solid',transition:'var(--dur-fast)',
-                      background: category===c ? 'rgba(184,106,220,.2)' : 'rgba(255,255,255,.05)',
-                      borderColor: category===c ? 'rgba(184,106,220,.5)' : 'rgba(255,255,255,.09)',
-                      color: category===c ? 'var(--acc)' : 'var(--fg-3)',
-                    }}>{c}</button>
+                    <button key={c} className={'pm-chipbtn'+(category===c?' on':'')} aria-pressed={category===c} onClick={()=>setCategory(c)}>{c}</button>
                   ))}
                 </div>
               </div>
               <div style={{marginBottom:12}}>
-                <div style={{fontSize:12,fontWeight:600,color:'var(--fg-3)',textTransform:'uppercase',letterSpacing:'.04em',marginBottom:8}}>Message</div>
+                <div className="rd-flabel">Message</div>
                 <textarea
                   value={message}
                   onChange={e=>setMessage(e.target.value)}
                   placeholder="Tell us what's on your mind…"
                   maxLength={2000}
                   rows={6}
-                  style={{width:'100%',background:'rgba(255,255,255,.04)',border:'1px solid rgba(255,255,255,.09)',borderRadius:12,color:'var(--fg)',padding:'12px 12px',fontSize:14,resize:'vertical',outline:'none',fontFamily:'inherit',lineHeight:1.6}}
+                  className="ed-in" style={{resize:'vertical'}}
                 />
                 <div style={{textAlign:'right',fontSize:12,color:'var(--fg-3)',marginTop:4}}>{message.length}/2000</div>
               </div>
-              {err && <div style={{color:'var(--danger)',fontSize:12,marginBottom:12,padding:'8px 12px',background:'rgba(255,90,120,.08)',borderRadius:9,border:'1px solid rgba(255,90,120,.2)'}}>{err}</div>}
-              <button className="rd-btn grad" onClick={submit} disabled={sending} style={{opacity:sending?.6:1}}>
-                <Icon name="chat" size={14}/>{sending ? 'Sending…' : 'Send feedback'}
+              {err && <div style={{color:'var(--danger)',fontSize:12,marginBottom:12,padding:'8px 12px',background:'var(--danger-soft)',borderRadius:9}}>{err}</div>}
+              <button className="rd-btn grad" onClick={submit} disabled={sending}>
+                {sending ? 'Sending…' : 'Send feedback'}
               </button>
             </>
           )}
@@ -7336,15 +7157,14 @@ function FeedbackScreen({ onSeen }) {
 
         {threads.length > 0 &&
           <div className="rd-card glass" style={{marginTop:16}}>
-            <h3><span className="si"><Icon name="chat" size={15}/></span>Your messages</h3>
+            <h3>Your messages</h3>
             <div className="desc">Your conversations with us — anything you have sent, anything we have sent you, and every reply either way.</div>
             <div style={{display:'flex',flexDirection:'column',gap:12,marginTop:12}}>
               {threads.map(t=>(
-                <div key={t.id} style={{border:'1px solid var(--hair)',borderRadius:10,padding:'12px 12px',
-                    background:t.reply_unread?'rgba(184,106,220,.07)':'transparent'}}>
+                <div key={t.id} style={{border:'1px solid var(--hair)',borderRadius:6,padding:'12px 12px',
+                    background:t.reply_unread?'var(--acc-soft)':'transparent'}}>
                   <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:4}}>
-                    <span style={{fontFamily:'ui-monospace,monospace',fontSize:12,letterSpacing:'.12em',
-                      textTransform:'uppercase',color:t.from_admin_start?'var(--acc)':'var(--fg-3)'}}>
+                    <span style={{fontSize:13,fontWeight:600,textTransform:'capitalize',color:t.from_admin_start?'var(--acc)':'var(--fg-2)'}}>
                       {t.from_admin_start ? 'From Highlightz' : t.category}</span>
                     <span style={{fontSize:12,color:'var(--fg-3)'}}>{fmtTime(t.created_at)}</span>
                     {t.reply_unread && <span className="navbadge" style={{position:'static'}}>new</span>}
@@ -7443,7 +7263,7 @@ function TwitchImport() {
 
   return (
     <div className="rd-card glass">
-      <h3><span className="si"><Icon name="download" size={15}/></span>Your Twitch clips</h3>
+      <h3>Your Twitch clips</h3>
       <div className="desc">
         Every clip on your channel — the ones you made and the ones your viewers made.
         Browse and watch them here; Twitch doesn't let apps download clip files, so
@@ -10279,7 +10099,6 @@ function ClipEditor({ clip, onClose, onExported, captionsOn = false, platforms =
     <div className="ed-bg" onMouseDown={e => { if (e.target === e.currentTarget && !busy) onClose(); }}>
       <div className="ed glass" ref={rootRef} tabIndex={-1}>
         <div className="ed-head">
-          <span className="ed-ico"><Icon name="film" size={18}/></span>
           <div className="ed-title">
             <h3>{clip.filename || 'Edit clip'}</h3>
             <div className="ed-sub">
@@ -10968,7 +10787,7 @@ function canPostTo(c) { return !!(c && c.connected && !c.held && !c.last_error);
 function AccountChips({ me, connections = [] }) {
   const disconnect = (id) => fetch('/publish/connections/'+id, {method:'DELETE'}).catch(()=>{});
   return (
-    <div>
+    <div className="sc-accts">
       <div className="sc-top-row">
         {(connections||[]).map(c=>{
           // Held for this account: "soon", whatever it once connected.
@@ -11029,9 +10848,8 @@ function InboxTray({ items, onOpen }) {
   return (
     <div className="rd-card glass sc-inbox">
       <div className="sc-inbox-head">
-        <Icon name="download" size={13}/>
         {items.length} exported, not scheduled yet
-        <span className="sc-sub">· drag one onto a time below, or click any empty slot</span>
+        <span className="sc-sub">Drag one onto a time below, or click any empty slot</span>
       </div>
       <div className="sc-tray">
         {items.map(it=>(
@@ -11549,7 +11367,7 @@ function PostNowDialog({ clip, platforms = [], connections = [], queue = [], onC
         <div style={{display: 'flex', gap: 8, flexWrap: 'wrap'}}>
           {!sent && <button className="rd-btn sm grad" onClick={post} disabled={!canPost || busy}
             title={tiktokOn && ttWhy ? ttWhy : ''}>
-            <Icon name="upload" size={13}/>&nbsp;{busy ? 'Starting…'
+            <Icon name="upload" size={14}/>{busy ? 'Starting…'
               : picked.size ? 'Post now to ' + chosen.map(pf => pf.label).join(' + ') : 'Post now'}
           </button>}
           <button className="rd-btn sm" onClick={onClose}>{sent && !working ? 'Done' : sent ? 'Close' : 'Cancel'}</button>
@@ -11733,7 +11551,7 @@ function ScheduleDrawer({ item, platforms, connections = [], onClose, onDrop, on
           <button className="sc-cal-nav" onClick={onClose} aria-label="Close"><Icon name="x" size={14}/></button>
         </div>
         <div className="sc-dr-body">
-          <video src={'/uploads/'+item.upload_id+'/file'} controls playsInline preload="metadata"/>
+          <ClipVideo src={'/uploads/'+item.upload_id+'/file'} name={item.filename}/>
 
           <div className="sc-lbl">Caption</div>
           <textarea className="ed-in" rows="3" value={cap} disabled={posting}
@@ -11759,7 +11577,7 @@ function ScheduleDrawer({ item, platforms, connections = [], onClose, onDrop, on
             {t.ttWhy ? <div className="sc-sub">{t.ttWhy}</div> : goesOut ? <div className="sc-sub">{goesOut}</div> : null}
             <div style={{display:'flex', gap:8, flexWrap:'wrap'}}>
               <button className="rd-btn sm grad" onClick={saveTikTok} disabled={!!t.ttWhy || ttBusy}>
-                <Icon name="clock" size={13}/>&nbsp;{ttBusy ? 'Saving…' : late ? 'Post to TikTok now' : item.due_at ? 'Schedule for TikTok' : 'Save for TikTok'}</button>
+                <Icon name="clock" size={14}/>{ttBusy ? 'Saving…' : late ? 'Post to TikTok now' : item.due_at ? 'Schedule for TikTok' : 'Save for TikTok'}</button>
               {ttEdit && <button className="rd-btn sm" onClick={()=>setTtEdit(false)} disabled={ttBusy}>Cancel</button>}
             </div>
           </TikTokChoices>}
@@ -11809,10 +11627,10 @@ function ScheduleDrawer({ item, platforms, connections = [], onClose, onDrop, on
           {!posting && !done &&
             <button className="rd-btn sm grad" onClick={auto.length && !ttAsk ? postNow : choosePost}
               title={auto.length && !ttAsk ? '' : 'Choose where it goes, then post it'}>
-              <Icon name="upload" size={13}/>&nbsp;{st === 'failed' ? 'Retry' : 'Post now'}
+              <Icon name="upload" size={14}/>{st === 'failed' ? 'Retry' : 'Post now'}
             </button>}
           {shareable && manual.length > 0 && <button className="rd-btn sm" onClick={share}>
-            <Icon name="upload" size={13}/>&nbsp;Share to an app
+            <Icon name="upload" size={13}/>Share to an app
           </button>}
           <a className="rd-btn sm" href={'/uploads/'+item.upload_id+'/file?download=1'}
              download={item.filename}>Download</a>
@@ -12083,7 +11901,6 @@ function AutopilotSection({ me, ap, onSaved, clips = {}, connections = [], capti
     <section className="apx apx-embed" id="editor-autopilot" ref={secRef} aria-label="Autopilot">
           <div className={'apx-hero' + (on ? ' on' : '')}>
             <div className="apx-hero-top">
-              <span className="apx-ico"><Icon name="zap" size={24}/></span>
               <div className="apx-hero-tx">
                 <h2>Autopilot <span className={'apx-pill ' + (working ? 'work' : on ? 'on' : 'off')}>{working ? 'Working' : on ? 'On' : 'Off'}</span></h2>
                 <p>{heroLine}</p>
@@ -12110,7 +11927,7 @@ function AutopilotSection({ me, ap, onSaved, clips = {}, connections = [], capti
             <div className="apx-actions">
               <button className={'rd-btn sm' + (open ? ' on' : '')} onClick={toggleOpen}
                 aria-expanded={open} aria-controls="editor-autopilot-more">
-                <Icon name="cog" size={13}/>&nbsp;{open ? 'Hide settings' : 'Settings'}</button>
+                <Icon name="cog" size={14}/>{open ? 'Hide settings' : 'Settings'}</button>
               <button className="rd-btn sm" onClick={runNow} disabled={busy}
                 title="Every clip accepted in the last 30 days that has a video and has not been edited yet">
                 Go through my accepted clips now
@@ -12429,12 +12246,12 @@ function ScheduleScreen({ me, queue = [], clips = {}, platforms = [], connection
     return (
       <div className="rd-scroll">
         <div className="rd-card glass" style={{textAlign:'center',padding:'48px 24px'}}>
-          <div style={{marginBottom:12,color:'var(--acc)'}}><Icon name="clock" size={40}/></div>
-          <h3 style={{fontSize:17,marginBottom:8,justifyContent:'center'}}>Scheduler is a Pro feature</h3>
+          <div style={{marginBottom:12,color:'var(--acc)',display:'flex',justifyContent:'center'}}><Icon name="clock" size={32}/></div>
+          <h3 style={{fontSize:20,marginBottom:8,justifyContent:'center'}}>Scheduler is a Pro feature</h3>
           <div className="desc" style={{maxWidth:460,margin:'0 auto 20px'}}>
             {schedulerPitch((me.features || {}).posting || [])}
           </div>
-          <a href="/billing/portal" className="rd-btn grad" style={{textDecoration:'none',display:'inline-flex',gap:8,alignItems:'center'}}>
+          <a href="/billing/portal" className="rd-btn grad" style={{textDecoration:'none'}}>
             <Icon name="zap" size={14}/>Upgrade to Pro — {((me||{}).prices||{}).pro || '$25/month'}
           </a>
           <SaleLine me={me}/>
@@ -12470,26 +12287,27 @@ function ScheduleScreen({ me, queue = [], clips = {}, platforms = [], connection
         ))}
       </div>}
 
-      <AccountChips me={me} connections={connections}/>
-      <SchedulerAutoSwitch me={me} onPrefs={onPrefs}
-        autopilotOn={!!(autopilot && autopilot.config && autopilot.config.enabled)}/>
-      {autopilot && autopilot.config && <div className="sc-addrow">
-        <span className="sc-sub">Autopilot is <b>{autopilot.config.enabled ? 'on' : 'off'}</b>.</span>
-        {onOpenAutopilot && <button className="rd-btn sm" onClick={onOpenAutopilot}>
-          <Icon name="zap" size={13}/>Open Autopilot</button>}
-      </div>}
-
       {/* Always visible, unlike the tray below it, which hides when empty:
           the tray is where exports land, and this is how anything else gets
           in. A user with an empty queue is exactly who needs the button. */}
-      <div className="sc-addrow">
-        <button className="rd-btn sm grad" onClick={()=>setAdding(true)}>
-          <Icon name="plus" size={13}/>Add a clip
-        </button>
-        {onPostNow && <button className="rd-btn sm" onClick={()=>setPostingNow(true)}>
-          <Icon name="upload" size={13}/>Post a clip now
-        </button>}
-        <span className="sc-sub">Post any clip Highlightz caught &mdash; no trip through the editor needed.</span>
+      <div className="sc-bar">
+        <div className="sc-addrow">
+          <button className="rd-btn grad" onClick={()=>setAdding(true)} title="Any clip Highlightz caught, with no trip through the editor">
+            <Icon name="plus" size={14}/>Add a clip
+          </button>
+          {onPostNow && <button className="rd-btn" onClick={()=>setPostingNow(true)}>
+            <Icon name="upload" size={14}/>Post a clip now
+          </button>}
+        </div>
+        <AccountChips me={me} connections={connections}/>
+      </div>
+      <div className="sc-autorow">
+        <SchedulerAutoSwitch me={me} onPrefs={onPrefs}
+          autopilotOn={!!(autopilot && autopilot.config && autopilot.config.enabled)}/>
+        {autopilot && autopilot.config && <div className="sc-ap">
+          <span>Autopilot is <b>{autopilot.config.enabled ? 'on' : 'off'}</b>.</span>
+          {onOpenAutopilot && <button className="rd-btn sm" onClick={onOpenAutopilot}>Open Autopilot</button>}
+        </div>}
       </div>
 
       <InboxTray items={inbox} onOpen={it=>setOpenId(it.id)}/>
@@ -12684,16 +12502,15 @@ function UploadScreen({ me, uploadsOn = true, importOn = false, captionsOn = fal
     return (
       <div className="rd-scroll">
         <div className="rd-settings">
-          <div className="rd-section-title"><h2>Editor</h2></div>
           <div className="rd-card glass" style={{textAlign:'center',padding:'48px 24px'}}>
-            <div style={{marginBottom:12,color:'var(--acc)'}}><Icon name="upload" size={40}/></div>
-            <h3 style={{fontSize:17,marginBottom:8,justifyContent:'center'}}>The Editor is a Pro feature</h3>
+            <div style={{marginBottom:12,color:'var(--acc)',display:'flex',justifyContent:'center'}}><Icon name="upload" size={32}/></div>
+            <h3 style={{fontSize:20,marginBottom:8,justifyContent:'center'}}>The Editor is a Pro feature</h3>
             <div className="desc" style={{maxWidth:460,margin:'0 auto 20px'}}>
               Edit clips for vertical here, or switch on Autopilot and every clip you accept is
               edited and added to the Scheduler for you. Included with Pro, along with the VOD
               scanner, 10 monitored streams and a 200-clip queue.
             </div>
-            <a href="/billing/portal" className="rd-btn grad" style={{textDecoration:'none',display:'inline-flex',gap:8,alignItems:'center'}}>
+            <a href="/billing/portal" className="rd-btn grad" style={{textDecoration:'none'}}>
               <Icon name="zap" size={14}/>Upgrade to Pro — {((me||{}).prices||{}).pro || '$25/month'}
             </a>
             <SaleLine me={me}/>
@@ -12720,7 +12537,6 @@ function UploadScreen({ me, uploadsOn = true, importOn = false, captionsOn = fal
             to do. */}
         <div className="edp-bar rd-lib-head">
           <div className="edp-count">
-            <span className="edp-ic"><Icon name="film" size={16}/></span>
             <div>
               <b>{uploadsOn && hasClips ? uploads.length + ' clip' + (uploads.length===1?'':'s') : 'Your clips'}</b>
               <span>{hasClips ? 'Pick one to edit it, or add another.' : 'Add a clip to open the editor.'}</span>
@@ -12729,11 +12545,11 @@ function UploadScreen({ me, uploadsOn = true, importOn = false, captionsOn = fal
           <div className="rd-lib-actions">
             <button className={'rd-btn'+(showHow?' on':'')} onClick={()=>setShowHow(v=>!v)}
               aria-expanded={showHow} title="A three-step walkthrough">
-              <Icon name="book" size={14}/>&nbsp;How it works
+              <Icon name="book" size={14}/>How it works
             </button>
             {uploadsOn &&
               <button className="rd-btn grad" onClick={pickFile}>
-                <Icon name="plus" size={14}/>&nbsp;Add a clip
+                <Icon name="plus" size={14}/>Add a clip
               </button>}
           </div>
         </div>
@@ -12814,7 +12630,7 @@ function UploadScreen({ me, uploadsOn = true, importOn = false, captionsOn = fal
             <div className="rd-lib-grid">
               {uploads.map(u=>(
                 <div className="rd-up" key={u.id}>
-                  <video src={u.url} controls playsInline preload="metadata"/>
+                  <ClipVideo src={u.url} name={u.filename}/>
                   <div className="ub">
                     <div style={{minWidth:0,flex:1}}>
                       <div className="un" title={u.filename}>{u.filename}</div>
@@ -12825,10 +12641,10 @@ function UploadScreen({ me, uploadsOn = true, importOn = false, captionsOn = fal
                       </div>
                       <AutoEditLine job={aeJobs[u.id]}/>
                     </div>
-                    <button className="rd-btn grad sm" onClick={()=>setEditing(u)} title="Open in the editor">
+                    <button className="rd-btn sm" onClick={()=>setEditing(u)} title="Open in the editor">
                       Edit
                     </button>
-                    <button className="rd-btn danger sm" onClick={()=>del(u.id)} title="Delete clip">
+                    <button className="rd-btn danger sm ico" onClick={()=>del(u.id)} title="Delete clip" aria-label={'Delete ' + u.filename}>
                       <Icon name="trash" size={13}/>
                     </button>
                   </div>
@@ -13109,15 +12925,14 @@ function VodScreen({ clips = {}, me, streams = {}, onOpen }) {
     return (
       <div className="rd-scroll">
         <div className="rd-settings">
-          <div className="rd-section-title"><h2>Past Streams</h2></div>
           <div className="rd-card glass" style={{textAlign:'center',padding:'48px 24px'}}>
-            <div style={{marginBottom:12,color:'var(--acc)',display:'flex',justifyContent:'center'}}><Icon name="film" size={40}/></div>
-            <h3 style={{fontSize:17,marginBottom:8,justifyContent:'center'}}>Pick a plan to scan a past stream</h3>
+            <div style={{marginBottom:12,color:'var(--acc)',display:'flex',justifyContent:'center'}}><Icon name="film" size={32}/></div>
+            <h3 style={{fontSize:20,marginBottom:8,justifyContent:'center'}}>Pick a plan to scan a past stream</h3>
             <div className="desc" style={{maxWidth:440,margin:'0 auto 20px'}}>
               The scanner runs the same formula over a stream that has finished and
               hands you its best moments as clips. {planScans}
             </div>
-            <a href="/billing/paywall" className="rd-btn grad" style={{textDecoration:'none',display:'inline-flex',gap:8,alignItems:'center'}}>
+            <a href="/billing/paywall" className="rd-btn grad" style={{textDecoration:'none'}}>
               <Icon name="zap" size={14}/>See plans
             </a>
           </div>
@@ -13129,16 +12944,15 @@ function VodScreen({ clips = {}, me, streams = {}, onOpen }) {
     return (
       <div className="rd-scroll">
         <div className="rd-settings">
-          <div className="rd-section-title"><h2>Past Streams</h2></div>
           <div className="rd-card glass" style={{textAlign:'center',padding:'48px 24px'}}>
-            <div style={{marginBottom:12,color:'var(--acc)',display:'flex',justifyContent:'center'}}><Icon name="film" size={40}/></div>
-            <h3 style={{fontSize:17,marginBottom:8,justifyContent:'center'}}>VOD scanning is a Pro feature</h3>
+            <div style={{marginBottom:12,color:'var(--acc)',display:'flex',justifyContent:'center'}}><Icon name="film" size={32}/></div>
+            <h3 style={{fontSize:20,marginBottom:8,justifyContent:'center'}}>VOD scanning is a Pro feature</h3>
             <div className="desc" style={{maxWidth:440,margin:'0 auto 20px'}}>
               Scan past broadcasts for highlights you missed — the formula replays the
               whole VOD's chat and surfaces the best moments. Included with Pro, along
               with 10 monitored streams and a 200-clip review queue.
             </div>
-            <a href="/billing/portal" className="rd-btn grad" style={{textDecoration:'none',display:'inline-flex',gap:8,alignItems:'center'}}>
+            <a href="/billing/portal" className="rd-btn grad" style={{textDecoration:'none'}}>
               <Icon name="zap" size={14}/>Upgrade to Pro — {((me||{}).prices||{}).pro || '$25/month'}
             </a>
             <SaleLine me={me}/>
@@ -13153,16 +12967,14 @@ function VodScreen({ clips = {}, me, streams = {}, onOpen }) {
           easier to read and use") — wider column, 16px copy, taller input
           and button; the rules live under .rd-vod in the stylesheet. */}
       <div className="rd-settings rd-vod">
-        <div className="rd-section-title"><h2>Past Streams</h2><span className="cnt">Scan finished streams for highlights</span></div>
-
         {vodLocked && !freeScan && monthLeft <= 0
           ? <div className="rd-card glass" style={{textAlign:'center'}}>
               <h3 style={{justifyContent:'center'}}>{vodMonth ? 'That was your ' + vodMonth.limit + ' scans for this month' : noPlan ? 'Pick a plan to scan another stream' : 'That was your free scan'}</h3>
               <div className="desc" style={{maxWidth:440,margin:'0 auto 16px'}}>{vodMonth ? (monthBack ? 'The next one comes back on ' + monthBack + '. ' : '') + 'Pro scans every past stream without a limit, with 10 monitored streams and a 200-clip review queue.' : noPlan ? planScans : 'Pro scans every past stream, with 10 monitored streams and a 200-clip review queue.'}</div>
               {noPlan && !vodMonth
-                ? <a href="/billing/paywall" className="rd-btn grad" style={{textDecoration:'none',display:'inline-flex',gap:8,alignItems:'center'}}>
+                ? <a href="/billing/paywall" className="rd-btn grad" style={{textDecoration:'none'}}>
                     <Icon name="zap" size={14}/>See plans</a>
-                : <a href={vodMonth ? '/billing/change?plan=pro' : '/billing/portal'} className="rd-btn grad" style={{textDecoration:'none',display:'inline-flex',gap:8,alignItems:'center'}}>
+                : <a href={vodMonth ? '/billing/change?plan=pro' : '/billing/portal'} className="rd-btn grad" style={{textDecoration:'none'}}>
                     <Icon name="zap" size={14}/>Upgrade to Pro — {((me||{}).prices||{}).pro || '$25/month'}</a>}
               {!(noPlan && !vodMonth) && <SaleLine me={me}/>}
             </div>
@@ -13170,14 +12982,14 @@ function VodScreen({ clips = {}, me, streams = {}, onOpen }) {
           {/* vod-findcard: above the card after it, so the name suggestions
               paint over it (each glass card is its own stacking context). */}
           <div className="rd-card glass vod-findcard">
-          <h3><span className="si"><Icon name="film" size={17}/></span>Pick a past stream</h3>
+          <h3>Pick a past stream</h3>
           {freeScan && <div className="desc" style={{color:'var(--fg)'}}><b>One free scan, on us.</b> Pick any past stream and its best moments land in your review queue. More scans come with Pro.</div>}
           {vodMonth && monthLeft > 0 && <div className="desc" style={{color:'var(--fg)'}}><b>{monthLeft} of {vodMonth.limit} scans left this month.</b> Each one comes back 30 days after you use it. Pro scans without a limit.</div>}
           <div className="desc">Any streamer on Twitch or Kick: type their name, pick one of their past streams, and scan it.</div>
           <div className="vod-find">
             <div className="vod-pf" role="group" aria-label="Platform">
               {['twitch','kick'].map(p=>(
-                <button key={p} className={'rd-btn sm'+(pf===p?' grad':'')} aria-pressed={pf===p} onClick={()=>setPf(p)} disabled={listing}>{p==='twitch'?'Twitch':'Kick'}</button>
+                <button key={p} aria-pressed={pf===p} onClick={()=>setPf(p)} disabled={listing}>{p==='twitch'?'Twitch':'Kick'}</button>
               ))}
             </div>
             <div className="rd-suggwrap vod-who">
@@ -13243,18 +13055,18 @@ function VodScreen({ clips = {}, me, streams = {}, onOpen }) {
                     <div className="t">{v.title || 'Untitled stream'}</div>
                     <div className="m">{[fmtWhen(v.created_at), fmtDuration(v.duration), v.views ? fmtViewers(v.views)+' views' : ''].filter(Boolean).join(' · ')}</div>
                   </div>
-                  <button className="rd-btn sm grad" onClick={()=>analyze(v.url)} disabled={scanning}><Icon name="zap" size={13}/>Scan</button>
+                  <button className="rd-btn" onClick={()=>analyze(v.url)} disabled={scanning}><Icon name="zap" size={13}/>Scan</button>
                 </div>
-                {err && errAt===v.url && <div role="alert" style={{padding:'12px 16px',borderRadius:10,background:'rgba(255,90,120,.08)',border:'1px solid rgba(255,90,120,.2)',color:'var(--danger)',fontSize:14}}>{err}</div>}
+                {err && errAt===v.url && <div role="alert" style={{padding:'12px 16px',borderRadius:6,background:'var(--danger-soft)',color:'var(--danger)',fontSize:14}}>{err}</div>}
                 </React.Fragment>
               ))}
             </div>
           )}
           </div>
           <div className="rd-card glass">
-          <h3><span className="si"><Icon name="video" size={17}/></span>Or paste a VOD link</h3>
+          <h3>Or paste a VOD link</h3>
           <div className="desc">Paste a Twitch or Kick VOD link and the bot will scan it for highlight moments{audioOn?' — chat replay plus the stream\u2019s audio on Twitch.':' — no video download needed.'} A Kick VOD takes longer, about five minutes for every hour of stream: Kick hands its chat over a few seconds at a time.</div>
-          <div style={{display:'flex',flexDirection:'column',gap:12,marginTop:4}}>
+          <div className="vod-line">
             <input
               className="rd-input"
               placeholder="twitch.tv/videos/123456789 or kick.com/channel/videos/…"
@@ -13263,25 +13075,23 @@ function VodScreen({ clips = {}, me, streams = {}, onOpen }) {
               onKeyDown={e=>e.key==='Enter'&&!scanning&&analyze()}
               disabled={scanning}
             />
-            <div style={{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap'}}>
-              <select className="rd-select" style={{height:40}} value={preset} onChange={e=>setPreset(e.target.value)} disabled={scanning}>
-                {PRESETS.map(p=><option key={p} value={p}>{p[0].toUpperCase()+p.slice(1)}</option>)}
+              <select className="rd-select" value={preset} onChange={e=>setPreset(e.target.value)} disabled={scanning}>
+                {PRESETS.map(p=><option key={p} value={p}>{presetName(p)}</option>)}
               </select>
-              <button className="rd-btn grad" onClick={analyze} disabled={scanning} style={{opacity:scanning?.6:1}}>
+              <button className="rd-btn" onClick={analyze} disabled={scanning}>
                 {scanning?<><Spinner/>Scanning…</>:<><Icon name="zap" size={14}/>Scan VOD</>}
               </button>
-              {jobs.length>1 && <button className="rd-btn sm" onClick={()=>setActiveJob(null)} style={{marginLeft:'auto'}}>
-                All scans ({jobs.length})
-              </button>}
-            </div>
           </div>
-          {err && errAt==='paste' && <div style={{marginTop:8,padding:'12px 16px',borderRadius:10,background:'rgba(255,90,120,.08)',border:'1px solid rgba(255,90,120,.2)',color:'var(--danger)',fontSize:14}}>{err}</div>}
-          <div style={{marginTop:16,padding:'12px 16px',borderRadius:12,background:'rgba(255,255,255,.03)',border:'1px solid var(--hair)',fontSize:14,color:'var(--fg-3)',lineHeight:1.6}}>
-            <strong style={{color:'var(--fg-2)'}}>How it works:</strong> The bot pulls the VOD{audioOn?' chat replay and its audio track':' chat replay'}, then scans second-by-second with the same scoring engine as live monitoring — chat velocity, keywords, sentiment{audioOn?', and audio spikes':''}. When the score crosses the threshold, a moment is found. {vodClips?'Each moment is cut from the VOD as its own clip, 30 seconds to a minute with the lead-up, with a picture from the clip, and lands in your review queue. If a VOD\u2019s video cannot be reached, the moment links to its time in the VOD instead.':'Each moment links to that exact timestamp in the VOD, and lands in your review queue automatically.'}{audioOn?' Audio scans take a few minutes; nothing is recorded or stored — only loudness is measured.':''}
-          </div>
+          {err && errAt==='paste' && <div style={{marginTop:8,padding:'12px 16px',borderRadius:6,background:'var(--danger-soft)',color:'var(--danger)',fontSize:14}}>{err}</div>}
+          <details className="vod-how"><summary>How it works</summary>
+            <p>The bot pulls the VOD{audioOn?' chat replay and its audio track':' chat replay'}, then scans second-by-second with the same scoring engine as live monitoring — chat velocity, keywords, sentiment{audioOn?', and audio spikes':''}. When the score crosses the threshold, a moment is found. {vodClips?'Each moment is cut from the VOD as its own clip, 30 seconds to a minute with the lead-up, with a picture from the clip, and lands in your review queue. If a VOD\u2019s video cannot be reached, the moment links to its time in the VOD instead.':'Each moment links to that exact timestamp in the VOD, and lands in your review queue automatically.'}{audioOn?' Audio scans take a few minutes; nothing is recorded or stored — only loudness is measured.':''}</p>
+          </details>
         </div>
           </>}
 
+        {jobs.length>1 && shown.length<jobs.length && <div>
+          <button className="rd-btn sm" onClick={()=>setActiveJob(null)}>All scans ({jobs.length})</button>
+        </div>}
         {shown.length>0 && shown.map(job=>(
           <div key={job.id} id={'vodjob-'+job.id} className="rd-card glass">
             <div style={{display:'flex',alignItems:'flex-start',gap:12,marginBottom:12}}>
@@ -13316,7 +13126,7 @@ function VodScreen({ clips = {}, me, streams = {}, onOpen }) {
             )}
 
             {job.status==='failed' && (
-              <div style={{padding:'12px 16px',borderRadius:10,background:'rgba(255,90,120,.08)',border:'1px solid rgba(255,90,120,.2)',color:'var(--danger)',fontSize:14,marginBottom:12}}>
+              <div style={{padding:'12px 16px',borderRadius:6,background:'var(--danger-soft)',color:'var(--danger)',fontSize:14,marginBottom:12}}>
                 {job.error||'Analysis failed'}
               </div>
             )}
@@ -13683,36 +13493,22 @@ function WakeSequence({ channel, platform = 'twitch', score, onDone, reduceMotio
 // (green) and held-back features like Clip Editor (the app's purple), so the
 // screen reads as part of whatever the user was looking at.
 const UC_THEME = {
-  kick:   { a:'#53fc18', b:'#39b515' },
-  violet: { a:'var(--acc)', b:'#b86adc' },
+  kick:   { a:'#53fc18' },
+  violet: { a:'var(--acc)' },
 };
 
 function UnderConstruction({ theme='kick', title='Kick is coming soon', children, note, icon='cog' }) {
-  const { a, b } = UC_THEME[theme] || UC_THEME.kick;
-  const tint = (o)=>theme==='kick'?`rgba(83,252,24,${o})`:`rgba(184,106,220,${o})`;
+  const { a } = UC_THEME[theme] || UC_THEME.kick;
   return (
-    <div style={{display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',
-                 textAlign:'center',minHeight:'70vh',padding:'32px 24px',gap:24}}>
-      <div style={{width:96,height:96,borderRadius:26,display:'grid',placeItems:'center',color:a,
-                   background:tint(.1),border:'1px solid '+tint(.32),
-                   boxShadow:'0 12px 40px -14px '+tint(.45)}}><Icon name={icon} size={44}/></div>
-      <div style={{display:'inline-flex',alignItems:'center',gap:8,padding:'8px 16px',borderRadius:999,
-                   background:tint(.12),border:'1px solid '+tint(.35),
-                   color:a,fontWeight:800,fontSize:12,letterSpacing:'.14em',textTransform:'uppercase'}}>
-        <span style={{width:8,height:8,borderRadius:'50%',background:a,boxShadow:'0 0 10px '+a}}/>
-        Under Construction
-      </div>
-      <h1 style={{margin:0,fontSize:44,fontWeight:900,letterSpacing:'-.02em',
-                  background:`linear-gradient(135deg,${a},${b})`,
-                  WebkitBackgroundClip:'text',WebkitTextFillColor:'transparent',backgroundClip:'text'}}>
-        {title}
-      </h1>
-      <p style={{margin:0,maxWidth:560,fontSize:16,lineHeight:1.6,color:'var(--fg-2)'}}>
+    <div className="rd-grid-empty">
+      <div className="ic" style={{color:a}}><Icon name={icon} size={32}/></div>
+      <div className="big">{title}</div>
+      <p style={{margin:'8px auto 0',maxWidth:520,fontSize:16,lineHeight:1.6,color:'var(--fg-2)'}}>
         {children}
       </p>
-      <p style={{margin:0,fontSize:12,color:'var(--fg-3)'}}>
-        {note || "Thanks for your patience — we'll flip this on the moment it's solid."}
-      </p>
+      {note !== '' && <p style={{margin:'12px 0 0',fontSize:13,color:'var(--fg-3)'}}>
+        {note || "We will switch it on as soon as it is ready."}
+      </p>}
     </div>
   );
 }
@@ -13729,7 +13525,7 @@ function KickUnderConstruction() {
 
 function YouTubeNoFile() {
   return (
-    <UnderConstruction theme="violet" title="Not for YouTube moments" icon="film">
+    <UnderConstruction theme="violet" title="Not for YouTube moments" icon="film" note="">
       A YouTube moment plays on YouTube and has no video file, so there is nothing here to scan, edit or
       schedule. Your moments are in <b style={{color:'var(--fg)'}}>Clip Review</b> and
       <b style={{color:'var(--fg)'}}> Clip Library</b>. Switch to Twitch or Kick to use this screen.
@@ -14367,7 +14163,7 @@ function ReachCampaigns({ data, watching, onWatch, onFind }) {
                         ? <button key={k} className="rch-watching" onClick={() => onWatch && onWatch(c.login, c.platform)}
                             title={'Open ' + c.login + ' in Live Streams (' + (c.platform === 'kick' ? 'Kick' : 'Twitch') + ')'}>
                             <Icon name="check" size={12}/>Watching {c.login}<small className="rch-plat">{c.platform === 'kick' ? 'Kick' : 'Twitch'}</small></button>
-                        : <button key={k} className="rd-btn sm grad" disabled={!!busy} onClick={() => watch(c)}
+                        : <button key={k} className="rd-btn sm" disabled={!!busy} onClick={() => watch(c)}
                             title={'Add ' + c.login + ' (' + (c.platform === 'kick' ? 'Kick' : 'Twitch') + ') to your Live Streams'}>
                             <Icon name="plus" size={12}/>{busy === k ? 'Adding…' : 'Watch ' + c.login}
                             <small className="rch-plat">{c.platform === 'kick' ? 'Kick' : 'Twitch'}</small></button>;
@@ -16325,36 +16121,47 @@ function RdApp() {
     <div className={'rd-app'+(activePlatform==='kick'?' kick-theme':activePlatform==='youtube'?' yt-theme':'')} id="rd-app" data-grad="violet" data-density="comfortable" data-glow="on">
 
       <div className={'rd-navscrim'+(navOpen?' open':'')} onClick={()=>setNavOpen(false)}/>
-      <nav className={'rd-nav'+(navOpen?' open':'')}>
-        <span className="logo"><img src="/static/logo-mark.png" alt="Highlightz"/></span>
-        {NAV.filter(n=>(!n.labelerOnly||(me&&(me.is_labeler||me.is_admin)))&&(!n.adminOnly||(me&&me.is_admin))&&(!n.marketOnly||canCampaignsFor(me)||canPromoteFor(me))).map(n=>{
+      <nav className={'rd-nav'+(navOpen?' open':'')} aria-label="Main">
+        <span className="logo"><img src="/static/logo-mark.png" alt="Highlightz"/><b aria-hidden="true">HIGHLIGHTZ</b></span>
+        {NAV.filter(n=>(!n.labelerOnly||(me&&(me.is_labeler||me.is_admin)))&&(!n.adminOnly||(me&&me.is_admin))&&(!n.marketOnly||canCampaignsFor(me)||canPromoteFor(me))).map((n,i,shown)=>{
           // On Kick every platform-specific tab is closed off, so the button is
           // genuinely disabled — not just visually dimmed. `disabled` is what
           // actually stops the click; the class only makes that visible.
           const ytBlocked = activePlatform==='youtube' && YT_BLOCKED.includes(n.id);
           const blocked = ytBlocked || (activePlatform==='kick' && !kickOpen && KICK_BLOCKED.includes(n.id));
           return (
-          <button key={n.id} disabled={blocked} aria-disabled={blocked}
-            title={ytBlocked?'A YouTube moment has no video file':blocked?'Not available on Kick yet':undefined}
+          <React.Fragment key={n.id}>
+          {n.foot && !(shown[i-1]||{}).foot && <span className="sp"/>}
+          {n.gap && <span className="gap"/>}
+          <button disabled={blocked} aria-disabled={blocked} aria-current={route===n.id?'page':undefined}
+            title={ytBlocked?'A YouTube moment has no video file':blocked?'Not available on Kick yet':n.label}
             className={'rd-navitem'+(route===n.id?' active':'')+(blocked?' blocked':'')}
             onClick={()=>{ if(blocked) return; setRoute(n.id); setNavOpen(false); }}>
             {n.id==='review'&&pending>0&&!blocked&&<span className="navbadge">{pending}</span>}
             {n.id==='feedback'&&fbUnread>0&&<span className="navbadge">{fbUnread}</span>}
-            <span className="ic"><Icon name={n.icon} size={22}/></span>
-            <span>{n.label}</span>
+            <span className="ic"><Icon name={n.icon} size={18}/></span>
+            <span className="tx">{n.label}</span>
           </button>
+          </React.Fragment>
           );
         })}
-        <span className="sp"/>
-        <button className="rd-navitem" style={{background:'none',border:'none',cursor:'pointer',color:'inherit'}} title="Sign out" onClick={()=>Promise.all([edCacheClear(), fetch('/logout',{method:'POST'})]).then(()=>{location.href='/login';})}>
-          <span className="ic"><Icon name="logout" size={18}/></span>
-          <span>Out</span>
-        </button>
+        <div className="rd-me">
+          <button className="rd-user-chip" title="Settings" onClick={()=>{ openAccount(); setNavOpen(false); }}>
+            {me.avatar_url
+              ? <img src={me.avatar_url} alt=""/>
+              : <span className="uc-init">{(me.username||'?')[0].toUpperCase()}</span>}
+            <span className="uc-name"><b>{me.username||'Account'}</b>
+              {me.plan && me.plan!=='locked' && <small>{me.is_admin ? 'Admin' : PLAN_NAME(me.plan)}</small>}</span>
+          </button>
+        <button className="rd-iconbtn" aria-label="Sign out" title="Sign out" onClick={()=>Promise.all([edCacheClear(), fetch('/logout',{method:'POST'})]).then(()=>{location.href='/login';})}>
+            <Icon name="logout" size={16}/>
+          </button>
+        </div>
       </nav>
       <div className="rd-frame">
         <header className="rd-header">
           <button className="rd-menubtn" aria-label="Menu" onClick={()=>setNavOpen(o=>!o)}><Icon name="menu" size={19}/></button>
-          <div><div className="htitle">{(HEAD[view]||HEAD.review)[0]}</div><div className="hsub">{(HEAD[view]||HEAD.review)[1]}</div></div>
+          <div className="rd-hd-t"><h1 className="htitle">{(HEAD[view]||HEAD.review)[0]}</h1><span className="hsub">{(HEAD[view]||HEAD.review)[1]}</span></div>
           <div className="spacer"/>
           <div className={'plat-switch'+(ytOn?' three':'')}>
             <div className={'plat-sw-pill '+(activePlatform==='kick'?'kick':activePlatform==='youtube'?'youtube':'twitch')}/>
@@ -16362,27 +16169,19 @@ function RdApp() {
             <button className={'plat-sw-btn '+(activePlatform==='kick'?'sw-on-kick':'sw-off')} onClick={()=>switchPlatform('kick')}>Kick</button>
             {ytOn && <button className={'plat-sw-btn '+(activePlatform==='youtube'?'sw-on-youtube':'sw-off')} onClick={()=>switchPlatform('youtube')}>YouTube</button>}
           </div>
-          <span className="rd-live"><span className="dot"/>Live</span>
           <HoursPill wh={me.watch_hours}/>
           <InboxBell inbox={inbox} onRead={markInboxRead} onOpenCampaign={openCampaign}/>
-          <button className="rd-user-chip" title="Settings" style={{border:'none',cursor:'pointer'}} onClick={()=>openAccount()}>
-            {me.avatar_url
-              ? <img src={me.avatar_url} alt={me.username}/>
-              : <span className="uc-init">{(me.username||'?')[0].toUpperCase()}</span>}
-            <span className="uc-name">{me.username||'Account'}</span>
-          </button>
         </header>
-        {me.subscription_status==='trialing' && <div style={{display:'flex',alignItems:'center',gap:8,padding:'8px 24px',background:'rgba(145,70,255,.1)',borderBottom:'1px solid rgba(145,70,255,.22)',fontSize:12,color:'var(--acc)',fontWeight:600}}>
-          <span style={{width:7,height:7,borderRadius:'50%',background:'var(--live)',boxShadow:'0 0 8px var(--live)',flexShrink:0}}/>
-          <span>Free trial — {me.trial_days_left||0} day{(me.trial_days_left||0)===1?'':'s'} left. <span style={{color:'var(--fg-2)',fontWeight:500}}>{me.trial_converts?'Your card is charged when it ends — cancel before then and you pay nothing.':'Subscribe to keep access when it ends.'}</span></span>
-          <a href={me.trial_converts?'/billing/portal':'/billing/paywall'} style={{marginLeft:'auto',color:'#fff',background:'#9146ff',textDecoration:'none',padding:'4px 12px',borderRadius:8,fontWeight:700,whiteSpace:'nowrap'}}>{me.trial_converts?'Manage':'Subscribe'}</a>
+        {me.subscription_status==='trialing' && <div className="rd-strip">
+          <span>Free trial — {me.trial_days_left||0} day{(me.trial_days_left||0)===1?'':'s'} left. <span>{me.trial_converts?'Your card is charged when it ends — cancel before then and you pay nothing.':'Subscribe to keep access when it ends.'}</span></span>
+          <a href={me.trial_converts?'/billing/portal':'/billing/paywall'} className="rd-btn sm">{me.trial_converts?'Manage':'Subscribe'}</a>
         </div>}
         {/* A failing card (2026-11-16): on every screen until it is fixed.
             The palette's own warning colour, by token. */}
         {me.subscription_status!=='past_due' && me.subscription_status!=='trialing' && <FreeEndBar free={me.free}/>}
-        {me.subscription_status==='past_due' && <div style={{display:'flex',alignItems:'center',flexWrap:'wrap',gap:8,padding:'8px 24px',background:'var(--pending-soft)',borderBottom:'1px solid var(--pending-soft)',fontSize:12,color:'var(--pending)',fontWeight:600}}>
-          <span>Your payment did not go through. <span style={{color:'var(--fg-2)',fontWeight:500}}>{me.plan==='locked' ? 'Your plan and your channels are paused until it does.' : 'You are on the Free plan, and your extra channels are paused, until it does.'}</span></span>
-          <a href="/billing/portal" style={{marginLeft:'auto',color:'#000',background:'var(--pending)',textDecoration:'none',padding:'4px 12px',borderRadius:8,fontWeight:700,whiteSpace:'nowrap'}}>Update card</a>
+        {me.subscription_status==='past_due' && <div className="rd-strip warn">
+          <span>Your payment did not go through. <span>{me.plan==='locked' ? 'Your plan and your channels are paused until it does.' : 'You are on the Free plan, and your extra channels are paused, until it does.'}</span></span>
+          <a href="/billing/portal" className="rd-btn sm">Update card</a>
         </div>}
         {/* YouTube Shorts posting opened to accounts (2026-11-18): said on
             every screen until this account connects its channel or closes the
@@ -16405,9 +16204,9 @@ function RdApp() {
           const todo = (connections || []).find(c => live.includes(c.id) && c.configured && !c.connected);
           if (pro && !todo) return null;
           return (
-            <div style={{display:'flex',alignItems:'center',flexWrap:'wrap',gap:8,padding:'8px 24px',background:'var(--grad-soft)',borderBottom:'1px solid var(--hair)',fontSize:12,color:'var(--fg)',fontWeight:600}}>
-              <span>New: Highlightz posts your clips to {pitchList(live.map(p => NEWS[p]))} for you. <span style={{color:'var(--fg-2)',fontWeight:500}}>{pro ? 'Connect your account, then switch on Autopilot.' : 'Included with Pro, with the Editor and Autopilot.'}{f.youtube_note ? ' ' + f.youtube_note : ''}</span></span>
-              <a href={pro ? '/publish/connect/' + todo.id : '/billing/paywall'} style={{marginLeft:'auto',color:'#fff',background:'#9146ff',textDecoration:'none',padding:'4px 12px',borderRadius:8,fontWeight:700,whiteSpace:'nowrap',flexShrink:0}}>{pro ? 'Connect ' + PITCH_NAMES[todo.id] : 'See Pro'}</a>
+            <div className="rd-strip">
+              <span>New: Highlightz posts your clips to {pitchList(live.map(p => NEWS[p]))} for you. <span>{pro ? 'Connect your account, then switch on Autopilot.' : 'Included with Pro, with the Editor and Autopilot.'}{f.youtube_note ? ' ' + f.youtube_note : ''}</span></span>
+              <a href={pro ? '/publish/connect/' + todo.id : '/billing/paywall'} className="rd-btn sm">{pro ? 'Connect ' + PITCH_NAMES[todo.id] : 'See Pro'}</a>
               <button onClick={()=>closeYtNew(live)} aria-label="Close" title="Close" style={{background:'none',border:'none',color:'var(--fg-3)',cursor:'pointer',fontSize:16,lineHeight:1,padding:'4px 8px'}}>&times;</button>
             </div>);
         })()}

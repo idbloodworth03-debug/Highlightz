@@ -41,7 +41,7 @@
 import { chromium } from 'playwright';
 import { randomBytes } from 'node:crypto';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, existsSync, rmSync, readdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, existsSync, rmSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -114,36 +114,42 @@ writeFileSync(join(STORE, 'users.json'), JSON.stringify([{
   plan: 'pro', trial_ends_at: 0,
 }]));
 CHILD_ENV.LOCAL_STORAGE_PATH = STORE;
+// Free has closed on the real site (2026-12-26), so the pictures say Basic.
+CHILD_ENV.FREE_CLOSED_AT = '1';
 
 // ── seeded data — every value here is invented ───────────────────────────────
 
 const NOW_S = PINNED_NOW / 1000;
 const ME = {
-  id: 'u_demo', username: 'novaplays', twitch_login: 'novaplays',
+  id: 'u_demo', user_id: 'u_demo', platforms: { twitch: true, kick: false }, username: 'novaplays', twitch_login: 'novaplays',
   avatar_url: '', is_admin: false, is_labeler: false,
   subscription_status: 'active', plan: 'pro',
   plan_limits: { max_streams: 10, max_pending: 200, vod: true, uploads: true },
+  prefs: { onboarded_at: 1 },
   // Mirrors production: uploads and import on, captions off.
   features: { uploads: true, clip_import: true, captions: false },
 };
 
 const STREAMS = [
-  { channel: 'novaplays', platform: 'twitch', preset: 'fps', status: 'running',
+  { channel: 'novaplays', platform: 'twitch', preset: 'fps', status: 'live',
     user_id: 'u_demo', added_at: NOW_S - 7200, title: 'ranked grind till we hit masters',
     game: 'VALORANT', viewers: 1284, live: true },
-  { channel: 'kestrel', platform: 'twitch', preset: 'variety', status: 'running',
+  { channel: 'kestrel', platform: 'twitch', preset: 'variety', status: 'live',
     user_id: 'u_demo', added_at: NOW_S - 5400, title: 'co-op night',
     game: 'Just Chatting', viewers: 342, live: true },
 ];
 
-const mkClip = (id, ch, title, status, mins, score, game) => ({
+// Invented game pictures (scripts/demo_thumbs), drawn for these shots.
+const thumb = (n) => 'data:image/webp;base64,' + readFileSync(join(REPO, 'scripts/demo_thumbs', n + '.webp')).toString('base64');
+const mkClip = (id, ch, title, status, mins, score, game, extra = {}) => ({
   id, channel: ch, platform: 'twitch', status,
   clip_title: title, title,
   created_at: NOW_S - mins * 60,
   approved_at: status === 'approved' ? NOW_S - (mins - 2) * 60 : 0,
   trigger_score: score, virality_score: score, duration_seconds: 30, game,
   twitch_url: 'https://clips.twitch.tv/example' + id,
-  thumbnail_url: '', signals: ['chat velocity', 'audio spike'],
+  thumbnail_url: thumb(1 + (Number(id.slice(1)) - 1) % 9), has_file: true, file_state: 'ready',
+  signals: ['chat velocity', 'audio spike'], ...extra,
 });
 
 // The past streams the VOD Scanner's picker lists (GET /vod/list). Invented
@@ -171,9 +177,15 @@ const CLIPS = [
   mkClip('c1', 'novaplays', '1v4 clutch to win the round', 'pending', 6, 94, 'VALORANT'),
   mkClip('c2', 'novaplays', 'ace on defence, chat goes off', 'pending', 19, 88, 'VALORANT'),
   mkClip('c3', 'kestrel', 'the timing on this was perfect', 'pending', 34, 81, 'Just Chatting'),
-  mkClip('c4', 'novaplays', 'no-scope across the site', 'approved', 96, 91, 'VALORANT'),
-  mkClip('c5', 'kestrel', 'story about the airport', 'approved', 150, 84, 'Just Chatting'),
-  mkClip('c6', 'novaplays', 'clutch defuse with 2 seconds', 'approved', 220, 89, 'VALORANT'),
+  mkClip('c4', 'kestrel', 'his mum walks in mid story', 'pending', 47, 0, 'Just Chatting', { suggested: true, clipper_count: 7 }),
+  mkClip('c5', 'novaplays', 'one tap through the smoke', 'pending', 63, 77, 'VALORANT'),
+  mkClip('c6', 'novaplays', 'he forgot the mic was on', 'pending', 80, 72, 'VALORANT'),
+  mkClip('c7', 'novaplays', 'no-scope across the site', 'approved', 96, 91, 'VALORANT'),
+  mkClip('c8', 'kestrel', 'story about the airport', 'approved', 150, 84, 'Just Chatting'),
+  mkClip('c9', 'novaplays', 'clutch defuse with 2 seconds', 'approved', 220, 89, 'VALORANT'),
+  mkClip('c10', 'novaplays', 'calls the ace before it happens', 'approved', 260, 93, 'VALORANT'),
+  mkClip('c11', 'kestrel', 'chat makes him do it again', 'approved', 330, 79, 'Just Chatting'),
+  mkClip('c12', 'novaplays', 'the loudest whiff of the week', 'approved', 400, 74, 'VALORANT'),
 ];
 
 const SUGGEST = {
@@ -310,7 +322,9 @@ async function seed(ctx) {
       const hit = SUGGEST.popular.filter(p => p.login.includes(q.toLowerCase()));
       return route.fulfill({ json: { results: hit.length ? hit : [SUGGEST.popular[2]] } });
     }
-    return route.fulfill({ json: SUGGEST });
+    // Kick's list is its own; the first screen shows both side by side.
+    const kick = new URL(route.request().url()).searchParams.get('platform') === 'kick';
+    return route.fulfill({ json: kick ? { recent: [], popular: [{ login: 'otterboi', display_name: 'otterboi', viewers: 980, game: 'Fortnite' }] } : SUGGEST });
   });
   // GET /profiles returns a LIST of StreamerProfile.to_dict(), not a map keyed
   // by channel. With the wrong shape every per-stream stat renders as an em
@@ -434,10 +448,12 @@ const SHOTS = [
   ['01-signin', async (page) => { await goto(page, '/login'); }, { anon: true }],
 
   ['02-welcome', async (page) => {
-    // The welcome overlay only renders when the "seen" flag is absent, so this
-    // one shot deliberately clears what seed() sets.
+    // The first screen shows for an account with no channels and no clips.
     await page.addInitScript(`try{localStorage.removeItem('hz_welcome_seen')}catch(e){}`);
+    await page.route('**/streams', (r) => r.fulfill({ json: [] }));
+    await page.route('**/clips', (r) => r.fulfill({ json: [] }));
     await goto(page, '/');
+    await page.locator('.fr').waitFor({ timeout: 8000 });
   }],
 
   ['03-add-stream', async (page) => {
@@ -476,7 +492,12 @@ const SHOTS = [
   }],
 
   ['09-settings', async (page) => { await goto(page, '/'); await tab(page, 'Settings'); }],
-  ['10-account', async (page) => { await goto(page, '/'); await tab(page, 'Account'); }],
+  ['10-account', async (page) => {
+    // The account half of the one Settings tab.
+    await goto(page, '/'); await tab(page, 'Settings');
+    await page.evaluate(() => document.getElementById('settings-account').scrollIntoView());
+    await page.waitForTimeout(400);
+  }],
 
   // Hero. Shot last in the flow order but framed as the "what is this" image:
   // Live Streams with the score at the top of its climb, which is the one view
@@ -578,6 +599,7 @@ try {
     '    if im.width > MAX_W:',
     '        im = im.resize((MAX_W, round(im.height * MAX_W / im.width)), Image.LANCZOS)',
     '    im.convert("RGB").save(f, optimize=True)',
+    '    im.convert("RGB").save(f.with_suffix(".webp"), quality=88, method=6)',
     '    total_before += before; total_after += f.stat().st_size',
     'print("%d KB -> %d KB" % (total_before // 1024, total_after // 1024))',
   ].join('\n');

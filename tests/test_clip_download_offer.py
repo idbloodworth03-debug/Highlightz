@@ -131,15 +131,15 @@ def test_the_card_offers_nothing_when_there_is_no_file():
 
 
 def _modal():
-    """The modal's download block, ending at the approve/reject row — the one
-    landmark below it that does not change shape when the buttons above do.
+    """The modal's download block, to the end of the popup (approve and
+    reject moved into its head on 2026-12-31).
     Developer comments ({/* ... */}) are dropped: these tests are about the
     copy a person reads, and a comment explaining WHY a phrase is banned must
     not trip the ban (it did, 2026-11-10, once a Kick line above the block
     moved the slice's start up over one)."""
     import re
     i = SRC.index("clip.file_state === 'pending'")
-    block = SRC[i:SRC.index("clip.status==='pending' && <div className=\"rd-modal-actions\"", i)]
+    block = SRC[i:SRC.index("\nfunction ", i)]
     return re.sub(r"\{/\*.*?\*/\}", "", block, flags=re.S)
 
 
