@@ -15434,7 +15434,8 @@ Two scripts, for when it looks as if somebody got in or is trying to:
   opened an admin page and what they changed there, shows the minutes round it for an address that
   was also guessing passwords, sums up the guessers, and lists every account that can open the
   admin page. `/admin` answers 200 to an admin account and nobody else, so one address the owner
-  does not know in part 1 is the finding. "No sign of it" is not proof (its docstring says why). It
+  does not know in part 1 is the finding. OPTIONS never counts: the site answers it 200 for every
+  address, `/admin` and made-up ones alike, signed in or not (it was read as a break-in once). "No sign of it" is not proof (its docstring says why). It
   prints addresses and account names: for the chat, not for this file.
 - `cd /opt/highlightz && systemctl stop highlightz && venv/bin/python scripts/lock_admin.py now;
   systemctl start highlightz` ends every sign-in (a new DASHBOARD_SECRET_KEY, so customers sign in

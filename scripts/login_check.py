@@ -30,6 +30,7 @@ not follow the redirect. So "no sign of it" is not proof.
 """
 import glob
 import gzip
+import os
 import pathlib
 import re
 import sys
@@ -54,6 +55,14 @@ COMMON = ("highlightz highlightz1 highlightz123 highlightz! highlights highlight
           "abc123 letmein welcome welcome1 iloveyou monkey dragon football baseball master sunshine princess shadow "
           "superman batman trustno1 login test test123 test1234 guest root toor changeme change_me secret default "
           "twitch twitch123 streamer clips clips123 clipper dashboard demo reviewer").split()
+
+
+def opened(method: str, code: int) -> bool:
+    """Whether the answer means the page opened. OPTIONS does not count: it is
+    a browser asking what it may send, and it gets the same 200 "OK" for the
+    admin page as for an address that does not exist, signed in or not. Read as
+    a page it was a break-in that never happened (2026-12-31)."""
+    return method != "OPTIONS" and 200 <= code < 300
 
 
 def is_in(path: str, roots) -> bool:
@@ -91,6 +100,35 @@ def lines(paths, wanted=None, seen=None):
                 yield when, ip, method, path, query, int(code), int(size) if size.isdigit() else 0, agent or ""
 
 
+def front_pages(paths, asked: list[tuple[str, float]]) -> dict[tuple[str, float], str]:
+    """For (address, when it pressed sign-in): which page it was sent on to.
+
+    "/" is the app to somebody signed in and the public front page to everybody
+    else, and the log only has the size. So the size is held against what
+    people who WERE signed in got from "/" in the hours round it: the app is
+    one fixed file between two deploys, so it is the same size for all of them
+    (to a few bytes: compression frames)."""
+    if not asked:
+        return {}
+    a, b = min(t for _, t in asked) - 7200, max(t for _, t in asked) + 7200
+    rows = [r for r in lines(paths, lambda line: '"GET / ' in line or '"GET /me ' in line) if a <= r[0] <= b]
+    rows.sort(key=lambda r: r[0])
+    last, app, public = {}, set(), set()
+    for when, ip, _m, path, _q, code, size, _a in rows:
+        if path == "/" and code == 200:
+            last[ip] = (when, size)
+        elif path == "/me" and ip in last and when - last[ip][0] <= 30:
+            # The app asks for /me as it opens; 401 there is somebody signed out.
+            (app if code == 200 else public).add(last.pop(ip)[1])
+    out = {}
+    for ip, t in asked:
+        size = next((r[6] for r in rows if r[1] == ip and r[3] == "/" and 0 <= r[0] - t <= 3), 0)
+        near = any(abs(size - s) <= 40 for s in app)
+        out[(ip, t)] = (f"{size}b, THE SIZE OF THE APP: THIS PASSWORD WAS RIGHT" if near else
+                        f"{size}b, not the size of the app" if app else f"{size}b, nobody signed in to compare with")
+    return out
+
+
 def tally(paths) -> tuple[dict[str, dict], dict]:
     """What each address did, and the span of the logs."""
     by: dict[str, dict] = {}
@@ -106,7 +144,7 @@ def tally(paths) -> tuple[dict[str, dict], dict]:
         span["first"] = min(span["first"] or when, when)
         span["last"] = max(span["last"], when)
         pressed = method == "POST" and path.rstrip("/") == "/login"
-        ok = 200 <= code < 300
+        ok = opened(method, code)
         kind = ("admin" if ok and is_in(path, ADMIN) else
                 "private" if (ok and is_in(path, PRIVATE)) else "")
         d = by.get(ip)
@@ -163,7 +201,7 @@ def moments(paths, ip: str, want, before: int = 60, after: int = 60, most: int =
 
 
 def is_admin_page(row) -> bool:
-    return is_in(row[3], ADMIN) and 200 <= row[5] < 300
+    return is_in(row[3], ADMIN) and opened(row[2], row[5])
 
 
 def account_of(d: dict, users: list[dict]) -> list[str]:
@@ -214,7 +252,7 @@ def report(paths, users, guesses: int = GUESSES) -> list[str]:
         who = account_of(d, users)
         out += ["", f"  {d['ip']}  {d['tries']} tries, {day(d['first'])} to {day(d['last'])}. WAS SIGNED IN AT SOME POINT.",
                 f"      pages that need an account: {sum(d['private'].values())}, {day(d['p_first'])} to {day(d['p_last'])}: {few(d['private'], 6) or 'none'}",
-                f"      signed in with Twitch or Kick {len(d['callbacks'])} time(s)" + (", as " + ", ".join(who) if who else "")
+                f"      came back from Twitch or Kick {len(d['callbacks'])} time(s)" + (", as " + ", ".join(who) if who else "")
                 + ("; already signed in before its first guess" if d["p_first"] and d["p_first"] < d["first"] else "")]
     if rest:
         out += ["", f"  The other {len(rest)}: {sum(d['tries'] for d in rest)} tries, {day(min(d['first'] for d in rest))} to "
@@ -223,8 +261,17 @@ def report(paths, users, guesses: int = GUESSES) -> list[str]:
     back = sum(d["sent_back"] for d in found)
     out += ["", f"  After pressing sign-in they were sent back to the form {back} times, and on to the front page {len(on)} times"
                 + (" (a right password looks like that; so does simply opening the front page next):" if on else ".")]
-    for d, t in sorted(on, key=lambda x: x[1])[:12]:
-        out.append(f"      {day(t)}  {d['ip']}")
+    on = sorted(on, key=lambda x: x[1])[:12]
+    if on:                                    # only the files still being written to by then
+        paths = [p for p in paths if os.path.getmtime(p) >= on[0][1] - 7200]
+    which = front_pages(paths, [(d["ip"], t) for d, t in on])
+    for d, t in on:
+        out.append(f"      {day(t)}  {d['ip']}  {which[(d['ip'], t)]}")
+    # Somebody signed in is in the first list; the minutes round it are for the rest.
+    for ip in list(dict.fromkeys(d["ip"] for d, _ in on))[:4]:
+        times = {t for d, t in on if d["ip"] == ip}
+        out += ["", f"  THE SECONDS ROUND IT, {ip}:"] + moments(
+            paths, ip, lambda r, times=times: r[0] in times and r[2] == "POST" and r[3].rstrip("/") == "/login", 15, 30, 24)
     return out
 
 

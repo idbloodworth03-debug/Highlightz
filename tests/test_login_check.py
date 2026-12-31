@@ -62,12 +62,51 @@ def test_being_sent_on_to_the_app_is_told_from_being_sent_back(tmp_path):
     assert "sent back to the form 1 times, and on to the front page 1 times" in out and "Dec 31 08:01 UTC  1.1.1.1" in out
 
 
+def sized(ip, at, req, code, size):
+    return line(ip, at, req, code).replace(f" {code} 12 ", f" {code} {size} ")
+
+
+def test_the_front_page_after_a_guess_is_told_from_the_app_by_its_size(tmp_path):
+    someone = sized("8.8.4.4", "08:00:10", "GET /", 200, 47100) + line("8.8.4.4", "08:00:11", "GET /me", 200)
+    visitor = sized("8.8.4.5", "08:00:20", "GET /", 200, 53400) + line("8.8.4.5", "08:00:21", "GET /me", 401)
+    for size, right in ((47112, True), (53400, False)):
+        out = report(tmp_path, guesses("1.1.1.1") + someone + visitor + line("1.1.1.1", "08:01:00", "POST /login", 302)
+                     + sized("1.1.1.1", "08:01:01", "GET /", 200, size))
+        assert ("THIS PASSWORD WAS RIGHT" in out) is right, out
+        assert "THE SECONDS ROUND IT, 1.1.1.1" in out
+    out = report(tmp_path, guesses("1.1.1.1") + line("1.1.1.1", "08:01:00", "POST /login", 302) + line("1.1.1.1", "08:01:01", "GET /", 200))
+    assert "nobody signed in to compare with" in out
+
+
+def test_asking_what_may_be_sent_is_not_a_page_opening(tmp_path):
+    """OPTIONS /admin gets 200 from the site, signed in or not. It was read as
+    a break-in once (2026-12-31)."""
+    out = report(tmp_path, guesses("1.1.1.1") + line("1.1.1.1", "08:00:00", "OPTIONS /admin", 200)
+                 + line("1.1.1.1", "08:00:01", "OPTIONS /openapi.json", 200))
+    assert "Nobody, in these logs." in out and "WAS SIGNED IN" not in out and "GUESSING PASSWORDS" not in out
+
+
+def test_the_real_site_opens_nothing_on_either_list_to_somebody_signed_out():
+    """The rule against the site itself: every way of asking, for every page
+    the check calls private, from a client that never signed in."""
+    from fastapi.testclient import TestClient
+    import src.dashboard.api as api
+    c = TestClient(api.app, base_url="https://highlightz.app", follow_redirects=False)
+    asking = {"Origin": "https://highlightz.app", "Access-Control-Request-Method": "GET"}
+    assert c.options("/admin", headers=asking).status_code == 200, "the answer that was misread is gone: opened() can be simpler"
+    for path in lc.PRIVATE + lc.ADMIN:
+        for method in ("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"):
+            for headers in ({}, asking):
+                code = c.request(method, path, headers=headers).status_code
+                assert not lc.opened(method, code), (method, path, code)
+
+
 def test_an_account_signed_in_with_twitch_is_named(tmp_path):
     from datetime import datetime, timezone
     at = datetime(2026, 12, 31, 8, 0, 5, tzinfo=timezone.utc).timestamp()
     out = report(tmp_path, guesses("2.2.2.2") + line("2.2.2.2", "08:00:01", "GET /auth/twitch/callback?code=abc&state=y", 307)
                  + line("2.2.2.2", "08:00:09", "GET /me", 200), [{"username": "nova", "created_at": at}, {"username": "someoneelse", "created_at": 5}])
-    assert "with Twitch or Kick 1 time(s), as nova" in out and "someoneelse" not in out and "WAS SIGNED IN" in out
+    assert "from Twitch or Kick 1 time(s), as nova" in out and "someoneelse" not in out and "WAS SIGNED IN" in out
     assert "abc" not in out, "a sign-in code was printed"
 
 
